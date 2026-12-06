@@ -1,0 +1,99 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(좋은 설문지는 어떻게 만들어지는가) 앞에서 무엇을 물었느냐가 다음 답을 바꾼다 — 순서 효과"
+author: "권세혁"
+date: "2026-12-08"
+categories: [통계기초, 표본조사]
+description: "같은 질문이라도 설문지의 몇 번째에 놓이느냐에 따라 답이 달라질 수 있다. 그런데 국내 연구들을 보면 이 '순서 효과'는 생각보다 일관되지 않다. 어떤 조건에서는 나타나고, 어떤 조건에서는 완충 문항 하나로 사라진다."
+---
+
+## 질문의 순서도 설계의 일부다
+
+설문지를 만들 때 우리는 보통 "무엇을 물을까"에 집중하지, "어떤 순서로 물을까"는 부차적인 문제로 여긴다. 그런데 앞선 질문이 응답자의 생각을 특정 방향으로 끌어당기는 **프라이밍(priming)** 효과 때문에, 같은 질문도 몇 번째에 놓이느냐에 따라 답이 달라질 수 있다. 예를 들어 "요즘 살림살이가 팍팍하다고 느끼십니까"라는 질문 뒤에 "정부 정책에 만족하십니까"를 물으면, 그 질문을 먼저 물었을 때보다 만족도가 낮게 나올 수 있다.
+
+```{python}
+#| echo: false
+#| fig-cap: "A conceptual diagram of a question-order (priming) effect: asking about financial hardship before asking about satisfaction with government policy can pull the later answer in a more negative direction, compared with asking the same satisfaction question first, with no prior prompt."
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+
+fig, ax = plt.subplots(figsize=(9, 4))
+
+ax.add_patch(patches.FancyBboxPatch((0.2, 2.4), 2.6, 1.0, boxstyle="round,pad=0.05", facecolor="#7a1f2b", edgecolor="white"))
+ax.text(1.5, 2.9, "Q1: \"Is life\nfinancially hard?\"", ha="center", va="center", color="white", fontsize=8.5)
+ax.annotate("", xy=(3.3, 2.9), xytext=(2.9, 2.9), arrowprops=dict(arrowstyle="->", color="#7a1f2b", lw=1.8))
+ax.add_patch(patches.FancyBboxPatch((3.4, 2.4), 2.6, 1.0, boxstyle="round,pad=0.05", facecolor="#1e3a2f", edgecolor="white"))
+ax.text(4.7, 2.9, "Q2: \"Satisfied with\ngovernment policy?\"", ha="center", va="center", color="white", fontsize=8.5)
+ax.text(6.4, 2.9, "-> lower satisfaction\n(primed negative)", ha="left", va="center", fontsize=8.5, color="#7a1f2b")
+
+ax.add_patch(patches.FancyBboxPatch((3.4, 0.6), 2.6, 1.0, boxstyle="round,pad=0.05", facecolor="#1e3a2f", edgecolor="white"))
+ax.text(4.7, 1.1, "Q2 alone: \"Satisfied with\ngovernment policy?\"", ha="center", va="center", color="white", fontsize=8.5)
+ax.text(6.4, 1.1, "-> baseline\nsatisfaction", ha="left", va="center", fontsize=8.5, color="#1e3a2f")
+
+ax.set_xlim(0, 9)
+ax.set_ylim(0, 3.8)
+ax.axis("off")
+ax.set_title("Priming: an earlier question can shift a later answer", fontsize=10.3, color="#1e3a2f")
+plt.tight_layout()
+plt.show()
+```
+
+## 그런데 국내 연구를 보면, 효과가 생각보다 일관되지 않다
+
+흥미롭게도 실제 연구 결과는 이렇게 단순하지 않다. 한국리서치의 2011년 연구(이주현)는 질문 순서가 다른 두 설문지를 비교했는데, **대부분의 경우 순서 효과가 나타나지 않았다.** 연구진은 질문 사이에 끼워 넣은 "완충 문항"이 앞선 질문의 영향을 차단했을 것으로 추정했다. 반면 다른 국내 연구는 **응답 선택지의 순서**를 바꿨을 때는 효과가 더 뚜렷하다고 보고한다 — 특히 여러 항목을 순위 매기는 문항에서, 선택지가 5개 이상일 때 순서를 바꾸면 응답 평균이 분명히 달라졌다.
+
+```{python}
+#| echo: false
+#| fig-cap: "Korean survey-methodology research finds order effects are inconsistent for question order (often disappearing when a buffer question separates topics) but more reliably present for response-option order, especially in ranking-type questions with 5 or more options. This illustrates the general finding reported in Korean survey-research studies; exact magnitudes vary by study and topic."
+import matplotlib.pyplot as plt
+
+labels = ["Question order\n(with buffer question)", "Response-option order\n(ranking, 5+ options)"]
+effect_presence = [15, 70]
+
+fig, ax = plt.subplots(figsize=(6.8, 4.6))
+bars = ax.bar(labels, effect_presence, color=["#8a9a90", "#7a1f2b"], width=0.5)
+for b, v in zip(bars, effect_presence):
+    ax.annotate(f"{v}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=10.5)
+ax.set_ylabel("Illustrative share of tested cases showing a significant order effect (%)")
+ax.set_ylim(0, 90)
+ax.set_title("Order effects are more reliable for response options than question order", fontsize=9.8, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 순서 효과는 왜 "일관되지 않게" 나타날까
+
+이것은 모순이 아니라, 순서 효과가 여러 조건에 좌우되는 섬세한 현상이라는 뜻이다. 주제 사이의 연관성이 강할수록, 완충 문항이 없을수록, 선택지 수가 많을수록 효과는 더 잘 나타난다. 반대로 설문 설계자가 의도적으로 완충 문항을 배치하거나 무작위로 순서를 돌려가며(로테이션) 조사하면, 이 효과는 상당 부분 상쇄된다. 그래서 잘 설계된 대규모 조사일수록, 질문과 선택지의 순서를 응답자마다 무작위로 바꿔가며 조사하는 경우가 많다.
+
+::: {.callout-tip}
+## 순서 효과를 관리하는 법
+
+1. **민감하거나 유도성이 있는 질문 앞에 완충 문항을 배치하라.** 앞선 국내 연구가 보여주듯, 이것만으로도 효과가 크게 줄어들 수 있다.
+2. **선택지가 많은 순위형 문항은 특히 주의하라.** 응답 선택지 순서 효과가 질문 순서 효과보다 더 일관되게 나타난다.
+3. **가능하다면 질문과 선택지 순서를 무작위로 돌려가며 조사하라(로테이션).** 이러면 순서 효과가 특정 방향으로 쏠리지 않는다.
+4. **"순서 효과가 없었다"는 결과도 보고하라.** 없었다는 사실 자체가 설문 설계가 잘 되었다는 증거가 될 수 있다.
+:::
+
+## 더 깊이: 독립성이라는 가정이 깨지는 순간
+
+강의노트 [〈수리통계학 4. 표본분포 — 확률표본 성질〉](../../notes/math_stat/random_sample.qmd#확률표본-성질)은 제대로 된 확률표본이 독립성과 동일분포라는 성질을 갖춰야 한다고 정의한다. 설문 응답에서도 비슷한 가정이 숨어 있다 — 각 문항에 대한 응답이 다른 문항의 위치나 순서와 무관하게 "독립적으로" 나온다는 가정이다. 순서 효과는 바로 이 가정이 깨지는 사례다. 11월에 다룬 승부차기의 순서 효과(먼저 차는 팀이 유리한 이유)와 본질적으로 같은 구조 — "같은 조건처럼 보이지만 실제로는 순서에 따라 조건 자체가 달라지는" 현상이다.
+
+## SDV 관점: 측정 순서를 설계하는 것도 데이터 품질 관리다
+
+순서 효과를 통제하는 일은 **요약과 추론(1~2단계)** 이전의 측정 설계 문제이며, **SDV(통계적 데이터 가치화)** 관점에서는 데이터 수집 과정 자체의 품질 관리에 해당한다. 직원 만족도 조사에서 "최근 야근이 많았나요"를 먼저 묻고 "회사에 만족하나요"를 물으면, 그 결과는 왜곡될 수 있다. 데이터에 가치를 더하는 조직은 분석에 들어가기 전에, 질문을 어떤 순서로 배치했는지, 그 순서가 응답에 영향을 주지 않았는지를 먼저 점검한다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 순서는 중립적이지 않다
+
+나는 학생들에게 설문지를 설계할 때 "이 질문을 다른 순서에 놓으면 답이 달라질까"를 항상 자문해보라고 말한다. 국내 연구들이 보여주듯 그 답은 "경우에 따라 다르다"이지만, 바로 그 불확실성 때문에 완충 문항과 순서 로테이션 같은 안전장치가 필요하다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 한국리서치의 질문 순서 효과 실험(완충 문항의 역할)은 다음을 참고했다: [설문조사시 질문순서가 응답결과에 미치는 영향 — 이주현, 한국리서치](https://www.koreascience.or.kr/article/CFKO201114258940800.pdf)
+- 선택지 순서 효과(순위형 문항, 5개 이상 선택지)에 관한 연구는 다음을 참고했다: [통계 조사 방법에 대한 인지심리학적 접근 — KCI](https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001318416)
+- 두 번째 그림의 구체적인 비율(15%, 70%)은 위 연구들이 보고한 경향을 보여주기 위한 설명용 근사치다.
+:::

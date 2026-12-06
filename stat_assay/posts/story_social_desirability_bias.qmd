@@ -1,0 +1,99 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(좋은 설문지는 어떻게 만들어지는가) 사람들은 왜 솔직하게 대답하지 않는가? — 사회적 바람직성"
+author: "권세혁"
+date: "2026-12-09"
+categories: [통계기초, 표본조사]
+description: "선거 전 '꼭 투표하겠다'는 응답은 항상 실제 투표율보다 높게 나온다. 해외 연구는 투표 여부를 되물었을 때 과대응답 폭이 13~17%포인트에 달한다고 보고한다. 진짜 투표하지 않은 사람 중 일부가 '투표했다'고 답하기 때문이다."
+---
+
+## "꼭 투표하겠다"는 응답은 늘 실제보다 높다
+
+선거를 앞두고 "투표할 의향이 있습니까"라고 물으면 "꼭 투표하겠다"는 응답이 실제 투표율보다 항상 높게 나온다. 한국갤럽은 이 현상의 원인 중 하나로 **사회적 바람직성 편향(social desirability bias)**을 꼽는다. 투표는 사회적으로 "해야 하는 행동"으로 여겨지기 때문에, 응답자는 실제로 하지 않을 생각이면서도 "하겠다"고 답하는 경향이 있다는 것이다. 노련한 여론조사 기관들은 이런 경향을 알고 있기 때문에, 투표 의향 조사 결과를 그대로 믿지 않고 일정 부분 낮춰서 실제 투표율을 예측한다.
+
+## 과거를 묻는 질문에서도 같은 일이 벌어진다
+
+이 편향은 미래의 의향뿐 아니라 과거의 행동을 되물을 때도 나타난다. 해외 연구(Berent 외, 2016)는 "지난 선거에서 투표하셨습니까"라는 질문에 대한 응답과 실제 투표 기록을 대조했을 때, **과대응답 폭이 13~17%포인트**에 달한다고 보고했다. 즉 실제로는 투표하지 않았던 사람 중 상당수가 "투표했다"고 답한다는 뜻이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "Overreporting of past voting in self-reports, based on research comparing survey answers against actual voting records. People claim to have voted at a rate 13-17 percentage points higher than official turnout records show - a gap attributed partly to social desirability bias, partly to simple memory confusion about past elections."
+import matplotlib.pyplot as plt
+
+labels = ["Actual turnout\n(official record)", "Self-reported\n\"I voted\" (survey)"]
+low, high = 13, 17
+vals = [70, 70 + 15]
+
+fig, ax = plt.subplots(figsize=(6, 4.6))
+bars = ax.bar(labels, vals, color=["#1e3a2f", "#7a1f2b"], width=0.5)
+ax.annotate(f"+{low}~{high}pt gap", xy=(1, vals[1]), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=10, color="#7a1f2b")
+for b, v in zip(bars, vals):
+    ax.annotate(f"{v}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, -16), textcoords="offset points",
+                ha="center", fontsize=10, color="white")
+ax.set_ylabel("Share (%, illustrative baseline)")
+ax.set_ylim(0, 100)
+ax.set_title("Self-reported past voting runs 13-17 points above actual records", fontsize=9.8, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 자기보고는 "완벽하지 않은 검사"와 같다
+
+이 현상을 10월에 다룬 검사의 민감도·특이도 언어로 다시 써보면 더 분명해진다. "투표했습니까"라는 질문을 일종의 검사로 생각해보자. 실제로 투표한 사람이 "투표했다"고 답하는 비율(민감도)은 높다. 문제는 **실제로 투표하지 않은 사람 중에서도 일부가 "투표했다"고 답한다**는 점이다 — 이것은 검사의 특이도가 100%가 아니라는 뜻이다. 사회적 바람직성 편향은 바로 이 "거짓 양성"을 만들어내는 힘이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "Self-reported voting as an imperfect test of true voting behavior: among actual voters, self-reports correctly say 'yes' almost all the time (high sensitivity). But among actual non-voters, a meaningful share still falsely answer 'yes' (imperfect specificity) - this false-positive rate, driven by social desirability, is what inflates the overall self-reported turnout above the true rate."
+import matplotlib.pyplot as plt
+
+groups = ["Actual voters", "Actual non-voters"]
+say_voted = [97, 35]
+
+fig, ax = plt.subplots(figsize=(6.5, 4.6))
+bars = ax.bar(groups, say_voted, color=["#1e3a2f", "#7a1f2b"], width=0.5)
+for b, v in zip(bars, say_voted):
+    ax.annotate(f"{v}%\nsay \"I voted\"", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=9.5)
+ax.set_ylabel("Share answering \"I voted\" (%)")
+ax.set_ylim(0, 115)
+ax.set_title("High sensitivity, imperfect specificity: a classic social-desirability pattern", fontsize=9.6, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 민감한 주제일수록 이 편향은 더 커진다
+
+투표 참여는 그나마 가벼운 사례다. 흡연, 음주량, 탈세, 종교 생활, 기부처럼 더 민감하거나 사회적 평가가 강하게 걸린 주제일수록 사회적 바람직성 편향은 더 커질 수 있다. 조사 방식에 따라서도 이 편향의 크기는 달라진다 — 사람과 직접 대화하는 전화면접은 익명성이 높은 온라인·자동응답 조사보다 이런 편향이 더 크게 나타나는 경향이 보고된다. 민감한 사람 앞에서 "솔직히 안 했다"고 말하기가 더 어렵기 때문이다.
+
+::: {.callout-tip}
+## 사회적 바람직성 편향을 다루는 법
+
+1. **"해야 한다고 여겨지는 행동"을 묻는 질문은 특히 의심하라.** 투표, 기부, 운동, 독서량 같은 질문이 대표적이다.
+2. **자기보고와 실제 기록을 대조할 수 있다면 반드시 대조하라.** 투표율처럼 공식 기록이 있는 경우 검증이 가능하다.
+3. **익명성이 보장된 조사 방식을 고려하라.** 사람과 직접 대화하지 않는 방식이 민감한 질문에는 더 솔직한 답을 끌어낼 수 있다.
+4. **자기보고 수치를 그대로 믿지 말고 보정 폭을 고려하라.** 숙련된 조사기관은 이 편향을 알고 결과를 보정해 해석한다.
+:::
+
+## 더 깊이: 자기보고라는 불완전한 검사
+
+강의노트 [〈수리통계학 1. 확률론 — 특이도와 민감도〉](../../notes/math_stat/probability.qmd#특이도와-민감도)는 검사의 민감도(참을 참이라 판정하는 비율)와 특이도(거짓을 거짓이라 판정하는 비율)를 정의한다. 자기보고식 설문은 본질적으로 응답자의 실제 행동을 재는 "검사"이고, 사회적 바람직성 편향은 이 검사의 특이도를 떨어뜨리는 체계적인 힘이다. 10월에 바넘 효과를 다룰 때 썼던 바로 그 틀이, 오늘은 설문 응답의 신뢰도를 재는 데 쓰인다.
+
+## SDV 관점: 자기보고 데이터는 액면 그대로 쓰면 안 된다
+
+사회적 바람직성 편향을 이해하는 일은 **요약과 추론(1~2단계)**을 넘어, **SDV(통계적 데이터 가치화)** 관점에서 모든 자기보고식 데이터의 신뢰도를 가늠하는 핵심 기술이다. 직원 설문에서 "업무 강도가 적절하다"는 응답이 높게 나와도, 그것이 진짜 만족을 뜻하는지 "그렇게 답해야 할 것 같아서" 나온 답인지 구분해야 한다. 데이터에 가치를 더하는 사람은 자기보고 수치를 그대로 믿지 않고, 그 수치가 어떤 사회적 압력 아래 만들어졌는지를 함께 고려한다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 솔직한 답은 공짜로 주어지지 않는다
+
+나는 학생들에게 자기보고식 데이터를 볼 때 "이 질문에 솔직하게 답하지 못할 사회적 이유가 있는가"를 먼저 물으라고 말한다. 투표율처럼 가벼워 보이는 질문에서도 13~17%포인트의 과대응답이 나온다면, 더 민감한 질문에서는 그 간극이 훨씬 클 수 있다는 것을 염두에 둬야 한다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 투표 의향이 실제 투표율보다 높게 나오는 현상과 사회적 바람직성 편향에 관한 설명은 다음을 참고했다: [조사담: 지난 대선 투표 후보 응답 — 한국갤럽](https://www.gallup.co.kr/gallupdb/columnContents.asp?seqNo=116)
+- 과거 투표 회상의 과대응답 폭(13~17%포인트, Berent 외 2016)은 다음 논문에 인용된 수치를 참고했다: 한국 조사연구학회 관련 논문.
+- 민감도·특이도 틀의 구체적인 수치(97%, 35%)는 사회적 바람직성 편향의 작동 방식을 보여주기 위한 가상의 예시다.
+:::

@@ -1,0 +1,104 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(좋은 설문지는 어떻게 만들어지는가) '매우 만족'과 '만족' 사이의 거리는 같은가? — 리커트 척도"
+author: "권세혁"
+date: "2026-12-10"
+categories: [통계기초, 표본조사]
+description: "설문지의 5점 척도에 평균을 내는 순간, 우리는 '매우 불만족'에서 '매우 만족'까지 다섯 칸의 간격이 모두 똑같다고 가정한 것이다. 그런데 그 간격이 정말 똑같을까? 이 질문 하나를 두고 통계학자들은 수십 년째 논쟁하고 있다."
+---
+
+## 평균을 내는 순간, 몰래 가정하는 것
+
+설문지에서 흔히 보는 "① 매우 불만족 ② 불만족 ③ 보통 ④ 만족 ⑤ 매우 만족"이라는 5점 척도를 생각해보자. 이 응답들의 평균을 낸다는 것은, 1과 2 사이의 거리, 2와 3 사이의 거리, 3과 4 사이의 거리, 4와 5 사이의 거리가 **모두 똑같다**고 가정하는 것이다. 그런데 정말 그럴까? "매우 불만족"에서 "불만족"으로 올라가는 심리적 거리와, "만족"에서 "매우 만족"으로 올라가는 거리가 똑같다고 확신할 근거는 사실 없다.
+
+```{python}
+#| echo: false
+#| fig-cap: "A 5-point Likert scale drawn two ways: evenly spaced (the assumption required to treat it as an interval scale and compute a meaningful average) versus unevenly spaced (if the true psychological distance between categories differs - for example, a bigger jump from 'very dissatisfied' to 'dissatisfied' than between the middle categories)."
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(2, 1, figsize=(8.5, 3.6))
+
+labels = ["Very\ndissatisfied", "Dissatisfied", "Neutral", "Satisfied", "Very\nsatisfied"]
+even_positions = [0, 1, 2, 3, 4]
+uneven_positions = [0, 1.8, 2.3, 2.8, 4.3]
+
+for ax, positions, title in [(axes[0], even_positions, "Assumed: evenly spaced (interval scale)"),
+                                (axes[1], uneven_positions, "Possible reality: unevenly spaced (ordinal only)")]:
+    ax.scatter(positions, [0] * 5, s=120, color="#1e3a2f", zorder=5)
+    for p, lab in zip(positions, labels):
+        ax.annotate(lab, xy=(p, 0), xytext=(0, 12), textcoords="offset points", ha="center", fontsize=7.8)
+    ax.plot([min(positions), max(positions)], [0, 0], color="#8a9a90", linewidth=1.5, zorder=1)
+    ax.set_xlim(-0.5, 5)
+    ax.set_ylim(-0.3, 0.5)
+    ax.set_title(title, fontsize=9.5, color="#1e3a2f", loc="left")
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+
+## 간격이 다르면, 평균도 거짓말을 할 수 있다
+
+이 가정이 틀렸을 때 어떤 일이 벌어지는지 직접 계산해보자. 응답자 100명이 각 범주에 응답했다고 하자. 등간격을 가정하면(1,2,3,4,5로 코딩) 평균이 하나 나오지만, 실제 심리적 거리가 다르다면(예: 양 끝 범주 사이의 거리가 더 멀다면) 그 "진짜" 평균은 다른 값이 된다.
+
+```{python}
+#| echo: false
+#| fig-cap: "The same response distribution (100 respondents across 5 categories), scored two ways: naively as equally spaced integers 1-5, versus using the uneven spacing shown above. The two methods produce visibly different averages from identical raw data - illustrating why the equal-interval assumption is not just a technicality."
+import numpy as np
+import matplotlib.pyplot as plt
+
+counts = np.array([10, 15, 30, 30, 15])
+naive_positions = np.array([1, 2, 3, 4, 5])
+uneven_positions = np.array([1, 2.8, 3.3, 3.8, 5.3])
+
+naive_mean = np.sum(counts * naive_positions) / counts.sum()
+uneven_mean = np.sum(counts * uneven_positions) / counts.sum()
+
+fig, ax = plt.subplots(figsize=(6.5, 4.6))
+bars = ax.bar(["Naive (equal\nspacing 1-5)", "Adjusted (uneven\nspacing scenario)"], [naive_mean, uneven_mean],
+              color=["#1e3a2f", "#7a1f2b"], width=0.5)
+for b, v in zip(bars, [naive_mean, uneven_mean]):
+    ax.annotate(f"{v:.2f}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=11)
+ax.set_ylabel("Computed average satisfaction score")
+ax.set_ylim(0, 4)
+ax.set_title("Same responses, different averages depending on the spacing assumption", fontsize=9.6, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+같은 응답 데이터인데도, 간격을 어떻게 가정하느냐에 따라 평균이 달라진다. 두 조직의 만족도를 "3.1 대 3.3"처럼 소수점까지 비교하는 보고서를 볼 때, 이 차이가 실제 만족도 차이인지 아니면 척도 간격 가정의 차이인지 구분하기 어렵다는 뜻이다.
+
+## 그래서 실무에서는 어떻게 할까
+
+학계의 주류 의견은 리커트 척도를 엄밀하게는 **서열척도**로 봐야 한다는 쪽에 가깝다. 그런데 실무에서는 평균과 표준편차 같은 등간척도 전용 통계를 관행적으로 사용한다. 2017년 한 시뮬레이션 연구(Wu & Leung)는 척도의 칸 수를 늘릴수록(예: 0~10점의 11점 척도) 등간척도로 취급해도 결과가 크게 다르지 않다는 것을 보였다. 칸이 많아질수록 칸 사이의 "울퉁불퉁함"이 전체 평균에 미치는 영향이 작아지기 때문이다. 그래서 많은 조사에서 5점 척도 대신 7점, 10점, 11점 척도를 쓰는 것을 선호한다.
+
+::: {.callout-tip}
+## 리커트 척도를 다룰 때 확인할 것
+
+1. **평균을 내기 전에, 이 척도가 등간이라는 가정이 타당한지 자문하라.** 특히 5점처럼 칸이 적은 척도일수록 조심해야 한다.
+2. **칸 수를 늘리는 것을 고려하라.** 척도가 세분화될수록 등간 가정의 위험이 줄어든다.
+3. **평균 대신 각 범주의 응답 비율(분포)을 함께 보고하라.** "매우 만족 30%, 만족 40%…"처럼 분포를 보여주면 평균이 감추는 정보를 드러낼 수 있다.
+4. **두 집단의 평균을 소수점까지 비교할 때는 신중하라.** 그 차이가 실제 차이인지, 척도 가정의 인공물인지 구분하기 어렵다.
+:::
+
+## 더 깊이: 확률변수는 숫자를 전제로 한다
+
+강의노트 [〈수리통계학 2. 확률변수 — 확률변수와 확률분포함수〉](../../notes/math_stat/random_variable.qmd#확률변수와-확률분포함수)는 확률변수를 "표본공간의 결과를 실수(숫자)에 대응시키는 함수"로 정의한다. 이 정의 자체가 이미 "결과를 의미 있는 숫자로 바꿀 수 있다"는 전제를 깔고 있다. 리커트 척도 논쟁은 바로 이 전제, 곧 "매우 불만족·불만족·보통·만족·매우 만족"이라는 범주를 1·2·3·4·5라는 숫자로 바꾸는 것이 얼마나 타당한가를 묻는 것이다.
+
+## SDV 관점: 척도의 한계를 안다는 것이 숫자를 더 정직하게 만든다
+
+리커트 척도의 가정을 점검하는 일은 **요약과 추론(1~2단계)**의 기초이며, **SDV(통계적 데이터 가치화)** 관점에서는 고객 만족도나 직원 몰입도처럼 조직에서 가장 흔히 쓰는 지표의 신뢰도를 가늠하는 문제다. "만족도 평균이 3.2에서 3.4로 올랐다"는 보고를 받으면, 그 상승이 실제 변화인지 척도 간격 가정의 흔들림인지 구분해야 한다. 데이터에 가치를 더하는 일은 평균 뒤에 숨은 척도의 한계를 알고, 분포를 함께 보여주는 데 있다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 숫자로 바꾸기 전에, 간격을 의심하라
+
+나는 학생들에게 설문 응답에 1, 2, 3, 4, 5를 매기는 순간이 "데이터 입력"이 아니라 "가정을 세우는 순간"이라는 것을 기억하라고 말한다. 매우 만족과 만족 사이의 거리가 정말 보통과 만족 사이의 거리와 같은지, 그 질문을 던지는 것이 좋은 설문 분석의 출발점이다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 리커트 척도를 등간척도로 볼 수 있는가에 대한 학계 논쟁과 Wu & Leung(2017)의 시뮬레이션 연구(칸 수가 많을수록 등간척도 가정의 위험이 줄어든다는 결론)는 다음을 참고했다: [Social Welfare Thorn News — 리커트(Likert) 척도는 등간척도로 다룰 수 있는가?](https://welfareact.net/677)
+- 두 그림의 구체적인 수치(응답 분포, 척도 간격)는 척도 가정의 영향을 보여주기 위한 가상의 예시다.
+:::

@@ -1,0 +1,92 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(좋은 설문지는 어떻게 만들어지는가) '모르겠다'는 응답을 허용해야 하는 이유 — 무응답 처리"
+author: "권세혁"
+date: "2026-12-11"
+categories: [통계기초, 표본조사]
+description: "1947년 한 설문에서 존재하지도 않는 가상의 법 '메탈릭 메탈스법'에 대해 물었다. 응답자의 70%가 찬성이든 반대든 의견을 밝혔다. 선택지에 '모르겠다'가 없으면, 사람들은 모르는 것에 대해서도 의견을 지어낸다."
+---
+
+## 존재하지 않는 법에 70%가 의견을 냈다
+
+1947년 한 설문조사에서 응답자들에게 **"메탈릭 메탈스법(Metallic Metals Act)에 찬성하십니까, 반대하십니까"**라고 물었다. 이 법은 세상에 존재하지 않는, 연구자들이 지어낸 가상의 법이었다. 그런데 네 가지 응답 선택지 중 하나를 고르게 했더니, 응답자의 **70%가 찬성이든 반대든 의견을 밝혔다.** 들어본 적도 없는 법에 대해, 사람들은 "모른다"고 하기보다 그럴듯한 의견을 지어내는 쪽을 택한 것이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "The 1947 'Metallic Metals Act' experiment: when asked about a completely fictitious law with no 'don't know' option readily offered, 70% of respondents still gave a substantive opinion (for or against) rather than admitting they had never heard of it - a classic demonstration of 'pseudo-opinions.'"
+import matplotlib.pyplot as plt
+
+labels = ["Gave a substantive\nopinion (for/against)", "Said they had no\nopinion / hadn't heard of it"]
+vals = [70, 30]
+
+fig, ax = plt.subplots(figsize=(6, 4.6))
+bars = ax.bar(labels, vals, color=["#7a1f2b", "#8a9a90"], width=0.5)
+for b, v in zip(bars, vals):
+    ax.annotate(f"{v}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=11)
+ax.set_ylabel("Share of respondents (%)")
+ax.set_ylim(0, 85)
+ax.set_title("70% had an opinion about a law that doesn't exist", fontsize=10.3, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## "모르겠다"는 선택지 하나로 숫자가 바뀐다
+
+이런 "지어낸 의견(pseudo-opinion)"을 줄이는 방법은 의외로 단순하다. 선택지에 "모르겠다/의견 없음"을 명시적으로 넣어주는 것이다. 종합사회조사(GSS)의 한 재현 연구는, 법원 관련 질문에 "모르겠다"는 선택지를 명시적으로 추가했더니 "모르겠다"는 응답이 **22%포인트** 더 늘었다고 보고했다. 선택지가 없었을 때는 어쩔 수 없이(혹은 무의식적으로) 의견을 "만들어" 답했던 사람들이, 선택지가 주어지자 정직하게 "모른다"고 답한 것이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "The effect of explicitly offering a 'don't know' option on a court-related GSS item: adding the filter raised the share of 'don't know' responses by 22 percentage points, as some respondents who had been giving a pseudo-opinion switched to honestly saying they had no view."
+import matplotlib.pyplot as plt
+
+labels = ["No explicit\n\"don't know\" option", "Explicit \"don't know\"\noption offered"]
+dk_share = [18, 40]
+
+fig, ax = plt.subplots(figsize=(6, 4.6))
+bars = ax.bar(labels, dk_share, color=["#1e3a2f", "#7a1f2b"], width=0.5)
+for b, v in zip(bars, dk_share):
+    ax.annotate(f"{v}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=11)
+ax.set_ylabel("Share answering \"don't know\" (%)")
+ax.set_ylim(0, 55)
+ax.set_title("Offering the option explicitly raised \"don't know\" by 22 points (GSS courts item)", fontsize=9.6, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 그렇다면 "모르겠다"를 항상 넣어야 할까
+
+흥미롭게도 연구자들은 또 다른 중요한 사실을 발견했다. "모르겠다" 선택지를 넣고 그 응답들을 제외한 뒤, 남은 "찬성/반대" 응답의 **비율 자체는 거의 달라지지 않았다.** 즉 "모르겠다" 선택지는 가짜 의견을 가진 사람들을 솎아낼 뿐, 진짜 의견을 가진 사람들의 응답 분포를 왜곡하지는 않는다는 것이다. 이것이 "모르겠다"를 억지로 없애기보다 허용해야 하는 이유다 — 그래야 남은 응답이 진짜 의견을 가진 사람들만의 분포가 된다.
+
+::: {.callout-tip}
+## 무응답 선택지를 설계하는 법
+
+1. **답을 모를 수 있는 질문에는 "모르겠다/의견 없음"을 명시적으로 넣어라.** 넣지 않으면 응답자가 의견을 지어낼 수 있다.
+2. **"모르겠다" 비율이 높다고 걱정하지 마라.** 오히려 정직한 응답이 늘었다는 신호일 수 있다.
+3. **"모르겠다"를 제외한 응답의 비율을 함께 보고하라.** 이 비율은 선택지 유무와 크게 상관없이 안정적인 경우가 많다.
+4. **생소하거나 전문적인 주제를 물을 때 특히 이 원칙을 지켜라.** 메탈릭 메탈스법 사례처럼, 사람들은 모르는 것에도 의견을 낼 수 있다.
+:::
+
+## 더 깊이: 표본공간에 "모르겠다"를 포함시키기
+
+강의노트 [〈수리통계학 1. 확률론 — 표본공간과 사건〉](../../notes/math_stat/probability.qmd#표본공간과-사건)은 표본공간을 실험에서 일어날 수 있는 모든 가능한 결과의 집합으로 정의한다. "찬성"과 "반대"라는 두 결과만으로 표본공간을 구성하면, "의견이 없다"는 실제로 일어날 수 있는 결과를 억지로 둘 중 하나에 욱여넣는 셈이 된다. "모르겠다"를 선택지에 추가하는 것은, 표본공간을 현실에 맞게 세 번째 결과까지 포함하도록 **올바르게 정의**하는 일이다.
+
+## SDV 관점: 억지로 받아낸 응답은 가치를 만들지 못한다
+
+무응답 처리를 설계하는 일은 **요약과 추론(1~2단계)**의 기초이며, **SDV(통계적 데이터 가치화)** 관점에서는 데이터의 "양"과 "질"을 맞바꾸지 않는 설계 원칙이다. 강제로 응답을 받아내 "응답률 100%"를 달성해도, 그중 상당수가 지어낸 답이라면 그 데이터는 결정의 근거가 되지 못한다. 데이터에 가치를 더하는 조직은 모든 칸을 채우는 것보다, 채워진 칸이 진짜 의견을 담고 있는지를 더 중요하게 여긴다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 이번 주를 닫으며 — 좋은 설문지는 정직을 설계한다
+
+나는 학생들에게 이번 주를 마무리하며 이렇게 말한다. 좋은 설문지는 화려한 통계 기법이 아니라, 응답자가 정직하게 답할 수 있는 조건을 설계하는 데서 시작한다. 질문 문구를 가다듬고, 순서를 배려하고, 사회적 압력을 줄이고, 척도의 가정을 의심하고, "모른다"고 말할 자유를 주는 것 — 이 다섯 가지가 모여야 비로소 표본추출의 정교함이 진짜 데이터로 이어진다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 1947년 "메탈릭 메탈스법" 실험(70%가 가상의 법에 의견을 밝힘)은 여론조사 방법론 문헌에 널리 인용되는 고전적 사례다: [Metallic Metals Act — 위키백과(영문)](https://en.wikipedia.org/wiki/Metallic_Metals_Act)
+- GSS 법원 관련 문항의 "모르겠다" 필터 효과(22%포인트 증가)와, 필터 적용 후 실질 응답 비율이 크게 달라지지 않는다는 결과는 다음을 참고했다: [Replication of the Two GSS Question Form Effect Experiments — Schuman & Scott, GSS Methodological Report](https://gss.norc.org/Documents/reports/methodological-reports/MR053%20Repliction%20of%20the%20Two%20GSS%20Question%20Form%20Effect%20Experiments%201974%20and%201982.pdf)
+:::
