@@ -80,27 +80,40 @@ async function attachNews(items, lookup) {
   return items;
 }
 
+// daum.net occasionally stalls from GitHub's runners (e.g. 2026-12-07 hit a
+// 45s goto timeout), so retry a few times with a fresh page, falling back to
+// a looser wait condition: the trend list is checked by selector anyway.
 async function fetchDaum(browser) {
-  const page = await browser.newPage({
-    userAgent: USER_AGENT,
-  });
-  try {
-    await page.goto("https://www.daum.net/", { waitUntil: "domcontentloaded", timeout: 45_000 });
-    await page.waitForSelector(".box_trendrank .list_trendrank li", { timeout: 15_000 });
-    const items = await page.$$eval(".box_trendrank .list_trendrank li", (lis) =>
-      lis.map((li, i) => {
-        const a = li.querySelector("a.link_trendrank");
-        const keyword =
-          a?.getAttribute("data-tiara-copy") || li.querySelector(".tit_item")?.textContent?.trim() || "";
-        return { rank: i + 1, keyword: keyword.trim() };
-      }).filter((it) => it.keyword)
-    );
-    return { items, status: "ok" };
-  } catch (err) {
-    return { items: [], status: "error", error: err.message };
-  } finally {
-    await page.close().catch(() => {});
+  const attempts = [
+    { waitUntil: "domcontentloaded", timeout: 45_000 },
+    { waitUntil: "commit", timeout: 60_000 },
+    { waitUntil: "commit", timeout: 60_000 },
+  ];
+  let lastErr;
+  for (const [i, opts] of attempts.entries()) {
+    const page = await browser.newPage({ userAgent: USER_AGENT });
+    try {
+      await page.goto("https://www.daum.net/", opts);
+      await page.waitForSelector(".box_trendrank .list_trendrank li", { timeout: 30_000 });
+      const items = await page.$$eval(".box_trendrank .list_trendrank li", (lis) =>
+        lis.map((li, i) => {
+          const a = li.querySelector("a.link_trendrank");
+          const keyword =
+            a?.getAttribute("data-tiara-copy") || li.querySelector(".tit_item")?.textContent?.trim() || "";
+          return { rank: i + 1, keyword: keyword.trim() };
+        }).filter((it) => it.keyword)
+      );
+      if (!items.length) throw new Error("trend list empty");
+      return { items, status: "ok" };
+    } catch (err) {
+      lastErr = err;
+      console.error(`[daum] attempt ${i + 1} failed: ${err.message.split("\n")[0]}`);
+      if (i < attempts.length - 1) await new Promise((r) => setTimeout(r, 10_000));
+    } finally {
+      await page.close().catch(() => {});
+    }
   }
+  return { items: [], status: "error", error: lastErr.message.split("\n")[0] };
 }
 
 // Pulls the JSON array that follows `"<key>":` out of a string, matching
