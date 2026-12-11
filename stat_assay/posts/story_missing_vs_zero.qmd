@@ -1,0 +1,110 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터 품질의 통계학) 빈칸은 0이 아니다 — 결측값"
+author: "권세혁"
+date: "2026-12-15"
+categories: [통계기초, 표본조사]
+description: "월별 매출 데이터에서 두 달치 기록이 빠졌을 때, 그 빈칸을 0으로 채우면 평균이 완전히 달라진다. 0은 '실제로 관측된 영(零)'이고, 결측은 '값을 얻지 못했다'는 표시다. 이 둘을 같은 숫자로 입력하는 순간, 없던 관측이 새로 만들어진다."
+---
+
+## 0과 "모름"은 다른 숫자다
+
+0이라는 숫자는 "실제로 재어 보니 영이었다"는 뜻이다. 반면 결측값은 "재지 못했다", "기록이 없다", "응답하지 않았다"는 뜻이다. 둘은 전혀 다른 사실을 가리키는데도, 데이터를 입력하는 과정에서 흔히 같은 숫자 **0**으로 취급된다. 이 혼동이 생기는 순간, 존재하지 않았던 관측값 하나가 데이터에 새로 생겨난다.
+
+## 두 달치 기록이 빠지면, 평균이 이렇게 달라진다
+
+한 가게의 월별 매출을 12개월 치 기록한다고 하자. 그런데 전산 오류로 두 달치 기록이 빠졌다. 이 빈칸을 "매출 0원"으로 입력하는 것과, 애초에 기록이 없다고 보고 나머지 10개월의 평균만 계산하는 것은 전혀 다른 결과를 준다.
+
+```{python}
+#| echo: false
+#| fig-cap: "한 가게의 월별 매출 기록(설명용, 만 원 단위)에서 두 달치가 결측된 경우. 빈칸을 0으로 채우면(그 두 달 동안 매출이 전혀 없었던 것처럼) 평균이 693으로 떨어지지만, 결측 월을 제대로 제외하고 기록된 10개월만 평균 내면 832가 된다 — 단순한 코딩 선택 하나에서 20%의 차이가 생긴다."
+import matplotlib.pyplot as plt
+import numpy as np
+
+months = [f"M{i+1}" for i in range(12)]
+sales_naive = [820, 795, 840, 0, 810, 860, 830, 0, 845, 855, 800, 865]
+missing_idx = [3, 7]
+
+fig, ax = plt.subplots(figsize=(8.5, 4.6))
+colors = ["#7a1f2b" if i in missing_idx else "#1e3a2f" for i in range(12)]
+ax.bar(months, sales_naive, color=colors, width=0.6)
+naive_mean = np.mean(sales_naive)
+correct_mean = np.mean([v for v in sales_naive if v > 0])
+ax.axhline(naive_mean, color="#7a1f2b", linestyle="--", linewidth=1.6, label=f"average if missing = 0: {naive_mean:.0f}")
+ax.axhline(correct_mean, color="#1e3a2f", linestyle="--", linewidth=1.6, label=f"average excluding missing: {correct_mean:.0f}")
+ax.set_ylabel("Monthly sales (10k won)")
+ax.set_ylim(0, 1000)
+ax.legend(frameon=False, fontsize=8.5, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+ax.set_title("Red bars: 2 months with no actual data, not 'zero sales'", fontsize=10, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+빈칸을 0으로 채운 "순진한" 평균은 693만 원이지만, 결측을 제외하고 실제 기록 10개월만 평균 낸 값은 832만 원이다. 20%p 가까운 차이가 코딩 방식 하나에서 나온 것이다. 이 가게는 두 달 동안 "장사를 안 한" 게 아니라, 단지 그 두 달의 기록이 없을 뿐이다.
+
+## 평균으로 메우는 것도 공짜가 아니다
+
+그렇다면 결측값을 0 대신 전체 평균으로 채우면 해결될까? 부분적으로는 맞다 — 적어도 평균 자체는 왜곡되지 않는다. 그러나 이 방법에도 대가가 있다. 평균으로 대치한 값은 실제로는 존재하지 않는 "가짜 정보"이기 때문에, 데이터의 흩어짐(분산)을 인위적으로 줄여버린다. 분산이 작아지면 표준오차가 실제보다 작게 추정되고, 이는 가설검정에서 실제로는 유의하지 않은 차이를 유의한 것처럼 잘못 판단하게 만들 수 있다.
+
+```{python}
+#| echo: false
+#| fig-cap: "같은 12개월 매출 기록을 세 가지 방식으로 처리했을 때의 표본평균 표준오차: 결측 2개월을 제외한 경우(n=10, 정직한 방식), 0으로 채운 경우(평균이 왜곡되고 흩어짐이 부풀려짐), 나머지 10개월의 평균으로 채운 경우(평균은 왜곡되지 않지만 흩어짐과 표준오차가 인위적으로 줄어듦). 평균 대치는 평균 자체는 왜곡하지 않지만, 그 평균이 실제로 얼마나 불확실한지를 조용히 과소평가하게 만든다."
+import numpy as np
+import matplotlib.pyplot as plt
+
+recorded = np.array([820, 795, 840, 810, 860, 830, 845, 855, 800, 865])
+with_zero = np.array([820, 795, 840, 0, 810, 860, 830, 0, 845, 855, 800, 865])
+with_mean_impute = np.array([820, 795, 840, recorded.mean(), 810, 860, 830, recorded.mean(), 845, 855, 800, 865])
+
+methods = ["Exclude missing\n(n=10, honest)", "Fill with 0\n(n=12, biased mean)", "Fill with mean\n(n=12, understated SE)"]
+se_values = [recorded.std(ddof=1) / np.sqrt(len(recorded)),
+             with_zero.std(ddof=1) / np.sqrt(len(with_zero)),
+             with_mean_impute.std(ddof=1) / np.sqrt(len(with_mean_impute))]
+
+fig, ax = plt.subplots(figsize=(7.5, 4.6))
+bars = ax.bar(methods, se_values, color=["#1e3a2f", "#7a1f2b", "#a8790a"], width=0.5)
+for b, v in zip(bars, se_values):
+    ax.annotate(f"{v:.1f}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=10.5)
+ax.set_ylabel("Standard error of the mean (10k won)")
+ax.set_title("Mean imputation shrinks the standard error without real extra data", fontsize=9.8, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 결측값을 다루는 원칙
+
+실무에서 권장하는 원칙은 간단하다. 결측값을 임의의 숫자로 채우기보다, **결측된 이유를 구분해 표시**하는 것이다. 설문 무응답, 센서 고장, 기록 누락은 서로 다른 원인이므로 따로 표기해야 한다. 어쩔 수 없이 값을 채워야 한다면 평균·중앙값 대치 같은 방법을 쓰되, 그 방법이 분산과 표준오차를 줄인다는 한계를 반드시 함께 보고해야 한다.
+
+::: {.callout-tip}
+## 결측값을 다루는 법
+
+1. **0과 결측을 절대 같은 숫자로 입력하지 마라.** "관측된 영"과 "값을 모름"은 다른 사실이다.
+2. **빈칸이 있다는 사실 자체를 기록하라.** 결측 여부를 나타내는 별도의 표시(플래그)를 남겨두면 나중에 올바르게 처리할 수 있다.
+3. **대치(imputation)를 했다면 그 사실과 방법을 반드시 공개하라.** 평균 대치는 분산을 줄여 통계적 검정력을 왜곡할 수 있다.
+4. **결측의 원인을 구분하라.** 무응답, 고장, 누락은 서로 다른 처리 방법이 필요할 수 있다.
+:::
+
+## 더 깊이: 대치가 오차 추정에 미치는 영향
+
+강의노트 [〈수리통계학 6. 추정 — 평균제곱오차〉](../../notes/math_stat/estimation.qmd#평균제곱오차)는 추정량을 평가하는 기준으로 평균제곱오차(편향과 분산의 합)를 다룬다. 결측값을 평균으로 대치하는 것은 편향을 없애는 대신 분산을 인위적으로 줄이는 선택이다. 평균제곱오차라는 하나의 틀로 보면, 대치 방법을 고르는 일은 결국 편향과 분산 사이에서 어느 쪽 위험을 감수할지 선택하는 문제라는 것이 분명해진다.
+
+## SDV 관점: 빈칸의 이유를 기록하는 것이 데이터의 신뢰를 만든다
+
+결측값을 올바르게 처리하는 일은 **요약과 추론(1~2단계)**의 기초이며, **SDV(통계적 데이터 가치화)** 관점에서는 데이터 파이프라인 전체의 신뢰도를 좌우하는 문제다. 매출 시스템, 센서 데이터, 설문 응답 어디에서든 빈칸을 습관적으로 0으로 채우는 코드 한 줄이, 이후의 모든 분석 결과를 조용히 왜곡할 수 있다. 데이터에 가치를 더하는 조직은 빈칸을 숨기지 않고, 그 빈칸이 왜 생겼는지부터 기록한다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 빈칸을 두려워하지 말고, 숨기지 마라
+
+나는 학생들에게 데이터에 빈칸이 보이면 그 자리를 아무 숫자로나 채우고 싶은 유혹을 참으라고 말한다. 빈칸은 "0"이 아니라 "모른다"는 정직한 신호다. 그 신호를 숫자로 둔갑시키는 순간, 데이터는 없던 사실을 말하기 시작한다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 0과 결측값의 개념적 차이, 평균 왜곡 사례에 관한 설명은 다음을 참고했다: [자료에서 빠진 값은 0과 어떻게 다를까? — dokdok](https://www.dokdok.co/reading/missing-versus-zero)
+- 평균 대치가 표본오차를 왜곡하고 검정력을 약화시킬 수 있다는 설명도 위 자료를 참고했다.
+- 월별 매출 데이터의 구체적인 수치는 결측값 처리의 영향을 보여주기 위한 가상의 예시다.
+:::

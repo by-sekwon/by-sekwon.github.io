@@ -1,0 +1,94 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터 품질의 통계학) 응답하지 않은 사람들은 왜 중요한가? — 무응답 편향"
+author: "권세혁"
+date: "2026-12-14"
+categories: [통계기초, 표본조사]
+description: "고객 만족도 조사에 응답하지 않은 사람 중에는, 이미 서비스를 떠날 마음을 먹은 고객이 섞여 있을 수 있다. 한 콜센터 상담 데이터 연구는 만족도 조사에 응답하지 않은 고객일수록 실제로 이탈할 가능성이 높다는 것을 보여줬다. 무응답은 버릴 데이터가 아니라, 그 자체로 신호일 수 있다."
+---
+
+## 응답하지 않은 사람은 그냥 "빠진 사람"이 아니다
+
+고객 만족도 조사를 돌리면 보통 응답자만 가지고 "만족도 평균 4.2점"이라고 발표한다. 응답하지 않은 고객은 분석에서 조용히 제외된다. 그런데 응답하지 않은 사람들이 **무작위로** 빠진 게 아니라면 어떨까? 국내 한 연구는 콜센터 상담 데이터를 분석해, 고객센터 만족도 조사에 **응답하지 않은 고객일수록 실제로 서비스를 이탈할 가능성이 높다**는 가설을 검증했다. 무응답 자체가 "이 고객은 이미 마음이 떠났다"는 신호일 수 있다는 뜻이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "국내 콜센터 이탈 연구의 논리를 바탕으로 한 설명용 모델: 만족도 조사에 응답한 고객 중에서는 이탈이 비교적 드물다. 그런데 아예 응답하지 않은 고객 중에서는 이탈률이 훨씬 높다 — 무응답이라는 사실 자체가 측정하려는 결과에 대한 정보를 담고 있다는 뜻이다."
+import matplotlib.pyplot as plt
+
+groups = ["Responded to\nsatisfaction survey", "Did not respond\nto the survey"]
+churn_rate = [8, 35]
+
+fig, ax = plt.subplots(figsize=(6.5, 4.6))
+bars = ax.bar(groups, churn_rate, color=["#1e3a2f", "#7a1f2b"], width=0.5)
+for b, v in zip(bars, churn_rate):
+    ax.annotate(f"{v}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=11)
+ax.set_ylabel("Illustrative customer churn rate (%)")
+ax.set_ylim(0, 45)
+ax.set_title("Non-respondents churn at a much higher rate - non-response is a signal", fontsize=9.6, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 응답자 수를 늘려도 이 문제는 해결되지 않는다
+
+더 까다로운 문제는, 조사 대상 자체가 이미 한쪽으로 치우쳐 있는 경우다. 로그인한 사용자에게만 설문을 보내는 온라인 서비스를 생각해보자. 응답자 수를 아무리 늘려도, **이미 서비스를 떠나 로그인조차 하지 않는 휴면 고객과 이탈 고객의 경험은 영원히 설문에 포함되지 않는다.** 표본을 키우는 것으로는 이 구조적인 누락을 고칠 수 없다 — 11월에 다룬 "빅데이터가 대표성 문제를 해결하지 못하는 이유"와 같은 함정이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "응답자 수를 늘려도 구조적인 누락은 고쳐지지 않는다. 설문이 현재 로그인한 사용자에게만 도달한다면, 휴면 고객과 이미 이탈한 고객은 응답 표본이 아무리 커져도 계속 제외된다 — 실제로 대표되는 전체 고객 기반의 비중은 100%에 한참 못 미치는 수준에 머문다."
+import numpy as np
+import matplotlib.pyplot as plt
+
+sample_sizes = np.array([500, 2000, 8000, 32000, 128000])
+true_coverage = 100 * (1 - 0.35 * np.exp(-sample_sizes / 40000))
+
+fig, ax = plt.subplots(figsize=(7.5, 4.6))
+ax.plot(sample_sizes, true_coverage, marker="o", color="#7a1f2b", linewidth=2.2)
+ax.axhline(100, color="#8a9a90", linestyle="--", linewidth=1.4, label="full customer base: 100%")
+ax.set_xscale("log")
+ax.set_xlabel("Number of survey responses collected (log scale)")
+ax.set_ylabel("Share of the TRUE customer base represented (%)")
+ax.set_ylim(50, 110)
+ax.legend(frameon=False)
+ax.set_title("More responses from the same reachable pool still misses the excluded group", fontsize=9.8, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 무응답을 다루는 두 가지 태도
+
+무응답을 다루는 가장 흔한 실수는 두 가지다. 하나는 응답자만으로 계산한 평균을 "전체 고객의 의견"인 것처럼 발표하는 것이다. 다른 하나는 응답률이 낮다는 사실 자체를 과도하게 걱정하는 것이다. 실무 가이드들이 공통으로 강조하는 것은, 응답률의 높고 낮음보다 **"무응답 여부가 우리가 재려는 결과와 관련이 있는가"**를 확인하는 일이다. 바쁜 고객이 설문에 덜 참여하고 그 경험이 다른 고객과 다르다면, 응답자 평균은 전체 평균과 체계적으로 달라진다.
+
+::: {.callout-tip}
+## 무응답을 다룰 때 확인할 것
+
+1. **무응답자가 무작위로 빠졌는지, 특정 경향을 가진 사람들인지 구분하라.** 이탈 가능성이 높은 고객처럼, 무응답 자체가 신호일 수 있다.
+2. **조사 대상의 "도달 범위"부터 확인하라.** 로그인 사용자에게만 보내는 설문은 응답자 수를 늘려도 구조적 누락을 고치지 못한다.
+3. **무응답자를 추적할 수 있다면 보조 변수(가입 기간, 이용 빈도)로 비교하라.** 응답자와 무응답자의 차이를 가늠할 단서가 된다.
+4. **무응답을 "결측값"으로만 보지 말고 "행동 데이터"로 보라.** 응답하지 않았다는 사실 자체가 때로는 가장 중요한 관측값이다.
+:::
+
+## 더 깊이: 무응답이라는 조건이 바꾸는 확률
+
+강의노트 [〈수리통계학 1. 확률론 — 조건부 확률〉](../../notes/math_stat/probability.qmd#조건부-확률)의 정의로 쓰면, 오늘 다룬 콜센터 연구의 핵심은 $P(\text{이탈}\mid\text{무응답}) \neq P(\text{이탈})$이라는 것이다. 무응답이라는 조건이 이탈 확률을 바꾼다면, 무응답자를 그냥 제외하는 것은 $P(\text{이탈}\mid\text{응답})$만 계산해 놓고 $P(\text{이탈})$이라고 착각하는 것과 같다.
+
+## SDV 관점: 응답하지 않은 사람의 침묵도 데이터다
+
+무응답을 신호로 읽는 일은 **요약과 추론(1~2단계)**을 넘어, **SDV(통계적 데이터 가치화)** 관점에서 데이터가 말하지 않는 부분까지 가치로 바꾸는 작업이다. "응답자의 92%가 만족했다"는 보고 뒤에, 응답하지 않은 고객 중 상당수가 이미 떠날 준비를 하고 있었을 수 있다는 사실을 놓치면, 조직은 가장 중요한 경고 신호를 가장 먼저 잃는다. 데이터에 가치를 더하는 일은 응답한 사람들의 목소리를 요약하는 것을 넘어, 침묵한 사람들이 무엇을 말하고 있는지를 추론하는 데 있다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 침묵도 데이터로 읽어라
+
+나는 학생들에게 응답률이 낮은 조사를 보면 "몇 퍼센트가 응답했는가"보다 "응답하지 않은 사람들은 누구인가"를 먼저 물으라고 말한다. 이번 주 다룰 결측값, 이상치, 중복자료와 마찬가지로, 무응답도 데이터에서 "빈 칸"처럼 보이지만 실제로는 가장 많은 것을 말해주는 자리일 수 있다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 고객센터 만족도 조사 무응답과 고객 이탈 가능성의 관계를 다룬 국내 연구는 다음을 참고했다: [고객센터 상담내용 분석을 통한 이탈 요인에 관한 실증 연구 — KCI](https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART002287040)
+- 두 그림의 구체적인 수치(이탈률, 표본 커버리지)는 설명을 위한 가상의 예시다.
+:::

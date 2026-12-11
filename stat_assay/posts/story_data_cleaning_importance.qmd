@@ -1,0 +1,99 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터 품질의 통계학) 좋은 분석은 좋은 데이터에서 시작된다 — 데이터 정제의 중요성"
+author: "권세혁"
+date: "2026-12-18"
+categories: [통계기초, 표본조사]
+description: "무응답은 신호를 감추고, 결측값은 0으로 둔갑하고, 이상치는 오류와 발견 사이에서 헷갈리고, 중복은 숫자를 몰래 부풀린다. 이번 주 네 편의 글은 결국 하나의 메시지로 모인다 — 아무리 정교한 통계 기법도 더러운 데이터를 깨끗하게 만들어주지는 않는다."
+---
+
+## 네 가지 문제, 하나의 교훈
+
+이번 주 우리는 데이터 안에 숨어 있는 네 가지 함정을 살펴봤다. 응답하지 않은 고객이 사실은 이미 떠날 마음을 먹은 고객일 수 있다는 것(무응답 편향), 빈칸을 0으로 채우면 평균이 완전히 달라진다는 것(결측값), 튀는 값이 오류가 아니라 오존층 구멍 같은 중요한 발견일 수 있다는 것(이상치), 그리고 같은 투표소 결과가 두 번 입력되면 994표가 몰래 부풀려진다는 것(중복자료)이다. 겉보기에 서로 다른 네 가지 문제지만, 공통점이 하나 있다. **모두 분석이 시작되기도 전에, 데이터 자체에서 벌어지는 일**이라는 것이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "이번 주 다룬 네 가지 데이터 품질 문제와, 각각이 통계 분석이 시작되기도 전에 데이터를 어느 단계에서 훼손하는지 보여주는 그림. 평균이든 검정이든 모델이든 적용되기 한참 전부터, 이 문제들은 '원자료'가 실제로 무엇을 나타내는지를 조용히 바꿔놓는다."
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+
+fig, ax = plt.subplots(figsize=(9.5, 3.6))
+items = [
+    ("Non-response\nbias", "Who is missing\nfrom the data", "#1e3a2f"),
+    ("Missing\nvalues", "Blanks coded\nas real numbers", "#3a6b8c"),
+    ("Outliers", "Error or real\nsignal?", "#a8790a"),
+    ("Duplicate\nrecords", "Same entity\ncounted twice", "#7a1f2b"),
+]
+for i, (title, sub, col) in enumerate(items):
+    ax.add_patch(patches.FancyBboxPatch((i * 2.3, 0), 2.0, 1.6, boxstyle="round,pad=0.05", facecolor=col, edgecolor="white"))
+    ax.text(i * 2.3 + 1.0, 1.05, title, ha="center", va="center", color="white", fontsize=9.5, fontweight="bold")
+    ax.text(i * 2.3 + 1.0, 0.45, sub, ha="center", va="center", color="white", fontsize=7.8)
+ax.annotate("", xy=(9.3, -0.5), xytext=(-0.2, -0.5), arrowprops=dict(arrowstyle="->", color="#8a9a90", lw=1.5))
+ax.text(4.5, -0.85, "all happen BEFORE any statistical analysis begins", ha="center", fontsize=9, color="#8a9a90")
+ax.set_xlim(-0.3, 9.4)
+ax.set_ylim(-1.2, 2)
+ax.axis("off")
+ax.set_title("Four data-quality problems, all upstream of the analysis", fontsize=10.3, color="#1e3a2f")
+plt.tight_layout()
+plt.show()
+```
+
+## 정교한 분석도 더러운 데이터는 고치지 못한다
+
+통계학에는 "쓰레기를 넣으면 쓰레기가 나온다(garbage in, garbage out)"는 오래된 격언이 있다. 아무리 정교한 회귀분석이나 최신 머신러닝 모델을 쓰더라도, 입력 데이터에 중복이 섞여 있거나 결측값이 0으로 둔갑해 있거나 무응답자의 성향이 반영되지 않았다면, 그 분석 결과는 처음부터 잘못된 지도를 보고 길을 찾는 것과 같다. 데이터 정제(data cleaning)가 전체 분석 시간의 상당 부분을 차지한다고 흔히 이야기되는 이유가 여기에 있다 — 화려한 모델을 돌리는 시간보다, 그 모델에 넣을 데이터를 믿을 만하게 만드는 시간이 훨씬 더 중요할 수 있다.
+
+```{python}
+#| echo: false
+#| fig-cap: "같은 자료에 이번 주의 네 가지 문제를 차례로 누적시킨 설명용 추정치: 깨끗하고 대표성 있는 추정값에서 시작해, 무응답 편향·결측값 오코딩·해결되지 않은 이상치·중복자료를 순서대로 더해간다. 문제가 하나씩 더해질 때마다 최종 보고치는 참값에서 더 멀어지는데, 대부분의 보고서는 이미 왜곡된 마지막 숫자만 보여준다."
+import matplotlib.pyplot as plt
+
+stages = ["True value\n(clean data)", "+ non-response\nbias", "+ missing values\nas zero", "+ unresolved\noutlier", "+ duplicate\nrecords"]
+values = [100, 94, 86, 91, 102]
+
+fig, ax = plt.subplots(figsize=(9, 4.6))
+colors = ["#1e3a2f", "#3a6b8c", "#3a6b8c", "#a8790a", "#7a1f2b"]
+bars = ax.bar(stages, values, color=colors, width=0.55)
+ax.axhline(100, color="#8a9a90", linestyle="--", linewidth=1.3)
+for b, v in zip(bars, values):
+    ax.annotate(f"{v}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=10.5)
+ax.set_ylabel("Reported value (true value = 100)")
+ax.set_title("Each data-quality issue pulls the final number further from the truth", fontsize=10, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 데이터 정제는 지루하지만, 가장 중요한 단계다
+
+이번 주 다룬 네 가지 문제는 모두 "지루해 보이지만 결정적인" 작업들이다. 무응답자의 특성을 확인하는 일, 빈칸의 이유를 하나하나 구분하는 일, 튀는 값을 교차 검증하는 일, 중복 레코드를 걸러내는 일 — 이 중 어느 것도 화려하지 않다. 그러나 이 단계를 건너뛰면, 그 위에 아무리 정교한 통계와 인공지능 모델을 올려도 결과는 처음부터 흔들린 지반 위에 서 있는 것과 같다.
+
+::: {.callout-tip}
+## 데이터 정제를 실천하는 법
+
+1. **분석에 들어가기 전, 이번 주 네 가지 질문을 던져라.** 무응답자는 누구인가, 빈칸은 왜 생겼는가, 튀는 값은 오류인가 발견인가, 중복은 없는가.
+2. **데이터 정제에 들인 시간과 그 과정을 기록하라.** 나중에 결과를 검증하거나 재현할 때 반드시 필요하다.
+3. **"원자료"와 "정제된 자료"를 모두 보관하라.** 정제 과정에서 무엇이 왜 바뀌었는지 추적할 수 있어야 한다.
+4. **데이터 정제를 분석의 "전 단계"가 아니라 "일부"로 여겨라.** 가장 중요한 결정들이 바로 이 단계에서 내려진다.
+:::
+
+## 더 깊이: 데이터라는 출발점으로 돌아가서
+
+강의노트 [〈수리통계학 4. 표본분포 — 데이터〉](../../notes/math_stat/random_sample.qmd#데이터)는 "실험을 통해 수집된 자료는 일반적으로 어떤 하나의 변수에 대한 여러 관측값으로 구성되며, 이러한 자료를 우리는 데이터라고 한다"는 정의로 수리통계학 전체를 시작한다. 이번 주 다룬 모든 문제 — 무응답, 결측값, 이상치, 중복 — 는 결국 이 가장 기본적인 정의, 곧 "이 관측값이 정말 우리가 의도한 것을 관측한 것인가"라는 질문으로 돌아간다. 확률과 추정과 검정이라는 화려한 이론도, 결국 이 단순한 정의 위에 세워진다.
+
+## SDV 관점: 데이터 정제는 가치화의 보이지 않는 토대다
+
+데이터 정제는 **요약과 추론(1~2단계)**이 시작되기 전의 준비 단계이지만, 제가 제안하는 **SDV(통계적 데이터 가치화)** 관점에서는 5단계 전체를 떠받치는 보이지 않는 토대다. 아무리 화려한 학습 모델(3단계)과 융합 분석(4단계)을 설계해도, 그 밑바탕의 데이터가 무응답과 결측과 이상치와 중복으로 더럽혀져 있다면 가치화(5단계)는 모래 위에 지은 집이 된다. AI가 분석과 모델링을 빠르게 대신해 주는 시대일수록, 데이터를 정직하게 만드는 이 지루한 작업이야말로 사람이 끝까지 책임져야 할 영역으로 남는다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 화려한 분석보다 먼저, 정직한 데이터
+
+나는 학생들에게 이번 주를 마무리하며 이렇게 말한다. 통계학 수업에서 배우는 화려한 검정과 모델은 모두 "데이터가 믿을 만하다"는 전제 위에 서 있다. 그 전제를 확인하는 일 — 무응답자를 살피고, 빈칸의 이유를 묻고, 튀는 값을 교차 검증하고, 중복을 걸러내는 일 — 은 가장 지루해 보이지만, 사실은 모든 분석을 떠받치는 첫 번째 기둥이다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 이번 주 네 편의 글(무응답 편향, 결측값, 이상치, 중복자료)에서 이미 인용한 사례와 출처를 종합했다.
+- 두 그림의 구체적인 수치는 이번 주 네 가지 문제가 누적되는 효과를 보여주기 위한 가상의 예시다.
+:::

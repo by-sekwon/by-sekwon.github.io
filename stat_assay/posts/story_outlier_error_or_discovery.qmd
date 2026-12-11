@@ -1,0 +1,99 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터 품질의 통계학) 튀는 값은 오류인가, 중요한 발견인가? — 이상치"
+author: "권세혁"
+date: "2026-12-16"
+categories: [통계기초, 표본조사]
+description: "1970년대 말 NASA의 위성 자료에는 남극 상공의 비정상적으로 낮은 오존 수치가 이미 찍혀 있었다. 그런데 이 수치는 '센서 오작동'으로 분류되어 자동으로 걸러졌다. 오존층 구멍이 실제로 세상에 알려진 것은 지상 관측팀이 같은 수치를 직접 확인한 뒤였다."
+---
+
+## 자동으로 걸러진 "이상한" 수치
+
+NASA의 남극 오존 관측 위성은 1970년대 말부터 비정상적으로 낮은 오존 수치를 기록하고 있었다. 그런데 이 수치는 자료 처리 과정에서 **180 돕슨 단위(DU) 이하는 이상값**으로 분류하도록 설정되어 있었다. 같은 시기 NASA가 가진 다른 자료는 약 300 DU를 보여주고 있었기 때문에, 180 DU 이하의 수치는 센서 오작동으로 여겨졌다. 널리 알려진 이야기로는, 이 때문에 오존층 구멍의 발견이 늦어졌다고 전해진다. 다만 이후의 세밀한 분석들은 이 설명이 다소 단순화됐다고 지적한다 — 이상값 자체는 담당 과학자들에게 보고되고 있었지만, 그것이 **기기 오류인지 실제 현상인지 판단할 지상 관측 자료가 부족했다**는 것이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "NASA 위성의 품질관리 기준값과, 엔지니어들이 낮은 수치를 의심하게 만든 비교 자료. 180 돕슨 단위(DU) 이하의 측정값은 센서 오류 가능성이 있다고 표시됐는데, 같은 시기·지역에 대한 NASA의 다른 자료가 약 300 DU를 보여주고 있었기 때문이다. 이상값으로 표시됐지만 실제로는 진짜였던 이 낮은 수치들은, 훗날 남극 상공에 형성되고 있던 오존층 구멍을 그대로 반영한 것으로 밝혀졌다."
+import matplotlib.pyplot as plt
+
+labels = ["QC threshold\n(flagged as error below this)", "Comparison data\n(other NASA instruments)"]
+vals = [180, 300]
+
+fig, ax = plt.subplots(figsize=(6.5, 4.6))
+bars = ax.bar(labels, vals, color=["#7a1f2b", "#1e3a2f"], width=0.5)
+for b, v in zip(bars, vals):
+    ax.annotate(f"{v} DU", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+                ha="center", fontsize=10.5)
+ax.set_ylabel("Ozone level (Dobson Units)")
+ax.set_title("Readings below 180 DU looked like sensor error - until confirmed as real", fontsize=9.6, color="#1e3a2f")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 결국 지상에서 확인한 뒤에야 "진짜"가 됐다
+
+1985년, 영국 남극조사단(British Antarctic Survey)의 과학자들이 지상 관측 장비로 같은 낮은 오존 수치를 직접 측정해 논문으로 발표했다. 그제야 NASA 연구진도 위성 자료를 다시 살펴봤고, 수년 전부터 "이상값"으로 분류돼 분석에서 제외됐던 바로 그 낮은 수치들이 실제 현상이었음을 확인했다. 이렇게 거꾸로 확인하는 과정을 거쳐서야, 그 "이상치"는 오류가 아니라 **오존층 구멍**이라는 중대한 발견으로 다시 쓰였다.
+
+## 모든 튀는 값이 다 "발견"은 아니다
+
+그렇다고 모든 이상치가 숨겨진 발견이라는 뜻은 아니다. 대부분의 현장에서 튀는 값은 정말로 센서 고장이나 입력 실수일 가능성이 더 높다. 중요한 것은 **이상치를 보는 순간 어느 쪽인지 판단할 기준을 갖는 것**이다. 한 가지 실마리는 데이터가 원래 어떤 모양의 분포를 갖는지 아는 것이다. 극단값이 거의 나오지 않는 정규분포에서 튀는 값이 나오면 오류를 의심할 근거가 크지만, 원래 극단값이 꽤 자주 나오는 분포(꼬리가 두꺼운 분포)에서는 "이상치처럼 보이는 값"이 사실 정상적인 변동의 일부일 수 있다.
+
+```{python}
+#| echo: false
+#| fig-cap: "같은 극단값(점선 표시)을 서로 다른 두 참조 분포에 비추어 판단한 그림. 꼬리가 얇은 정규분포를 기준으로 하면 이 값은 1만 번에 한 번꼴로 드문 사건이라 센서 오류나 입력 실수일 가능성이 크다. 큰 값이 더 자주 나오는 꼬리 두꺼운 분포를 기준으로 하면, 같은 값은 약 70~80번에 한 번꼴로 별로 특별하지 않으며 오류가 아니라 정상적인 변동일 가능성이 높다."
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(1216)
+normal_data = rng.normal(100, 10, 50000)
+heavy_tailed = rng.standard_t(df=2, size=50000) * 10 + 100
+
+fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.4))
+for ax, data, title in [(axes[0], normal_data, "Thin-tailed (normal) reference"),
+                           (axes[1], heavy_tailed, "Heavy-tailed reference")]:
+    ax.hist(data[(data > 50) & (data < 180)], bins=80, color="#1e3a2f", density=True)
+    ax.axvline(160, color="#7a1f2b", linewidth=2, linestyle="--")
+    share = (data > 160).mean() * 100
+    ax.annotate(f"~1 in {100/share:.0f}" if share > 0 else "~never", xy=(160, ax.get_ylim()[1] * 0.7),
+                xytext=(165, ax.get_ylim()[1] * 0.75), fontsize=9.5, color="#7a1f2b")
+    ax.set_title(title, fontsize=9.5, color="#1e3a2f")
+    ax.set_yticks([])
+    ax.spines[["top", "right", "left"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 판단 기준이 없으면 둘 다 위험하다
+
+이상치를 무조건 지우는 조직은 오존층 구멍 같은 진짜 발견을 놓칠 위험이 있다. 반대로 모든 튀는 값을 "의미 있는 신호"로 받아들이는 조직은, 단순한 센서 오류나 입력 실수에 매번 과잉 대응하게 된다. 좋은 데이터 품질 관리는 이 둘 사이에서, 튀는 값이 나타났을 때 **원인을 확인할 수 있는 절차**(지상 관측처럼 다른 방법으로 교차 확인하는 것)를 미리 마련해 두는 것이다.
+
+::: {.callout-tip}
+## 이상치를 마주했을 때
+
+1. **바로 지우지 말고, 왜 튀었는지부터 물어라.** 오존층 구멍처럼, 이상치가 오류가 아니라 발견일 수 있다.
+2. **다른 방법으로 교차 확인할 수 있는지 찾아라.** NASA가 지상 관측으로 위성 자료를 재확인했듯, 독립적인 검증 수단이 핵심이다.
+3. **데이터가 원래 어떤 분포를 갖는지 알아두라.** 꼬리가 두꺼운 분포에서는 극단값이 정상적인 변동일 수 있다.
+4. **이상치 처리 규칙과 그 예외 사례를 함께 기록하라.** 자동 필터링 기준이 무엇을 놓칠 수 있는지 알고 있어야 한다.
+:::
+
+## 더 깊이: 꼬리의 두께가 "이상함"의 기준을 바꾼다
+
+강의노트 [〈수리통계학 2. 확률변수 — 주요 기대값〉](../../notes/math_stat/random_variable.qmd#주요-기대값)은 평균·분산에 더해 분포의 꼬리 두께를 재는 첨도(kurtosis)를 정의한다. 10월에 다룬 "평균에서 세 표준편차 밖이면 이상한 값일까?"에서 정규분포를 기준으로 삼았던 3시그마 규칙이 바로 이 꼬리 두께에 따라 전혀 다른 결론을 줄 수 있다는 것이, 오늘 살펴본 두 참조 분포 비교의 핵심이다. 같은 숫자도 어떤 분포를 기준으로 삼느냐에 따라 "극히 드문 오류"일 수도, "흔한 정상값"일 수도 있다.
+
+## SDV 관점: 이상치 판단 절차를 설계하는 것이 데이터의 가치를 지킨다
+
+이상치를 오류와 발견으로 구분하는 절차를 설계하는 일은 **요약과 추론(1~2단계)**을 넘어, **SDV(통계적 데이터 가치화)** 관점에서 조직이 중요한 신호를 놓치지 않도록 지키는 안전장치다. 제조 공정의 품질 데이터든, 금융 거래 데이터든, 자동 필터링 규칙 하나가 진짜 중요한 이상 신호를 조용히 삭제해버릴 수 있다. 데이터에 가치를 더하는 일은 이상치를 기계적으로 지우는 것이 아니라, 그것이 오류인지 발견인지 가려낼 교차 검증 절차를 설계하는 데 있다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 지우기 전에 한 번 더 확인하라
+
+나는 학생들에게 이상치를 보면 손이 먼저 "지우기" 버튼으로 가는 것을 경계하라고 말한다. 오존층 구멍은 자동 필터링을 믿고 넘어갔다면 몇 년 더 늦게 발견됐을 이야기다. 튀는 값 하나가 오류인지 발견인지는, 지우기 전에 다른 방법으로 한 번 더 확인해봐야 알 수 있다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- NASA 위성 자료의 180 DU 이상값 필터링 기준과 300 DU 비교 자료, 1985년 영국 남극조사단의 지상 확인 과정은 다음을 참고했다: [How NASA didn't discover the hole in the ozone layer — Rob J Hyndman](https://robjhyndman.com/hyndsight/ozone-hole-anomaly.html), [Debunking the myth about ozone holes, NASA, and outlier removal — Andrey Akinshin](https://aakinshin.net/posts/outliers-ozon-holes/)
+- 두 참조 분포 비교 그림의 구체적인 수치는 꼬리 두께에 따른 이상치 판단 차이를 보여주기 위한 가상의 시뮬레이션이다.
+:::
