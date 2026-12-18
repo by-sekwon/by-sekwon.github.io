@@ -4,15 +4,26 @@ author: "권세혁"
 number-sections: true
 ---
 
+::: {.callout-tip icon=false}
+## 이 장에서 배우는 것
+
+- 데이터 표가 곧 **행렬**임을 이해하고, 행렬의 합·스칼라 곱·전치·놈을 계산한다.
+- **행렬×벡터 곱**을 '행 측면(내적)'과 '열 측면(열벡터의 선형결합)' 두 가지로 읽고, **행렬×행렬 곱**의 규칙과 함정(교환법칙 불성립)을 익힌다.
+- **행렬식·역행렬·계수(rank)** 가 연립방정식의 해가 있는지, 하나뿐인지를 어떻게 알려 주는지 본다.
+- **최소자승법**을 행렬로 풀고(정규방정식, QR 분해), 광고 예산·구간 회귀·네트워크·마르코프 연쇄·전염병 모형에 적용한다.
+- **고유치·고유벡터**의 기하학적 의미를 이해하고, 고유분해·PCA·SVD·Cholesky 분해로 연결한다.
+- **이차형식·행렬미분**을 이용해 회귀계수 $\hat{\mathbf{b}}=(X'X)^{-1}X'\mathbf{y}$ 와 hat 행렬, 분산분석(ANOVA)을 행렬로 유도한다.
+:::
+
 ## 행렬 기초
 
 ### 개념
 
 #### 통계학과 행렬
 
-행렬은 통계학에서 데이터를 표현하고 분석하는 데 핵심적인 도구로 사용된다. 행렬은 대규모 데이터의 구조를 간단히 표현하고, 계산을 효율적으로 수행하여 통계학에서 중요한 역할을 한다.
+[벡터](vector.qmd) 장에서 학생 한 명의 국어·영어·수학 점수 $(85, 72, 90)$을 3-벡터로 보았다. 학생 30명의 점수를 모두 모으면 30행 3열의 표가 된다. 이 **숫자의 표**가 행렬이다. 엑셀 시트, 통계 패키지의 데이터프레임, 설문 원자료는 모두 행렬이며, 통계학의 거의 모든 계산은 이 표를 한꺼번에 다루는 **행렬 연산**으로 쓸 수 있다.
 
-**데이터 표현**: 데이터를 행렬로 저장하여 표 형식으로 표현한다. 다음은 관측값(행)과 변수(열)로 구성된 데이터 행렬이다.
+**데이터 표현**: 관측 개체를 행(row), 변수를 열(column)로 두는 것이 통계학의 약속이다. $n$명에게서 $p$개 변수를 측정했다면 데이터는 $n \times p$ 행렬이다.
 
 $$X = \begin{bmatrix}
 x_{11} & x_{12} & \cdots & x_{1p} \\
@@ -21,16 +32,20 @@ x_{21} & x_{22} & \cdots & x_{2p} \\
 x_{n1} & x_{n2} & \cdots & x_{np}
 \end{bmatrix}$$
 
-**연산의 간결화**: 여러 변수와 관측값 간의 관계를 분석할 때 행렬식으로 간단히 표현하고 행렬 연산을 이용하여 추정값을 계산한다.
+$x_{ij}$는 '$i$번째 사람의 $j$번째 변수값'이다. 한 행은 한 사람의 프로필(행벡터), 한 열은 한 변수의 관측값 모음(열벡터)이다. 예를 들어 통계청 지역소득 자료에서 17개 시도(행)의 1인당 GRDP, 실업률, 고령화율(열)을 모으면 $17 \times 3$ 행렬이 된다.
 
-$$Y = X\beta + \epsilon, \qquad \text{OLS 추정} = \hat{\beta} = (X'X)^{-1}X'Y$$
+**연산의 간결화**: 회귀분석에서 관측치가 1,000개, 설명변수가 10개라면 방정식이 1,000개다. 행렬로 쓰면 이것이 단 한 줄로 줄어든다.
+
+$$\mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\epsilon}, \qquad \text{OLS 추정량: } \hat{\boldsymbol{\beta}} = (X'X)^{-1}X'\mathbf{y}$$
+
+이 식이 어떻게 나오는지는 이 장 마지막 절 [선형 회귀모형](#선형-회귀모형)에서 직접 유도한다. 그 과정에 필요한 도구(곱셈, 전치, 역행렬, 행렬미분)를 하나씩 쌓아 올리는 것이 이 장의 흐름이다.
 
 #### 정의
 
 ::: {.callout-note}
 **행렬 (Matrix)**
 
-행과 열로 배열된 숫자, 기호 또는 표현식의 직사각형 배열을 **행렬**이라 한다. 행의 차수는 $m$, 열의 차수는 $n$이다.
+숫자(또는 기호, 식)를 행과 열로 배열한 직사각형 표를 **행렬**이라 한다. 행이 $m$개, 열이 $n$개이면 **$m \times n$ 행렬**("$m$ 바이 $n$")이라 하고, 이를 행렬의 **차수(크기)** 라 한다.
 
 $$A_{m \times n} = \begin{bmatrix}
 a_{11} & a_{12} & \cdots & a_{1n} \\
@@ -40,77 +55,103 @@ a_{m1} & a_{m2} & \cdots & a_{mn}
 \end{bmatrix} \qquad \text{(간편식)} \quad A = \{a_{ij}\}$$
 :::
 
-- 행렬의 각 셀을 **원소(element)**라 한다.
-- 행의 차수 $m = 1$인 행렬을 **행(row) 벡터**이다.
-- 열의 차수 $n = 1$인 행렬을 **열(column) 벡터**이다.
-- 행의 차수, 열의 차수 모두 1인 행렬을 **스칼라(scalar)**이다.
-- 행렬을 $n$-열벡터로 표현: $A_{m \times n} = \begin{bmatrix} a_1 & a_2 & \cdots & a_n \end{bmatrix}$
-- 행렬을 $m$-행벡터로 표현: $A_{m \times n} = \left[\begin{array}{r} a_1 \\ a_2 \\ \vdots \\ a_m \end{array}\right]$
+- 행렬의 각 칸을 **원소(element)** 라 하고, $a_{ij}$는 $i$행 $j$열의 원소이다. 첨자는 항상 **행 먼저, 열 나중**이다.
+- 행이 하나($m = 1$)인 행렬은 **행(row) 벡터**, 열이 하나($n = 1$)인 행렬은 **열(column) 벡터**이다. 이 강의에서 그냥 '벡터'라고 하면 열벡터를 뜻한다.
+- 행과 열이 모두 1인 $1 \times 1$ 행렬은 숫자 하나, 즉 **스칼라(scalar)** 와 같다.
+- 행렬을 **열벡터 $n$개를 옆으로 붙인 것**으로 볼 수 있다: $A_{m \times n} = \begin{bmatrix} \mathbf{a}_1 & \mathbf{a}_2 & \cdots & \mathbf{a}_n \end{bmatrix}$, 각 $\mathbf{a}_j$는 $m$-벡터.
+- 행렬을 **행벡터 $m$개를 위아래로 쌓은 것**으로 볼 수도 있다: $A_{m \times n} = \begin{bmatrix} \mathbf{a}_1^T \\ \mathbf{a}_2^T \\ \vdots \\ \mathbf{a}_m^T \end{bmatrix}$, 각 $\mathbf{a}_i^T$는 원소가 $n$개인 행벡터.
+
+같은 행렬을 '열의 모음'으로 볼지 '행의 모음'으로 볼지는 상황에 따라 바꿔 가며 쓴다. 데이터 행렬에서 열 관점은 '변수들', 행 관점은 '개체들'이다. 뒤에서 보듯 행렬 곱도 두 관점으로 읽을 수 있다.
 
 #### 동일 행렬이란
 
-- 행의 차수와 열의 차수가 같다. $A_{m \times n} = B_{m \times n}$
-- 대응하는 모든 원소 값은 동일하다. $a_{ij} = b_{ij}$ for all $i, j$
+두 행렬 $A$, $B$가 같다($A = B$)는 것은 다음 두 조건이 모두 성립한다는 뜻이다.
+
+- 차수가 같다: $A_{m \times n}$, $B_{m \times n}$
+- 대응하는 모든 원소가 같다: 모든 $i, j$에 대하여 $a_{ij} = b_{ij}$
+
+따라서 원소가 모두 같아도 $2 \times 3$ 행렬과 $3 \times 2$ 행렬은 서로 다른 행렬이다.
 
 ### 특수한 행렬
 
-| 행렬 종류 | 정의 | 기호 |
+자주 등장해서 이름이 붙은 행렬들이다. 특히 **대각행렬, 단위행렬, 삼각행렬**은 계산이 쉬워서, 복잡한 행렬을 이런 행렬들의 곱으로 '분해'하는 것이 수치 계산의 핵심 전략이 된다(QR 분해, 고유분해, Cholesky 분해).
+
+| 행렬 종류 | 정의 | 기호·예 |
 |----------|------|------|
 | **영행렬 (zero matrix)** | 모든 원소가 0 | $O_{m \times n}$ |
-| **정방행렬 (square matrix)** | 행차수 = 열차수 | $A_{m \times m} = A_m$ |
-| **대각행렬 (diagonal matrix)** | 대각원소 외 모두 0 | $A_{ij} = 0$ for $i \neq j$ |
-| **단위행렬 (identity matrix)** | 대각원소=1, 나머지=0 | $I_{ij} = \begin{cases} 1 & i=j \\ 0 & i \neq j \end{cases}$ |
-| **상삼각행렬 (upper triangular)** | 대각 아래 원소가 0 | $A_{ij} = 0$ for $i > j$ |
-| **하삼각행렬 (lower triangular)** | 대각 위 원소가 0 | $A_{ij} = 0$ for $i < j$ |
+| **정방행렬 (square matrix)** | 행 수 = 열 수 | $A_{m \times m} = A_m$ |
+| **대각행렬 (diagonal matrix)** | 정방행렬에서 대각원소 외 모두 0 | $a_{ij} = 0$ for $i \neq j$ |
+| **단위행렬 (identity matrix)** | 대각원소 = 1, 나머지 = 0 | $I_{ij} = \begin{cases} 1 & i=j \\ 0 & i \neq j \end{cases}$ |
+| **상삼각행렬 (upper triangular)** | 대각 아래 원소가 모두 0 | $a_{ij} = 0$ for $i > j$ |
+| **하삼각행렬 (lower triangular)** | 대각 위 원소가 모두 0 | $a_{ij} = 0$ for $i < j$ |
+| **대칭행렬 (symmetric)** | 전치해도 같음 | $A = A^T$, 즉 $a_{ij} = a_{ji}$ |
 
-**대각행렬 예시:**
+**대각합(trace)**: 정방행렬의 대각원소의 합을 $tr(A) = \sum_i a_{ii}$로 쓴다. 회귀분석에서 hat 행렬의 대각합이 모수의 개수와 같다는 성질([선형 회귀모형](#선형-회귀모형))처럼 뜻밖의 곳에서 쓰인다.
 
 $$D = \begin{pmatrix} -1 & 0 \\ 0 & 7 \end{pmatrix}, \qquad tr(D) = -1 + 7 = 6$$
 
-**단위행렬 확장 예시:**
+**단위행렬은 행렬 세계의 숫자 1이다.** 어떤 행렬에 단위행렬을 곱해도 그대로이다($AI = IA = A$). 숫자에서 $5 \times 1 = 5$인 것과 같다. 아래처럼 단위행렬, 영행렬, 다른 행렬을 블록(덩어리)으로 붙여 큰 행렬을 만들 수도 있는데, 이런 **블록 행렬** 표기는 여러 식을 한꺼번에 쓸 때 편리하다.
 
-$$A = \begin{bmatrix} 1 & 2 & 3 \\ 3 & 4 & 5 \end{bmatrix} \implies \begin{bmatrix} I & A \\ 0 & I \end{bmatrix} = \begin{bmatrix} 1 & 0 & 1 & 2 & 3 \\ 0 & 1 & 3 & 4 & 5 \\ 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 0 & 1 \end{bmatrix}$$
+$$A = \begin{bmatrix} 1 & 2 & 3 \\ 3 & 4 & 5 \end{bmatrix} \implies \begin{bmatrix} I_2 & A \\ O & I_3 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 1 & 2 & 3 \\ 0 & 1 & 3 & 4 & 5 \\ 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 0 & 1 \end{bmatrix}$$
 
-**희소행렬 (Sparse matrix)**: 행렬 원소의 대부분이 0인 행렬이다. $nnz(A)$은 행렬 $A_{m \times n}$에서 0이 아닌 원소의 개수를 나타내며 $nnz(A)/(m \times n)$을 행렬의 밀도라 정의한다.
+**희소행렬 (sparse matrix)**: 원소의 대부분이 0인 행렬이다. $nnz(A)$는 $A_{m \times n}$에서 0이 아닌 원소의 개수이고, $nnz(A)/(mn)$을 행렬의 **밀도**라 한다. 수치해석학자 James H. Wilkinson은 "0이 충분히 많아서 그 사실을 활용하는 편이 유리하면 희소행렬"이라고 실용적으로 정의했다.
 
-수학자 James H. Wilkinson의 정의: "행렬이 충분히 많은 0 원소를 포함하고 있어 이를 활용하는 것이 유리한 경우, 그 행렬을 희소 행렬이라 한다." 희소행렬은 컴퓨터에서 효율적으로 저장하고 조작할 수 있다.
-
-영행렬 > 단위행렬 > 대각행렬 > 삼각행렬 : 대표적인 희소행렬
+희소행렬은 현실 자료에서 매우 흔하다. 온라인 쇼핑몰의 '고객 × 상품' 구매 행렬을 생각해 보자. 고객 1,000만 명, 상품 100만 개라면 칸이 $10^{13}$개지만 한 사람이 산 상품은 기껏해야 수백 개라 밀도가 0.01%도 안 된다. 이런 행렬은 0을 저장하지 않고 '(행, 열, 값)'만 기록하는 희소 형식으로 다뤄야 컴퓨터 메모리에 들어간다. 영행렬, 단위행렬, 대각행렬, 삼각행렬도 0이 많은 대표적 구조 행렬이다.
 
 ### 행렬 놈
 
+벡터의 크기를 놈 $\|\mathbf{x}\|$로 쟀듯이 행렬의 '크기'도 잴 수 있다. 가장 단순한 방법은 행렬을 원소들을 길게 늘어놓은 벡터로 보고 유클리드 놈을 구하는 것이다(**프로베니우스 놈**이라고도 한다).
+
 ::: {.callout-note}
-**행렬 놈 (Matrix Norm)**
+**행렬 놈 (Matrix Norm, Frobenius)**
 
 모든 원소의 제곱합의 양의 제곱근:
 
 $$\|A\| = \sqrt{\sum_{i=1}^{m}\sum_{j=1}^{n} a_{ij}^2}$$
 
-행렬의 평균제곱근: $RMS(A) = \dfrac{\|A\|}{\sqrt{mn}}$
+원소 하나당 전형적인 크기를 나타내는 평균제곱근: $RMS(A) = \dfrac{\|A\|}{\sqrt{mn}}$
 :::
+
+예를 들어 $A = \begin{bmatrix} 1 & 3 \\ 2 & 4 \end{bmatrix}$이면 $\|A\| = \sqrt{1 + 9 + 4 + 16} = \sqrt{30} \approx 5.48$, $RMS(A) = \sqrt{30/4} \approx 2.74$이다.
 
 **성질**
 
-| 성질 | 수식 |
-|------|------|
-| 비음수 | $\|A\| \geq 0$ |
-| 스칼라 곱 | $\|cA\| = |c| \|A\|$ |
-| 삼각 부등식 | $\|A + B\| \leq \|A\| + \|B\|$ |
-| 거리 | $\|A - B\|$: 두 행렬의 유사성(거리) |
-| 전치 불변 | $\|A\| = \|A^T\|$ |
+| 성질 | 수식 | 뜻 |
+|------|------|------|
+| 비음수 | $\|A\| \geq 0$, $\|A\| = 0 \iff A = O$ | 크기는 음수가 아니다 |
+| 스칼라 곱 | $\|cA\| = |c| \|A\|$ | 2배 하면 크기도 2배 |
+| 삼각 부등식 | $\|A + B\| \leq \|A\| + \|B\|$ | 돌아가는 길이 더 멀다 |
+| 거리 | $\|A - B\|$ | 두 행렬이 얼마나 다른가 |
+| 전치 불변 | $\|A\| = \|A^T\|$ | 원소를 재배치해도 제곱합은 같다 |
+
+**활용**: $\|A - B\|$는 두 행렬의 차이를 숫자 하나로 요약한다. 예를 들어 이미지 압축(뒤의 SVD)에서 원본 이미지 행렬 $A$와 압축 이미지 $\hat{A}$의 차이 $\|A - \hat{A}\|$가 작을수록 압축이 잘 된 것이다. 추천 시스템도 실제 평점 행렬과 예측 평점 행렬의 차이를 최소화하도록 학습한다.
 
 ### 전치
 
-전치(transpose)는 행과 열을 서로 바꾸는 연산: $(A^T)_{ij} = A_{ji}$
+전치(transpose)는 행과 열을 맞바꾸는 연산이다. $m \times n$ 행렬을 전치하면 $n \times m$ 행렬이 된다. 원소로 쓰면 $(A^T)_{ij} = a_{ji}$이고, 행렬을 대각선을 축으로 뒤집는다고 생각하면 된다(문헌에 따라 $A'$으로도 쓴다).
+
+$$A = \begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{bmatrix} \quad\Longrightarrow\quad A^T = \begin{bmatrix} 1 & 4 \\ 2 & 5 \\ 3 & 6 \end{bmatrix}$$
+
+열벡터 $\mathbf{x}$를 전치하면 행벡터 $\mathbf{x}^T$가 되고, 두 벡터의 내적은 $\mathbf{x}^T\mathbf{y}$로 쓴다. 이 표기가 행렬 곱과 정확히 맞아떨어지기 때문에 통계학 공식에 $T$(또는 $'$)가 그렇게 자주 나온다.
 
 | 성질 | 수식 |
 |------|------|
 | 이중 전치 | $(A^T)^T = A$ |
 | 합의 전치 | $(A + B)^T = A^T + B^T$ |
 | 스칼라 곱 전치 | $(cA)^T = cA^T$ |
-| 곱의 전치 | $(AB)^T = B^T A^T$ |
+| 곱의 전치 | $(AB)^T = B^T A^T$ (순서가 뒤바뀜!) |
 
-원행렬과 전치행렬이 동일한 행렬을 **대칭행렬**이라 한다. $A = A^T$
+곱의 전치에서 **순서가 뒤바뀌는 것**이 가장 자주 틀리는 부분이다. 양말을 신고 신발을 신었으면, 벗을 때는 신발을 먼저 벗고 양말을 벗는 것과 같다. 차수로 확인해도 된다. $A_{m \times n}B_{n \times p}$의 전치는 $p \times m$이어야 하는데, $B^T_{p \times n}A^T_{n \times m}$이 바로 $p \times m$이다($A^TB^T$는 아예 곱이 정의되지 않을 수도 있다).
+
+전치해도 그대로인 행렬($A = A^T$)을 **대칭행렬**이라 한다. 통계학에서 가장 중요한 행렬들, 즉 공분산행렬 $\Sigma$, 상관행렬, $X^TX$는 모두 대칭이다. 실제로 어떤 행렬 $X$든 $(X^TX)^T = X^T(X^T)^T = X^TX$이므로 $X^TX$는 항상 대칭이다.
+
+::: {.callout-note icon=false title="핵심 정리: 행렬 기초"}
+- 데이터 표 = 행렬. **행 = 개체, 열 = 변수**, 원소 $a_{ij}$는 '행 먼저, 열 나중'.
+- 행렬은 열벡터들의 모음으로도, 행벡터들의 모음으로도 볼 수 있다.
+- 단위행렬 $I$는 행렬의 '1', 대각·삼각행렬은 계산이 쉬워 행렬 분해의 목표가 된다.
+- 행렬 놈 $\|A\|$는 원소 제곱합의 제곱근이며, $\|A - B\|$는 두 행렬의 거리이다.
+- 전치는 행과 열을 바꾼다. $(AB)^T = B^TA^T$로 **순서가 뒤바뀐다.** $X^TX$는 항상 대칭이다.
+:::
 
 ---
 
@@ -118,17 +159,17 @@ $$\|A\| = \sqrt{\sum_{i=1}^{m}\sum_{j=1}^{n} a_{ij}^2}$$
 
 ### 행렬 합 연산
 
-행렬의 합은 두 행렬의 차수가 동일해야 하며(conformable for addition), 각 행렬에서 대응하는 원소들의 합을 그 위치에 적으면 된다.
+두 행렬은 **차수가 같을 때만** 더할 수 있으며(conformable for addition), 같은 위치의 원소끼리 더한다.
 
 $$(A + B)_{m \times n} = \{a_{ij} + b_{ij}\}$$
 
 ::: {.callout-tip}
-**【예제】**
+**【예제】** 두 지점의 분기별 매출(행: 상품 2종, 열: 1~3분기)을 합치면 회사 전체 매출 행렬이 된다.
 
 $$\begin{bmatrix} 1 & 3 & 5 \\ 7 & 3 & 1 \end{bmatrix} + \begin{bmatrix} 1 & 0 & 1 \\ -1 & 1 & 0 \end{bmatrix} = \begin{bmatrix} 2 & 3 & 6 \\ 6 & 4 & 1 \end{bmatrix}$$
 :::
 
-**성질**
+**성질**: 숫자의 덧셈과 똑같다.
 
 | 성질 | 수식 |
 |------|------|
@@ -139,58 +180,81 @@ $$\begin{bmatrix} 1 & 3 & 5 \\ 7 & 3 & 1 \end{bmatrix} + \begin{bmatrix} 1 & 0 &
 
 ### 스칼라-행렬 곱
 
-행렬 모든 원소에 스칼라를 곱하며, 결과는 원행렬과 동일한 차수의 행렬이다. $cA = \{ca_{ij}\} = Ac$
+행렬의 모든 원소에 같은 숫자를 곱한다. 결과의 차수는 원래 행렬과 같다. $cA = \{c\,a_{ij}\} = Ac$
+
+예를 들어 원화 단위 가격표 행렬에 $1/1{,}400$을 곱하면 달러 단위 가격표가 되고, 공분산행렬에 $1/(n-1)$을 곱하는 것도 스칼라 곱이다.
 
 | 성질 | 수식 |
 |------|------|
 | 전치 | $(cA)^T = cA^T$ |
-| 배분법칙 | $(c + d)A = cA + dA$ |
+| 배분법칙 | $(c + d)A = cA + dA$, $\;c(A + B) = cA + cB$ |
+| 결합법칙 | $(cd)A = c(dA)$ |
 
 ### 행렬×벡터 곱
 
 ::: {.callout-note}
 **행렬×벡터 곱**
 
-행렬 $A_{m \times n}$와 열벡터 $x_{n \times 1}$ 곱 연산의 결과는 열벡터 $y_{m \times 1} = A_{m \times n}x_{n \times 1}$이며 차수는 $m$이다.
+행렬 $A_{m \times n}$와 열벡터 $\mathbf{x}_{n \times 1}$의 곱은 $m$-벡터이다: $\mathbf{y}_{m \times 1} = A_{m \times n}\mathbf{x}_{n \times 1}$
 
-- **연산 가능 조건**: 앞 행렬의 열차수와 뒤 벡터의 행차수가 동일해야 한다.
+- **곱셈 가능 조건**: 앞 행렬의 **열 수**와 뒤 벡터의 **원소 수**가 같아야 한다($n = n$).
+- 결과의 원소: $y_i = \sum_{j=1}^n a_{ij}x_j$
 :::
 
-![](images/행렬곱.png){fig-align="center" width="40%"}
+차수 확인 요령은 $(m \times \underline{n})(\underline{n} \times 1) = (m \times 1)$처럼 **안쪽 두 숫자가 같아야 하고, 바깥 두 숫자가 결과의 차수**가 된다는 것이다. 행렬×벡터 곱은 두 가지 방식으로 읽을 수 있고, 두 관점을 모두 익혀 두면 이후 내용이 훨씬 쉬워진다.
+
+![행렬×벡터 곱의 두 관점. 왼쪽: 결과의 각 원소는 $A$의 행과 $\mathbf{x}$의 내적. 오른쪽: 결과 전체는 $A$의 열벡터들을 $\mathbf{x}$의 원소만큼 섞은 것](images/matvec_views.svg){fig-align="center" width="95%"}
 
 :::: {.columns}
 ::: {.column width="50%"}
-**행 측면**
+**① 행 측면 (내적의 모음)**
 
-$A$의 $i$-번째 행벡터를 $a_i^T$라 하면:
-$$y_i = a_i^T x \quad \text{(내적)}$$
+$A$의 $i$번째 행을 $\mathbf{a}_i^T$라 하면
+
+$$y_i = \mathbf{a}_i^T \mathbf{x}$$
+
+결과의 $i$번째 원소는 '$i$행과 $\mathbf{x}$의 내적'이다. 데이터 행렬이라면 **개체마다 점수를 매기는** 계산이다.
 :::
 ::: {.column width="50%"}
-**열 측면**
+**② 열 측면 (열벡터의 선형결합)**
 
-$A$의 $k$-번째 열벡터를 $a_k$라 하면:
-$$y = x_1 a_1 + x_2 a_2 + \cdots + x_n a_n$$
+$A$의 $j$번째 열을 $\mathbf{a}_j$라 하면
+
+$$\mathbf{y} = x_1 \mathbf{a}_1 + x_2 \mathbf{a}_2 + \cdots + x_n \mathbf{a}_n$$
+
+결과는 $A$의 열들을 $x_j$만큼씩 섞은 것이다. **$A\mathbf{x}$가 만들 수 있는 벡터는 $A$의 열들의 선형결합뿐**이다.
 :::
 ::::
 
-![](images/행렬곱2.png){fig-align="center" width="40%"}
+위 그림의 예로 확인해 보자. $A = \begin{bmatrix} 2 & 1 \\ 1 & 3 \\ 0 & 1 \end{bmatrix}$, $\mathbf{x} = (3, 2)$이면
 
-**행렬 $A$의 열벡터 선형독립**: 만약 $x = 0$인 경우에만 $Ax = 0$이 성립하면, 열벡터는 선형독립이다.
+- 행 측면: $y_1 = 2 \cdot 3 + 1 \cdot 2 = 8$, $y_2 = 1 \cdot 3 + 3 \cdot 2 = 9$, $y_3 = 0 \cdot 3 + 1 \cdot 2 = 2$
+- 열 측면: $3\begin{bmatrix} 2 \\ 1 \\ 0 \end{bmatrix} + 2\begin{bmatrix} 1 \\ 3 \\ 1 \end{bmatrix} = \begin{bmatrix} 8 \\ 9 \\ 2 \end{bmatrix}$
 
-**활용**
+두 방법의 답은 당연히 같다. 손으로 계산할 때는 행 측면이 편하고, 의미를 생각할 때는 열 측면이 유용하다.
 
-| 활용 | 설명 |
-|------|------|
-| $A$가 영행렬 | $Ax = \mathbf{0}$ |
-| $A$가 단위행렬 | $Ax = x$ |
-| $j$-번째 열벡터 | $Ae_j = a_j$ |
-| $i$-번째 행벡터 | $(A^T e_i)^T$ |
+**열 측면이 중요한 이유: 선형독립과 연결된다.** 열 측면에서 $A\mathbf{x} = \mathbf{0}$은 "열벡터들의 선형결합이 영벡터가 된다"는 뜻이다. 따라서
 
-**예제**
+> $A\mathbf{x} = \mathbf{0}$을 만족하는 $\mathbf{x}$가 $\mathbf{x} = \mathbf{0}$뿐이면, $A$의 열벡터는 **선형독립**이다.
 
-- (예측데이터 행렬) Feature matrix $X_{N \times n}$는 $N$개의 객체에 대한 특성 $n$-벡터, 객체들에 대한 가중치 $w$-벡터(차수 $N$)라 하면 $X^T w$는 객체들에 대한 가중 점수 벡터이다.
-- (포트폴리오) 포트폴리오 자산 수익률 행렬 $R_{T \times n}$($T$ 기간 동안 $n$개의 자산 수익률)이라 하고 $w$를 포트폴리오 $n$-벡터라 하면 $Rw$는 $T$기간 포트폴리오 수익률이다.
-- (문서 점수화) $A$는 $N \times n$ 문서-단어 행렬, $w$는 단어 가중치 $n$-벡터이면 $Aw$는 각 문서의 점수 $N$-벡터이다.
+[벡터](vector.qmd) 장의 선형독립 정의를 행렬 곱 한 줄로 다시 쓴 것이다. 회귀분석에서 설명변수끼리 완전한 선형관계가 있으면(완전 다중공선성) 설계행렬 $X$의 열이 선형종속이 되어 $(X^TX)^{-1}$이 존재하지 않는다. 그 출발점이 바로 이 성질이다.
+
+**특별한 경우**
+
+| 경우 | 결과 | 뜻 |
+|------|------|------|
+| $A$가 영행렬 | $A\mathbf{x} = \mathbf{0}$ | 모든 것을 0으로 보낸다 |
+| $A$가 단위행렬 | $I\mathbf{x} = \mathbf{x}$ | 아무것도 바꾸지 않는다 |
+| 단위벡터 $\mathbf{e}_j$를 곱함 | $A\mathbf{e}_j = \mathbf{a}_j$ | $j$번째 **열**을 뽑아낸다 |
+| $A^T\mathbf{e}_i$ | $(A^T\mathbf{e}_i)^T = \mathbf{a}_i^T$ | $i$번째 **행**을 뽑아낸다 |
+| $\mathbf{1}$을 곱함 | $A\mathbf{1}$ | 각 행의 **합** |
+| $\frac{1}{n}\mathbf{1}^TX$ | 각 열의 **평균**(행벡터) | 변수별 표본평균 |
+
+**활용 예**
+
+- **(가중 점수)** 데이터 행렬 $X_{N \times n}$($N$명, 특성 $n$개)과 특성 가중치 $n$-벡터 $\mathbf{w}$가 있으면 $X\mathbf{w}$는 $N$명 각자의 가중 점수 $N$-벡터이다. 입시에서 '국어 30%, 수학 40%, 영어 30%'로 환산점수를 내는 것이 정확히 이 계산이다.
+- **(포트폴리오 수익률)** $R_{T \times n}$이 $T$일 동안 $n$개 자산(예: 삼성전자, SK하이닉스, KODEX 200 등)의 일별 수익률이고 $\mathbf{w}$가 투자 비중 $n$-벡터이면 $R\mathbf{w}$는 포트폴리오의 일별 수익률 $T$-벡터이다.
+- **(문서 점수화)** $A$가 $N \times n$ 문서-단어 빈도 행렬이고 $\mathbf{w}$가 단어별 감성 가중치(긍정 단어 +1, 부정 단어 −1)이면 $A\mathbf{w}$는 각 문서의 감성 점수 $N$-벡터이다.
 
 ### 행렬×행렬 곱
 
@@ -199,132 +263,187 @@ $$y = x_1 a_1 + x_2 a_2 + \cdots + x_n a_n$$
 ::: {.callout-note}
 **행렬 곱 (Matrix Product)**
 
-앞 행렬의 열차수와 뒤 행렬의 행차수가 일치해야 곱이 가능하다(conformable for product). 결과의 차수는 앞 행렬의 행차수, 뒤 행렬의 열차수를 갖는다.
+앞 행렬의 열 수와 뒤 행렬의 행 수가 같아야 곱할 수 있다(conformable for product). 결과의 차수는 (앞 행렬의 행 수) × (뒤 행렬의 열 수)이다.
 
-$$A_{m \times n} B_{n \times p} = (AB)_{m \times p}, \qquad (AB)_{ij} = \sum_{k=1}^n a_{ik} b_{kj}$$
+$$A_{m \times n} B_{n \times p} = (AB)_{m \times p}, \qquad (AB)_{ij} = \sum_{k=1}^n a_{ik} b_{kj} = (A\text{의 } i\text{행}) \cdot (B\text{의 } j\text{열})$$
 :::
 
-![](images/행렬곱3.png){fig-align="center" width="40%"}
+말로 하면 **결과의 $(i, j)$ 원소는 $A$의 $i$번째 행과 $B$의 $j$번째 열의 내적**이다. 또는 $B$를 열벡터 $\mathbf{b}_1, \ldots, \mathbf{b}_p$로 나누면 $AB = [A\mathbf{b}_1 \;\; A\mathbf{b}_2 \;\; \cdots \;\; A\mathbf{b}_p]$, 즉 **행렬×벡터 곱을 $p$번 한 것**이다.
+
+::: {.callout-tip}
+**【예제】** $A = \begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{bmatrix}_{2 \times 3}$, $B = \begin{bmatrix} 10 & 11 \\ 20 & 21 \\ 30 & 31 \end{bmatrix}_{3 \times 2}$이면 $AB$는 $2 \times 2$이다.
+
+$$AB = \begin{bmatrix} 1 \cdot 10 + 2 \cdot 20 + 3 \cdot 30 & 1 \cdot 11 + 2 \cdot 21 + 3 \cdot 31 \\ 4 \cdot 10 + 5 \cdot 20 + 6 \cdot 30 & 4 \cdot 11 + 5 \cdot 21 + 6 \cdot 31 \end{bmatrix} = \begin{bmatrix} 140 & 146 \\ 320 & 335 \end{bmatrix}$$
+
+반대로 $BA$는 $(3 \times 2)(2 \times 3) = 3 \times 3$ 행렬이 된다.
+
+$$BA = \begin{bmatrix} 54 & 75 & 96 \\ 104 & 145 & 186 \\ 154 & 215 & 276 \end{bmatrix}$$
+:::
+
+**행렬 곱은 교환법칙이 성립하지 않는다.** 위 예처럼 $AB$와 $BA$는 차수부터 다를 수 있고, 둘 다 정방행렬이어도 대개 $AB \neq BA$이다. 예를 들어 $\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix} = \begin{bmatrix} 2 & 1 \\ 4 & 3 \end{bmatrix}$(열을 맞바꿈)이지만 $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix} = \begin{bmatrix} 3 & 4 \\ 1 & 2 \end{bmatrix}$(행을 맞바꿈)이다. 그래서 행렬 식을 정리할 때는 **곱하는 위치(왼쪽/오른쪽)** 를 항상 지켜야 한다.
+
+이 밖에 숫자와 다른 점이 하나 더 있다. $AB = O$라고 해서 $A = O$ 또는 $B = O$인 것은 아니다. 예: $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix} = O$.
 
 #### 곱의 성질
+
+교환법칙만 빼면 숫자의 곱셈 규칙이 대부분 그대로 성립한다.
 
 | 성질 | 수식 |
 |------|------|
 | 결합법칙 | $(AB)C = A(BC)$ |
-| 배분법칙 | $A(B + C) = AB + AC$ |
+| 배분법칙 | $A(B + C) = AB + AC$, $\;(A + B)C = AC + BC$ |
+| 단위행렬 | $AI = IA = A$ |
 | 전치 | $(AB)^T = B^T A^T$ |
-| 전개 | $(A + B)(C + D) = AC + AD + BC + BD$ |
-| 내적 | $y^T(Ax) = (y^T A)x = (A^T y)^T x$ |
+| 전개 | $(A + B)(C + D) = AC + AD + BC + BD$ (순서 유지) |
+| 내적 | $\mathbf{y}^T(A\mathbf{x}) = (\mathbf{y}^T A)\mathbf{x} = (A^T \mathbf{y})^T \mathbf{x}$ |
+
+**흔한 실수**: $(A + B)^2 = A^2 + 2AB + B^2$는 **틀렸다.** 올바른 전개는 $(A + B)^2 = A^2 + AB + BA + B^2$이고, $AB = BA$일 때만 위 공식이 된다.
+
+**결합법칙과 계산량**: $(AB)C$와 $A(BC)$는 답이 같지만 계산량은 크게 다를 수 있다. $A$가 $1000 \times 1000$, $B$가 $1000 \times 1000$, $\mathbf{x}$가 1000-벡터이면 $(AB)\mathbf{x}$는 곱셈이 약 $10^9$번이지만 $A(B\mathbf{x})$는 약 $2 \times 10^6$번이다. 수치 계산 프로그램은 이런 순서를 신경 써서 짠다.
 
 #### 행렬의 거듭제곱
 
-$$A^2 = AA, \quad A^3 = AAA, \quad A^4 = AAAA, \quad \cdots$$
+정방행렬은 자기 자신과 곱할 수 있으므로 거듭제곱이 정의된다.
 
-**directed graph**: 인접(adjacency) 행렬 $A_{ij}$를 다음과 같이 정의하자.
+$$A^2 = AA, \quad A^3 = AAA, \quad \cdots, \quad A^0 = I$$
 
-$$A_{ij} = \begin{cases} 1 & \text{there is an edge from vertex } j \text{ to vertex } i \\ 0 & \text{otherwise} \end{cases}$$
+거듭제곱이 의미 있게 쓰이는 대표적인 예가 **그래프의 경로 세기**이다. 방향 그래프의 인접(adjacency) 행렬을 다음과 같이 정의한다.
 
-![](images/행렬거듭제곱.png){fig-align="center" width="40%"}
+$$A_{ij} = \begin{cases} 1 & \text{정점 } j \text{에서 정점 } i \text{로 가는 간선이 있음} \\ 0 & \text{그렇지 않음} \end{cases}$$
+
+![정점 5개인 방향 그래프. 정점 3에는 자기 자신으로 돌아오는 고리(self-loop)가 있다](images/adjacency_graph.svg){fig-align="center" width="45%"}
+
+$$A = \begin{bmatrix} 0 & 1 & 0 & 0 & 1 \\ 1 & 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 1 & 1 \\ 1 & 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 1 & 0 \end{bmatrix}, \qquad A^2 = \begin{bmatrix} 1 & 0 & 1 & 1 & 0 \\ 0 & 1 & 1 & 1 & 2 \\ 1 & 0 & 1 & 2 & 1 \\ 0 & 1 & 0 & 0 & 1 \\ 1 & 0 & 0 & 0 & 0 \end{bmatrix}$$
+
+$A$의 1행은 "정점 1로 들어오는 간선은 정점 2와 5에서 온다"는 뜻이다. 이제 $A^2$의 원소를 해석해 보자.
+
+$$(A^2)_{ij} = \sum_{k=1}^n A_{ik}A_{kj}$$
+
+$A_{kj}A_{ik} = 1$은 "$j \to k$ 간선과 $k \to i$ 간선이 모두 있다", 즉 $j \to k \to i$라는 **길이 2인 경로**가 있다는 뜻이다. 이것을 모든 중간 정점 $k$에 대해 더하므로 **$(A^2)_{ij}$는 $j$에서 $i$로 가는 길이 2인 경로의 개수**이다. 예를 들어 $(A^2)_{25} = 2$는 정점 5에서 정점 2로 두 걸음에 가는 길이 $5 \to 1 \to 2$, $5 \to 3 \to 2$ 두 가지라는 뜻이다. 같은 논리로 $(A^\ell)_{ij}$는 길이 $\ell$인 경로의 개수이다.
+
+이 아이디어는 SNS의 '친구의 친구' 추천, 웹 페이지의 중요도를 계산하는 구글 PageRank, 감염병 접촉 추적에 그대로 쓰인다.
 
 #### 멱등행렬 (Idempotent Matrix)
 
-자신의 행렬 곱이 자신이 되는 행렬을 멱등행렬이라 한다. $M^2 = M^3 = \cdots = M$. 자신의 곱이 연산 가능해야 하므로 멱등행렬이려면 정방행렬이어야 한다.
+자기 자신을 곱해도 자기 자신이 되는 행렬, 즉 $M^2 = M$(따라서 $M^3 = M^4 = \cdots = M$)인 행렬을 **멱등행렬**이라 한다. 자기 자신과 곱할 수 있어야 하므로 정방행렬이다.
+
+멱등행렬은 '한 번 하면 끝나는 작업'이다. 사진을 흑백으로 바꾼 뒤 다시 흑백으로 바꿔도 달라지지 않는 것처럼, 한 번 적용한 결과에 또 적용해도 변화가 없다. 가장 중요한 예는 **정사영(projection)** 이다. 벡터를 평면에 내린 그림자를 다시 그 평면에 내려도 그대로이다.
+
+- **평균 행렬**: $\frac{1}{n}J$ ($J$는 모든 원소가 1인 $n \times n$ 행렬)는 $\frac{1}{n}J\mathbf{y} = \bar{y}\mathbf{1}$로 모든 원소를 평균으로 바꾼다. 평균으로 바꾼 것의 평균은 다시 같은 값이므로 $(\frac{1}{n}J)^2 = \frac{1}{n}J$이다($J^2 = nJ$를 이용).
+- **hat 행렬**: 회귀분석의 $H = X(X^TX)^{-1}X^T$는 $\mathbf{y}$를 적합값 $\hat{\mathbf{y}}$로 보내는 정사영 행렬이며 멱등이다. 이 장 마지막 절에서 분산분석의 핵심 도구로 다시 만난다.
 
 ### QR 분해
 
-Q는 직교정규행렬, R은 상삼각행렬
+QR 분해는 행렬 $A$를 **직교정규행렬 $Q$** 와 **상삼각행렬 $R$** 의 곱으로 나누는 것이다. 최소자승 문제를 수치적으로 안정되게 푸는 표준 방법이며, 통계 패키지의 회귀분석(R의 `lm`, Python `numpy.linalg.lstsq` 등)도 내부적으로 QR 분해나 이와 비슷한 분해를 쓴다.
 
 #### 직교정규행렬 (Orthonormal Matrix)
 
 ::: {.callout-note}
 **직교정규행렬**
 
-열벡터 $A_{m \times n}$의 $n$-벡터 $a_1, a_2, \ldots, a_m$들이 orthonormal하면, 즉 $A^T A = I$를 만족하는 행렬을 **직교정규행렬**이라 한다.
+$A_{m \times n}$의 열벡터 $\mathbf{a}_1, \mathbf{a}_2, \ldots, \mathbf{a}_n$(각각 $m$-벡터)이 서로 직교하고 길이가 모두 1이면, 즉
 
-만약 $A_{m \times n}$가 직교정규행렬, $x, y$는 $n$-벡터라 하면:
+$$A^T A = I_n \qquad (\mathbf{a}_i^T\mathbf{a}_j = 0 \text{ for } i \neq j, \;\; \|\mathbf{a}_i\| = 1)$$
+
+을 만족하면 $A$의 열이 **직교정규**라 하고, $A$를 **직교정규행렬**이라 한다($m \geq n$). 정방행렬($m = n$)이면 **직교행렬**이라 부르며 이때는 $A^{-1} = A^T$이다.
+
+$A$의 열이 직교정규이고 $\mathbf{x}, \mathbf{y}$가 $n$-벡터이면:
 
 | 성질 | 수식 |
 |------|------|
-| 놈 보존 | $\|Ax\| = \|x\|$ |
-| 내적 보존 | $(Ax)^T(Ay) = x^T y$ |
-| 각도 보존 | $\angle(Ax, Ay) = \angle(x, y)$ |
+| 놈 보존 | $\|A\mathbf{x}\| = \|\mathbf{x}\|$ |
+| 내적 보존 | $(A\mathbf{x})^T(A\mathbf{y}) = \mathbf{x}^T \mathbf{y}$ |
+| 각도 보존 | $\angle(A\mathbf{x}, A\mathbf{y}) = \angle(\mathbf{x}, \mathbf{y})$ |
 :::
 
-**【recall】 Gram-Schmidt 알고리즘**
+$A^TA = I$에서 $(i, j)$ 원소가 $\mathbf{a}_i^T\mathbf{a}_j$이므로, 이 식은 '서로 다른 열의 내적은 0, 같은 열의 내적(길이의 제곱)은 1'이라는 조건을 한 번에 쓴 것이다.
 
-만약 벡터들이 선형독립이라면, Gram-Schmidt 알고리즘은 직교정규 벡터 $q_1, q_2, \ldots, q_k$를 생성한다.
+증명도 한 줄이다. $\|A\mathbf{x}\|^2 = (A\mathbf{x})^T(A\mathbf{x}) = \mathbf{x}^TA^TA\mathbf{x} = \mathbf{x}^TI\mathbf{x} = \|\mathbf{x}\|^2$. 즉 직교정규행렬은 **길이와 각도를 바꾸지 않는 변환**, 다시 말해 회전이나 반사이다. 예를 들어 평면에서 $\theta$만큼 회전하는 행렬 $\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$는 직교행렬이다. 주성분분석이 원 변수 좌표계를 '회전'한다고 말하는 것도 고유벡터 행렬이 직교행렬이기 때문이다.
+
+**【recall】 Gram-Schmidt 알고리즘**: [벡터](vector.qmd) 장에서 보았듯이, 선형독립인 벡터 $\mathbf{a}_1, \ldots, \mathbf{a}_k$에 Gram-Schmidt 알고리즘을 적용하면 같은 공간을 생성하는 직교정규 벡터 $\mathbf{q}_1, \ldots, \mathbf{q}_k$를 얻는다.
 
 #### QR 분해 $A = QR$
 
-행렬 $A_{n \times k}$의 $n$-벡터 $a_1, a_2, \ldots, a_k$가 선형독립인 경우, Gram-Schmidt 알고리즘을 적용하여 얻은 직교정규 벡터 $q_1, q_2, \ldots, q_k$로 직교정규 행렬 $Q$를 생성하면 $Q^T Q = I$이다.
+$A_{n \times k}$의 열 $\mathbf{a}_1, \ldots, \mathbf{a}_k$가 선형독립이라 하자. Gram-Schmidt로 얻은 $\mathbf{q}_1, \ldots, \mathbf{q}_k$를 열로 하는 행렬을 $Q$라 하면 $Q^TQ = I$이다. Gram-Schmidt 과정을 거꾸로 읽으면 각 $\mathbf{a}_i$는 **자기보다 앞선** $\mathbf{q}$들로만 표현된다.
 
-$a_i$와 $q_i$의 관계식:
+$$\mathbf{a}_i = (\mathbf{q}_1^T \mathbf{a}_i)\mathbf{q}_1 + \cdots + (\mathbf{q}_{i-1}^T \mathbf{a}_i)\mathbf{q}_{i-1} + \|\tilde{\mathbf{q}}_i\| \mathbf{q}_i$$
 
-$$a_i = (q_1^T a_i)q_1 + \cdots + (q_{i-1}^T a_i)q_{i-1} + \|\tilde{q}_i\| q_i$$
+($\tilde{\mathbf{q}}_i$는 정규화하기 전의 직교 벡터.) 계수를 $R_{ji}$로 모으면 $\mathbf{a}_i = R_{1i}\mathbf{q}_1 + R_{2i}\mathbf{q}_2 + \cdots + R_{ii}\mathbf{q}_i$이고,
 
-이를 다시 쓰면 $a_i = R_{1i}q_1 + R_{2i}q_2 + \cdots + R_{ii}q_i$이다.
+$$R_{ji} = \mathbf{q}_j^T \mathbf{a}_i \;\; (j < i), \qquad R_{ji} = 0 \;\; (j > i), \qquad R_{ii} = \|\tilde{\mathbf{q}}_i\| > 0$$
 
-$$R_{ij} = q_i^T a_j \text{ for } i < j, \qquad R_{ij} = 0 \text{ for } i > j, \qquad R_{ii} = \|\tilde{q}_i\|$$
+$\mathbf{a}_i$에 $\mathbf{q}_{i+1}, \mathbf{q}_{i+2}, \ldots$의 성분이 없으므로 $R$의 대각 아래가 모두 0, 즉 **상삼각행렬**이 된다. 정리하면 열이 독립인 $A_{n \times k}$는 직교정규행렬 $Q_{n \times k}$와 대각원소가 양수인 상삼각행렬 $R_{k \times k}$의 곱 $A = QR$로 분해된다.
 
-그러므로 $A_{n \times k}$(열이 독립인 행렬)은 직교정규 행렬 $Q_{n \times k}$과 상삼각행렬 $R_{k \times k}$로 분해된다.
-
-#### QR 분해 활용
+**왜 유용한가?** $Q$는 전치가 곧 (왼쪽) 역행렬이고, $R$은 상삼각이라 **후진 대입**(마지막 식부터 하나씩 풀기)으로 쉽게 풀린다. 어려운 문제 하나를 쉬운 문제 두 개로 바꾸는 것이다.
 
 | 활용 | 설명 |
 |------|------|
-| **선형 시스템 해** | $A = QR$ 분해 후 $Rx = Q^T b$를 후진 대입으로 풀기 |
-| **최소자승 문제** | $\hat{x} = R^{-1} Q^T b$ |
-| **고유값 계산** | QR 알고리즘으로 상삼각 변환 후 고유값 추출 |
-| **행렬 특성 분석** | 계수(rank) 결정, 정칙 여부 파악 |
+| **선형 시스템 해** | $A\mathbf{x} = \mathbf{b} \Rightarrow QR\mathbf{x} = \mathbf{b} \Rightarrow R\mathbf{x} = Q^T \mathbf{b}$를 후진 대입으로 풀기 |
+| **최소자승 문제** | $\hat{\mathbf{x}} = R^{-1} Q^T \mathbf{b}$ ($X^TX$를 직접 만들지 않아 수치적으로 안정) |
+| **고유값 계산** | QR 알고리즘: $A_k = Q_kR_k \to A_{k+1} = R_kQ_k$를 반복하면 대각에 고유값이 나타난다 |
+| **행렬 특성 분석** | $R$의 대각원소로 계수(rank), 정칙 여부 파악 |
 
 ```python
 import numpy as np
 A = np.array([[1, 1], [1, -1], [1, 1]])
 Q, R = np.linalg.qr(A)
 print("Q:"); print(Q)
-print("\nR:"); print(R)
+print("R:"); print(R)
+print("QR = A ?", np.allclose(Q @ R, A))
 ```
-【결과】
+
+```
 Q:
 [[-0.57735027  0.40824829]
  [-0.57735027 -0.81649658]
  [-0.57735027  0.40824829]]
-
 R:
 [[-1.73205081 -0.57735027]
  [ 0.          1.63299316]]
+QR = A ? True
+```
+
+numpy는 $R$의 대각원소가 음수가 되도록 부호를 잡기도 한다($\mathbf{q}_1$과 $R$의 첫 행에 동시에 $-1$을 곱해도 $QR$은 같다). 손으로 Gram-Schmidt를 하면 $\mathbf{q}_1 = \frac{1}{\sqrt{3}}(1, 1, 1)$, $R_{11} = \sqrt{3} \approx 1.732$로 부호만 반대인 같은 결과가 나온다.
 
 ### 역행렬
+
+숫자에서 $5x = 10$을 풀 때 양변에 $5^{-1} = 1/5$을 곱한다. 행렬에서 $A\mathbf{x} = \mathbf{b}$를 풀 때도 같은 일을 하고 싶다. 이때 필요한 '나눗셈'이 역행렬이다. 다만 숫자와 달리 행렬은 **역행렬이 없는 경우가 많고**, 곱하는 방향(왼쪽/오른쪽)도 구분해야 한다.
 
 #### 왼쪽·오른쪽 역행렬
 
 ::: {.callout-note}
-**역행렬 존재 조건**
+**왼쪽 역행렬과 오른쪽 역행렬**
 
-- **left-invertible**: $XA = I$를 만족하는 $X$가 존재하면 $A$는 left-invertible이다.
-- **right-invertible**: $AX = I$를 만족하는 $X$가 존재하면 $A$는 right-invertible이다.
+- **left-invertible**: $CA = I$를 만족하는 $C$가 있으면 $A$는 왼쪽으로 역행렬을 가진다(left inverse $C$).
+- **right-invertible**: $AB = I$를 만족하는 $B$가 있으면 $A$는 오른쪽으로 역행렬을 가진다(right inverse $B$).
 
-**left-invertible ↔ 열벡터 선형독립**: $A$가 left-inverse 행렬 $C$를 가지면 $A$의 열벡터는 선형독립이다.
+**left-invertible $\iff$ 열벡터가 선형독립**. $A$가 left inverse를 가지면 $A$의 열벡터는 선형독립이다(역도 성립).
 :::
 
-**【증명】** $Ax = 0 \Rightarrow 0 = C(Ax) = Ix = x$, 즉 $x = 0$이므로 선형독립.
+**【증명】** $A\mathbf{x} = \mathbf{0}$이라 하자. 양변의 왼쪽에 $C$를 곱하면 $\mathbf{0} = C(A\mathbf{x}) = (CA)\mathbf{x} = I\mathbf{x} = \mathbf{x}$. 즉 $A\mathbf{x} = \mathbf{0}$의 해는 $\mathbf{x} = \mathbf{0}$뿐이므로 열벡터는 선형독립이다.
 
-**연립방정식 해:**
+$m \times n$ 행렬에서 열이 독립이려면 $m \geq n$, 즉 **세로로 길거나 정방**이어야 한다(관측치 수 ≥ 변수 수인 데이터 행렬). 이때 left inverse의 대표적인 예가 뒤에 나올 $C = (A^TA)^{-1}A^T$이다. 실제로 $CA = (A^TA)^{-1}A^TA = I$.
+
+**연립방정식 $A\mathbf{x} = \mathbf{b}$의 해**
 
 :::: {.columns}
 ::: {.column width="50%"}
-**Left-invertible** $C$ 이용:
+**Left inverse $C_{n \times m}$ 이용** ($A$는 $m \times n$, 세로로 긺)
 
-$$x_n = C_{n \times n} b_n$$
+해가 존재한다면 그 해는 $\mathbf{x} = C\mathbf{b}$ 하나뿐이다.
+
+【이유】 $A\mathbf{x} = \mathbf{b}$의 양변에 $C$를 곱하면 $\mathbf{x} = CA\mathbf{x} = C\mathbf{b}$. 다만 방정식이 미지수보다 많으므로 해가 아예 없을 수도 있다($AC\mathbf{b} \neq \mathbf{b}$이면 해 없음).
 :::
 ::: {.column width="50%"}
-**Right-invertible** $B$ 이용:
+**Right inverse $B_{n \times m}$ 이용** ($A$는 $m \times n$, 가로로 긺)
 
-$x = Bb$. 【증명】 $Ax = A(Bb) = (AB)b = b$
+$\mathbf{x} = B\mathbf{b}$는 항상 해이다.
+
+【증명】 $A\mathbf{x} = A(B\mathbf{b}) = (AB)\mathbf{b} = \mathbf{b}$. 다만 미지수가 방정식보다 많으므로 해가 여러 개일 수 있다.
 :::
 ::::
 
-**left, right invertible 관계**: $A$의 right inverse $B$가 있으면 $B^T$는 $A^T$의 left inverse이다.
+**left, right inverse의 관계**: $A$의 right inverse가 $B$이면 $B^T$는 $A^T$의 left inverse이다.
 
 【증명】 $AB = I \Rightarrow (AB)^T = I^T \Rightarrow B^T A^T = I$
 
@@ -333,102 +452,168 @@ $x = Bb$. 【증명】 $Ax = A(Bb) = (AB)b = b$
 ::: {.callout-note}
 **역행렬 (Inverse Matrix)**
 
-행렬 $A$에 무엇을 곱하면 항등행렬 $I$가 될까? 이를 **역행렬**이라 한다.
+정방행렬 $A$에 대하여 왼쪽에서 곱해도, 오른쪽에서 곱해도 단위행렬이 되는 행렬을 **역행렬** $A^{-1}$이라 한다.
 
 $$AA^{-1} = A^{-1}A = I, \qquad A^{-1} = \frac{1}{|A|} adj(A)$$
+
+정방행렬이 left inverse와 right inverse를 모두 가지면 둘은 같고 유일하다. 이것이 $A^{-1}$이다.
 :::
 
-**행렬식(determinant)**: 정방행렬에서만 계산되며 결과는 스칼라이다. 기호: $det(A)$ 또는 $|A|$
+역행렬 공식에 등장하는 **행렬식 $|A|$** 와 **수반행렬 $adj(A)$** 를 차례로 보자.
 
-$$A_{2 \times 2} = \begin{bmatrix} a & b \\ c & d \end{bmatrix} \implies det(A) = ad - bc$$
+**행렬식(determinant)**: 정방행렬에만 정의되며 결과는 스칼라 하나다. 기호는 $\det(A)$ 또는 $|A|$이다.
+
+$$A_{2 \times 2} = \begin{bmatrix} a & b \\ c & d \end{bmatrix} \implies \det(A) = ad - bc, \qquad A^{-1} = \frac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}$$
+
+$2 \times 2$ 역행렬은 "대각원소는 자리를 맞바꾸고, 비대각원소는 부호를 바꾼 뒤, 행렬식으로 나눈다"로 외우면 된다.
 
 ::: {.callout-tip}
-**【예제】** $A = \begin{bmatrix} 1 & 3 \\ 2 & 4 \end{bmatrix}$, $|A| = 4 - 6 = -2$
+**【예제】** $A = \begin{bmatrix} 1 & 3 \\ 2 & 4 \end{bmatrix}$이면 $|A| = 1 \cdot 4 - 3 \cdot 2 = -2$이고
+
+$$A^{-1} = \frac{1}{-2}\begin{bmatrix} 4 & -3 \\ -2 & 1 \end{bmatrix} = \begin{bmatrix} -2 & 1.5 \\ 1 & -0.5 \end{bmatrix}$$
+
+확인: $AA^{-1} = \begin{bmatrix} 1(-2) + 3(1) & 1(1.5) + 3(-0.5) \\ 2(-2) + 4(1) & 2(1.5) + 4(-0.5) \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$
 :::
 
-![](images/행렬식.png){fig-align="center" width="60%"}
+**행렬식의 기하학적 의미**: $2 \times 2$ 행렬 $A$의 두 열벡터가 만드는 평행사변형의 넓이가 $|\det(A)|$이다. 다시 말해 $A$로 변환하면 넓이가 $|\det(A)|$배 된다(3차원이면 부피). $\det(A) = 0$이면 넓이가 0, 즉 평면 전체가 한 직선(또는 점)으로 찌그러진다. 찌그러진 것은 되돌릴 수 없으므로 **역행렬이 없다.** 부호가 음수이면 방향이 뒤집힌다(거울 반사).
+
+**$3 \times 3$ 행렬식 (Sarrus 규칙)**: 첫 두 열을 오른쪽에 한 번 더 적고, 오른쪽 아래로 내려가는 대각선의 곱은 더하고 왼쪽 아래로 내려가는 대각선의 곱은 뺀다. 이 요령은 **$3 \times 3$에서만** 통한다. $4 \times 4$ 이상은 아래의 여인수 전개를 써야 한다.
+
+![Sarrus 규칙으로 구한 $3 \times 3$ 행렬식](images/sarrus.svg){fig-align="center" width="80%"}
 
 **행렬식 성질**
 
 | 성질 | 수식 |
 |------|------|
 | 전치 불변 | $|A^T| = |A|$ |
-| 순서 무관 | $|AB| = |BA|$ |
-| 곱의 행렬식 | $|AB| = |A||B|$ |
-| 열 연산 | 한 열에 $k$배 후 다른 열에 더해도 행렬식 불변 |
-| 선형종속 | 한 열이 다른 열의 선형결합이면 행렬식 = 0 |
+| 곱의 행렬식 | $|AB| = |A||B|$ ($A, B$가 같은 크기의 정방행렬) |
+| 순서 무관 | 위 성질에서 $|AB| = |A||B| = |BA|$ (단, $AB \neq BA$여도) |
+| 스칼라 배 | $|cA| = c^n|A|$ ($A$가 $n \times n$, $c|A|$가 아님에 주의) |
+| 열(행) 연산 | 한 열에 $k$배 하여 다른 열에 더해도 행렬식 불변 |
+| 선형종속 | 한 열이 다른 열들의 선형결합이면 행렬식 = 0 |
+| 삼각행렬 | 대각원소의 곱 |
 
-**소행렬(minor)**: $i$행, $j$열을 제외한 행렬을 소행렬 $M_{ij}$, 소행렬의 행렬식을 소행렬식 $|M_{ij}|$라 한다.
+$|cA| = c^n|A|$는 넓이(부피)의 의미로 이해하면 된다. 평면에서 가로세로를 모두 2배 하면 넓이는 $2^2 = 4$배가 된다.
 
-![](images/소행렬.png){fig-align="center" width="60%"}
+**소행렬(minor)**: $A$에서 $i$행과 $j$열을 지운 행렬을 소행렬 $M_{ij}$라 하고, 그 행렬식 $|M_{ij}|$를 소행렬식이라 한다. 예를 들어
 
-**여인수(cofactor)**: $C_{ij} = (-1)^{i+j}|M_{ij}|$
+$$A = \begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 7 \\ 8 & 9 & 10 \end{bmatrix} \;\Longrightarrow\; M_{12} = \begin{bmatrix} 4 & 7 \\ 8 & 10 \end{bmatrix} \;(1\text{행}, 2\text{열 삭제}), \quad |M_{12}| = 40 - 56 = -16$$
 
-$$|A_{n \times n}| = \sum_{i=1}^n a_{ij}(-1)^{i+j}|M_{ij}| = \sum_{j=1}^n a_{ij}(-1)^{i+j}|M_{ij}|$$
+**여인수(cofactor)**: 소행렬식에 위치에 따른 부호를 붙인 것이다. $C_{ij} = (-1)^{i+j}|M_{ij}|$. 부호는 체스판처럼 $\begin{bmatrix} + & - & + \\ - & + & - \\ + & - & + \end{bmatrix}$로 번갈아 붙는다.
 
-**수반행렬(adjoint)**:
+**여인수 전개 (Laplace 전개)**: 아무 행(또는 열)이나 하나 골라, 원소 × 여인수를 더하면 행렬식이 된다.
 
-$$C_{ij} = \begin{bmatrix} C_{11} & C_{12} & C_{13} \\ C_{21} & C_{22} & C_{23} \\ C_{31} & C_{32} & C_{33} \end{bmatrix} \implies adj(A) = \begin{bmatrix} C_{11} & C_{21} & C_{31} \\ C_{12} & C_{22} & C_{32} \\ C_{13} & C_{23} & C_{33} \end{bmatrix}$$
+$$|A| = \sum_{j=1}^n a_{ij}C_{ij} \;\;(i\text{행 전개}) \;=\; \sum_{i=1}^n a_{ij}C_{ij} \;\;(j\text{열 전개})$$
+
+위 행렬을 1행으로 전개하면
+
+$$|A| = 1 \cdot \begin{vmatrix} 5 & 7 \\ 9 & 10 \end{vmatrix} - 2 \cdot \begin{vmatrix} 4 & 7 \\ 8 & 10 \end{vmatrix} + 3 \cdot \begin{vmatrix} 4 & 5 \\ 8 & 9 \end{vmatrix} = 1(-13) - 2(-16) + 3(-4) = 7$$
+
+Sarrus 규칙의 결과와 같다. **0이 많은 행이나 열을 골라 전개하면** 계산이 크게 줄어든다.
+
+**수반행렬(adjoint, adjugate)**: 여인수 행렬을 **전치**한 것이다.
+
+$$C = \begin{bmatrix} C_{11} & C_{12} & C_{13} \\ C_{21} & C_{22} & C_{23} \\ C_{31} & C_{32} & C_{33} \end{bmatrix} \implies adj(A) = C^T = \begin{bmatrix} C_{11} & C_{21} & C_{31} \\ C_{12} & C_{22} & C_{32} \\ C_{13} & C_{23} & C_{33} \end{bmatrix}$$
+
+그러면 $A \cdot adj(A) = |A| I$가 성립하므로 $A^{-1} = adj(A)/|A|$이다. $2 \times 2$ 공식도 이 식의 특수한 경우이다. 실제 계산에서는 크기가 조금만 커져도 여인수 방법이 너무 느려서, 컴퓨터는 가우스 소거법이나 LU·QR 분해로 역행렬(더 정확히는 연립방정식의 해)을 구한다.
 
 **역행렬 성질**
 
 | 성질 | 수식 |
 |------|------|
-| 유일성 | $(A^{-1})^{-1} = A$ |
-| 곱의 역행렬 | $(AB)^{-1} = B^{-1}A^{-1}$ |
+| 역의 역 | $(A^{-1})^{-1} = A$ |
+| 곱의 역행렬 | $(AB)^{-1} = B^{-1}A^{-1}$ (순서 뒤바뀜) |
 | 전치의 역행렬 | $(A^T)^{-1} = (A^{-1})^T$ |
+| 스칼라 배 | $(cA)^{-1} = \frac{1}{c}A^{-1}$ |
 | 행렬식 | $|A^{-1}| = \frac{1}{|A|}$ |
 
-**계수(rank)**: 행렬 $A_{n \times n}$에서 선형독립인 행의 개수와 열의 개수 중 작은 것을 행렬의 계수라 한다. 행렬의 차수와 계수가 동일하면 **full-rank**라 한다.
+$(AB)^{-1} = B^{-1}A^{-1}$도 전치와 마찬가지로 '양말과 신발' 규칙이다. **흔한 실수**: $(A + B)^{-1} = A^{-1} + B^{-1}$은 성립하지 않는다.
+
+**계수(rank)**: 행렬 $A_{m \times n}$에서 선형독립인 열의 최대 개수를 **열 계수**, 선형독립인 행의 최대 개수를 **행 계수**라 한다. 놀랍게도 **두 값은 항상 같고**, 이 공통값을 행렬의 계수 $rank(A)$라 한다. 따라서 $rank(A) \leq \min(m, n)$이다. $rank(A) = \min(m, n)$이면 **full rank**라 한다.
+
+계수는 행렬이 담고 있는 '진짜 정보의 차원'이다. 예를 들어 (키 cm, 키 m, 몸무게) 세 열로 된 데이터 행렬은 열이 3개지만 키 cm = 100 × 키 m이므로 계수는 2이다. 회귀분석에서 설계행렬이 full rank가 아니면 계수를 하나로 정할 수 없다(완전 다중공선성).
 
 ::: {.callout-important}
-**역행렬 존재 조건 정리**
+**역행렬 존재 조건 정리** ($A$는 $n \times n$ 정방행렬)
 
-| 역행렬 $A^{-1}$ 존재 | 역행렬 $A^{-1}$ 不존재 |
+| 역행렬 $A^{-1}$ 존재 | 역행렬 $A^{-1}$ 존재하지 않음 |
 |---------------------|----------------------|
-| 행렬식 ≠ 0: $det(A) \neq 0$ | 행렬식 = 0: $det(A) = 0$ |
-| full rank: $rank(A) = n$ | not full rank: $rank(A) < n$ |
-| non-singular | singular |
-| $AX = \mathbf{b}$ 해 존재 | $AX = \mathbf{b}$ 해 없음 |
+| 행렬식 ≠ 0: $\det(A) \neq 0$ | 행렬식 = 0: $\det(A) = 0$ |
+| full rank: $rank(A) = n$ | rank 부족: $rank(A) < n$ |
+| 열(행)벡터가 선형독립 | 열(행)벡터가 선형종속 |
+| 정칙(non-singular) | 특이(singular) |
+| $A\mathbf{x} = \mathbf{b}$의 해가 **유일하게** 존재: $\mathbf{x} = A^{-1}\mathbf{b}$ | $A\mathbf{x} = \mathbf{b}$의 해가 **없거나 무수히 많음** |
+| $A\mathbf{x} = \mathbf{0}$의 해는 $\mathbf{x} = \mathbf{0}$뿐 | $A\mathbf{x} = \mathbf{0}$에 $\mathbf{0}$이 아닌 해가 있음 |
+
+왼쪽 열의 조건들은 모두 같은 말(동치)이다. 하나만 확인하면 나머지도 따라온다.
+:::
+
+::: {.callout-note icon=false title="핵심 정리: 행렬 연산"}
+- 행렬 곱은 **(안쪽 차수가 같을 때) $m \times n$ 곱하기 $n \times p$ = $m \times p$**. $(i, j)$ 원소는 $i$행과 $j$열의 내적이다.
+- $A\mathbf{x}$는 **행 측면**(행과 $\mathbf{x}$의 내적)과 **열 측면**(열들의 선형결합)으로 읽는다. $A\mathbf{x} = \mathbf{0} \Rightarrow \mathbf{x} = \mathbf{0}$이면 열이 선형독립이다.
+- **교환법칙 불성립**: $AB \neq BA$, $(A + B)^2 \neq A^2 + 2AB + B^2$. 곱의 전치와 역행렬은 순서가 뒤바뀐다.
+- 인접행렬의 거듭제곱 $(A^\ell)_{ij}$는 길이 $\ell$인 경로의 수. 멱등행렬($M^2 = M$)은 정사영이다.
+- 직교정규행렬은 길이·각도를 보존하는 회전이고, $A = QR$ 분해는 연립방정식과 최소자승을 안정적으로 푼다.
+- $\det(A) \neq 0 \iff$ full rank $\iff$ 역행렬 존재 $\iff$ $A\mathbf{x} = \mathbf{b}$의 해가 유일.
 :::
 
 ---
 
 ## 행렬 활용
 
-### 연립방정식 해 구하기 $Ax = b$
+이 절에서는 지금까지 익힌 연산이 실제 문제에서 어떻게 쓰이는지 본다. 거의 모든 사례가 **$A\mathbf{x} = \mathbf{b}$** 형태로 귀결된다. 이 식을 읽는 방법은 크게 둘이다. 해를 정확히 구하는 문제(연립방정식)와, 정확한 해가 없을 때 가장 가까운 해를 찾는 문제(최소자승)이다.
+
+### 연립방정식 해 구하기 $A\mathbf{x} = \mathbf{b}$
+
+미지수 $n$개, 방정식 $n$개인 연립방정식은 정방행렬 $A_{n \times n}$으로 $A\mathbf{x} = \mathbf{b}$라 쓸 수 있다. 예를 들어
+
+$$\begin{cases} 2x_1 + x_2 = 5 \\ x_1 + 3x_2 = 10 \end{cases} \quad\Longleftrightarrow\quad \begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 5 \\ 10 \end{bmatrix}$$
+
+$A$가 정칙이면 해는 유일하다. 구하는 방법은 크게 두 가지이다.
 
 :::: {.columns}
 ::: {.column width="50%"}
-**① QR 분해 이용**
+**① 역행렬 이용**
 
-1. $A = QR$로 분해
-2. $Q^T b$ 계산
-3. $Rx = Q^T b$를 후진 제거로 풀기
+$$\hat{\mathbf{x}} = A^{-1}\mathbf{b}$$
+
+위 예: $|A| = 5$, $A^{-1} = \frac{1}{5}\begin{bmatrix} 3 & -1 \\ -1 & 2 \end{bmatrix}$이므로
+
+$\hat{\mathbf{x}} = \frac{1}{5}(15 - 10,\; -5 + 20) = (1, 3)$
+
+이론적으로 깔끔하지만 큰 행렬에서는 역행렬 계산이 비싸고 오차에 약하다.
 :::
 ::: {.column width="50%"}
-**② 역행렬 계산 $A^{-1}$**
+**② 분해 이용 (QR 등)**
 
-행렬 $A$의 역행렬을 이용하여 해를 구한다.
+1. $A = QR$로 분해한다.
+2. $Q^T \mathbf{b}$를 계산한다.
+3. $R\mathbf{x} = Q^T \mathbf{b}$를 후진 대입으로 푼다.
 
-$$\hat{x} = A^{-1}b$$
+역행렬 전체를 구하지 않고 해만 구하므로 빠르고 안정적이다. `np.linalg.solve(A, b)`가 이런 방식(LU 분해)으로 동작한다.
 :::
 ::::
 
-### 최소자승법 $Ax = b$
+**실무 팁**: 코드에서 `np.linalg.inv(A) @ b`보다 `np.linalg.solve(A, b)`를 쓰는 것이 좋다. 결과는 같지만 더 빠르고, 행렬이 특이에 가까울 때 오차가 덜 커진다.
+
+### 최소자승법 $A\mathbf{x} \approx \mathbf{b}$
 
 #### 최소자승 문제
 
-$A_{m \times n}x_n = b_m$ (단 $m > n$)에서 방정식이 변수보다 많으므로 일반적으로 해가 없다. 잔차 $r = Ax - b$를 최소화하는 $x$를 찾는 것을 **최소자승법**이라 한다.
+현실 자료에서는 **방정식이 미지수보다 훨씬 많다.** 회귀분석에서 관측치 500개로 계수 3개를 추정하면 방정식이 500개, 미지수가 3개다. $A_{m \times n}\mathbf{x} = \mathbf{b}_m$($m > n$)에서 500개 방정식을 모두 정확히 만족하는 $\mathbf{x}$는 일반적으로 없다(점 500개가 한 직선 위에 있지 않다). 그래서 목표를 바꾼다. **모든 식을 '대략' 맞추되, 어긋난 정도(잔차) $\mathbf{r} = A\mathbf{x} - \mathbf{b}$의 크기가 가장 작도록** 하는 $\mathbf{x}$를 찾는다. 이것이 **최소자승법**이다.
 
-$$\text{minimize} \quad \|Ax - b\|$$
+$$\text{minimize} \quad \|A\mathbf{x} - \mathbf{b}\|^2 = \sum_{i=1}^m (\mathbf{a}_i^T\mathbf{x} - b_i)^2$$
+
+잔차를 제곱해서 더하는 이유는 [미분과 적분](derivate_integral.qmd)에서 보았듯이 미분이 쉬워 해가 공식으로 나오기 때문이다(절댓값의 합은 미분이 안 되는 점이 있다).
 
 ::: {.callout-tip}
 **【예제】** 방정식 3개, 미지수 2개
 
-$2x_1 = 1, \; -x_1 + x_2 = 0, \; 2x_2 = -1$
+$2x_1 = 1, \quad -x_1 + x_2 = 0, \quad 2x_2 = -1$
 
-$$Ax = b: \quad \begin{bmatrix} 2 & 0 \\ -1 & 1 \\ 0 & 2 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 1 \\ 0 \\ -1 \end{bmatrix}$$
+$$A\mathbf{x} = \mathbf{b}: \quad \begin{bmatrix} 2 & 0 \\ -1 & 1 \\ 0 & 2 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 1 \\ 0 \\ -1 \end{bmatrix}$$
+
+첫째 식에서 $x_1 = 1/2$, 셋째 식에서 $x_2 = -1/2$인데, 그러면 둘째 식이 $-1/2 - 1/2 = -1 \neq 0$으로 어긋난다. 세 식을 동시에 만족하는 해는 없다.
 :::
 
 #### 최소자승 해 구하기
@@ -436,42 +621,70 @@ $$Ax = b: \quad \begin{bmatrix} 2 & 0 \\ -1 & 1 \\ 0 & 2 \end{bmatrix}\begin{bma
 ::: {.callout-note}
 **최소자승 해 (Least Squares Solution)**
 
-$\text{minimize} \; f(x) = \|Ax - b\|^2$의 해 $\hat{x}$는 $\nabla f(x) = 2A^T(Ax - b) = 0$에서:
+$f(\mathbf{x}) = \|A\mathbf{x} - \mathbf{b}\|^2$을 최소화하는 $\hat{\mathbf{x}}$는 기울기가 0인 점이다.
 
-$$\hat{x} = (A^T A)^{-1} A^T b$$
+$$\nabla f(\mathbf{x}) = 2A^T(A\mathbf{x} - \mathbf{b}) = \mathbf{0} \quad\Longrightarrow\quad A^TA\hat{\mathbf{x}} = A^T\mathbf{b} \quad (\text{정규방정식})$$
 
-**QR 분해 이용**: $A = QR$이면 $\hat{x} = R^{-1}Q^T b$, $\; RMS = \sqrt{\|b - A\hat{x}\|^2}$
+$A$의 열이 선형독립이면 $A^TA$가 정칙이므로
+
+$$\hat{\mathbf{x}} = (A^T A)^{-1} A^T \mathbf{b}$$
+
+**QR 분해 이용**: $A = QR$이면 $A^TA = R^TQ^TQR = R^TR$이므로 $\hat{\mathbf{x}} = R^{-1}Q^T \mathbf{b}$.
+
+**적합의 좋고 나쁨**: 잔차의 평균제곱근 $RMS = \|\mathbf{b} - A\hat{\mathbf{x}}\| / \sqrt{m}$
 :::
 
-![](images/최소자승.png){fig-align="center" width="40%"}
+기울기 공식 $\nabla f = 2A^T(A\mathbf{x} - \mathbf{b})$는 이 장 마지막의 [행렬미분](#행렬미분) 공식으로 바로 얻는다. $(A^TA)^{-1}A^T$는 앞에서 본 $A$의 **left inverse**이다. 정확한 해가 있으면 그 해를, 없으면 가장 가까운 해를 준다.
 
-**매출 광고 사례**
+**예제 풀이**: $A^TA = \begin{bmatrix} 5 & -1 \\ -1 & 5 \end{bmatrix}$, $A^T\mathbf{b} = \begin{bmatrix} 2 \\ -2 \end{bmatrix}$이므로
 
-행은 사회인구학적 특성 10개, 열은 3개 광고 채널이고 $R_{ij}$는 $i$-사회인구학적특성의 $j$-광고채널의 1달러당 노출횟수(단위: 1000)이다.
+$$\hat{\mathbf{x}} = \frac{1}{24}\begin{bmatrix} 5 & 1 \\ 1 & 5 \end{bmatrix}\begin{bmatrix} 2 \\ -2 \end{bmatrix} = \begin{bmatrix} 1/3 \\ -1/3 \end{bmatrix}, \qquad \hat{\mathbf{r}} = A\hat{\mathbf{x}} - \mathbf{b} = \begin{bmatrix} -1/3 \\ -2/3 \\ 1/3 \end{bmatrix}$$
 
-![](images/매출광고.png){fig-align="center" width="40%"}
+$\|\hat{\mathbf{r}}\|^2 = 2/3$이고 $RMS = \sqrt{(2/3)/3} \approx 0.471$이다. 처음에 시도한 $(1/2, -1/2)$의 잔차는 $(0, -1, 0)$으로 제곱합이 1이므로, 최소자승 해가 더 낫다. 세 식의 오차를 골고루 나눠 가진 셈이다.
 
-$R_{10 \times 3}x_3 = 10^3 \mathbf{1}_3$에 대한 최소자승해는 $\hat{x} = (62, 100, 1443)$으로 각 채널당 광고비이다. $RMS = 13.2\%$이다.
+**기하학적 의미: 정사영**. $A\mathbf{x}$는 열 측면에서 $A$의 열벡터들의 선형결합이므로, $\mathbf{x}$를 아무리 바꿔도 $A\mathbf{x}$는 **$A$의 열들이 만드는 평면(열공간, range)** 을 벗어나지 못한다. $\mathbf{b}$가 그 평면 밖에 있으면 정확한 해가 없다. 평면 위에서 $\mathbf{b}$와 가장 가까운 점은 $\mathbf{b}$에서 평면으로 수선을 내린 발, 즉 **정사영**이다. 정규방정식 $A^T(\mathbf{b} - A\hat{\mathbf{x}}) = \mathbf{0}$은 "잔차가 $A$의 모든 열과 직교한다"는 뜻이고, 이것이 바로 수선의 조건이다. 위 예에서도 $A^T\hat{\mathbf{r}} = (2(-1/3) + (-1)(-2/3),\; (-2/3) + 2(1/3)) = (0, 0)$이다.
+
+![최소자승 해 $A\hat{\mathbf{x}}$는 $\mathbf{b}$를 $A$의 열공간에 정사영한 점이고, 잔차 $\hat{\mathbf{r}}$은 그 공간과 직교한다](images/ls_projection.svg){fig-align="center" width="60%"}
+
+**광고 예산 배분 사례**
+
+광고 대행사가 3개 채널(예: TV, 포털 배너, 유튜브)에 예산을 나눠 10개 인구집단(연령·성별 조합)에게 각각 100만 회 노출을 달성하려 한다. $R_{ij}$는 채널 $j$에 1달러를 쓸 때 집단 $i$에서 얻는 노출 수(단위: 1,000회)이다.
+
+| 집단 | 채널 1 | 채널 2 | 채널 3 | 집단 | 채널 1 | 채널 2 | 채널 3 |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 0.97 | 1.86 | 0.41 | 6 | 0.67 | 0.34 | 0.54 |
+| 2 | 1.23 | 2.18 | 0.53 | 7 | 0.87 | 0.26 | 0.62 |
+| 3 | 0.80 | 1.24 | 0.62 | 8 | 1.10 | 0.16 | 0.48 |
+| 4 | 1.29 | 0.98 | 0.51 | 9 | 1.92 | 0.22 | 0.71 |
+| 5 | 1.10 | 1.23 | 0.69 | 10 | 1.29 | 0.12 | 0.62 |
+
+채널별 예산을 $\mathbf{s} = (s_1, s_2, s_3)$라 하면 집단별 노출 수는 $R\mathbf{s}$(행렬×벡터 곱의 행 측면: 집단 $i$의 노출 = $\sum_j R_{ij}s_j$)이다. 목표는 $R\mathbf{s} = 1000 \cdot \mathbf{1}_{10}$인데, 미지수 3개로 방정식 10개를 모두 맞출 수는 없다. 최소자승 해는
+
+$$\hat{\mathbf{s}} = (R^TR)^{-1}R^T(1000 \cdot \mathbf{1}) \approx (62,\; 100,\; 1443)$$
+
+즉 채널 1에 62달러, 채널 2에 100달러, 채널 3에 1,443달러를 쓰는 것이 최선이다. 이때 목표 대비 RMS 오차는 약 13.3%이다(집단에 따라 78만~119만 회).
+
+![최소자승 예산으로 달성한 집단별 노출 수. 모든 집단을 정확히 맞출 수는 없지만 목표선 주위로 오차가 고르게 퍼진다](images/ad_least_squares.svg){fig-align="center" width="70%"}
 
 #### 최소자승 데이터 적합
 
-$n$-벡터 $x$(feature 벡터, 독립변수), 스칼라 $y$는 다음 근사 함수 관계가 있다고 하자: $y \approx \hat{f}(x)$
+최소자승법의 가장 중요한 쓰임은 **데이터에 모형을 맞추는 일(model fitting)** 이다. 설명변수 $\mathbf{x}$(특성 벡터)와 반응 $y$ 사이에 $y \approx \hat{f}(\mathbf{x})$라는 관계가 있다고 하자. 모형을 **기저함수(basis function)** $f_1, \ldots, f_p$의 선형결합으로 둔다.
 
-$\hat{f}(x)$는 파라미터 $p$-벡터 $\theta$의 선형 함수이다.
+$$\hat{f}(\mathbf{x}) = \theta_1 f_1(\mathbf{x}) + \theta_2 f_2(\mathbf{x}) + \cdots + \theta_p f_p(\mathbf{x})$$
 
-$$\hat{f}(x) = \theta_1 f_1(x) + \theta_2 f_2(x) + \cdots + \theta_p f_p(x)$$
+핵심은 **기저함수 $f_j$ 자체는 $x^2$, $\log x$처럼 비선형이어도 괜찮고, 파라미터 $\theta$에 대해서만 선형이면 된다**는 것이다. 그러면 관측치 $(\mathbf{x}^{(i)}, y^{(i)})$, $i = 1, \ldots, N$에 대하여
 
-**최소자승 모델 적합** ($i = 1, 2, \ldots, N$; $j = 1, 2, \ldots, p$)
+$$\hat{y}^{(i)} = A_{i1}\theta_1 + A_{i2}\theta_2 + \cdots + A_{ip}\theta_p, \qquad A_{ij} = f_j(\mathbf{x}^{(i)})$$
 
-$$\hat{y}^{(i)} = A_{i1}\theta_1 + A_{i2}\theta_2 + \cdots + A_{ip}\theta_p, \quad \text{where} \quad A_{ij} = \hat{f}_j(x^{(i)})$$
+즉 $\hat{\mathbf{y}} = A\boldsymbol{\theta}$이다. $A$의 $i$행은 '관측치 $i$에서 계산한 기저함수 값들', $j$열은 '기저함수 $j$를 모든 관측치에서 계산한 값'이다. 잔차제곱합 $\|\mathbf{y} - A\boldsymbol{\theta}\|^2$을 최소화하면 앞의 공식 그대로
 
-$\hat{y}^d = A\theta$이므로 $\|r^d\|^2 = \|y^d - A\theta\|^2$이다.
+$$\hat{\boldsymbol{\theta}} = (A^T A)^{-1} A^T \mathbf{y}$$
 
-$$\hat{\theta} = (A^T A)^{-1} A^T y^d$$
+다항 회귀, 구간 회귀, 더미변수 회귀, 스플라인이 모두 이 틀의 특수한 경우이다. **"선형 회귀"의 '선형'은 $x$에 대해서가 아니라 계수에 대해 선형이라는 뜻**임을 꼭 기억하자.
 
 #### 다항식 적합
 
-**모형**: $\hat{f}(x) = \theta_1 + \theta_2 x + \cdots + \theta_p x^{p-1}$
+**모형**: $\hat{f}(x) = \theta_1 + \theta_2 x + \cdots + \theta_p x^{p-1}$. 기저함수는 $1, x, x^2, \ldots, x^{p-1}$이다.
 
 $$A = \begin{bmatrix}
 1 & x^{(1)} & \cdots & (x^{(1)})^{p-1} \\
@@ -480,148 +693,206 @@ $$A = \begin{bmatrix}
 1 & x^{(N)} & \cdots & (x^{(N)})^{p-1}
 \end{bmatrix}$$
 
-**Piecewise-Linear Fit (분절선형 적합)**
+이런 모양의 행렬을 **Vandermonde 행렬**이라 한다. $p = 2$이면 단순 직선 회귀이다. 차수를 높일수록 자료에 더 잘 맞지만, 너무 높이면 자료의 잡음까지 따라가는 **과적합**이 생긴다.
 
-1. 절단점 식별: 선의 기울기가 변하는 지점을 결정한다.
-2. 선형 구간 적합: 절단점으로 분리된 각 데이터 구간에 선형 모델을 적합한다.
-3. 구간 결합: 절단점에서 구간함수를 연결하여 연속적인 분절선형 함수를 형성한다.
+#### 구간 선형 적합 (Piecewise-Linear Fit)
 
-![](images/구간회귀.png){fig-align="center" width="40%"}
+자료의 추세가 어느 지점에서 꺾일 때(예: 코로나19 전후의 소비 추세, 금리 인상 시점 전후의 주택 거래량) 하나의 직선으로는 부족하다. 꺾이는 지점(**절단점, knot**)마다 기울기가 바뀌는 연속인 꺾은선을 맞추는 것이 구간 선형 적합이다.
+
+꺾은선을 최소자승 틀에 넣는 요령은 **경첩(hinge) 함수** $(x - k)_+ = \max(x - k, 0)$을 기저함수로 쓰는 것이다. 이 함수는 $x < k$에서는 0이고 $k$부터 기울기 1로 올라간다. 절단점이 4와 7이면
+
+$$\hat{f}(x) = \theta_1 + \theta_2 x + \theta_3 (x - 4)_+ + \theta_4 (x - 7)_+$$
+
+- $x < 4$: 기울기 $\theta_2$
+- $4 \leq x < 7$: 기울기 $\theta_2 + \theta_3$
+- $x \geq 7$: 기울기 $\theta_2 + \theta_3 + \theta_4$
+
+이다. 경첩 함수가 연속이므로 꺾은선도 저절로 연속이 된다. $\theta$에 대해 선형이므로 앞의 공식 하나로 끝난다. 절단점의 위치를 미리 정하지 않고 자료에서 추정하려면 비선형 최적화가 필요하다(그래서 `scipy.optimize.curve_fit` 같은 도구를 쓴다).
+
+![참 함수(기울기 2 → −3 → 1.5)에 잡음을 더한 자료 100개에 경첩 기저로 맞춘 최소자승 꺾은선](images/piecewise_fit.svg){fig-align="center" width="70%"}
 
 ```python
 import numpy as np
-import matplotlib.pyplot as plt
-from scipy.optimize import curve_fit
-np.random.seed(0)
-x = np.linspace(0, 10, 100)
-y = np.piecewise(x, [x < 4, (x >= 4) & (x < 7), x >= 7],
-    [lambda x: 2*x + 1 + np.random.normal(size=len(x)),
-     lambda x: -x + 5 + np.random.normal(size=len(x)),
-     lambda x: 0.5*x - 1 + np.random.normal(size=len(x))])
+rng = np.random.default_rng(0)
+x = np.sort(rng.uniform(0, 10, 100))
+f = lambda t: 1 + 2*t - 5*np.maximum(t - 4, 0) + 4.5*np.maximum(t - 7, 0)   # 참 함수
+y = f(x) + rng.normal(0, 1, x.size)
 
-def piecewise_linear(x, x0, x1, y0, y1, y2, k1, k2, k3):
-    conds = [x < x0, (x >= x0) & (x < x1), x >= x1]
-    funcs = [lambda x: k1*x + y0, lambda x: k2*x + y1, lambda x: k3*x + y2]
-    return np.piecewise(x, conds, funcs)
-
-p0 = [4, 7, 1, 5, -1, 2, -1, 0.5]
-params, _ = curve_fit(piecewise_linear, x, y, p0=p0)
-x_fit = np.linspace(0, 10, 100)
-y_fit = piecewise_linear(x_fit, *params)
-plt.scatter(x, y, label='Data')
-plt.plot(x_fit, y_fit, color='red', label='Piecewise Linear Fit')
-plt.xlabel('x'); plt.ylabel('y'); plt.legend(); plt.show()
+# 기저함수 1, x, (x-4)+, (x-7)+ 로 만든 설계행렬
+A = np.column_stack([np.ones_like(x), x, np.maximum(x - 4, 0), np.maximum(x - 7, 0)])
+theta = np.linalg.lstsq(A, y, rcond=None)[0]
+print("theta =", theta.round(3))
+print("기울기: 0~4 구간 %.2f, 4~7 구간 %.2f, 7~ 구간 %.2f"
+      % (theta[1], theta[1] + theta[2], theta[1] + theta[2] + theta[3]))
 ```
 
-### 간선행렬 $Ax = b$
+```
+theta = [ 0.712  2.108 -5.215  4.643]
+기울기: 0~4 구간 2.11, 4~7 구간 -3.11, 7~ 구간 1.54
+```
 
-간선행렬(Incidence matrix)은 그래프 이론에서 정점(vertices)과 간선(edges, nodes) 사이의 관계를 나타내는 행렬이다.
+참값(절편 1, 기울기 2, −3, 1.5)에 가깝게 추정되었다. 잡음 때문에 정확히 같지는 않다.
 
-간선 행렬 $G_{n \times m}$은 정점이 $n$개, 간선이 $m$개이다.
+### 간선행렬과 네트워크 흐름
 
-| 원소 | 조건 | 의미 |
-|------|------|------|
-| $A_{ij} = 1$ | 정점 $i$와 간선 $j$가 연결 | 정점 $i$는 간선 $j$의 **끝(head)** 정점 |
-| $A_{ij} = -1$ | 정점 $i$와 간선 $j$가 연결 | 정점 $i$는 간선 $j$의 **시작(tail)** 정점 |
-| $A_{ij} = 0$ | — | 정점 $i$와 간선 $j$는 연결되지 않음 |
+#### 간선행렬 (Incidence Matrix)
 
-![](images/간선행렬.png){fig-align="center" width="40%"}
+간선행렬은 그래프에서 **정점(vertex)** 과 **간선(edge)** 의 연결 관계를 나타내는 행렬이다. 정점이 $n$개, 간선이 $m$개인 방향 그래프의 간선행렬 $A_{n \times m}$은 다음과 같이 정의한다(행 = 정점, 열 = 간선).
 
-### 네트워크
+| 원소 | 의미 |
+|------|------|
+| $A_{ij} = 1$ | 간선 $j$가 정점 $i$로 **들어간다**(정점 $i$는 간선 $j$의 끝, head) |
+| $A_{ij} = -1$ | 간선 $j$가 정점 $i$에서 **나온다**(정점 $i$는 간선 $j$의 시작, tail) |
+| $A_{ij} = 0$ | 정점 $i$와 간선 $j$는 연결되지 않음 |
 
-만약 $x$가 네트워크에서의 흐름을 나타내는 $m$-벡터라면, $x_j$는 간선 $j$를 통한 흐름으로 해석된다. 양의 값은 흐름이 간선 $j$의 방향으로, 음의 값은 반대 방향으로 이동함을 의미한다.
+![왼쪽: 간선 번호를 붙인 그래프. 오른쪽: 같은 그래프 위의 흐름 $x_j$와 외부 공급 $s_i$](images/incidence_network.svg){fig-align="center" width="95%"}
 
-네트워크 구조를 나타내는 $G_{n \times m}$를 사용하여 $y = Gx$는 각 노드로 들어오는 순흐름을 나타내는 $n$-벡터이다. $y_i$는 $i$-노드의 흐름 잉여(surplus)이다.
+왼쪽 그래프의 간선은 1: $1 \to 2$, 2: $1 \to 4$, 3: $2 \to 3$, 4: $3 \to 1$, 5: $3 \to 4$이다. 각 열에는 $-1$(출발)과 $+1$(도착)이 정확히 하나씩 있다.
 
-만약 $Gx = 0$이면 각 노드에서 들어오는 흐름과 나가는 흐름이 일치하여 **흐름 보존**이 일어난다.
+$$A = \begin{bmatrix} -1 & -1 & 0 & 1 & 0 \\ 1 & 0 & -1 & 0 & 0 \\ 0 & 0 & 1 & -1 & -1 \\ 0 & 1 & 0 & 0 & 1 \end{bmatrix}$$
 
-![](images/네트워크.png){fig-align="center" width="40%"}
+각 열의 합이 0이므로 $\mathbf{1}^TA = \mathbf{0}^T$, 즉 행벡터들이 선형종속이다. 실제로 $rank(A) = 3 < 4$이다.
 
-소스(source): $s_i > 0$이면 외부에서 들어오는 흐름, $s_i < 0$이면 싱크(sink)라 한다.
+#### 네트워크 흐름
 
-$$\text{소스 포함된 흐름 보전: } Ax + s = 0$$
+$\mathbf{x}$가 각 간선을 따라 흐르는 양(물, 전기, 자금, 교통량)을 나타내는 $m$-벡터라 하자. $x_j > 0$이면 간선 방향으로, $x_j < 0$이면 반대 방향으로 흐른다. 그러면 행렬×벡터 곱의 행 측면으로
 
-### 선형함수 모델 $Ax = b$
+$$\mathbf{y} = A\mathbf{x}, \qquad y_i = (\text{정점 } i\text{로 들어오는 양}) - (\text{정점 } i\text{에서 나가는 양})$$
 
-두 변수 집합 간의 선형 함수를 모형(model) 또는 근사(approximation) 값으로 정의한다.
+$y_i$는 정점 $i$의 **순유입(잉여, surplus)** 이다. 예를 들어 정점 1의 순유입은 $y_1 = -x_1 - x_2 + x_4$이다. 간선 4로 들어오고 간선 1, 2로 나간다.
+
+$A\mathbf{x} = \mathbf{0}$이면 모든 정점에서 들어온 만큼 나가므로 **흐름 보존(flow conservation)** 이 성립한다. 전기회로의 키르히호프 전류 법칙, 교차로의 교통량 균형이 이 식이다.
+
+외부에서 정점 $i$로 공급되는 양을 $s_i$라 하자. $s_i > 0$이면 **소스(source)**, $s_i < 0$이면 빠져나가는 **싱크(sink)** 이다. 이때 흐름 보존 법칙은
+
+$$A\mathbf{x} + \mathbf{s} = \mathbf{0}$$
+
+이다. 물류 회사가 물류센터(소스)에서 매장(싱크)까지 수요를 맞추며 운송비를 최소화하는 문제, 송전망 설계 문제가 모두 이 제약식 위에서 풀린다.
+
+### 선형함수 모델
+
+많은 현상은 정확히 선형이 아니어도, 작은 변화 범위에서는 **선형 함수 $\mathbf{y} \approx A\mathbf{x}$로 근사**할 수 있다. 행렬 $A$의 각 원소가 '입력 $j$가 한 단위 변할 때 출력 $i$가 얼마나 변하는가'라는 해석을 갖게 된다.
 
 #### 수요의 가격 탄력성 (Price Elasticity of Demand)
 
-가격 $n$-벡터 $p$, 수요 $n$-벡터 $d$, 가격변화 $\delta^{price}_i = \frac{p_i^{new} - p_i}{p_i}$, 수요변화 $\delta^{dem}_i = \frac{d_i^{new} - d_i}{d_i}$라 하면:
+상품 $n$개의 가격 $\mathbf{p}$와 수요 $\mathbf{d}$가 있다. 가격 변화율 $\delta^{price}_i = \frac{p_i^{new} - p_i}{p_i}$, 수요 변화율 $\delta^{dem}_i = \frac{d_i^{new} - d_i}{d_i}$라 하면
 
-$$\delta^{dem} = E^d \delta^{price}, \quad E^d \text{는 } (n \times n) \text{ 수요 탄력성 행렬}$$
+$$\boldsymbol{\delta}^{dem} \approx E^d \boldsymbol{\delta}^{price}, \qquad E^d: n \times n \text{ 수요 탄력성 행렬}$$
 
-$E_{11}^d = -0.4$, $E_{21}^d = 0.2$이면, 첫 번째 상품의 가격이 1% 증가할 때 첫 번째 상품의 수요는 0.4% 감소하고 두 번째 상품의 수요는 0.2% 증가한다.
+- **대각원소** $E_{ii}^d$: 자기 가격 탄력성(보통 음수). 값이 오르면 덜 산다.
+- **비대각원소** $E_{ij}^d$: 교차 가격 탄력성. 양수이면 **대체재**(콜라값이 오르면 사이다를 더 삼), 음수이면 **보완재**(프린터값이 오르면 잉크도 덜 삼).
+
+예를 들어 $E_{11}^d = -0.4$, $E_{21}^d = 0.2$이면 상품 1의 가격이 1% 오를 때 상품 1의 수요는 0.4% 줄고 상품 2의 수요는 0.2% 는다. 상품 2가 상품 1의 대체재라는 뜻이다.
 
 #### 탄성 변형 (Elastic Deformation)
 
-$f$를 구조물에 작용하는 힘(하중) $n$-벡터, $d$를 $m$개 지점의 변위 $m$-벡터라 하면 변위와 하중 사이의 관계는 선형으로 근사된다:
+교량이나 건물에 하중 $\mathbf{f}$($n$개 지점의 힘, 단위 N)가 가해질 때 $m$개 지점의 처짐(변위) $\mathbf{d}$는, 하중이 작으면 선형으로 근사된다.
 
-$$d = Cf, \quad C: m \times n \text{ 컴플라이언스 행렬 (단위: m/N)}$$
+$$\mathbf{d} \approx C\mathbf{f}, \qquad C: m \times n \text{ 컴플라이언스 행렬 (단위: m/N)}$$
+
+$C_{ij}$는 '지점 $j$에 1N을 가했을 때 지점 $i$가 처지는 양'이다. 여러 하중이 동시에 가해지면 각 하중의 효과를 더하면 된다(중첩의 원리). 이것이 선형 모형의 핵심 성질이다.
 
 #### 테일러 근사
 
-함수 $f: \mathbb{R}^n \rightarrow \mathbb{R}^m$이 1차 미분이 가능하면:
+비선형 함수도 한 점 근처에서는 선형으로 근사할 수 있다. 이것이 [미분과 적분](derivate_integral.qmd)의 1차 테일러 근사를 다변수로 확장한 것이다. 함수 $f: \mathbb{R}^n \rightarrow \mathbb{R}^m$이 점 $\mathbf{z}$에서 미분 가능하면
 
-$$\hat{f}(x)_i = f_i(z) + \nabla f_i(z)^T(x - z), \qquad \hat{f}(x) = f(z) + Df(z)(x - z)$$
+$$\hat{f}(\mathbf{x})_i = f_i(\mathbf{z}) + \nabla f_i(\mathbf{z})^T(\mathbf{x} - \mathbf{z}), \qquad \hat{f}(\mathbf{x}) = f(\mathbf{z}) + Df(\mathbf{z})(\mathbf{x} - \mathbf{z})$$
 
-단, $Df(z)_{ij} = \dfrac{\partial f_i}{\partial x_j}(z), \; i = 1, \ldots, m, \; j = 1, \ldots, n$
+여기서 $Df(\mathbf{z})$는 편미분을 모은 $m \times n$ **야코비안(Jacobian) 행렬**이다.
+
+$$Df(\mathbf{z})_{ij} = \frac{\partial f_i}{\partial x_j}(\mathbf{z}), \quad i = 1, \ldots, m, \; j = 1, \ldots, n$$
+
+$i$행은 출력 $f_i$의 그래디언트(전치)이다. 앞의 탄력성 행렬, 컴플라이언스 행렬은 모두 어떤 비선형 관계의 야코비안이라고 볼 수 있다. 통계학에서는 추정량의 분산을 근사하는 **델타 방법**이 바로 이 근사를 쓴다.
 
 #### 회귀모형
 
-표본 크기 $N$, 예측변수 벡터 $x^{(1)}, x^{(2)}, \ldots, x^{(N)}$이다. $i$-개체의 예측치는:
+표본 크기 $N$, $i$번째 개체의 특성 $n$-벡터가 $\mathbf{x}^{(i)}$일 때 선형 회귀 예측치는
 
-$$\hat{y}^{(i)} = (x^{(i)})^T \beta + v, \quad i = 1, 2, \ldots, N$$
+$$\hat{y}^{(i)} = (\mathbf{x}^{(i)})^T \boldsymbol{\beta} + v, \quad i = 1, 2, \ldots, N$$
 
-- 잔차: $r^{(i)} = y^{(i)} - \hat{y}^{(i)}$
-- 절편 없는 회귀모형: $\hat{y}^d = X^T \beta + v\mathbf{1}$
-- 절편 회귀모형: $\hat{y}^d = \begin{bmatrix} \mathbf{1}^T \\ X \end{bmatrix}^T \begin{bmatrix} v \\ \beta \end{bmatrix}$
+이다($\boldsymbol{\beta}$: 계수 $n$-벡터, $v$: 절편). 잔차는 $r^{(i)} = y^{(i)} - \hat{y}^{(i)}$이다. $N$개 식을 한 줄로 쓰기 위해 $\mathbf{x}^{(i)T}$를 $i$번째 행으로 쌓은 $N \times n$ 데이터 행렬 $X$를 쓰면
+
+$$\hat{\mathbf{y}} = X\boldsymbol{\beta} + v\mathbf{1} = \begin{bmatrix} \mathbf{1} & X \end{bmatrix}\begin{bmatrix} v \\ \boldsymbol{\beta} \end{bmatrix}$$
+
+절편을 따로 두는 대신 **1로만 된 열을 데이터 행렬 앞에 붙이면** 절편도 계수 벡터의 한 원소가 된다. 이렇게 만든 $[\mathbf{1} \;\; X]$를 **설계행렬(design matrix)** 이라 하며, 마지막 절의 선형 회귀모형에서 그대로 쓴다. 문헌에 따라 $X$를 $n \times N$(열 = 개체)으로 두고 $X^T\boldsymbol{\beta}$로 쓰기도 하니, 읽을 때 차수를 확인하는 습관을 들이자.
 
 ### 선형 동적 시스템
 
-시간에 따라 변하는 상태 벡터의 선형 관계를 설명하는 모델로, 현재 상태가 다음 상태를 예측할 수 있는 수학적 구조이다. $x_t$가 현재 상태인 $x_1, x_2, \ldots$ $n$-벡터 시계열이라 하자.
+시간에 따라 변하는 시스템의 상태를 $n$-벡터 $\mathbf{x}_t$(시점 $t$의 상태)로 나타내고, **다음 상태가 현재 상태의 선형 함수**라고 가정하는 모형이다.
+
+$$\mathbf{x}_{t+1} = A_t\mathbf{x}_t, \quad t = 1, 2, \ldots$$
+
+$A_t$를 **동적 행렬(전이 행렬)** 이라 한다. 시간에 따라 변하지 않으면($A_t = A$) $\mathbf{x}_t = A^{t-1}\mathbf{x}_1$이 되어, 미래는 **행렬의 거듭제곱**으로 결정된다. 그래서 장기적인 행동(폭발하는가, 0으로 줄어드는가, 일정한 값에 수렴하는가)은 뒤에 배울 $A$의 **고유치**가 결정한다.
 
 #### 입력이 포함된 선형 동적 시스템
 
-$$x_{t+1} = A_t x_t + B_t u_t, \quad t = 1, 2, \ldots$$
+$$\mathbf{x}_{t+1} = A_t \mathbf{x}_t + B_t \mathbf{u}_t, \quad t = 1, 2, \ldots$$
 
-$u_t$는 시간 $t$에서의 입력벡터, $B_t$는 입력행렬이다.
+$\mathbf{u}_t$는 외부에서 넣는 **입력(제어) 벡터**, $B_t$는 입력이 상태에 미치는 영향을 나타내는 입력 행렬이다. 예를 들어 경제 모형에서 $\mathbf{x}_t$는 (GDP, 물가, 실업률), $\mathbf{u}_t$는 (기준금리, 재정지출)이다. 한국은행이 금리를 조정하는 것은 $\mathbf{u}_t$를 바꿔 $\mathbf{x}_{t+1}$을 원하는 방향으로 움직이려는 시도이다.
 
-#### $K$-Markov 모형
+#### $K$-Markov 모형과 마르코프 연쇄
 
-$$x_{t+1} = A_1 x_t + \cdots + A_K x_{t-K+1}, \quad t = K, K+1, \ldots$$
+다음 상태가 직전 하나가 아니라 **최근 $K$개 상태**에 의존하는 모형을 $K$-Markov 모형이라 한다.
 
-- **상태(State)**: 시스템이 가질 수 있는 모든 가능한 상태들의 집합(상태 공간 $S$). 예: 날씨 예측 모델에서 "맑음", "흐림", "비" 등
-- **상태 전이**: 한 상태에서 다른 상태로의 전이. $P_i$는 초기상태 확률분포
-- **전이 확률**: $P(x_{t+1} = s_j | x_t = s_i)$: 현재 상태 $i$에서 상태 $j$로 전이될 확률
+$$\mathbf{x}_{t+1} = A_1 \mathbf{x}_t + A_2\mathbf{x}_{t-1} + \cdots + A_K \mathbf{x}_{t-K+1}, \quad t = K, K+1, \ldots$$
+
+시계열 분석의 AR($K$) 모형이 바로 이 형태이다. 예를 들어 이번 달 실업률을 지난 3개월 실업률로 예측하면 3-Markov 모형이다.
+
+확률적인 상태 변화를 다루는 **마르코프 연쇄(Markov chain)** 도 같은 행렬 구조를 갖는다.
+
+- **상태(state)**: 시스템이 가질 수 있는 상태들의 집합(상태 공간 $S$). 예: 날씨 모형의 {맑음, 비}, 신용등급 모형의 {AAA, AA, …, 부도}, 고객 모형의 {이용, 휴면, 이탈}.
+- **전이 확률**: $P_{ij} = P(X_{t+1} = s_j \mid X_t = s_i)$. 현재 상태 $i$에서 다음에 상태 $j$로 갈 확률이다. 이를 모은 **전이 행렬** $P$는 각 행의 합이 1이다.
+- **마르코프 성질**: 다음 상태는 현재 상태에만 의존하고 그 이전 이력과는 무관하다.
+- **초기 분포** $\boldsymbol{\pi}_0$: 처음에 각 상태에 있을 확률.
+
+날씨 예를 들어 보자. 맑은 날 다음 날도 맑을 확률 0.8, 비 올 확률 0.2이고, 비 온 날 다음 날 맑을 확률 0.4, 또 비 올 확률 0.6이다. 첫날 맑을 확률은 0.6이다.
+
+$$P = \begin{bmatrix} 0.8 & 0.2 \\ 0.4 & 0.6 \end{bmatrix} \;\begin{matrix} \leftarrow \text{오늘 맑음} \\ \leftarrow \text{오늘 비} \end{matrix}, \qquad \boldsymbol{\pi}_0 = (0.6,\; 0.4)$$
+
+**분포의 변화는 행렬 곱 한 번이다.** 내일 맑을 확률은 전확률 공식에 따라 $0.6 \times 0.8 + 0.4 \times 0.4 = 0.64$이다. 이를 행렬로 쓰면 $\boldsymbol{\pi}_1^T = \boldsymbol{\pi}_0^T P = (0.64, 0.36)$이고, 일반적으로 $\boldsymbol{\pi}_t^T = \boldsymbol{\pi}_0^T P^t$이다. $(P^2)_{ij}$는 '오늘 $i$일 때 모레 $j$일 확률'이다. 인접행렬의 거듭제곱이 경로 수를 세었듯이, 전이 행렬의 거듭제곱은 여러 단계 경로의 확률을 모두 더해 준다.
 
 ```python
 import numpy as np
-P = np.array([[0.8, 0.2],[0.4, 0.6]])
-pi_0 = np.array([0.6, 0.4])
+rng = np.random.default_rng(2026)
+P = np.array([[0.8, 0.2],      # 오늘 맑음 -> (맑음, 비)
+              [0.4, 0.6]])     # 오늘 비   -> (맑음, 비)
+pi0 = np.array([0.6, 0.4])     # 첫날 분포
 states = ["Sunny", "Rainy"]
-num_steps = 10
-current_state = np.random.choice(states, p=pi_0)
-print(f"Day 0: {current_state}")
-for t in range(1, num_steps + 1):
-    if current_state == "Sunny":
-        next_state = np.random.choice(states, p=P[0])
-    else:
-        next_state = np.random.choice(states, p=P[1])
-    print(f"Day {t}: {next_state}")
-    current_state = next_state
+
+s = rng.choice(2, p=pi0)
+path = [states[s]]
+for t in range(10):
+    s = rng.choice(2, p=P[s])  # 현재 상태의 행이 다음 날 분포
+    path.append(states[s])
+print(" -> ".join(path))
+
+pi = pi0.copy()                # 분포 자체의 변화: pi_{t+1}' = pi_t' P
+for t in range(1, 6):
+    pi = pi @ P
+    print(t, pi.round(4))
 ```
-![](images/마코프모형.png){fig-align="center" width="40%"}
+
+```
+Sunny -> Sunny -> Sunny -> Sunny -> Sunny -> Sunny -> Rainy -> Sunny -> Sunny -> Sunny -> Rainy
+1 [0.64 0.36]
+2 [0.656 0.344]
+3 [0.6624 0.3376]
+4 [0.665 0.335]
+5 [0.666 0.334]
+```
+
+위쪽 출력은 날씨 **한 번의 실현(표본 경로)** 으로, 시드를 바꾸면 달라진다. 아래쪽은 **분포 자체**의 변화로, 난수와 무관하게 정해져 있다. 분포는 빠르게 $(2/3, 1/3)$에 수렴한다. 이 극한 분포 $\boldsymbol{\pi}$는 $\boldsymbol{\pi}^T P = \boldsymbol{\pi}^T$를 만족하는 **정상분포(stationary distribution)** 이며, 첫날 날씨가 어땠든 오랜 기간 평균적으로 맑은 날이 2/3라는 뜻이다. 이 식은 '$P^T$의 고유치 1에 대응하는 고유벡터'를 찾는 문제이기도 하다.
+
+![왼쪽: 전이 확률 다이어그램. 오른쪽: 초기 분포가 달라도 맑을 확률은 정상분포 2/3로 수렴한다](images/markov_chain.svg){fig-align="center" width="90%"}
 
 ### 인구 동태
 
-100-벡터 $(x_t)_i$는 $t$ 시점의 $(i-1)$세 인구이다. 100-벡터 $b$의 $b_i$는 $(i-1)$세의 평균 출생률이다. 가임 연령을 고려하면 $b_i = 0$ for $i < 13$ or $i > 50$이다. 만약 사망, 이민 없다고 가정하면 내년 0세 인구는 $(x_{t+1})_1 = b^T x_t$이다.
+통계청의 장래인구추계도 기본 골격은 선형 동적 시스템이다. 100-벡터 $\mathbf{x}_t$의 원소 $(\mathbf{x}_t)_i$를 $t$년도 $(i-1)$세 인구라 하자(0세~99세). $b_i$는 $(i-1)$세 여성 1명당 평균 출생아 수(연령별 출산율)로, 가임 연령이 아니면 $b_i = 0$이다. $d_i$는 $(i-1)$세의 사망률이다.
 
-나이 $i$세 $(t+1)$ 시점의 인구수: $(x_{t+1})_{i+1} = (1 - d_i)(x_t)_i, \; i = 1, 2, \ldots, 99$
+- **내년 0세 인구** = 올해 각 연령 인구 × 연령별 출산율의 합: $(\mathbf{x}_{t+1})_1 = \mathbf{b}^T \mathbf{x}_t$
+- **내년 $i$세 인구** = 올해 $(i-1)$세 중 살아남은 사람: $(\mathbf{x}_{t+1})_{i+1} = (1 - d_i)(\mathbf{x}_t)_i, \; i = 1, \ldots, 99$
 
-인구 동태 모형: $x_{t+1} = Ax_t, \; t = 1, 2, \ldots$
-
-**전이행렬 $A$:**
+(편의상 출산율은 전체 인구 기준으로 정의했다.) 이 두 규칙을 행렬 하나로 쓰면 $\mathbf{x}_{t+1} = A\mathbf{x}_t$이다. 이런 구조의 행렬을 **레슬리(Leslie) 행렬**이라 한다.
 
 $$A = \begin{bmatrix}
 b_1 & b_2 & b_3 & \cdots & b_{98} & b_{99} & b_{100} \\
@@ -632,80 +903,98 @@ b_1 & b_2 & b_3 & \cdots & b_{98} & b_{99} & b_{100} \\
 0 & 0 & 0 & \cdots & 0 & 1-d_{99} & 0
 \end{bmatrix}$$
 
-이민을 고려한 인구 동태 모형: $x_{t+1} = Ax_t + u_t$
+첫 행은 '출생', 대각선 바로 아래는 '한 살 더 먹으며 생존'이다. 나머지는 모두 0인 희소행렬이다. 국제 이동(이민)을 넣으면 입력이 있는 시스템 $\mathbf{x}_{t+1} = A\mathbf{x}_t + \mathbf{u}_t$가 된다. 레슬리 행렬의 가장 큰 고유치가 1보다 작으면 인구는 장기적으로 줄어든다. 합계출산율이 0.7명대인 한국의 장래인구추계가 인구 감소를 예측하는 것도 이 때문이다.
 
-간단한 인구동태 방정식: $P_{t+1} = P_t + (B_t - D_t) + M_t$
+연령 구조를 무시하고 총인구 하나만 보면 간단한 인구 방정식 $P_{t+1} = P_t + (B_t - D_t) + M_t$(출생 − 사망 + 순이동)가 된다. 아래는 한국의 최근 수준과 비슷한 대략적 값(조출생률 1,000명당 4.5명, 조사망률 6.9명, 연 10만 명 순유입 가정)으로 10년을 모의 계산한 것이다.
 
 ```python
 import numpy as np
-import matplotlib.pyplot as plt
-initial_population = 330_000_000
-birth_rate = 12.4 / 1000
-death_rate = 8.9 / 1000
-annual_net_migration = 1_000_000
+P0 = 51_300_000              # 초기 인구(약 5,130만 명)
+birth_rate = 4.5 / 1000      # 조출생률(인구 1,000명당 출생아 수)
+death_rate = 6.9 / 1000      # 조사망률
+net_migration = 100_000      # 연간 국제 순유입(가정)
 years = 10
-population = np.zeros(years + 1)
-population[0] = initial_population
+
+P = np.zeros(years + 1); P[0] = P0
 for t in range(1, years + 1):
-    births = population[t-1] * birth_rate
-    deaths = population[t-1] * death_rate
-    population[t] = population[t-1] + births - deaths + annual_net_migration
-for t in range(years + 1):
-    print(f"Year {2023 + t}: {population[t]:,.0f}")
+    P[t] = P[t-1] + P[t-1] * (birth_rate - death_rate) + net_migration
+for t in [0, 1, 5, 10]:
+    print(f"{t:2d}년 후: {P[t]:,.0f}")
 ```
+
+```
+ 0년 후: 51,300,000
+ 1년 후: 51,276,880
+ 5년 후: 51,184,954
+10년 후: 51,071,281
+```
+
+사망이 출생보다 많은 **자연감소**(연 약 12만 명)를 순유입 10만 명이 다 메우지 못해 인구가 천천히 줄어든다. 출생률을 바꿔 가며 실행해 보면 정책 효과를 가늠할 수 있다.
 
 ### 전염병 동태
 
-전염 역학 모델은 전염병의 전파와 확산을 연구하는 분야로, 질병의 전염 방식과 전파 속도를 이해하고 예측하는 데 중점을 둔다.
+전염병 역학 모형은 질병이 어떻게 퍼지고 언제 정점에 이르는지 예측하는 데 쓰인다. 코로나19 유행 당시 질병관리청과 여러 연구진이 확진자 수를 예측하고 거리두기 효과를 평가할 때 쓴 것도 이런 구획(compartment) 모형이다.
 
 ::: {.callout-note}
-**SIRD 모델 상태** $x_t = (S, I, R, D)$, $S + I + R + D = 1$
+**SIRD 모형의 상태** $\mathbf{x}_t = (S_t, I_t, R_t, D_t)$, $S + I + R + D = 1$ (인구 비율)
 
 | 상태 | 기호 | 설명 |
 |------|------|------|
-| 감염 가능 | $S$ | 현재 비감염이지만 감염될 수 있는 사람들 |
-| 감염 | $I$ | 현재 질병에 감염된 사람들 |
-| 회복 | $R$ | 질병을 회복하고 면역을 획득한 사람들 |
-| 사망 | $D$ | 질병으로 사망한 사람들 |
+| 감염 가능 (Susceptible) | $S$ | 아직 감염되지 않았지만 감염될 수 있는 사람 |
+| 감염 (Infected) | $I$ | 현재 감염되어 남에게 옮길 수 있는 사람 |
+| 회복 (Recovered) | $R$ | 회복하여 면역을 얻은 사람 |
+| 사망 (Deceased) | $D$ | 질병으로 사망한 사람 |
 :::
 
-**약학 모델 동력학**: $\beta$: 감염율, $\gamma$: 회복율, $\mu$: 사망율
+**① 선형 모형(행렬 모형)**: 하루 동안 각 상태의 사람들이 일정한 비율로 다른 상태로 옮겨 간다고 가정한다. 감염 가능자의 1%가 감염되고, 감염자의 10%가 회복하고 2%가 사망하며 나머지 88%는 감염 상태로 남는다면
 
-$$\frac{dS}{dt} = -\beta SI, \qquad \frac{dI}{dt} = \beta SI - \gamma I - \mu I$$
+$$\mathbf{x}_{t+1} = A\mathbf{x}_t, \qquad A = \begin{bmatrix} 0.99 & 0 & 0 & 0 \\ 0.01 & 0.88 & 0 & 0 \\ 0 & 0.10 & 1 & 0 \\ 0 & 0.02 & 0 & 1 \end{bmatrix} \;\begin{matrix} \leftarrow S \\ \leftarrow I \\ \leftarrow R \\ \leftarrow D \end{matrix}$$
 
-$$\frac{dR}{dt} = \gamma I, \qquad \frac{dD}{dt} = \mu I$$
+$A$의 $j$열은 '상태 $j$에 있던 사람들이 다음 날 어디로 가는가'이므로 **각 열의 합이 1**이어야 한다(사람이 생기거나 사라지지 않음). $S$ 열은 $0.99 + 0.01$, $I$ 열은 $0.88 + 0.10 + 0.02$이다. $R$과 $D$는 다시 빠져나가지 않는 흡수 상태이다. 마르코프 연쇄의 전이 행렬을 전치한 구조라는 점에 주목하자.
 
-**사례연구**: $x_t = (0.99, 0.01, 0, 0)$, $\beta = 0.3$, $\mu = 0.02$, $\gamma = 0.1$ (전염 상태 잔류 88%)
+**② 비선형 모형(미분방정식)**: 선형 모형은 '감염자가 많든 적든 매일 감염 가능자의 1%가 감염된다'고 가정하는데, 현실에서는 감염자가 많을수록 접촉 감염이 늘어난다. 그래서 감염 속도를 $\beta SI$(감염 가능자와 감염자가 만날 확률에 비례)로 두는 것이 표준 SIRD 모형이다. $\beta$: 감염률, $\gamma$: 회복률, $\mu$: 치명률.
 
-$$x_{t+1} = Ax_t, \quad A = \begin{bmatrix} 0.99 & 0.1 & 0 & 0 \\ 0.01 & 0.88 & 0 & 0 \\ 0 & 0.1 & 1 & 0 \\ 0 & 0.02 & 0 & 1 \end{bmatrix}$$
+$$\frac{dS}{dt} = -\beta SI, \qquad \frac{dI}{dt} = \beta SI - (\gamma + \mu) I, \qquad \frac{dR}{dt} = \gamma I, \qquad \frac{dD}{dt} = \mu I$$
+
+감염자 1명이 회복(또는 사망)하기 전까지 옮기는 평균 인원을 **기초감염재생산수** $R_0 = \beta/(\gamma + \mu)$라 한다. 이 값이 1보다 크면 유행이 커지고, 1보다 작으면 사그라든다. 아래 사례에서 $R_0 = 0.3/0.12 = 2.5$이다. 거리두기는 $\beta$를 낮춰 $R_0$를 1 아래로 끌어내리려는 정책이다.
+
+**사례연구**: $\mathbf{x}_0 = (0.99, 0.01, 0, 0)$, $\beta = 0.3$, $\gamma = 0.1$, $\mu = 0.02$
 
 ```python
 import numpy as np
 from scipy.integrate import odeint
 import matplotlib.pyplot as plt
-S0, I0, R0, D0 = 0.99, 0.01, 0.0, 0.0
-initial_conditions = [S0, I0, R0, D0]
-beta, gamma, mu = 0.3, 0.1, 0.02
 
 def sird_model(y, t, beta, gamma, mu):
     S, I, R, D = y
-    dS_dt = -beta * S * I
-    dI_dt = beta * S * I - gamma * I - mu * I
-    dR_dt = gamma * I
-    dD_dt = mu * I
-    return [dS_dt, dI_dt, dR_dt, dD_dt]
+    return [-beta*S*I, beta*S*I - (gamma + mu)*I, gamma*I, mu*I]
 
-t = np.linspace(0, 160, 160)
-solution = odeint(sird_model, initial_conditions, t, args=(beta, gamma, mu))
-S, I, R, D = solution.T
-plt.figure(figsize=(10, 6))
-plt.plot(t, S, label='Susceptible'); plt.plot(t, I, label='Infected')
-plt.plot(t, R, label='Recovered'); plt.plot(t, D, label='Deceased')
-plt.xlabel('Time (days)'); plt.ylabel('Proportion of Population')
-plt.legend(); plt.title('SIRD Model'); plt.grid(True); plt.show()
+t = np.linspace(0, 160, 161)
+sol = odeint(sird_model, [0.99, 0.01, 0.0, 0.0], t, args=(0.3, 0.1, 0.02))
+S, I, R, D = sol.T
+print("최종 (S, I, R, D):", sol[-1].round(3))
+print("감염자 정점: %.1f%% (day %d)" % (100*I.max(), t[I.argmax()]))
+for y, lab in zip(sol.T, ["Susceptible", "Infected", "Recovered", "Deceased"]):
+    plt.plot(t, y, label=lab)
+plt.xlabel("Time (days)"); plt.ylabel("Proportion"); plt.legend(); plt.show()
 ```
 
-![](images/SIRD모델.png){fig-align="center" width="60%"}
+```
+최종 (S, I, R, D): [0.106 0.    0.745 0.149]
+감염자 정점: 23.7% (day 28)
+```
+
+![왼쪽: 선형 행렬 모형은 매일 같은 비율로 감염되어 완만하게 진행된다. 오른쪽: 비선형 모형은 감염자가 늘수록 감염이 가속되어 28일경 인구의 약 24%가 동시에 감염되는 뚜렷한 정점이 생긴다](images/sird.svg){fig-align="center" width="95%"}
+
+비선형 모형에서는 유행이 끝나도 인구의 약 10.6%는 끝까지 감염되지 않는다. 감염자가 줄어 더 이상 전파가 이어지지 않기 때문이다(**집단면역**). 선형 모형은 계산과 분석이 쉽지만 이런 현상을 표현하지 못한다. 모형의 가정이 결론을 얼마나 좌우하는지 보여 주는 좋은 예이다.
+
+::: {.callout-note icon=false title="핵심 정리: 행렬 활용"}
+- 정방 연립방정식 $A\mathbf{x} = \mathbf{b}$는 $A$가 정칙이면 유일해 $A^{-1}\mathbf{b}$. 실제 계산은 `solve`(LU·QR 분해)로 한다.
+- 방정식이 더 많으면 **최소자승**: 정규방정식 $A^TA\hat{\mathbf{x}} = A^T\mathbf{b}$, $\hat{\mathbf{x}} = (A^TA)^{-1}A^T\mathbf{b}$. $A\hat{\mathbf{x}}$는 $\mathbf{b}$의 열공간으로의 **정사영**, 잔차는 열공간과 직교한다.
+- 모형이 **계수에 대해 선형**이면 기저함수(다항식, 경첩 함수 등)가 비선형이어도 같은 공식으로 적합한다.
+- 간선행렬로 $A\mathbf{x}$ = 정점별 순유입, $A\mathbf{x} + \mathbf{s} = \mathbf{0}$ = 흐름 보존.
+- 선형 동적 시스템 $\mathbf{x}_{t+1} = A\mathbf{x}_t$의 미래는 $A^t$. 마르코프 연쇄 $\boldsymbol{\pi}_{t+1}^T = \boldsymbol{\pi}_t^TP$는 정상분포로 수렴하고, 레슬리 행렬은 인구, SIRD 모형은 전염병을 기술한다.
+:::
 
 ---
 
@@ -715,182 +1004,269 @@ plt.legend(); plt.title('SIRD Model'); plt.grid(True); plt.show()
 
 #### 개념
 
+행렬 $A$를 곱하는 것은 벡터를 다른 벡터로 바꾸는 **변환**이다. 대부분의 벡터는 $A$를 곱하면 길이도 방향도 바뀐다. 그런데 어떤 특별한 방향의 벡터들은 $A$를 곱해도 **방향은 그대로이고 길이만 몇 배로 늘거나 줄어든다.** 이런 벡터가 그 행렬의 '고유한' 축이다.
+
 ::: {.callout-note}
 **고유치·고유벡터 (Eigenvalue·Eigenvector)**
 
-특정 벡터(고유벡터)가 행렬 $A$에 의해 변환될 때, 방향은 변하지 않고 크기만 일정 비율로 변한다면, 이 비율을 **고유치(eigenvalue)**, 해당 벡터를 **고유벡터(eigenvector)**라고 한다.
+정방행렬 $A$에 대하여 영벡터가 아닌 벡터 $\mathbf{v}$와 스칼라 $\lambda$가
 
 $$A\mathbf{v} = \lambda\mathbf{v}$$
+
+를 만족하면, $\lambda$를 **고유치(eigenvalue)**, $\mathbf{v}$를 $\lambda$에 대응하는 **고유벡터(eigenvector)** 라 한다.
 :::
 
-![](images/고유치고유벡터.png){fig-align="center" width="40%"}
+말로 하면 "**$A$를 곱한 결과가 자기 자신의 $\lambda$배**"인 벡터이다. $\lambda > 1$이면 그 방향으로 늘어나고, $0 < \lambda < 1$이면 줄어들고, $\lambda < 0$이면 반대 방향으로 뒤집히며, $\lambda = 0$이면 0으로 찌그러진다.
 
-위 그래프는 행렬 $A = \begin{bmatrix} 3 & 1 \\ 0 & 2 \end{bmatrix}$의 고유치 $(\lambda = 3, 2)$와 고유벡터의 변환을 시각적으로 보여준다. 고유벡터의 방향은 행렬 변환 후에도 유지되며, 크기만 고유치 값에 따라 변한다.
+![행렬 $A = \begin{bmatrix} 3 & 1 \\ 0 & 2 \end{bmatrix}$에 의한 변환. 왼쪽: 일반 벡터(회색)는 방향이 바뀌고 단위원은 타원이 된다. 오른쪽: 고유벡터 $\mathbf{v}_1 = (1, 0)$은 3배, $\mathbf{v}_2 \propto (-1, 1)$은 2배로 늘어날 뿐 자기 직선을 벗어나지 않는다](images/eigen_transform.svg){fig-align="center" width="90%"}
+
+확인해 보자. $A\begin{bmatrix} 1 \\ 0 \end{bmatrix} = \begin{bmatrix} 3 \\ 0 \end{bmatrix} = 3\begin{bmatrix} 1 \\ 0 \end{bmatrix}$, $A\begin{bmatrix} -1 \\ 1 \end{bmatrix} = \begin{bmatrix} -2 \\ 2 \end{bmatrix} = 2\begin{bmatrix} -1 \\ 1 \end{bmatrix}$. 반면 $A\begin{bmatrix} 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 1 \\ 2 \end{bmatrix}$은 $(0, 1)$의 몇 배도 아니므로 고유벡터가 아니다.
+
+**왜 중요한가?** 복잡한 변환도 고유벡터 방향에서 보면 '각 축을 따라 늘이고 줄이는 것'에 불과하다. 행렬을 이해하는 가장 좋은 좌표계가 고유벡터 좌표계이다. 특히 거듭제곱이 쉬워진다. $A^t\mathbf{v} = \lambda^t\mathbf{v}$이므로, 선형 동적 시스템 $\mathbf{x}_{t+1} = A\mathbf{x}_t$에서 $|\lambda| > 1$인 방향의 성분은 폭발하고 $|\lambda| < 1$인 방향의 성분은 사라진다. 앞의 마르코프 연쇄가 정상분포로 수렴한 것도 전이 행렬의 고유치가 1과 0.4이고, 0.4에 해당하는 성분이 $0.4^t \to 0$으로 사라졌기 때문이다.
 
 #### 통계학 활용
 
-| 방법론 | 활용 |
+| 방법론 | 고유치·고유벡터의 역할 |
 |--------|------|
-| **PCA** | 공분산행렬의 고유치→주성분 중요도, 차원 축소 |
-| **LDA** | 클래스 간/내 분산 행렬의 고유치→최적 분리 축 |
-| **MDS** | 거리 행렬의 고유치 분해→저차원 시각화 |
-| **공분산 분석** | 고유치 0에 가까우면 변수 간 선형 종속 암시 |
-| **SVD** | 추천 시스템, 텍스트 분석(LSA)에서 사용 |
-| **시계열 AR** | 고유치 > 1이면 시스템 불안정 |
+| **주성분분석(PCA)** | 공분산행렬의 고유벡터 = 주성분 방향, 고유치 = 그 방향의 분산(정보량) |
+| **선형판별분석(LDA)** | 집단 간/집단 내 분산 행렬의 고유벡터 = 집단을 가장 잘 가르는 축 |
+| **다차원척도법(MDS)** | 거리 행렬의 고유분해로 개체를 저차원 지도에 배치 |
+| **다중공선성 진단** | $X^TX$의 고유치가 0에 가까우면 설명변수 사이에 거의 선형종속 관계(조건지수) |
+| **SVD** | 추천 시스템, 텍스트 분석(LSA), 이미지 압축 |
+| **시계열 AR·VAR** | 동적 행렬의 고유치 절댓값이 1 이상이면 시스템이 불안정(비정상) |
+| **마르코프 연쇄** | 고유치 1의 고유벡터 = 정상분포. 구글 PageRank가 이 원리 |
 
-**주성분 분석(PCA)**: 공분산 행렬에서 가장 큰 고유치는 데이터의 분산을 가장 많이 설명하는 방향(주성분)을 나타낸다. 변수 100개로 구성된 데이터도 2~3개의 주성분만 선택해 차원을 축소할 수 있다.
-
-**선형 판별 분석(LDA)**: 클래스 간 분산 행렬과 클래스 내 분산 행렬의 비율로 구성된 행렬의 고유치를 계산하여 최적의 분리 축을 결정한다.
-
-**다차원 척도법(MDS)**: 거리 행렬을 고유치 분해하여 데이터를 저차원 공간에 배치한다.
-
-**행렬 분해 및 차원 축소**: 고유치와 고유벡터는 특이값 분해(SVD), 고유분해(Eigendecomposition)의 핵심으로 차원 축소, 데이터 압축, 노이즈 제거 등에 사용된다.
+- **주성분분석**: 변수가 100개인 데이터도 대개 몇 개의 방향에 정보가 몰려 있다. 공분산행렬의 큰 고유치 2~3개에 해당하는 고유벡터 방향으로 자료를 옮기면 정보를 거의 잃지 않고 차원을 줄일 수 있다.
+- **선형판별분석**: (집단 간 분산) / (집단 내 분산)의 비를 최대화하는 방향이 고유벡터 문제로 정리된다.
+- **다차원척도법**: 도시 간 거리표만 있을 때 거리 행렬을 고유분해하면 도시들의 지도를 복원할 수 있다.
+- **행렬 분해·차원 축소**: 고유분해와 SVD는 차원 축소, 데이터 압축, 잡음 제거의 공통 엔진이다.
 
 ### 고유치·고유벡터 구하기
 
-대칭행렬 $A_{n \times n}$에 대하여 고유치 $\lambda$, 고유벡터 $\mathbf{v}$는 다음 방정식이 성립한다.
+#### 고유치 구하기: 특성방정식
 
-$$A\mathbf{v} = \lambda\mathbf{v}$$
-
-#### 고유치 (Eigenvalue) 구하기
+$A\mathbf{v} = \lambda\mathbf{v}$를 옮기면 $(A - \lambda I)\mathbf{v} = \mathbf{0}$이다. 고유벡터는 영벡터가 아니어야 하므로, 이 식이 $\mathbf{v} \neq \mathbf{0}$인 해를 가져야 한다. 앞의 역행렬 존재 조건 표에 따르면 그런 해가 있을 조건은 $A - \lambda I$가 **특이행렬**인 것, 즉 행렬식이 0인 것이다.
 
 ::: {.callout-note}
-**고유방정식**
+**특성방정식 (Characteristic Equation)**
 
 $$\det(A - \lambda I) = 0$$
 
-을 만족하는 $\lambda$를 고유치라 한다. 고유치는 행렬 $A$의 차수만큼 존재한다: $\lambda_1, \lambda_2, \ldots, \lambda_n$
+을 만족하는 $\lambda$가 고유치이다. 좌변은 $\lambda$의 $n$차 다항식이므로, $n \times n$ 행렬의 고유치는 **중복을 포함하여 정확히 $n$개**이다(실수가 아닌 복소수일 수도 있다): $\lambda_1, \lambda_2, \ldots, \lambda_n$
 :::
 
-#### 고유벡터 (Eigenvector) 구하기
+**대칭행렬의 고유치는 항상 실수**이다. 통계학에서 고유분해하는 행렬(공분산행렬, 상관행렬, $X^TX$)은 모두 대칭이므로 복소수 고유치를 걱정할 필요가 없다. 반면 $90°$ 회전 행렬 $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$은 방향이 그대로인 실수 벡터가 없으므로 고유치가 $\pm i$(복소수)이다.
 
-$A\mathbf{v}_i = \lambda_i \mathbf{v}_i$를 만족하는 벡터 $\mathbf{v}$를 고유벡터라 한다.
+**유용한 검산 공식**: 고유치의 합 = 대각합 $tr(A)$, 고유치의 곱 = 행렬식 $\det(A)$.
 
-$\det(A - \lambda I) = 0$(singular)가 성립하므로 고유벡터는 무수히 많이 존재한다.
+#### 고유벡터 구하기
 
-고유벡터 중 Norm($\mathbf{v}'\mathbf{v} = 1$)이 1인 정규 고유벡터를 주성분분석에서 사용한다.
+고유치 $\lambda_i$를 구한 뒤 $(A - \lambda_i I)\mathbf{v} = \mathbf{0}$을 풀면 고유벡터를 얻는다. $A - \lambda_i I$가 특이행렬이므로 해가 **무수히 많다.** $\mathbf{v}$가 고유벡터이면 $2\mathbf{v}$, $-\mathbf{v}$도 모두 고유벡터이다(같은 직선 위의 벡터). 그래서 보통 **길이가 1인 정규 고유벡터**($\mathbf{v}^T\mathbf{v} = 1$)를 대표로 고른다. 주성분분석에서도 정규 고유벡터를 쓴다. 정규화해도 부호($\pm$)는 정해지지 않으므로, 소프트웨어마다 고유벡터의 부호가 다르게 나올 수 있다.
+
+::: {.callout-tip}
+**【예제】** $A = \begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$의 고유치와 고유벡터
+
+**① 특성방정식**:
+$$\det\begin{bmatrix} 4 - \lambda & 1 \\ 2 & 3 - \lambda \end{bmatrix} = (4 - \lambda)(3 - \lambda) - 2 = \lambda^2 - 7\lambda + 10 = (\lambda - 5)(\lambda - 2) = 0$$
+따라서 $\lambda_1 = 5$, $\lambda_2 = 2$. 검산: $5 + 2 = 7 = tr(A)$, $5 \times 2 = 10 = \det(A)$.
+
+**② $\lambda_1 = 5$**: $(A - 5I)\mathbf{v} = \begin{bmatrix} -1 & 1 \\ 2 & -2 \end{bmatrix}\mathbf{v} = \mathbf{0} \Rightarrow v_1 = v_2$. 고유벡터 $(1, 1)$, 정규화하면 $\frac{1}{\sqrt{2}}(1, 1)$.
+
+**③ $\lambda_2 = 2$**: $(A - 2I)\mathbf{v} = \begin{bmatrix} 2 & 1 \\ 2 & 1 \end{bmatrix}\mathbf{v} = \mathbf{0} \Rightarrow v_2 = -2v_1$. 고유벡터 $(1, -2)$, 정규화하면 $\frac{1}{\sqrt{5}}(1, -2)$.
+
+두 행 중 하나는 항상 다른 행의 배수가 된다($A - \lambda I$가 특이이므로). 그래서 식 하나만 보면 된다.
+:::
+
+이 행렬은 대칭이 아니므로 두 고유벡터 $(1, 1)$, $(1, -2)$가 직교하지 않는다(내적 $= -1$). 대칭행렬이면 서로 다른 고유치의 고유벡터는 **반드시 직교**한다. 이 사실이 다음의 고유분해와 PCA의 토대이다.
 
 ### 고유치 활용
 
-#### 고유치 분해 (Eigenvalue Decomposition)
+#### 고유분해 (Eigendecomposition)
+
+$n \times n$ 행렬 $A$의 고유벡터 $n$개가 선형독립이면, 고유벡터를 열로 모은 $V = [\mathbf{v}_1 \cdots \mathbf{v}_n]$와 고유치를 대각에 놓은 $\Lambda = diag(\lambda_1, \ldots, \lambda_n)$에 대해 $AV = V\Lambda$(각 열이 $A\mathbf{v}_i = \lambda_i\mathbf{v}_i$)가 성립한다. 양변 오른쪽에 $V^{-1}$을 곱하면
 
 ::: {.callout-note}
-**고유치 분해**
+**고유분해**
 
-정방행렬 $A_{n \times n}$의 고유치 $(\lambda_i)$를 대각원소로 하는 대각행렬 $\Lambda$, 고유벡터 $(\mathbf{v}_i)$로 이루어진 직교 행렬 $Q$라 하면:
+$$A = V\Lambda V^{-1} \qquad (\text{고유벡터 } n\text{개가 선형독립일 때, 대각화 가능})$$
 
-$$A = Q\Lambda Q^{-1}$$
+**대칭행렬이면**(스펙트럴 정리) 고유치가 모두 실수이고, 정규 고유벡터들이 서로 직교하도록 고를 수 있어 $V$가 직교행렬 $Q$($Q^{-1} = Q^T$)가 된다.
+
+$$A = Q\Lambda Q^T = \lambda_1\mathbf{q}_1\mathbf{q}_1^T + \lambda_2\mathbf{q}_2\mathbf{q}_2^T + \cdots + \lambda_n\mathbf{q}_n\mathbf{q}_n^T$$
 :::
 
-#### 주성분분석
+해석하면 $A\mathbf{x} = Q\Lambda Q^T\mathbf{x}$는 ① $Q^T$: 고유벡터 좌표계로 회전, ② $\Lambda$: 각 축을 $\lambda_i$배, ③ $Q$: 원래 좌표계로 되돌리기의 세 단계이다. 오른쪽 식은 대칭행렬을 '랭크 1 행렬들의 가중합'으로 쪼갠 것으로, 큰 $\lambda$의 항 몇 개만 남기면 $A$의 좋은 근사가 된다(PCA의 원리).
 
-데이터 행렬: $X_{n \times p}$ (변수 개수 $p$)
+**거듭제곱 계산**: $A^k = V\Lambda^k V^{-1}$. 가운데 $V^{-1}V = I$가 상쇄되기 때문이다. 대각행렬의 거듭제곱은 대각원소만 거듭제곱하면 되므로, $A^{100}$도 곱셈 100번 없이 바로 구할 수 있다.
 
-- $\mathbf{y} = P\mathbf{x}$: 원 변수의 선형결합(선형계수 행렬은 고유벡터)으로 주성분 변수를 만든다.
-- $X'X$의 고유치 분해: $X'X = Q\Lambda Q^T$ ($X'X$는 대칭행렬이므로 $Q^T = Q^{-1}$)
-- $X$의 공분산행렬로부터 고유치와 정규 고유벡터($\|\mathbf{v}\|=1$)를 구하여 서로 독립인 차원으로 변환한다.
-- 공분산행렬에 대한 고유치, 고유벡터: $COV_{p \times p} \mathbf{v} = \lambda \mathbf{v}$
-- 공분산 행렬은 양의 정부호 행렬이므로 변수의 차수만큼의 고유치, 그에 대응하는 고유벡터가 존재한다.
-- 주요 2~3개 차원만으로 $p$차원의 원변수 변동(정보)을 축약한다. 이를 **주성분분석**이라 한다.
+#### 주성분분석 (PCA)
 
-![](images/주성분분석.png){fig-align="center" width="40%"}
+데이터 행렬 $X_{n \times p}$($p$개 변수, 각 열에서 평균을 뺀 상태)의 표본공분산행렬은 $S = \frac{1}{n-1}X^TX$이다. 대칭행렬이므로 $S = Q\Lambda Q^T$로 고유분해된다.
+
+- **새 변수 만들기**: 정규 고유벡터 $\mathbf{q}_k$를 계수로 원 변수를 선형결합해 주성분 점수 $z_k = \mathbf{q}_k^T\mathbf{x}$를 만든다. 행렬로는 $Z = XQ$.
+- **분산 = 고유치**: 주성분 $z_k$의 분산은 $V(\mathbf{q}_k^T\mathbf{x}) = \mathbf{q}_k^TS\mathbf{q}_k = \lambda_k$이다(뒤의 $V(\mathbf{a}^T\mathbf{x}) = \mathbf{a}^T\Sigma\mathbf{a}$ 공식). 첫째 주성분은 분산이 가장 큰 방향이다.
+- **서로 무상관**: 서로 다른 주성분의 공분산은 $\mathbf{q}_j^TS\mathbf{q}_k = 0$이다. 원 변수들의 얽힌 상관관계가 사라진 새 좌표계이다.
+- **공분산행렬은 양의 반정부호**이므로 고유치가 모두 0 이상이다. 어떤 변수가 다른 변수들의 선형결합이면 그 방향의 고유치가 0이다.
+- **설명 비율**: $k$번째 주성분이 전체 변동 중 차지하는 비율은 $\lambda_k / \sum_j \lambda_j$이다. 이 비율이 큰 앞쪽 2~3개 주성분만 남겨 $p$차원 정보를 요약하는 것이 **주성분분석**이다.
+
+![왼쪽: 상관이 높은 두 변수의 산점도와 공분산행렬의 고유벡터(화살표 길이 ∝ $\sqrt{\lambda}$). 오른쪽: 주성분 좌표로 회전한 자료. 변동의 92%가 PC1 하나에 실려 있다](images/pca.svg){fig-align="center" width="95%"}
+
+예를 들어 국어·영어·수학·사회·과학 점수 5개로 학생을 비교할 때, 첫째 주성분은 대개 다섯 과목에 비슷한 가중치를 주는 '종합 학업 능력', 둘째 주성분은 '문과형 대 이과형'처럼 해석된다. 자세한 내용은 다변량분석의 [주성분분석](../mda/mda_pca.qmd) 강의에서 다룬다.
 
 #### 특이값 분해 (SVD, Singular Value Decomposition)
 
-![](images/특이값분해.png){fig-align="center" width="40%"}
+고유분해는 정방행렬, 그것도 대각화 가능한 행렬에만 쓸 수 있다. **SVD는 모든 $m \times n$ 행렬에 쓸 수 있는** 분해이다.
+
+$$A_{m \times n} = U_{m \times m}\,\Sigma_{m \times n}\,V^T_{n \times n}$$
 
 | 구성 | 정의 |
 |------|------|
-| 직교행렬 $U$ ($UU' = I$) | $AA'$의 고유벡터 |
-| 직교행렬 $V'$ ($V'V = I$) | $A'A$의 고유벡터 |
-| 대각행렬 $\Sigma$ | $AA'$, $A'A$ 고유치의 제곱근을 대각원소로 |
+| 직교행렬 $U$ ($U^TU = I$) | 열 = $AA^T$의 정규 고유벡터 (왼쪽 특이벡터) |
+| 직교행렬 $V$ ($V^TV = I$) | 열 = $A^TA$의 정규 고유벡터 (오른쪽 특이벡터) |
+| 대각행렬 $\Sigma$ | 대각원소 $\sigma_1 \geq \sigma_2 \geq \cdots \geq 0$ = $A^TA$(또는 $AA^T$)의 고유치의 제곱근 (**특이값**) |
+
+**기하학적 의미**: 어떤 행렬이든 그 변환은 **회전($V^T$) → 축 방향 늘이기($\Sigma$) → 회전($U$)** 의 세 단계로 쪼개진다. 단위원은 $A$에 의해 반지름이 $\sigma_1, \sigma_2$인 타원으로 바뀐다.
+
+![$M = \begin{bmatrix} 2 & 1 \\ 0.5 & 1.5 \end{bmatrix}$의 SVD. 단위원을 $V^T$로 회전하고, $\Sigma$로 축 방향으로 늘린 뒤, $U$로 다시 회전하면 $M$을 곱한 결과와 같다](images/svd_geometry.svg){fig-align="center" width="100%"}
+
+그림에서 $|\det M| = 3 - 0.5 = 2.5 = \sigma_1\sigma_2 = 2.56 \times 0.98$이다. 넓이 배율이 두 축의 늘이기 배율의 곱이라는 뜻이다.
+
+**저랭크 근사**: $A = \sum_k \sigma_k\mathbf{u}_k\mathbf{v}_k^T$로 쓰고 큰 특이값 $r$개만 남긴 $A_r = \sum_{k=1}^r \sigma_k\mathbf{u}_k\mathbf{v}_k^T$는, 랭크가 $r$인 모든 행렬 가운데 $\|A - A_r\|$이 가장 작은 최적 근사이다(Eckart–Young 정리).
+
+- **이미지 압축**: $1000 \times 1000$ 흑백 사진을 특이값 50개로 근사하면 저장 공간이 약 1/10로 줄면서도 눈으로는 거의 같아 보인다.
+- **추천 시스템**: '사용자 × 영화' 평점 행렬을 저랭크로 근사하면 숨은 취향 요인(액션 선호, 로맨스 선호 등)이 드러나고 빈칸(안 본 영화)의 평점을 예측할 수 있다. 넷플릭스 프라이즈 대회의 핵심 기법이었다.
+- **PCA와의 관계**: 중심화한 데이터 $X = U\Sigma V^T$이면 $X^TX = V\Sigma^2V^T$이므로, $V$의 열이 주성분 방향이고 $\sigma_k^2/(n-1)$이 주성분의 분산이다. 실제 PCA 프로그램은 공분산행렬을 만들지 않고 SVD로 바로 계산한다.
 
 #### Cholesky 분해
 
 ::: {.callout-note}
 **Cholesky 분해**
 
-대칭행렬 $A$가 양의 정부호 행렬일 경우:
+대칭행렬 $A$가 양의 정부호이면, 대각원소가 양수인 하삼각행렬 $L$이 유일하게 존재하여
 
-$$A = LL^T, \quad L: \text{대각원소가 양인 하단 삼각행렬}$$
+$$A = LL^T$$
 
-【활용】 $A\mathbf{x} = \mathbf{b}$ (연립방정식) → $LL^T \mathbf{x} = \mathbf{b}$ → $\mathbf{x} = (L^{-1})'L^{-1}\mathbf{b}$
-
-최소제곱추정과 같은 최적해를 구할 때 사용하면 빠른 연산이 가능하다.
+양수 $a$를 $\sqrt{a} \cdot \sqrt{a}$로 쓰는 것의 행렬 버전이다. 행렬의 '제곱근'이라고 생각하면 된다.
 :::
 
-```python
-import numpy as np
-A = np.array([[1,2,3], [4,5,7],[8,9,10]])
-import numpy.linalg as la
-val, vec = la.eig(A)
-val, vec
-```
-【결과】 (array([17.71571559, -1.44163052, -0.27408507]),
- array([[-0.21078452, -0.49872133,  0.47929184],
-        [-0.52147269, -0.47685414, -0.81047488],
-        [-0.82682291,  0.7238005,   0.33676373]]))
+**계산 방법**: $LL^T$를 전개해 $A$와 원소를 맞추면 위에서부터 차례로 풀린다. $A = \begin{bmatrix} 25 & 15 & -5 \\ 15 & 18 & 0 \\ -5 & 0 & 11 \end{bmatrix}$이면
+
+- $l_{11} = \sqrt{25} = 5$, $l_{21} = 15/5 = 3$, $l_{31} = -5/5 = -1$
+- $l_{22} = \sqrt{18 - 3^2} = 3$, $l_{32} = (0 - (-1)(3))/3 = 1$
+- $l_{33} = \sqrt{11 - (-1)^2 - 1^2} = 3$
+
+**활용**
+
+- **연립방정식**: $A\mathbf{x} = \mathbf{b} \Rightarrow L(L^T\mathbf{x}) = \mathbf{b}$. 먼저 $L\mathbf{z} = \mathbf{b}$를 전진 대입으로, 다음에 $L^T\mathbf{x} = \mathbf{z}$를 후진 대입으로 푼다. 즉 $\mathbf{x} = (L^T)^{-1}L^{-1}\mathbf{b}$이다. 정규방정식 $X^TX\mathbf{b} = X^T\mathbf{y}$를 풀 때 쓰면 일반 방법보다 약 2배 빠르다.
+- **상관된 난수 생성**: 독립 표준정규 난수 $\mathbf{z} \sim N(\mathbf{0}, I)$에서 $\mathbf{x} = \boldsymbol{\mu} + L\mathbf{z}$를 만들면 $V(\mathbf{x}) = LIL^T = \Sigma$이므로 $\mathbf{x} \sim N(\boldsymbol{\mu}, \Sigma)$이다. 금융의 몬테카를로 위험관리(VaR)에서 여러 자산의 수익률을 함께 시뮬레이션할 때 쓰는 표준 방법이다.
+- **양의 정부호 판정**: Cholesky 분해가 실패하면(제곱근 안이 음수) 그 행렬은 양의 정부호가 아니다.
+
+#### numpy로 확인하기
 
 ```python
 import numpy as np
-A = np.array([[1,2,3], [4,5,7],[8,9,10]])
 import numpy.linalg as la
-val, vec = la.eig(A)
+A = np.array([[1, 2, 3], [4, 5, 7], [8, 9, 10]])
+val, vec = la.eig(A)                 # 고유치, 고유벡터(열)
+print(val); print(vec)
+print("합 = tr(A)?", np.isclose(val.sum(), np.trace(A)), " 곱 = det(A)?", np.isclose(val.prod(), la.det(A)))
+```
+
+```
+[17.71571559 -1.44163052 -0.27408507]
+[[-0.21078452 -0.49872133  0.47929184]
+ [-0.52147269 -0.47685414 -0.81047488]
+ [-0.82682291  0.7238005   0.33676373]]
+합 = tr(A)? True  곱 = det(A)? True
+```
+
+고유치의 합은 $1 + 5 + 10 = 16$, 곱은 행렬식 7과 같다. 이 행렬은 대칭이 아니므로 고유벡터끼리 직교하지 않는다.
+
+```python
 S = np.diag(val); P = vec
-P @ S @ la.inv(P)
+print(P @ S @ la.inv(P))            # 고유분해 A = V Λ V^{-1} 로 복원
 ```
-【결과】 array([[ 1.,  2.,  3.],
-       [ 4.,  5.,  7.],
-       [ 8.,  9., 10.]])
+
+```
+[[ 1.  2.  3.]
+ [ 4.  5.  7.]
+ [ 8.  9. 10.]]
+```
 
 ```python
-#SVD decomposition
-u, s, vh = np.linalg.svd(A, full_matrices=True)
-u, s, vh
+u, s, vh = la.svd(A)                # SVD: A = U Σ V^T
+print(s)
+print(np.allclose(u @ np.diag(s) @ vh, A))
 ```
-【결과】 (array([[-0.19462586, -0.6193003,  -0.76064966],
-        [-0.5071685,  -0.6002356,   0.61846369],
-        [-0.83958376,  0.50614657, -0.19726824]]),
- array([18.62202941,  1.46779937,  0.25609691]),
- array([[-0.48007495, -0.56284671, -0.67285334],
-        [ 0.70100172,  0.21497525, -0.67998694],
-        [ 0.52737523, -0.79811604,  0.29135228]]))
+
+```
+[18.62202941  1.46779937  0.25609691]
+True
+```
+
+비대칭 행렬에서는 특이값이 고유치의 절댓값과 다르다(17.72 대 18.62). 그래도 특이값의 곱 $18.622 \times 1.468 \times 0.256 \approx 7$은 $|\det A|$와 같다.
 
 ```python
-#Cholesky decomposition
-import numpy as np
-A = np.array([[25,15,-5], [15,18,0],[-5,0,11]])
-np.linalg.cholesky(A)
+C = np.array([[25, 15, -5], [15, 18, 0], [-5, 0, 11]])
+L = la.cholesky(C)                  # 하삼각 L
+print(L); print(np.allclose(L @ L.T, C))
 ```
-【결과】 array([[ 5.,  0.,  0.],
-       [ 3.,  3.,  0.],
-       [-1.,  1.,  3.]])
 
-```python
-#확인 LL'
-np.linalg.cholesky(A) @ np.linalg.cholesky(A).T
 ```
-【결과】 array([[25., 15., -5.],
-       [15., 18.,  0.],
-       [-5.,  0., 11.]])
+[[ 5.  0.  0.]
+ [ 3.  3.  0.]
+ [-1.  1.  3.]]
+True
+```
+
+손으로 계산한 결과와 같다.
+
+::: {.callout-note icon=false title="핵심 정리: 고유치와 고유벡터"}
+- $A\mathbf{v} = \lambda\mathbf{v}$: 고유벡터는 $A$를 곱해도 **방향이 그대로**이고 길이만 $\lambda$배가 되는 벡터이다.
+- 고유치는 특성방정식 $\det(A - \lambda I) = 0$의 근(중복 포함 $n$개). 합 = $tr(A)$, 곱 = $\det(A)$.
+- 대칭행렬은 고유치가 실수이고 고유벡터가 서로 직교한다: $A = Q\Lambda Q^T$. 거듭제곱은 $A^k = V\Lambda^kV^{-1}$.
+- **PCA** = 공분산행렬의 고유분해. 고유벡터 = 주성분 방향, 고유치 = 그 방향의 분산.
+- **SVD** $A = U\Sigma V^T$는 모든 행렬에 적용되는 회전-늘이기-회전 분해이며, 저랭크 근사(압축, 추천)의 기초이다.
+- **Cholesky** $A = LL^T$는 양의 정부호 행렬의 '제곱근'으로, 연립방정식 풀이와 상관된 난수 생성에 쓴다.
+:::
 
 ---
 
 ## 행렬미분
 
+회귀분석의 최소제곱 추정이나 최대가능도 추정은 '여러 개의 계수를 동시에 바꿔 가며 함수를 최소화(최대화)'하는 문제이다. 계수가 하나라면 미분해서 0으로 두면 되듯이([미분과 적분](derivate_integral.qmd)), 계수 벡터 $\mathbf{x}$에 대해서도 **모든 편미분을 모은 그래디언트**를 $\mathbf{0}$으로 두면 된다. 행렬미분은 이 그래디언트를 원소별로 계산하지 않고 행렬 기호로 한꺼번에 구하는 공식 모음이다.
+
 ### 미분 공식
 
-#### 벡터미분
+스칼라 함수 $f(\mathbf{x})$를 벡터 $\mathbf{x} = (x_1, \ldots, x_n)^T$로 미분한 것은 편미분을 모은 $n$-벡터(그래디언트)이다.
 
-상수벡터 $\mathbf{a}_n = (a_1, a_2, \ldots, a_n)^T$, 확률변수 벡터 $\mathbf{x}_n = (x_1, x_2, \ldots, x_n)^T$, $x_i \sim (iid) f(x)$는 확률표본이다.
+$$\frac{\partial f}{\partial \mathbf{x}} = \begin{bmatrix} \partial f / \partial x_1 \\ \vdots \\ \partial f / \partial x_n \end{bmatrix}$$
 
-$$\frac{\partial(\mathbf{a}'\mathbf{x})}{\partial \mathbf{x}} = \mathbf{a}, \qquad \frac{\partial(\mathbf{x}'\mathbf{a})}{\partial \mathbf{x}} = \mathbf{a}$$
+#### 일차식(내적)의 미분
 
-#### 이차형식 미분
+상수벡터 $\mathbf{a} = (a_1, \ldots, a_n)^T$에 대하여
 
-$$\frac{\partial(\mathbf{x}'A\mathbf{x})}{\partial \mathbf{x}} = (A + A')\mathbf{x}$$
+$$\frac{\partial(\mathbf{a}^T\mathbf{x})}{\partial \mathbf{x}} = \frac{\partial(\mathbf{x}^T\mathbf{a})}{\partial \mathbf{x}} = \mathbf{a}$$
 
-만약 $A$가 대칭행렬이면: $\dfrac{\partial(\mathbf{x}'A\mathbf{x})}{\partial \mathbf{x}} = 2A\mathbf{x}$
+**왜 그런가?** $\mathbf{a}^T\mathbf{x} = a_1x_1 + a_2x_2 + \cdots + a_nx_n$이므로 $x_k$로 편미분하면 $a_k$만 남는다. 이를 모으면 $\mathbf{a}$이다. 스칼라 미분 $\frac{d}{dx}(ax) = a$와 똑같은 모양이다.
+
+#### 이차형식의 미분
+
+$$\frac{\partial(\mathbf{x}^TA\mathbf{x})}{\partial \mathbf{x}} = (A + A^T)\mathbf{x}, \qquad A\text{가 대칭이면 } 2A\mathbf{x}$$
+
+스칼라 미분 $\frac{d}{dx}(ax^2) = 2ax$와 같은 모양이다. $2 \times 2$로 확인해 보자. $A = \begin{bmatrix} a & b \\ b & c \end{bmatrix}$(대칭)이면 $\mathbf{x}^TA\mathbf{x} = ax_1^2 + 2bx_1x_2 + cx_2^2$이므로
+
+$$\frac{\partial}{\partial x_1} = 2ax_1 + 2bx_2, \quad \frac{\partial}{\partial x_2} = 2bx_1 + 2cx_2 \quad\Longrightarrow\quad 2\begin{bmatrix} a & b \\ b & c \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = 2A\mathbf{x}$$
+
+| 함수 $f(\mathbf{x})$ | 그래디언트 $\partial f / \partial \mathbf{x}$ | 스칼라 대응 |
+|------|------|------|
+| $\mathbf{a}^T\mathbf{x}$ | $\mathbf{a}$ | $(ax)' = a$ |
+| $\mathbf{x}^T\mathbf{x} = \|\mathbf{x}\|^2$ | $2\mathbf{x}$ | $(x^2)' = 2x$ |
+| $\mathbf{x}^TA\mathbf{x}$ | $(A + A^T)\mathbf{x}$ | |
+| $\mathbf{x}^TA\mathbf{x}$ ($A$ 대칭) | $2A\mathbf{x}$ | $(ax^2)' = 2ax$ |
+| $\|A\mathbf{x} - \mathbf{b}\|^2$ | $2A^T(A\mathbf{x} - \mathbf{b})$ | $((ax - b)^2)' = 2a(ax - b)$ |
+
+마지막 줄은 $\|A\mathbf{x} - \mathbf{b}\|^2 = \mathbf{x}^TA^TA\mathbf{x} - 2\mathbf{b}^TA\mathbf{x} + \mathbf{b}^T\mathbf{b}$로 전개한 뒤 위의 두 공식($A^TA$는 대칭)을 적용한 것으로, 앞의 최소자승 해를 유도할 때 쓴 식이다.
 
 ### 이차형식
 
@@ -899,125 +1275,473 @@ $$\frac{\partial(\mathbf{x}'A\mathbf{x})}{\partial \mathbf{x}} = (A + A')\mathbf
 ::: {.callout-note}
 **이차형식 (Quadratic Form)**
 
-$$Q(x_1, x_2, \ldots, x_n) = \mathbf{x}'A\mathbf{x}$$
+모든 항이 변수의 2차(제곱항 또는 교차항)인 다항식을 이차형식이라 하며, 대칭행렬 $A$로 나타낼 수 있다.
 
-- 2차형식의 경우 대칭행렬인 $A$는 적어도 한 개는 존재한다.
+$$Q(x_1, x_2, \ldots, x_n) = \mathbf{x}^TA\mathbf{x} = \sum_{i=1}^n\sum_{j=1}^n a_{ij}x_ix_j$$
+
+- 같은 이차형식을 나타내는 행렬은 여럿 있지만, 그중 **대칭행렬은 정확히 하나**이다. 그래서 이차형식의 행렬은 항상 대칭으로 잡는다.
 :::
 
-#### 이차형식 종류
+이차형식은 통계학 곳곳에 나타난다. 분산 $V(\mathbf{a}^T\mathbf{x}) = \mathbf{a}^T\Sigma\mathbf{a}$, 잔차제곱합 $\mathbf{e}^T\mathbf{e}$, 마할라노비스 거리 $(\mathbf{x} - \boldsymbol{\mu})^T\Sigma^{-1}(\mathbf{x} - \boldsymbol{\mu})$, 다변량 정규분포의 지수 부분, 그리고 분산분석의 제곱합 $SST, SSR, SSE$가 모두 이차형식이다.
 
-대칭행렬 $A$, 이차형식 $Q = \mathbf{x}'A\mathbf{x}$에 대하여:
+#### 이차형식 만들기
 
-| 종류 | 조건 |
-|------|------|
-| 양의 정부호 (positive definite) | 모든 $x \neq 0$에 대하여 $Q > 0$ |
-| 양의 반부호 (positive semidefinite) | 모든 $x \neq 0$에 대하여 $Q \geq 0$ |
+$$Q(\mathbf{x}) = x_1^2 + 2x_2^2 - 7x_3^2 - 4x_1 x_2 + 8x_1 x_3$$
+
+**규칙**: 제곱항 $x_i^2$의 계수는 대각원소 $a_{ii}$로, 교차항 $x_ix_j$의 계수는 **반으로 나누어** $a_{ij}$와 $a_{ji}$에 똑같이 배분한다($x_ix_j$ 항이 행렬 곱에서 $a_{ij}x_ix_j + a_{ji}x_jx_i$로 두 번 나오기 때문).
+
+$$Q(\mathbf{x}) = \begin{bmatrix} x_1 & x_2 & x_3 \end{bmatrix} \begin{bmatrix} 1 & -2 & 4 \\ -2 & 2 & 0 \\ 4 & 0 & -7 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ x_3 \end{bmatrix} = \mathbf{x}^TA\mathbf{x}$$
+
+$-4x_1x_2$는 $-2$와 $-2$로, $8x_1x_3$은 $4$와 $4$로 나뉘었고, $x_2x_3$ 항은 없으므로 0이다.
+
+#### 이차형식의 종류 (정부호성)
+
+대칭행렬 $A$, 이차형식 $Q = \mathbf{x}^TA\mathbf{x}$에 대하여, $\mathbf{0}$이 아닌 모든 $\mathbf{x}$에서의 부호에 따라 다음과 같이 분류한다.
+
+| 종류 | 조건 (모든 $\mathbf{x} \neq \mathbf{0}$) | 고유치 | 모양(2변수) |
+|------|------|------|------|
+| 양의 정부호 (positive definite) | $Q > 0$ | 모두 $> 0$ | 위로 열린 그릇, 등고선은 타원 |
+| 양의 반정부호 (positive semidefinite) | $Q \geq 0$ | 모두 $\geq 0$ | 바닥이 평평한 골짜기 |
+| 음의 정부호 (negative definite) | $Q < 0$ | 모두 $< 0$ | 뒤집힌 그릇 |
+| 부정부호 (indefinite) | 양수도 음수도 나옴 | 양수와 음수가 섞임 | 말안장, 등고선은 쌍곡선 |
+
+**왜 고유치로 판정하는가?** 아래 주축정리에 따르면 $Q = \lambda_1y_1^2 + \cdots + \lambda_ny_n^2$로 바꿔 쓸 수 있다. 모든 $\lambda_i > 0$이면 이 합은 $\mathbf{y} \neq \mathbf{0}$인 한 항상 양수이고, 음수인 $\lambda_i$가 하나라도 있으면 그 축 방향으로 $Q < 0$이 된다.
+
+**최적화와의 연결**: [미분과 적분](derivate_integral.qmd)에서 2계 도함수가 양수이면 극소였다. 다변수에서는 **헤시안 행렬이 양의 정부호이면 극소**, 음의 정부호이면 극대, 부정부호이면 안장점이다. 최소제곱 목적함수의 헤시안은 $2X^TX$이고, 이것이 양의 정부호이므로 정규방정식의 해가 최솟값이다.
+
+위의 예 $A = \begin{bmatrix} 1 & -2 & 4 \\ -2 & 2 & 0 \\ 4 & 0 & -7 \end{bmatrix}$의 고유치는 약 $-8.71, 0.49, 4.22$로 부호가 섞여 있으므로 **부정부호**이다. 실제로 $\mathbf{x} = (1, 0, 0)$이면 $Q = 1 > 0$, $\mathbf{x} = (0, 0, 1)$이면 $Q = -7 < 0$이다.
 
 #### 주축정리 (Principal Axes Theorem)
 
 ::: {.callout-note}
 **주축정리**
 
-이차형식 $\mathbf{x}'A\mathbf{x}$을 교차항이 없는 이차형식 $\mathbf{y}'D\mathbf{y}$으로 변환하는 직교변환 $\mathbf{x} = P\mathbf{y}$가 존재한다. $P$를 주축행렬이라 하고 대칭행렬 $A$의 고유벡터로 이루어져 있다.
+대칭행렬 $A = P\Lambda P^T$($P$: 정규 고유벡터를 열로 하는 직교행렬)에 대하여, 직교변환 $\mathbf{x} = P\mathbf{y}$를 하면 이차형식이 **교차항 없는** 형태로 바뀐다.
+
+$$\mathbf{x}^TA\mathbf{x} = \mathbf{y}^TP^TAP\mathbf{y} = \mathbf{y}^T\Lambda\mathbf{y} = \lambda_1y_1^2 + \lambda_2y_2^2 + \cdots + \lambda_ny_n^2$$
+
+$P$를 **주축행렬**, 고유벡터 방향을 **주축(principal axes)** 이라 한다.
 :::
 
-![](images/주축정리.png){fig-align="center" width="60%"}
+교차항 $x_1x_2$가 있으면 등고선(타원)이 비스듬히 기울어 있다. 고유벡터 방향으로 좌표축을 회전하면 타원이 반듯하게 놓여 교차항이 사라진다. 이것은 고유분해의 이차형식 버전이다.
 
-#### 이차형식과 고유치 관계
+**예**: $Q = 5x_1^2 + 4x_1x_2 + 2x_2^2$, $A = \begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}$. 특성방정식 $\lambda^2 - 7\lambda + 6 = 0$에서 $\lambda = 6, 1$이고, 정규 고유벡터는 $\frac{1}{\sqrt{5}}(2, 1)$, $\frac{1}{\sqrt{5}}(-1, 2)$이다. 따라서 $Q = 6y_1^2 + y_2^2$이다. 두 고유치가 모두 양수이므로 양의 정부호이고, 등고선 $Q = c$는 $y_1$ 방향 반지름 $\sqrt{c/6}$, $y_2$ 방향 반지름 $\sqrt{c}$인 타원이다. **고유치가 작은 방향이 타원의 긴 축**이다.
 
-| 이차형식 | 고유치 |
+![왼쪽: 교차항 때문에 기울어진 등고선과 주축(고유벡터 방향). 오른쪽: 주축 좌표 $\mathbf{y}$에서는 교차항이 사라져 타원이 축에 반듯이 놓인다](images/principal_axes.svg){fig-align="center" width="90%"}
+
+**통계학에서의 의미**: 이변량 정규분포의 확률밀도 등고선 $(\mathbf{x} - \boldsymbol{\mu})^T\Sigma^{-1}(\mathbf{x} - \boldsymbol{\mu}) = c$는 타원이고, 그 주축은 공분산행렬 $\Sigma$의 고유벡터 방향이다. 타원의 축 길이는 $\sqrt{\lambda_k c}$에 비례한다. 다변량 정규분포의 신뢰영역(신뢰타원)과 PCA의 주성분 방향이 같은 이유이다.
+
+#### 이차형식과 고유치 관계 정리
+
+| 명제 | 내용 |
 |---------|--------|
-| 양의 정부호 | 모든 고유치 > 0 |
-| 양의 반부호 | 모든 고유치 ≥ 0 |
-| 역행렬도 양의 정부호 | 양의 정부호 행렬의 역행렬도 양의 정부호 |
-| 공분산 행렬 | 항상 양의 정부호 |
+| 양의 정부호 | $\iff$ 모든 고유치 $> 0$ $\iff$ Cholesky 분해 가능 |
+| 양의 반정부호 | $\iff$ 모든 고유치 $\geq 0$ |
+| 역행렬 | 양의 정부호 행렬은 역행렬이 있고, 그 역행렬도 양의 정부호(고유치가 $1/\lambda_i > 0$) |
+| $X^TX$ | 항상 양의 반정부호. $X$의 열이 선형독립이면 양의 정부호 |
+| 공분산행렬 $\Sigma$ | 항상 **양의 반정부호**. 변수들 사이에 완전한 선형관계가 없으면 양의 정부호 |
 
-### 이차형식 만들기
-
-$$Q(x) = x_1^2 + 2x_2^2 - 7x_3^2 - 4x_1 x_2 + 8x_1 x_3$$
-
-제곱항은 그대로 대각원소로, 교차항은 1/2로 하여 각 셀에 배분한다.
-
-$$Q(x) = \begin{bmatrix} x_1 & x_2 & x_3 \end{bmatrix} \begin{bmatrix} 1 & -2 & 4 \\ -2 & 2 & 0 \\ 4 & 0 & -7 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ x_3 \end{bmatrix} = \mathbf{x}'A\mathbf{x}$$
-
-- $\mathbf{x} = P\mathbf{y}$: 주축행렬 $P$는 대칭행렬 $A$의 고유벡터이다.
-- $A$의 고유치를 대각원소로 하는 행렬 $D = diag(\lambda_1, \lambda_2, \lambda_3)$를 이용하여 교차항이 없는 이차형식으로 변형한다.
-- $Q(x) = \mathbf{x}'A\mathbf{x} \implies Q(y) = \mathbf{y}'D\mathbf{y}$ ($\mathbf{x} = P\mathbf{y}$)
+**공분산행렬이 양의 반정부호인 이유**: 아무 상수벡터 $\mathbf{a}$에 대해 $\mathbf{a}^T\Sigma\mathbf{a} = V(\mathbf{a}^T\mathbf{x}) \geq 0$이다. 분산은 음수일 수 없기 때문이다. 등호는 $\mathbf{a}^T\mathbf{x}$가 상수일 때, 즉 변수들 사이에 완전한 선형관계가 있을 때만 성립한다. $X^TX$도 $\mathbf{a}^TX^TX\mathbf{a} = \|X\mathbf{a}\|^2 \geq 0$이므로 같은 이유로 양의 반정부호이다.
 
 ### 선형 회귀모형
 
+이제 이 장의 도구를 모두 모아 회귀분석을 행렬로 정리한다. 이 절의 내용은 [회귀분석](../linear_model/lm_concept.qmd) 강의 전체의 수학적 뼈대이다.
+
 #### 데이터 구조
 
-목표변수 1개, $p$개 예측변수, 표본크기 $n$인 데이터를 가정하면 선형 회귀모형은:
+반응변수 1개, 설명변수 $p$개, 표본크기 $n$인 데이터에서 선형 회귀모형은
 
-$$\mathbf{y} = X\boldsymbol{\beta} + \mathbf{e}$$
+$$y_i = a + b_1x_{i1} + b_2x_{i2} + \cdots + b_px_{ip} + e_i, \quad i = 1, \ldots, n$$
 
-$$\begin{bmatrix} y_1 \\ y_2 \\ \vdots \\ y_n \end{bmatrix} = \begin{bmatrix} 1 & x_{11} & x_{12} & \cdots & x_{1p} \\ 1 & x_{21} & x_{22} & \cdots & x_{2p} \\ \vdots & \vdots & \vdots & \ddots & \vdots \\ 1 & x_{n1} & x_{n2} & \cdots & x_{np} \end{bmatrix} \begin{bmatrix} a \\ b_1 \\ \vdots \\ b_p \end{bmatrix} + \begin{bmatrix} e_1 \\ e_2 \\ \vdots \\ e_n \end{bmatrix}$$
+이다. $n$개 식을 한 줄로 쓰면 $\mathbf{y} = X\mathbf{b} + \mathbf{e}$이며, 설계행렬 $X$는 1로 된 열을 맨 앞에 붙인 $n \times (p+1)$ 행렬이다.
 
-#### 예측변수 데이터 행렬·벡터
+$$\underbrace{\begin{bmatrix} y_1 \\ y_2 \\ \vdots \\ y_n \end{bmatrix}}_{\mathbf{y}\;(n \times 1)} = \underbrace{\begin{bmatrix} 1 & x_{11} & x_{12} & \cdots & x_{1p} \\ 1 & x_{21} & x_{22} & \cdots & x_{2p} \\ \vdots & \vdots & \vdots & \ddots & \vdots \\ 1 & x_{n1} & x_{n2} & \cdots & x_{np} \end{bmatrix}}_{X\;(n \times (p+1))} \underbrace{\begin{bmatrix} a \\ b_1 \\ \vdots \\ b_p \end{bmatrix}}_{\mathbf{b}} + \underbrace{\begin{bmatrix} e_1 \\ e_2 \\ \vdots \\ e_n \end{bmatrix}}_{\mathbf{e}}$$
 
-$$X_{n \times p} = \begin{bmatrix} \mathbf{x}_1 & \mathbf{x}_2 & \cdots & \mathbf{x}_p \end{bmatrix}, \qquad \mathbf{x}_k = \begin{bmatrix} x_{1k} \\ x_{2k} \\ \vdots \\ x_{nk} \end{bmatrix}$$
+설명변수 $k$의 관측값 열벡터를 $\mathbf{x}_k = (x_{1k}, \ldots, x_{nk})^T$라 하면 $X = [\mathbf{1} \;\; \mathbf{x}_1 \;\; \cdots \;\; \mathbf{x}_p]$이다.
 
 #### 확률변수 벡터, 평균벡터, 공분산행렬
 
-$$\mathbf{x} = \begin{bmatrix} x_1 \\ x_2 \\ \vdots \\ x_p \end{bmatrix}, \quad E(x_i) = \mu_i, \quad V(x_i) = \sigma_{ii}, \quad COV(x_i, x_j) = \sigma_{ij}$$
+$p$개 확률변수를 모은 확률변수 벡터 $\mathbf{x} = (x_1, \ldots, x_p)^T$에서 $E(x_i) = \mu_i$, $V(x_i) = \sigma_{ii}$, $Cov(x_i, x_j) = \sigma_{ij}$라 하면
 
-$$E(\mathbf{x}) = \boldsymbol{\mu} = \begin{bmatrix} \mu_1 \\ \mu_2 \\ \vdots \\ \mu_p \end{bmatrix}, \qquad COV(\mathbf{x}) = \Sigma = \begin{bmatrix} \sigma_{11} & \sigma_{12} & \cdots & \sigma_{1p} \\ \sigma_{21} & \sigma_{22} & \cdots & \sigma_{2p} \\ \vdots & \vdots & \ddots & \vdots \\ \sigma_{p1} & \sigma_{p2} & \cdots & \sigma_{pp} \end{bmatrix}$$
+$$E(\mathbf{x}) = \boldsymbol{\mu} = \begin{bmatrix} \mu_1 \\ \mu_2 \\ \vdots \\ \mu_p \end{bmatrix}, \qquad Cov(\mathbf{x}) = \Sigma = E[(\mathbf{x} - \boldsymbol{\mu})(\mathbf{x} - \boldsymbol{\mu})^T] = \begin{bmatrix} \sigma_{11} & \sigma_{12} & \cdots & \sigma_{1p} \\ \sigma_{21} & \sigma_{22} & \cdots & \sigma_{2p} \\ \vdots & \vdots & \ddots & \vdots \\ \sigma_{p1} & \sigma_{p2} & \cdots & \sigma_{pp} \end{bmatrix}$$
 
-상수벡터 $\mathbf{a} = (a_1, a_2, \ldots, a_p)^T$에 대하여:
+공분산행렬의 대각원소는 분산, 비대각원소는 공분산이며, $\sigma_{ij} = \sigma_{ji}$이므로 대칭이다. 상수벡터 $\mathbf{a}$와 상수행렬 $C$에 대하여 다음 공식이 성립한다. 이 장에서 가장 많이 쓰이는 공식들이다.
 
-$$E(\mathbf{a}'\mathbf{x}) = \mathbf{a}'\boldsymbol{\mu}, \qquad V(\mathbf{a}'\mathbf{x}) = \mathbf{a}'\Sigma\mathbf{a}$$
+$$E(\mathbf{a}^T\mathbf{x}) = \mathbf{a}^T\boldsymbol{\mu}, \qquad V(\mathbf{a}^T\mathbf{x}) = \mathbf{a}^T\Sigma\mathbf{a}, \qquad E(C\mathbf{x}) = C\boldsymbol{\mu}, \qquad Cov(C\mathbf{x}) = C\Sigma C^T$$
 
-#### 선형 회귀모형
+$V(\mathbf{a}^T\mathbf{x}) = \mathbf{a}^T\Sigma\mathbf{a}$는 2변수일 때 익숙한 공식 $V(a_1x_1 + a_2x_2) = a_1^2\sigma_{11} + 2a_1a_2\sigma_{12} + a_2^2\sigma_{22}$를 행렬로 쓴 것이다. 포트폴리오 위험(분산)을 계산할 때 바로 이 식을 쓴다.
+
+#### 최소제곱 추정
 
 $$\mathbf{y} = X\mathbf{b} + \mathbf{e}, \qquad \mathbf{e} \sim N(\mathbf{0}, \sigma^2 I)$$
+
+오차들은 서로 독립이고 분산이 $\sigma^2$로 같다고 가정한다($Cov(\mathbf{e}) = \sigma^2I$).
 
 ::: {.callout-note}
 **최소제곱법 추정**
 
-$$\min_{\mathbf{b}} \mathbf{e}'\mathbf{e} = \min_{\mathbf{b}} (\mathbf{y} - X\mathbf{b})'(\mathbf{y} - X\mathbf{b})$$
+잔차제곱합을 최소화한다.
 
-$$Q(\mathbf{b}) = \mathbf{y}'\mathbf{y} + \mathbf{b}'X'X\mathbf{b} - 2\mathbf{y}'X\mathbf{b}$$
+$$Q(\mathbf{b}) = \mathbf{e}^T\mathbf{e} = (\mathbf{y} - X\mathbf{b})^T(\mathbf{y} - X\mathbf{b}) = \mathbf{y}^T\mathbf{y} - 2\mathbf{y}^TX\mathbf{b} + \mathbf{b}^TX^TX\mathbf{b}$$
 
-$$\frac{\partial Q}{\partial \mathbf{b}} = 2X'X\mathbf{b} - 2X'\mathbf{y} = 0 \implies \hat{\mathbf{b}} = (X'X)^{-1}X'\mathbf{y}$$
+($\mathbf{b}^TX^T\mathbf{y}$는 스칼라이므로 전치한 $\mathbf{y}^TX\mathbf{b}$와 같아서 두 항이 합쳐진다.) 행렬미분 공식으로
+
+$$\frac{\partial Q}{\partial \mathbf{b}} = -2X^T\mathbf{y} + 2X^TX\mathbf{b} = \mathbf{0} \implies X^TX\hat{\mathbf{b}} = X^T\mathbf{y} \implies \hat{\mathbf{b}} = (X^TX)^{-1}X^T\mathbf{y}$$
+
+헤시안 $2X^TX$가 양의 정부호이므로($X$의 열이 선형독립일 때) 이 점이 최솟값이다.
 :::
 
-**적합치·잔차**
+앞 절의 최소자승 해 $\hat{\mathbf{x}} = (A^TA)^{-1}A^T\mathbf{b}$와 기호만 다를 뿐 같은 식이다.
 
-$$\hat{\mathbf{y}} = X\hat{\mathbf{b}} = X(X'X)^{-1}X'\mathbf{y} = H\mathbf{y}, \qquad H = X(X'X)^{-1}X' \; \text{(hat 행렬)}$$
+**적합치·잔차와 hat 행렬**
+
+$$\hat{\mathbf{y}} = X\hat{\mathbf{b}} = X(X^TX)^{-1}X^T\mathbf{y} = H\mathbf{y}, \qquad H = X(X^TX)^{-1}X^T \; \text{(hat 행렬)}$$
 
 $$\hat{\mathbf{e}} = \mathbf{y} - \hat{\mathbf{y}} = (I - H)\mathbf{y}$$
 
-$H$는 대칭행렬이고 멱등행렬이다: $HH = H$, $H' = H$. $(I-H)$도 멱등행렬이다.
+$H$는 $\mathbf{y}$에 '모자(hat)'를 씌워 $\hat{\mathbf{y}}$로 만든다고 해서 붙은 이름이다. $H$는 다음 성질을 갖는다.
 
-**잔차의 분포**: $\hat{\mathbf{e}} \sim N(\mathbf{0}, \sigma^2(I-H))$
+- **대칭**: $H^T = H$
+- **멱등**: $HH = X(X^TX)^{-1}\underbrace{X^TX(X^TX)^{-1}}_{I}X^T = H$. $I - H$도 대칭·멱등이다.
+- **직교**: $H(I - H) = H - H^2 = O$이므로 $\hat{\mathbf{y}}^T\hat{\mathbf{e}} = \mathbf{y}^TH(I - H)\mathbf{y} = 0$. 또 $X^T\hat{\mathbf{e}} = X^T(I - H)\mathbf{y} = \mathbf{0}$이므로 잔차는 모든 설명변수(와 $\mathbf{1}$)와 직교한다. 특히 **잔차의 합은 0**이다.
+- **대각합**: $tr(H) = tr((X^TX)^{-1}X^TX) = tr(I_{p+1}) = p + 1$ (대각합의 순환성질 $tr(AB) = tr(BA)$ 이용). 이것이 SSE의 자유도가 $n - p - 1$이 되는 이유이다.
 
-**목표변수 분해**: $\mathbf{y} = H\mathbf{y} + (I-H)\mathbf{y}$ = (설명하는 변동) + (설명하지 못하는 변동)
+**목표변수의 분해**: $\mathbf{y} = H\mathbf{y} + (I - H)\mathbf{y} = \hat{\mathbf{y}} + \hat{\mathbf{e}}$ = (모형이 설명하는 부분) + (설명하지 못하는 부분). 기하학적으로 $\hat{\mathbf{y}}$는 $\mathbf{y}$를 $X$의 열공간에 정사영한 것이고, $\hat{\mathbf{e}}$는 그 공간에 수직인 성분이다. 두 부분이 직교하므로 피타고라스 정리 $\|\mathbf{y}\|^2 = \|\hat{\mathbf{y}}\|^2 + \|\hat{\mathbf{e}}\|^2$이 성립하고, 이것이 분산분석의 변동 분해로 이어진다.
 
-![](images/변동분해.png){fig-align="center" width="60%"}
+![회귀의 기하학: $\hat{\mathbf{y}} = H\mathbf{y}$는 $\mathbf{y}$를 $X$의 열공간에 정사영한 것이고 잔차 $\hat{\mathbf{e}}$는 그 공간과 직교한다](images/regression_projection.svg){fig-align="center" width="60%"}
 
-**추정치 분포**
+**잔차의 분포**: $\hat{\mathbf{e}} = (I - H)\mathbf{y}$이고 $(I - H)X = O$이므로 $E(\hat{\mathbf{e}}) = \mathbf{0}$, $Cov(\hat{\mathbf{e}}) = (I - H)\sigma^2I(I - H)^T = \sigma^2(I - H)$. 따라서 $\hat{\mathbf{e}} \sim N(\mathbf{0}, \sigma^2(I - H))$이다. 오차 $\mathbf{e}$는 서로 독립이지만 잔차 $\hat{\mathbf{e}}$는 서로 상관되어 있고 분산도 $\sigma^2(1 - h_{ii})$로 관측치마다 다르다. 회귀 진단의 표준화 잔차와 지렛값(leverage) $h_{ii}$가 여기서 나온다.
 
-$$E(\hat{\mathbf{b}}) = (X'X)^{-1}X'E(\mathbf{y}) = (X'X)^{-1}X'X\mathbf{b} = \mathbf{b}$$
+**추정량의 분포**: $\hat{\mathbf{b}} = C\mathbf{y}$, $C = (X^TX)^{-1}X^T$로 $\mathbf{y}$의 선형변환이므로 앞의 공식을 그대로 쓸 수 있다.
 
-$$V(\hat{\mathbf{b}}) = \sigma^2(X'X)^{-1}, \qquad \hat{\mathbf{b}} \sim N(\mathbf{b},\; \sigma^2(X'X)^{-1})$$
+$$E(\hat{\mathbf{b}}) = (X^TX)^{-1}X^TE(\mathbf{y}) = (X^TX)^{-1}X^TX\mathbf{b} = \mathbf{b} \quad (\text{불편추정량})$$
 
-$$\hat{\sigma}^2 = MSE = \frac{SSE}{n-p-1}$$
+$$Cov(\hat{\mathbf{b}}) = C(\sigma^2I)C^T = \sigma^2(X^TX)^{-1}X^TX(X^TX)^{-1} = \sigma^2(X^TX)^{-1}, \qquad \hat{\mathbf{b}} \sim N(\mathbf{b},\; \sigma^2(X^TX)^{-1})$$
 
-**변동 분해 ANOVA**
+$\sigma^2$은 $\hat{\sigma}^2 = MSE = \frac{SSE}{n - p - 1}$로 추정한다. $(X^TX)^{-1}$의 대각원소가 클수록 계수 추정이 불안정하다. 설명변수끼리 상관이 높으면(다중공선성) $X^TX$의 고유치 중 일부가 0에 가까워지고, 역행렬의 고유치 $1/\lambda$가 커져 분산이 폭발한다.
 
-$$SST = \sum(y_i - \bar{y})^2 = \mathbf{y}'(I - \tfrac{1}{n}J)\mathbf{y}$$
+#### 변동 분해와 분산분석 (ANOVA)
 
-$$SSE = \sum(y_i - \hat{y}_i)^2 = \mathbf{y}'(I-H)\mathbf{y}, \qquad \frac{SSE}{\sigma^2} \sim \chi^2(n-p-1)$$
+$J$를 모든 원소가 1인 $n \times n$ 행렬이라 하면 $\frac{1}{n}J\mathbf{y} = \bar{y}\mathbf{1}$이다. 각 제곱합을 이차형식으로 쓰면
 
-$$SSR = \hat{\mathbf{b}}'X'\mathbf{y} - \tfrac{1}{n}\mathbf{y}'J\mathbf{y} = \mathbf{y}'(H - \tfrac{1}{n}J)\mathbf{y}, \qquad \frac{SSR}{\sigma^2} \sim \chi^2(p)$$
+$$SST = \sum(y_i - \bar{y})^2 = \mathbf{y}^T(I - \tfrac{1}{n}J)\mathbf{y} \qquad (\text{총변동, 자유도 } n - 1)$$
 
-$$R^2 = \frac{SSR}{SST} = 1 - \frac{SSE}{SST}, \qquad F = \frac{SSR/p}{SSE/(n-p-1)} \sim F(p,\; n-p-1)$$
+$$SSE = \sum(y_i - \hat{y}_i)^2 = \mathbf{y}^T(I - H)\mathbf{y} \qquad (\text{잔차 변동, 자유도 } n - p - 1)$$
+
+$$SSR = \sum(\hat{y}_i - \bar{y})^2 = \mathbf{y}^T(H - \tfrac{1}{n}J)\mathbf{y} \qquad (\text{회귀 변동, 자유도 } p)$$
+
+세 행렬 사이에 $(I - \frac{1}{n}J) = (H - \frac{1}{n}J) + (I - H)$가 성립하므로 $SST = SSR + SSE$이다. 각 행렬은 대칭·멱등이고, 자유도는 대각합(= 계수)과 같다: $tr(I - \frac{1}{n}J) = n - 1$, $tr(H - \frac{1}{n}J) = p$, $tr(I - H) = n - p - 1$. 정규분포 가정하에서
+
+- $SSE/\sigma^2 \sim \chi^2(n - p - 1)$
+- 귀무가설 $H_0: b_1 = \cdots = b_p = 0$이 참이면 $SSR/\sigma^2 \sim \chi^2(p)$이고, $SSR$과 $SSE$는 서로 독립이다.
+
+$$R^2 = \frac{SSR}{SST} = 1 - \frac{SSE}{SST}, \qquad F = \frac{SSR/p}{SSE/(n-p-1)} = \frac{MSR}{MSE} \sim F(p,\; n-p-1) \quad (H_0 \text{하에서})$$
 
 **분산분석 표**
 
-| 변동 | 제곱변동 | 자유도 | 평균제곱 | F |
-|------|---------|--------|---------|---|
-| 회귀 | $SSR$ | $p$ | $MSR = \frac{SSR}{p}$ | $\frac{MSR}{MSE}$ |
-| 오차 | $SSE$ | $n-p-1$ | $MSE = \frac{SSE}{n-p-1}$ | |
-| 총변동 | $SST$ | $n-1$ | $E(MSE) = \sigma^2$, $E(MSR) = \sigma^2 + \mathbf{b}_1^2\sum(x_i - \bar{x})^2$ | |
+| 변동 | 제곱합 | 자유도 | 평균제곱 | 기대평균제곱 | F |
+|------|---------|--------|---------|---------|---|
+| 회귀 | $SSR$ | $p$ | $MSR = \frac{SSR}{p}$ | $\sigma^2 + \frac{1}{p}\mathbf{b}_1^TX_c^TX_c\mathbf{b}_1$ | $\frac{MSR}{MSE}$ |
+| 오차 | $SSE$ | $n-p-1$ | $MSE = \frac{SSE}{n-p-1}$ | $\sigma^2$ | |
+| 총변동 | $SST$ | $n-1$ | | | |
+
+여기서 $\mathbf{b}_1 = (b_1, \ldots, b_p)^T$는 절편을 뺀 기울기 벡터이고, $X_c$는 설명변수 열들을 각각 평균 중심화한 $n \times p$ 행렬이다. 단순회귀($p = 1$)이면 $E(MSR) = \sigma^2 + b_1^2\sum(x_i - \bar{x})^2$이 된다. 귀무가설이 참이면($\mathbf{b}_1 = \mathbf{0}$) 두 기대평균제곱이 모두 $\sigma^2$이므로 $F$는 1 근처의 값을 갖는다. 기울기가 0이 아니면 $E(MSR)$이 커지므로, $F$가 크면 귀무가설을 기각한다.
+
+::: {.callout-note icon=false title="핵심 정리: 행렬미분과 회귀"}
+- $\partial(\mathbf{a}^T\mathbf{x})/\partial\mathbf{x} = \mathbf{a}$, $\partial(\mathbf{x}^TA\mathbf{x})/\partial\mathbf{x} = 2A\mathbf{x}$($A$ 대칭). 스칼라 미분과 같은 모양이다.
+- 이차형식 $\mathbf{x}^TA\mathbf{x}$의 부호는 고유치가 정한다. 주축정리로 고유벡터 좌표계로 회전하면 교차항이 사라진다.
+- 공분산행렬과 $X^TX$는 항상 양의 반정부호($V(\mathbf{a}^T\mathbf{x}) \geq 0$). $V(\mathbf{a}^T\mathbf{x}) = \mathbf{a}^T\Sigma\mathbf{a}$, $Cov(C\mathbf{x}) = C\Sigma C^T$.
+- 회귀: $\hat{\mathbf{b}} = (X^TX)^{-1}X^T\mathbf{y}$, $Cov(\hat{\mathbf{b}}) = \sigma^2(X^TX)^{-1}$. hat 행렬 $H$는 대칭·멱등인 정사영이고 $tr(H) = p + 1$이다.
+- $SST = SSR + SSE$는 직교 분해(피타고라스 정리)이며, 자유도는 각 정사영 행렬의 대각합이다.
+:::
+
+---
+
+## 실습문제
+
+각 문제를 먼저 직접 풀어 본 뒤 **풀이**를 펼쳐 확인한다. 문제 12는 Python으로 실행해 보는 실습이다.
+
+::: {.callout-note icon=false}
+## 문제 1. 행렬 곱과 차수
+$A$는 $2 \times 3$, $B$는 $3 \times 4$, $C$는 $4 \times 2$ 행렬이다. 다음 중 정의되는 연산을 모두 고르고, 결과의 차수를 쓰라.
+
+$AB$, $\;BA$, $\;ABC$, $\;CA$, $\;A + C^T$, $\;A^TA$, $\;B^TA$
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+'안쪽 차수가 같은가'만 확인하면 된다.
+
+| 연산 | 차수 계산 | 결과 |
+|------|------|------|
+| $AB$ | $(2 \times \underline{3})(\underline{3} \times 4)$ | $2 \times 4$ |
+| $BA$ | $(3 \times 4)(2 \times 3)$, $4 \neq 2$ | 정의 안 됨 |
+| $ABC$ | $(2 \times 4)(4 \times 2)$ | $2 \times 2$ |
+| $CA$ | $(4 \times \underline{2})(\underline{2} \times 3)$ | $4 \times 3$ |
+| $A + C^T$ | $2 \times 3$ 과 $2 \times 4$ | 정의 안 됨(차수 다름) |
+| $A^TA$ | $(3 \times 2)(2 \times 3)$ | $3 \times 3$ (대칭) |
+| $B^TA$ | $(4 \times 3)(2 \times 3)$, $3 \neq 2$ | 정의 안 됨 |
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. 교환법칙이 성립하지 않는다
+$A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$, $B = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$일 때
+
+(1) $AB$와 $BA$를 구하고, $B$를 오른쪽/왼쪽에 곱하는 것이 각각 어떤 작업인지 말하라.
+
+(2) $(A + B)^2$과 $A^2 + 2AB + B^2$을 각각 계산해 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $AB = \begin{bmatrix} 2 & 1 \\ 4 & 3 \end{bmatrix}$ ($A$의 **열**을 맞바꿈), $BA = \begin{bmatrix} 3 & 4 \\ 1 & 2 \end{bmatrix}$ ($A$의 **행**을 맞바꿈). $AB \neq BA$이다.
+
+(2) $A + B = \begin{bmatrix} 1 & 3 \\ 4 & 4 \end{bmatrix}$이므로 $(A + B)^2 = \begin{bmatrix} 1 + 12 & 3 + 12 \\ 4 + 16 & 12 + 16 \end{bmatrix} = \begin{bmatrix} 13 & 15 \\ 20 & 28 \end{bmatrix}$.
+
+한편 $A^2 = \begin{bmatrix} 7 & 10 \\ 15 & 22 \end{bmatrix}$, $B^2 = I$이므로 $A^2 + 2AB + B^2 = \begin{bmatrix} 7 + 4 + 1 & 10 + 2 \\ 15 + 8 & 22 + 6 + 1 \end{bmatrix} = \begin{bmatrix} 12 & 12 \\ 23 & 29 \end{bmatrix}$.
+
+둘은 다르다. 올바른 전개는 $(A + B)^2 = A^2 + AB + BA + B^2$이고, 실제로 $\begin{bmatrix} 7 & 10 \\ 15 & 22 \end{bmatrix} + \begin{bmatrix} 2 & 1 \\ 4 & 3 \end{bmatrix} + \begin{bmatrix} 3 & 4 \\ 1 & 2 \end{bmatrix} + I = \begin{bmatrix} 13 & 15 \\ 20 & 28 \end{bmatrix}$이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3. 역행렬로 연립방정식 풀기
+다음 연립방정식을 $A\mathbf{x} = \mathbf{b}$ 꼴로 쓰고, $A^{-1}$을 구해 해를 구하라.
+
+$$3x_1 + 2x_2 = 7, \qquad x_1 + x_2 = 3$$
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$A = \begin{bmatrix} 3 & 2 \\ 1 & 1 \end{bmatrix}$, $\mathbf{b} = \begin{bmatrix} 7 \\ 3 \end{bmatrix}$. $\det(A) = 3 - 2 = 1 \neq 0$이므로 역행렬이 있고 해가 유일하다.
+
+$$A^{-1} = \frac{1}{1}\begin{bmatrix} 1 & -2 \\ -1 & 3 \end{bmatrix}, \qquad \mathbf{x} = A^{-1}\mathbf{b} = \begin{bmatrix} 7 - 6 \\ -7 + 9 \end{bmatrix} = \begin{bmatrix} 1 \\ 2 \end{bmatrix}$$
+
+검산: $3(1) + 2(2) = 7$, $1 + 2 = 3$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. 행렬식과 계수
+$A = \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & 2 \\ 1 & 1 & 1 \end{bmatrix}$에 대하여
+
+(1) 첫 행을 따라 여인수 전개하여 $\det(A)$를 구하라.
+
+(2) 역행렬이 존재하는가? $rank(A)$는 얼마인가? 열벡터 사이의 선형관계를 찾아라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 첫 행의 가운데 원소가 0이므로 두 항만 계산하면 된다.
+
+$$\det(A) = 2\begin{vmatrix} 3 & 2 \\ 1 & 1 \end{vmatrix} - 0 + 1\begin{vmatrix} 1 & 3 \\ 1 & 1 \end{vmatrix} = 2(3 - 2) + (1 - 3) = 0$$
+
+(2) $\det(A) = 0$이므로 특이행렬이고 **역행렬이 없다.** 열 $\mathbf{a}_1 = (2, 1, 1)$, $\mathbf{a}_2 = (0, 3, 1)$은 서로 배수가 아니므로 독립이고, $\mathbf{a}_3 = (1, 2, 1) = \frac{1}{2}\mathbf{a}_1 + \frac{1}{2}\mathbf{a}_2$이다. 독립인 열이 최대 2개이므로 $rank(A) = 2$이다. 따라서 $A\mathbf{x} = \mathbf{0}$은 $\mathbf{x} = (1, 1, -2)$ 같은 0이 아닌 해를 갖는다($\mathbf{a}_1 + \mathbf{a}_2 - 2\mathbf{a}_3 = \mathbf{0}$).
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. 인접행렬과 경로의 수
+본문의 정점 5개 방향 그래프에서 $A^3 = \begin{bmatrix} 1 & 1 & 1 & 1 & 2 \\ 2 & 0 & 2 & 3 & 1 \\ 2 & 1 & 1 & 2 & 2 \\ 1 & 0 & 1 & 1 & 0 \\ 0 & 1 & 0 & 0 & 1 \end{bmatrix}$이다.
+
+(1) $(A^3)_{24} = 3$은 무엇을 뜻하는가? 해당하는 경로를 모두 적어라.
+
+(2) $(A^2)_{31} = 1$에 해당하는 경로를 적어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$(A^\ell)_{ij}$는 정점 $j$에서 정점 $i$로 가는 길이 $\ell$인 경로의 수이다.
+
+(1) 정점 4에서 정점 2로 세 걸음에 가는 경로가 3개라는 뜻이다. 정점 4에서 나가는 간선은 $4 \to 3$, $4 \to 5$이고, 정점 2로 들어오는 간선은 $1 \to 2$, $3 \to 2$이다.
+
+- $4 \to 3 \to 3 \to 2$ (정점 3의 고리 이용)
+- $4 \to 5 \to 3 \to 2$
+- $4 \to 5 \to 1 \to 2$
+
+(2) 정점 1에서 정점 3으로 두 걸음: $1 \to 4 \to 3$. ($1 \to 2$ 다음에는 $2 \to 1$뿐이라 정점 3에 갈 수 없다.)
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. 정규방정식으로 회귀직선 구하기
+자료 $(x, y) = (1, 2), (2, 3), (3, 5), (4, 6)$에 직선 $y = a + bx$를 맞춘다.
+
+(1) 설계행렬 $X$와 $X^TX$, $X^T\mathbf{y}$를 쓰고 $\hat{\mathbf{b}} = (X^TX)^{-1}X^T\mathbf{y}$를 구하라.
+
+(2) 잔차 벡터 $\hat{\mathbf{e}}$를 구하고 $X^T\hat{\mathbf{e}} = \mathbf{0}$을 확인하라. $R^2$은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $X = \begin{bmatrix} 1 & 1 \\ 1 & 2 \\ 1 & 3 \\ 1 & 4 \end{bmatrix}$, $X^TX = \begin{bmatrix} 4 & 10 \\ 10 & 30 \end{bmatrix}$ ($n$, $\sum x$, $\sum x^2$), $X^T\mathbf{y} = \begin{bmatrix} 16 \\ 47 \end{bmatrix}$ ($\sum y$, $\sum xy$).
+
+$\det(X^TX) = 120 - 100 = 20$이므로
+
+$$\hat{\mathbf{b}} = \frac{1}{20}\begin{bmatrix} 30 & -10 \\ -10 & 4 \end{bmatrix}\begin{bmatrix} 16 \\ 47 \end{bmatrix} = \frac{1}{20}\begin{bmatrix} 10 \\ 28 \end{bmatrix} = \begin{bmatrix} 0.5 \\ 1.4 \end{bmatrix}$$
+
+즉 $\hat{y} = 0.5 + 1.4x$.
+
+(2) $\hat{\mathbf{y}} = (1.9, 3.3, 4.7, 6.1)$, $\hat{\mathbf{e}} = (0.1, -0.3, 0.3, -0.1)$.
+
+$X^T\hat{\mathbf{e}} = (0.1 - 0.3 + 0.3 - 0.1,\;\; 0.1 - 0.6 + 0.9 - 0.4) = (0, 0)$. 잔차의 합이 0이고, 잔차가 $x$와 직교한다.
+
+$SSE = 0.01 + 0.09 + 0.09 + 0.01 = 0.2$, $\bar{y} = 4$이므로 $SST = 4 + 1 + 1 + 4 = 10$, $R^2 = 1 - 0.2/10 = 0.98$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. 마르코프 연쇄
+본문의 날씨 전이 행렬 $P = \begin{bmatrix} 0.8 & 0.2 \\ 0.4 & 0.6 \end{bmatrix}$(1행: 오늘 맑음, 2행: 오늘 비)에 대하여
+
+(1) $P^2$을 구하고, 오늘 맑을 때 모레 비가 올 확률을 구하라.
+
+(2) 정상분포 $\boldsymbol{\pi} = (\pi_1, \pi_2)$를 $\boldsymbol{\pi}^TP = \boldsymbol{\pi}^T$, $\pi_1 + \pi_2 = 1$로부터 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $P^2 = \begin{bmatrix} 0.64 + 0.08 & 0.16 + 0.12 \\ 0.32 + 0.24 & 0.08 + 0.36 \end{bmatrix} = \begin{bmatrix} 0.72 & 0.28 \\ 0.56 & 0.44 \end{bmatrix}$.
+
+오늘 맑음 → 모레 비: $(P^2)_{12} = 0.28$. (맑음→맑음→비 $0.8 \times 0.2 = 0.16$과 맑음→비→비 $0.2 \times 0.6 = 0.12$의 합)
+
+(2) 첫째 성분: $0.8\pi_1 + 0.4\pi_2 = \pi_1 \Rightarrow 0.4\pi_2 = 0.2\pi_1 \Rightarrow \pi_1 = 2\pi_2$. $\pi_1 + \pi_2 = 1$과 연립하면 $\boldsymbol{\pi} = (2/3,\; 1/3)$. 본문의 수렴 결과와 같다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. 고유치·고유분해와 거듭제곱
+$A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$에 대하여
+
+(1) 고유치와 정규 고유벡터를 구하고 두 고유벡터가 직교함을 확인하라.
+
+(2) $A = Q\Lambda Q^T$를 이용하여 $A^5$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\det(A - \lambda I) = (2 - \lambda)^2 - 1 = (\lambda - 3)(\lambda - 1) = 0 \Rightarrow \lambda_1 = 3$, $\lambda_2 = 1$. (검산: 합 4 = $tr(A)$, 곱 3 = $\det(A)$)
+
+- $\lambda_1 = 3$: $\begin{bmatrix} -1 & 1 \\ 1 & -1 \end{bmatrix}\mathbf{v} = \mathbf{0} \Rightarrow \mathbf{q}_1 = \frac{1}{\sqrt{2}}(1, 1)$
+- $\lambda_2 = 1$: $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}\mathbf{v} = \mathbf{0} \Rightarrow \mathbf{q}_2 = \frac{1}{\sqrt{2}}(1, -1)$
+
+$\mathbf{q}_1^T\mathbf{q}_2 = \frac{1}{2}(1 - 1) = 0$으로 직교한다(대칭행렬이므로 당연).
+
+(2) $A^5 = Q\Lambda^5Q^T = 3^5\mathbf{q}_1\mathbf{q}_1^T + 1^5\mathbf{q}_2\mathbf{q}_2^T = \frac{243}{2}\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix} + \frac{1}{2}\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix} = \begin{bmatrix} 122 & 121 \\ 121 & 122 \end{bmatrix}$
+
+직접 곱해서 확인할 수도 있다: $A^2 = \begin{bmatrix} 5 & 4 \\ 4 & 5 \end{bmatrix}$, $A^4 = \begin{bmatrix} 41 & 40 \\ 40 & 41 \end{bmatrix}$, $A^5 = A^4A = \begin{bmatrix} 122 & 121 \\ 121 & 122 \end{bmatrix}$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. 이차형식과 정부호성
+$Q(\mathbf{x}) = x_1^2 + 4x_1x_2 + x_2^2$에 대하여
+
+(1) $Q = \mathbf{x}^TA\mathbf{x}$가 되는 대칭행렬 $A$를 구하라.
+
+(2) $A$의 고유치를 구하여 정부호성을 판정하고, $Q > 0$, $Q < 0$이 되는 $\mathbf{x}$를 각각 하나씩 찾아라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 교차항 계수 4를 반씩 나눈다: $A = \begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$.
+
+(2) $(1 - \lambda)^2 - 4 = 0 \Rightarrow \lambda = 3, -1$. 양수와 음수가 섞였으므로 **부정부호**(말안장 모양)이다.
+
+- 고유치 3의 방향 $\mathbf{x} = (1, 1)$: $Q = 1 + 4 + 1 = 6 > 0$
+- 고유치 $-1$의 방향 $\mathbf{x} = (1, -1)$: $Q = 1 - 4 + 1 = -2 < 0$
+
+제곱항의 계수가 모두 양수여도 교차항이 크면 정부호가 아닐 수 있다는 것이 이 문제의 요점이다. 주축 좌표에서 $Q = 3y_1^2 - y_2^2$이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. 포트폴리오 분산 $\mathbf{w}^T\Sigma\mathbf{w}$
+연 수익률의 표준편차가 20%인 국내 주식형 펀드 A와 30%인 해외 주식형 펀드 B가 있고, 두 수익률의 공분산은 0.01이다. 공분산행렬은 $\Sigma = \begin{bmatrix} 0.04 & 0.01 \\ 0.01 & 0.09 \end{bmatrix}$이다.
+
+(1) A에 60%, B에 40%를 투자할 때 포트폴리오 수익률의 분산과 표준편차를 구하라.
+
+(2) 두 펀드의 상관계수를 구하고, (1)의 표준편차가 두 펀드 표준편차의 가중평균 $0.6(20\%) + 0.4(30\%) = 24\%$보다 작은 이유를 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\mathbf{w} = (0.6, 0.4)$.
+
+$$\mathbf{w}^T\Sigma\mathbf{w} = 0.6^2(0.04) + 2(0.6)(0.4)(0.01) + 0.4^2(0.09) = 0.0144 + 0.0048 + 0.0144 = 0.0336$$
+
+표준편차는 $\sqrt{0.0336} \approx 0.1833$, 즉 약 **18.3%**이다.
+
+(2) $\rho = 0.01/(0.2 \times 0.3) \approx 0.167$. 표준편차의 가중평균 24%는 $\rho = 1$(완전 양의 상관)일 때의 포트폴리오 표준편차이다. 상관이 1보다 작으면 한 펀드가 손실을 볼 때 다른 펀드가 덜 손실을 보거나 이익을 보아 서로 상쇄되므로 위험이 줄어든다. 이것이 **분산투자 효과**이다. 이 사례에서는 펀드 A 하나에만 투자할 때(20%)보다도 위험이 낮다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. hat 행렬의 성질 증명
+설계행렬 $X$($n \times (p+1)$, 열이 선형독립)에 대하여 $H = X(X^TX)^{-1}X^T$일 때 다음을 보여라.
+
+(1) $H^T = H$, $H^2 = H$
+
+(2) $HX = X$, 따라서 $(I - H)X = O$
+
+(3) $tr(H) = p + 1$
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $(X^TX)^{-1}$은 대칭행렬 $X^TX$의 역행렬이므로 대칭이다. 따라서 $H^T = (X^T)^T[(X^TX)^{-1}]^TX^T = X(X^TX)^{-1}X^T = H$.
+
+$H^2 = X(X^TX)^{-1}(X^TX)(X^TX)^{-1}X^T = X(X^TX)^{-1}X^T = H$.
+
+(2) $HX = X(X^TX)^{-1}(X^TX) = X$. 그러므로 $(I - H)X = X - X = O$. 해석: $X$의 열들은 이미 $X$의 열공간 안에 있으므로, 정사영해도 그대로이다. 이 성질 때문에 $\hat{\mathbf{e}} = (I - H)\mathbf{y} = (I - H)(X\mathbf{b} + \mathbf{e}) = (I - H)\mathbf{e}$가 되어 잔차는 참 계수 $\mathbf{b}$와 무관해진다.
+
+(3) $tr(AB) = tr(BA)$를 이용하면 $tr(H) = tr\big(X[(X^TX)^{-1}X^T]\big) = tr\big((X^TX)^{-1}X^TX\big) = tr(I_{p+1}) = p + 1$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12. [Python] 행렬 연산으로 회귀분석과 분산분석 하기
+광고비 $x_1$(억원), 판촉 횟수 $x_2$, 매출 $y$(억원) 자료 8개가 있다. numpy의 행렬 연산만으로
+
+(1) 정규방정식을 풀어 $\hat{\mathbf{b}}$를 구하고,
+
+(2) hat 행렬 $H$가 멱등이며 $tr(H) = 3$임을 확인하고, 잔차가 $X$의 열과 직교함을 확인하고,
+
+(3) $SST, SSR, SSE$를 이차형식으로 계산하여 $SST = SSR + SSE$, $R^2$, $F$ 통계량을 구하라.
+
+```python
+import numpy as np
+
+# 광고비(x1, 억원), 판촉 횟수(x2), 매출(y, 억원)
+x1 = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
+x2 = np.array([3.0, 1.0, 4.0, 2.0, 5.0, 3.0, 6.0, 4.0])
+y  = np.array([12., 13., 18., 17., 23., 22., 28., 27.])
+n = len(y)
+```
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+X = np.column_stack([np.ones(n), x1, x2])      # 설계행렬 (n x 3)
+b = np.linalg.solve(X.T @ X, X.T @ y)          # 정규방정식 X'X b = X'y
+H = X @ np.linalg.inv(X.T @ X) @ X.T           # hat 행렬
+yhat, e = H @ y, y - H @ y
+
+J = np.ones((n, n))
+SST = y @ (np.eye(n) - J / n) @ y
+SSE = y @ (np.eye(n) - H) @ y
+SSR = y @ (H - J / n) @ y
+p = X.shape[1] - 1
+F = (SSR / p) / (SSE / (n - p - 1))
+
+print("b =", b.round(4))
+print("H 멱등?", np.allclose(H @ H, H), " tr(H) =", round(np.trace(H), 4))
+print("X'e = 0 ?", np.allclose(X.T @ e, 0))
+print(f"SST={SST:.4f}  SSR={SSR:.4f}  SSE={SSE:.4f}  SSR+SSE={SSR+SSE:.4f}")
+print(f"R2={SSR/SST:.4f}  F={F:.2f}")
+```
+
+```
+b = [7.25 1.9  1.2 ]
+H 멱등? True  tr(H) = 3.0
+X'e = 0 ? True
+SST=252.0000  SSR=250.5000  SSE=1.5000  SSR+SSE=252.0000
+R2=0.9940  F=417.50
+```
+
+- 추정 회귀식은 $\hat{y} = 7.25 + 1.9x_1 + 1.2x_2$이다. 판촉 횟수를 고정하면 광고비 1억원당 매출이 1.9억원 늘고, 광고비를 고정하면 판촉 1회당 1.2억원 는다.
+- $tr(H) = 3$은 추정한 계수의 개수(절편 + 기울기 2개)이고, 따라서 $SSE$의 자유도는 $8 - 3 = 5$이다.
+- $F = 417.5$는 $F(2, 5)$ 분포에서 매우 큰 값이므로 "두 기울기가 모두 0"이라는 귀무가설을 기각한다. 매출 변동의 99.4%가 두 변수로 설명된다.
+- 실무에서는 `np.linalg.inv`로 $H$($n \times n$)를 직접 만들지 않는다. $n$이 크면 메모리를 많이 쓰기 때문이다. `np.linalg.lstsq`나 `statsmodels`의 OLS를 쓰면 같은 결과를 QR 분해 기반으로 안정적으로 얻는다.
+:::
