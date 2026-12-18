@@ -21,6 +21,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -118,17 +153,13 @@ window.Quarto = {
 <link rel="stylesheet" href="../../styles.css">
 <meta property="og:title" content="조사방법론 | 4. 무응답과 대체 – 권세혁HOME">
 <meta property="og:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta property="og:image" content="https://by-sekwon.github.io/notes/survey/images/무응답01.png">
+<meta property="og:image" content="https://by-sekwon.github.io/notes/survey/images/contact_attempts.svg">
 <meta property="og:site_name" content="권세혁HOME">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image:height" content="418">
-<meta property="og:image:width" content="1122">
 <meta name="twitter:title" content="조사방법론 | 4. 무응답과 대체 – 권세혁HOME">
 <meta name="twitter:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta name="twitter:image" content="https://by-sekwon.github.io/notes/survey/images/무응답01.png">
+<meta name="twitter:image" content="https://by-sekwon.github.io/notes/survey/images/contact_attempts.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image-height" content="418">
-<meta name="twitter:image-width" content="1122">
 </head>
 
 <body class="nav-sidebar docked nav-fixed quarto-light">
@@ -442,6 +473,7 @@ window.Quarto = {
   <li><a href="#재조사-및-보완-조사follow-up-survey-call-back" id="toc-재조사-및-보완-조사follow-up-survey-call-back" class="nav-link" data-scroll-target="#재조사-및-보완-조사follow-up-survey-call-back"><span class="header-section-number">5.7</span> 재조사 및 보완 조사(Follow-up Survey &amp; Call-back)</a></li>
   <li><a href="#데이터-결합data-fusion" id="toc-데이터-결합data-fusion" class="nav-link" data-scroll-target="#데이터-결합data-fusion"><span class="header-section-number">5.8</span> 데이터 결합(Data Fusion)</a></li>
   </ul></li>
+  <li><a href="#실습문제" id="toc-실습문제" class="nav-link" data-scroll-target="#실습문제">실습문제</a></li>
   </ul>
 </nav>
     </div>
@@ -473,6 +505,26 @@ window.Quarto = {
 </header>
 
 
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장에서 배우는 것">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장에서 배우는 것
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>2장에서 아무리 잘 설계한 확률표본이라도, 뽑힌 사람이 응답하지 않으면 그 설계는 무너진다. 1장의 총조사오차 체계에서 <strong>무응답 오류</strong>가 이 장의 주제이다. 무응답이 왜 생기고, 얼마나 해로우며, 생긴 뒤에는 어떻게 보정하는지 차례로 배운다.</p>
+<ul>
+<li>단위 무응답과 항목 무응답, 무응답이 생기는 세 가지 경로(비접촉, 거절, 응답 불능)</li>
+<li>응답 거절을 설명하는 이론들과 응답률을 높이는 설계</li>
+<li><strong>무응답 편향의 공식</strong>: 왜 응답률만으로는 품질을 알 수 없는가</li>
+<li>표준 응답률 계산법</li>
+<li>결측 메커니즘(MCAR, MAR, MNAR)과 대체 방법: 가중치 조정, 단순 대체, 핫덱, 회귀 대체, <strong>다중 대체</strong>, 최근접 이웃과 기계 학습, 재조사와 데이터 결합</li>
+</ul>
+</div>
+</div>
 <p><br></p>
 <section id="무응답-개요" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="무응답-개요"><span class="header-section-number">1</span> 무응답 개요</h2>
@@ -489,7 +541,8 @@ window.Quarto = {
 <p><strong>무응답(Nonresponse)</strong>은 표본으로 선정된 일부 응답자가 질문에 답하지 않는 현상으로, 추정값 편향과 표본 대표성 훼손을 초래할 수 있다.</p>
 </div>
 </div>
-<p>설문조사에서 무응답(nonresponse)은 표본으로 선정된 일부 응답자가 질문에 답하지 않는 현상을 의미한다. 이러한 무응답이 발생하면, 추정값이 편향될 수 있으며 표본이 모집단을 제대로 대표하지 못하게 되어 분석 결과의 신뢰성이 떨어질 가능성이 높다.</p>
+<p>2장에서 1,000명을 확률표본으로 뽑는 방법을 배웠다. 그런데 실제 조사에서 1,000명 모두가 답해 주는 일은 없다. 전화를 받지 않는 사람, 받자마자 끊는 사람, 문을 열어 주지 않는 사람, 설문은 하지만 소득 문항만 건너뛰는 사람이 있다. 우리나라의 전화 여론조사는 응답률이 10% 안팎인 경우가 흔하고, 자동응답(ARS) 조사는 한 자릿수 초반인 경우도 많다. 1,000명의 응답을 얻으려고 1만 명 넘게 연락하는 셈이다.</p>
+<p>무응답이 문제가 되는 이유는 응답 수가 줄어서가 아니다. 응답 수는 더 많이 연락하면 채울 수 있다. 진짜 문제는 <strong>응답한 사람과 응답하지 않은 사람이 다를 수 있다</strong>는 것이다. 정치에 관심이 많은 사람이 여론조사에 더 잘 응한다면, 응답자만으로 계산한 투표 의향은 실제보다 높게 나온다. 바쁜 맞벌이 가구가 가구조사에 덜 응한다면, 응답 가구의 평균 소득과 근로시간은 실제와 다르게 나온다. 이렇게 되면 확률표본으로 뽑았다는 사실이 더는 대표성을 보장하지 못한다. 응답자 집단은 표본설계가 아니라 <strong>응답자 스스로의 선택</strong>으로 결정되었기 때문이다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -532,7 +585,8 @@ window.Quarto = {
 </table>
 </div>
 </div>
-<p>무응답자가 응답자와 다른 특성을 가진다면, 응답자만을 대상으로 계산한 추정값은 모집단 전체의 실제 값과 차이를 보일 수 있다. 특히 무응답이 일정한 방향이나 경향성을 가지는 경우, 이는 단순한 오류를 넘어서 설계 전체에 체계적인 편향을 초래할 수 있으며, 이를 <strong>무응답 편향(nonresponse bias)</strong>이라고 한다.</p>
+<p>네 가지 가운데 가장 심각한 것은 첫째인 <strong>편향</strong>이다. 분산 증가는 표본을 늘리면 해결된다. 편향은 그렇지 않다. 무응답자가 응답자와 체계적으로 다르다면, 응답자를 10만 명으로 늘려도 추정값은 같은 방향으로 틀린다. 오히려 표본이 클수록 신뢰구간이 좁아져, 틀린 답을 더 확신에 차서 내놓게 된다. 이렇게 무응답 때문에 생기는 체계적인 치우침을 <strong>무응답 편향</strong>(nonresponse bias)이라 한다.</p>
+<p>무응답에는 두 가지 형태가 있다.</p>
 <table class="table-striped caption-top table">
 <caption>무응답의 두 가지 유형</caption>
 <colgroup>
@@ -561,9 +615,9 @@ window.Quarto = {
 </tbody>
 </table>
 <p><strong>단위 무응답 unit nonresponse</strong></p>
-<p>무응답이 발생하는 방식 중 하나는 단위 무응답(unit nonresponse)으로, 이는 표본으로 선정된 사람이 조사에 전혀 응답하지 않는 경우를 의미한다. 예를 들어 어떤 조사 대상자가 전화를 받자마자 “나는 설문조사에 절대 참여하지 않는다. 다시 전화하지 말라”고 말하며 응답을 거부하는 경우, 이는 전형적인 단위 무응답에 해당한다.</p>
+<p><strong>단위 무응답</strong>은 표본으로 뽑힌 사람(또는 가구, 사업체)에게서 아무 응답도 얻지 못한 경우이다. 조사원이 전화를 걸자 “나는 설문조사에 절대 참여하지 않는다. 다시 전화하지 말라”며 끊는 경우가 전형적이다. 여러 번 찾아갔지만 한 번도 집에서 만나지 못한 경우도 단위 무응답이다. 단위 무응답자에 대해서는 표본 명부에 있는 정보(주소, 지역 등) 말고는 아무것도 모른다. 그래서 단위 무응답은 주로 <strong>가중치 조정</strong>으로 보정한다.</p>
 <p><strong>항목 무응답 item nonresponse</strong></p>
-<p>무응답이 전체 문항이 아닌 일부 질문에서만 발생하는 경우를 항목 무응답(item nonresponse)이라고 한다. 이는 응답자가 특정 질문에 대해서만 답변을 하지 않거나 회피하는 상황을 말한다. 예를 들어 “작년 총 가구 소득이 얼마였습니까?”라고 묻자, 응답자가 “모르겠다. 아내가 그런 기록을 관리한다”고 답하며 해당 항목에 대한 응답을 유보하는 경우, 이는 항목 무응답에 해당한다.</p>
+<p><strong>항목 무응답</strong>은 설문에는 참여했지만 일부 질문에 답하지 않은 경우이다. “작년 가구 총소득이 얼마였습니까?”라고 묻자 “모르겠다. 아내가 그런 기록을 관리한다”며 답을 미루는 경우가 그렇다. 항목 무응답자에 대해서는 다른 문항의 응답(연령, 학력, 직업 등)을 알고 있으므로, 이 정보를 이용해 빠진 값을 채워 넣는 <strong>대체</strong>(imputation)를 할 수 있다. 이 장의 후반부가 이 대체 방법들을 다룬다.</p>
 </section>
 <section id="단위-무응답-유형" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="단위-무응답-유형"><span class="header-section-number">2</span> 단위 무응답 유형</h2>
@@ -599,11 +653,11 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>무응답은 여러 가지 이유로 발생할 수 있으며, 크게 세 가지 유형으로 구분할 수 있다.</p>
-<p>첫째, 조사 요청 전달 실패는 조사자가 표본으로 선정된 대상자에게 조사 요청을 전달하지 못하는 경우를 의미한다. 둘째, 응답 거부는 조사 대상자가 조사 요청을 인지했음에도 불구하고 설문 참여를 명확히 거절하는 경우에 해당한다. 셋째, 응답 불가능은 조사 대상자가 설문 문항을 이해하지 못하거나, 인지적 또는 신체적인 이유로 응답할 수 없는 경우를 의미한다.</p>
+<p>단위 무응답이 생기는 경로는 세 가지이다. 첫째, <strong>조사 요청 전달 실패</strong>(비접촉)는 조사자가 표본 대상자에게 조사 요청을 아예 전달하지 못한 경우이다. 대상자는 조사가 있다는 것조차 모른다. 둘째, <strong>응답 거부</strong>는 요청을 전달받았지만 참여를 거절한 경우이다. 셋째, <strong>응답 불가능</strong>은 참여할 뜻은 있지만 언어, 건강, 인지 능력 때문에 답할 수 없는 경우이다.</p>
+<p>이 셋을 구분하는 것이 중요한 이유는 <strong>원인이 다르면 처방도 다르고, 편향의 방향도 다르기</strong> 때문이다. 비접촉은 연락 시도를 늘리면 줄어들고, 주로 집에 잘 없는 젊은 1인 가구와 맞벌이 가구에 몰린다. 거절은 설득과 인센티브로 줄어들고, 조사 주제에 관심이 없거나 기관을 불신하는 사람에게 몰린다. 응답 불능은 통역이나 대리 응답으로 줄어들고, 고령자와 이주민에게 몰린다. 그래서 조사기관은 무응답 사례마다 그 사유를 기록해 둔다.</p>
 <section id="조사-요청-전달-실패로-인한-단위-무응답" class="level3" data-number="2.1">
 <h3 data-number="2.1" class="anchored" data-anchor-id="조사-요청-전달-실패로-인한-단위-무응답"><span class="header-section-number">2.1</span> 조사 요청 전달 실패로 인한 단위 무응답</h3>
-<p>비접촉 또는 조사 요청 전달 실패로 인한 무응답은 조사 대상자가 특정한 데이터 수집 방식으로는 접근이 어려운 경우에 발생한다. 이와 같은 상황에서 중요한 개념은 <strong>접근 가능성</strong>이며, 이는 조사자가 표본으로 선정된 대상자에게 실제로 연락하거나 조사를 수행할 수 있는지를 의미한다.</p>
+<p>비접촉, 곧 조사 요청 전달 실패는 대상자가 그 조사의 자료 수집 방식으로는 닿기 어려울 때 생긴다. 여기서 핵심 개념은 <strong>접근 가능성</strong>(accessibility)이다. 표본으로 뽑힌 사람에게 조사자가 실제로 연락하거나 조사를 수행할 수 있는지를 뜻한다. 접근 가능성은 대상자의 생활 방식과 조사 방식의 조합으로 결정된다. 밤늦게 퇴근하는 직장인은 낮에 방문하는 면접조사로는 닿기 어렵지만, 저녁 시간 전화나 웹 조사로는 닿을 수 있다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -615,25 +669,32 @@ window.Quarto = {
 </div>
 <div class="callout-body-container callout-body">
 <ul>
-<li><strong>통화 시간대:</strong> 일요일~목요일 저녁, 주말 낮 시간대가 응답률이 높음</li>
+<li><strong>통화 시간대:</strong> 평일 저녁, 주말 낮 시간대에 접촉 가능성이 높음</li>
 <li><strong>반복 시도:</strong> 첫 번째 시도에서 성공률이 가장 높고, 이후 지수적으로 감소</li>
-<li><strong>사전 통지:</strong> 우편·이메일로 조사 계획을 미리 안내하면 신뢰도 향상</li>
+<li><strong>사전 통지:</strong> 우편·문자·이메일로 조사 계획을 미리 안내하면 신뢰도 향상</li>
 <li><strong>데이터 수집 기간:</strong> 기간이 길수록 응답자 접촉 가능성 증가</li>
 </ul>
 </div>
 </div>
 <p><strong>가구 설문조사에서 접근 가능성 문제</strong></p>
-<p>조사자가 응답자가 집에 머무는 시간을 알고 있다면, 단 한 번의 시도로도 성공적으로 접촉할 수 있다. 그러나 실제 조사에서는 표본 대상자의 접근 가능한 시간이 사전에 알려져 있는 경우가 드물다. 이로 인해 조사자는 동일한 대상자에게 여러 차례 연락을 시도해야 하며, 이는 조사 비용과 시간이 증가하는 원인이 되기도 한다.</p>
+<p>조사원이 대상자가 언제 집에 있는지 안다면 한 번 방문으로 만날 수 있다. 그러나 그런 정보는 미리 알 수 없으므로, 조사원은 같은 가구를 요일과 시간대를 바꿔 가며 여러 번 찾아가야 한다. 통계청의 가구 면접조사도 부재 가구를 여러 차례 재방문하도록 정하고 있다. 재방문은 조사 비용과 기간을 늘리는 가장 큰 요인 가운데 하나이다. 1인 가구와 맞벌이 가구가 늘어나면서 낮 시간에 집에 아무도 없는 가구가 많아졌고, 이것이 가구 면접조사의 접촉률을 떨어뜨리는 주요 원인이 되었다.</p>
 <p><strong>접근이 어려운 사례</strong></p>
-<p>조사 요청 전달이 실패하는 주요 원인 중 하나는 물리적인 접근의 제한이다. 이는 출입이 통제된 아파트 건물이나 자동 응답 전화 시스템이 설치된 경우, 발신자 번호를 차단하거나 필터링하는 서비스를 이용하는 경우 등이 포함된다.</p>
+<p>물리적으로 접근이 막힌 경우도 있다. 우리나라에서는 공동현관 출입 통제 장치가 있는 아파트가 대표적이다. 조사원은 가구의 문 앞까지 가지도 못한다. 전화조사에서는 모르는 번호를 받지 않거나, 스팸 차단 앱이 조사기관 번호를 차단하는 경우가 늘었다. 1인 가구가 많은 오피스텔과 원룸 건물도 접근하기 어렵다. 이런 장벽은 특정 유형의 주거와 특정 연령대에 몰려 있으므로, 비접촉이 무작위가 아니라는 것을 보여 준다.</p>
 <p><strong>첫 번째 시도에서 조사 성공률이 가장 높다.</strong></p>
-<p>성공적인 연락률은 통화 시도 횟수가 늘어날수록 점차 감소하는 경향이 있으며, 이러한 감소는 종종 지수적인 형태를 따른다. 통화가 이루어지는 시간대와 모집단의 특성에 따라 접근 가능성이 다르게 나타날 수 있다.</p>
+<p>연락 시도별 접촉 성공률을 보면, 첫 시도에서 가장 많은 사람과 연락이 닿고 시도를 거듭할수록 새로 닿는 사람의 비율이 빠르게 줄어든다. 이 감소는 대체로 지수적인 모양을 따른다. 이유는 간단하다. 쉽게 연락되는 사람은 첫 시도에서 이미 연락되었고, 남은 사람들은 원래 연락하기 어려운 사람들이기 때문이다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/contact_attempts.svg" class="img-fluid figure-img" style="width:85.0%"></p>
+<figcaption>연락 시도 횟수와 접촉률(예시). 첫 시도에 가장 많이 연락되고, 시도를 거듭할수록 새로 연락되는 비율이 빠르게 줄어 누적 접촉률이 완만해진다</figcaption>
+</figure>
+</div>
+<p>그렇다면 왜 접촉률이 낮은 뒷부분의 시도를 계속할까? 늦게 연락된 사람들이 일찍 연락된 사람들과 <strong>다르기</strong> 때문이다. 여섯 번째 시도에야 연락된 사람은 대개 집에 잘 없는 사람, 곧 젊고 바쁜 직장인이다. 이들을 빼면 표본은 집에 자주 있는 노년층과 전업 주부 쪽으로 치우친다. 늦게 연락된 응답자와 일찍 연락된 응답자를 비교하는 것은 무응답 편향의 방향을 짐작하는 실용적인 방법이기도 하다. 끝내 연락되지 않은 사람은 늦게 연락된 사람과 비슷할 가능성이 크기 때문이다.</p>
 <p><strong>우편, 이메일, 웹 설문조사</strong></p>
-<p>인터뷰어가 직접 접촉하지 않는 방식의 조사는, 조사 요청이 표본 대상자에게 지속적으로 노출될 수 있도록 설계되어야 한다. 우편 설문조사의 경우, 설문지가 일단 가구에 도착하면 응답 여부와 관계없이 일정 기간 동안 가구 내에 그대로 남아 있게 되어 원하는 시간에 응답할 수 있다.</p>
+<p>조사원이 직접 접촉하지 않는 조사에서는 조사 요청이 대상자의 눈에 <strong>계속 머물도록</strong> 설계해야 한다. 우편 설문지는 가구에 도착하면 버려지기 전까지 집 안에 남아 있어, 대상자가 편한 시간에 응답할 수 있다. 이메일이나 문자로 보낸 웹 조사 링크는 다른 메시지에 금방 묻힌다. 그래서 자기기입식 조사는 사전 안내, 본 요청, 감사 겸 독려, 재발송으로 이어지는 <strong>여러 번의 접촉</strong>을 계획한다. 미국의 조사방법론자 Dillman이 체계화한 이 다중 접촉 설계는 자기기입식 조사의 응답률을 높이는 표준 방법이 되었다.</p>
 </section>
 <section id="응답거부로-인한-단위-무응답" class="level3" data-number="2.2">
 <h3 data-number="2.2" class="anchored" data-anchor-id="응답거부로-인한-단위-무응답"><span class="header-section-number">2.2</span> 응답거부로 인한 단위 무응답</h3>
-<p>설문조사의 성공 여부는 응답자가 낯선 조사자의 요청에 자발적으로 응할 의사가 있는지에 크게 좌우된다.</p>
+<p>연락이 닿았다고 끝이 아니다. 조사의 성공은 결국 대상자가 <strong>낯선 사람의 부탁</strong>을 들어줄지에 달려 있다. 조사 참여는 대상자에게 아무 의무도 없는 일이다. 시간을 내야 하고, 개인 정보를 말해야 하며, 그 대가로 얻는 것은 거의 없다. 사람들이 이런 부탁에 응하려면 몇 가지 심리적 조건이 갖추어져야 한다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -653,18 +714,17 @@ window.Quarto = {
 </ol>
 </div>
 </div>
+<p>이 조건들은 오늘날 점점 갖추기 어려워지고 있다. 보이스피싱과 개인정보 유출 사고가 잦아지면서, 모르는 번호로 걸려 와 개인 정보를 묻는 전화는 먼저 의심부터 받는다. 조사기관이 문자로 미리 안내하고, 공신력 있는 기관 이름과 승인 번호를 밝히며, 통계법에 따른 비밀 보호를 설명하는 것은 이 신뢰를 쌓기 위한 장치이다.</p>
 <section id="설문조사와-타-조사의-차이" class="level4" data-number="2.2.1">
 <h4 data-number="2.2.1" class="anchored" data-anchor-id="설문조사와-타-조사의-차이"><span class="header-section-number">2.2.1</span> 설문조사와 타 조사의 차이</h4>
-<p>설문조사 요청은 사람들이 일상생활에서 경험하는 다양한 외부 요청들과 비교해볼 수 있으며, 이러한 비교는 설문 응답 행태를 이해하는 데 중요한 시사점을 제공한다.</p>
-<ul>
-<li><strong>경험 빈도:</strong> 낯선 사람으로부터 걸려오는 전화는 설문조사보다 상업적 목적인 경우가 훨씬 더 많아, 응답자가 설문 요청을 다른 상업적 요청과 혼동할 가능성이 높다.</li>
-<li><strong>인센티브:</strong> 설문조사는 소정의 금전적 보상이나 선물을 제공하는 경우가 있으나, 판매나 서비스 요청에서는 일반적으로 이러한 유인책이 제공되지 않는다.</li>
-<li><strong>연락의 지속성:</strong> 확률 표본조사는 표본의 대표성을 확보해야 하므로 동일 가구에 대해 여러 차례 연락을 시도하는 경우가 많다.</li>
-</ul>
+<p>설문 요청을 사람들이 일상에서 받는 다른 부탁(판매 권유, 기부 요청 등)과 비교해 보면, 사람들이 설문 요청에 어떻게 반응하는지 이해할 수 있다.</p>
+<p>첫째는 <strong>경험 빈도</strong>이다. 모르는 사람에게서 오는 전화는 설문조사보다 상품 판매, 대출 권유 같은 상업적 목적인 경우가 훨씬 많다. 그래서 사람들은 설문 요청도 판매 권유로 오인하고, 처음 몇 초 안에 거절을 결정한다. 조사원의 첫마디가 “판매가 아닙니다”인 경우가 많은 이유이다.</p>
+<p>둘째는 <strong>인센티브</strong>이다. 판매 권유는 대상자에게 무언가를 사라고 하지만, 설문조사는 소정의 사례금이나 선물을 주기도 한다. 이 점은 설문 요청을 다른 요청과 구별해 주는 장점이 된다.</p>
+<p>셋째는 <strong>연락의 지속성</strong>이다. 확률표본 조사는 뽑힌 사람을 다른 사람으로 바꿀 수 없으므로 같은 가구에 여러 번 연락한다. 이것이 대표성을 지키는 길이지만, 대상자에게는 성가신 반복으로 느껴질 수 있어 거절을 굳히는 원인이 되기도 한다. 반복 연락은 정중하고 간격을 두어야 하며, 명시적으로 거절한 사람에게는 더 이상 연락하지 않는 원칙도 지켜야 한다.</p>
 </section>
 <section id="응답거절-단위-무응답-발생-요인" class="level4" data-number="2.2.2">
 <h4 data-number="2.2.2" class="anchored" data-anchor-id="응답거절-단위-무응답-발생-요인"><span class="header-section-number">2.2.2</span> 응답거절 단위 무응답 발생 요인</h4>
-<p>설문조사에서 응답률을 높이고 무응답 편향을 줄이기 위해서는 응답 거절로 인한 단위 무응답 발생 요인을 이해하는 것이 중요하다.</p>
+<p>응답률을 높이고 무응답 편향을 줄이려면 누가, 왜 거절하는지를 알아야 한다. 거절에 영향을 주는 요인은 조사자가 <strong>바꿀 수 없는 것</strong>과 <strong>바꿀 수 있는 것</strong>으로 나눌 수 있다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -713,10 +773,11 @@ window.Quarto = {
 </table>
 </div>
 </div>
+<p>사회적 환경과 개인 특성은 조사자가 바꿀 수 없다. 대도시 주민은 낯선 사람을 경계하고 시간 압박이 커서 거절이 많고, 여러 나라의 연구에서 남성이 여성보다 거절하는 경향이 보고된다. 이런 요인은 바꿀 수 없지만 <strong>알고 있으면</strong> 대비할 수 있다. 대도시 지역에 조사원을 더 배치하고 기간을 늘리거나, 사후에 지역과 성별로 가중치를 보정한다. 조사원 능력과 인센티브는 조사자가 직접 바꿀 수 있는 요인이다. 경험 많은 조사원은 대상자의 첫 반응에 맞추어 설명을 바꾸는 능력이 뛰어나서 협조율이 높다. 인센티브의 효과는 뒤에서 자세히 본다.</p>
 </section>
 <section id="응답거절-관련-이론적-가설" class="level4" data-number="2.2.3">
 <h4 data-number="2.2.3" class="anchored" data-anchor-id="응답거절-관련-이론적-가설"><span class="header-section-number">2.2.3</span> 응답거절 관련 이론적 가설</h4>
-<p>응답 거절을 설명하는 데 활용되는 이론적 가설은 설문조사의 응답률과 무응답 편향을 이해하는 데 중요한 통찰을 제공한다.</p>
+<p>사람들이 왜 거절하는지에 대해서는 여러 이론적 설명이 있다. 각 가설은 <strong>어떤 사람들이</strong> 거절하는지를 예측하므로, 무응답 편향의 방향을 짐작하는 데 도움이 된다.</p>
 <table class="table-striped caption-top table">
 <caption>응답 거절의 이론적 가설</caption>
 <colgroup>
@@ -748,6 +809,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
+<p><strong>기회비용 가설</strong>에 따르면 시간의 가치가 큰 사람일수록 거절한다. 그렇다면 근로시간 조사에서 응답자의 평균 근로시간은 실제보다 짧게 나올 것이다. <strong>사회적 고립</strong> 개념에 따르면 사회 제도와의 연결이 약한 사람들, 곧 아주 부유해서 제도가 필요 없는 사람과 아주 가난해서 제도에서 소외된 사람이 거절한다. 소득 분포의 양 끝이 빠지면 소득 불평등이 실제보다 작게 측정된다. <strong>주제 관심 가설</strong>은 특히 중요하다. 조사 주제에 관심이 있는 사람이 더 잘 응하므로, 그 관심과 관련된 변수에서 큰 편향이 생긴다. 자원봉사 실태 조사에 봉사에 관심 있는 사람이 더 많이 응하면, 자원봉사 참여율이 크게 과대 추정된다. <strong>과도한 설문조사</strong> 가설은 너무 많은 조사 요청이 사람들을 지치게 해 모든 조사의 응답률을 떨어뜨린다는 것이다. 선거철 여론조사 전화가 쏟아질 때 응답률이 떨어지는 것이 그 예이다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -769,6 +831,7 @@ window.Quarto = {
 </section>
 <section id="레버리지-현저성-이론-leverage-salience-theory" class="level4" data-number="2.2.4">
 <h4 data-number="2.2.4" class="anchored" data-anchor-id="레버리지-현저성-이론-leverage-salience-theory"><span class="header-section-number">2.2.4</span> 레버리지-현저성 이론 leverage-salience theory</h4>
+<p>앞의 가설들은 각각 하나의 요인을 강조한다. 그런데 실제로는 같은 조사 요청을 받아도 사람마다 <strong>무엇을 중요하게 보는지</strong>가 다르다. 이를 하나의 틀로 설명하는 것이 Groves 등(2000)의 레버리지-현저성 이론이다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -783,25 +846,22 @@ window.Quarto = {
 <p>→ <strong>실무 적용:</strong> 단일한 접근 방식만으로는 한계. 응답자가 긍정적으로 인식할 수 있는 속성을 파악하고 이를 적절히 강조하는 <strong>맞춤형 접근 전략</strong>이 필요하다.</p>
 </div>
 </div>
-<p>조사자는 사전에 어떤 속성이 응답자에게 중요한지를 알기 어렵지만, 설문이 진행되는 과정에서 특정 속성이 강조되면 응답자의 응답 여부에 영향을 미칠 수 있다.</p>
+<p>이 이론은 저울에 비유할 수 있다. 조사 요청의 각 속성(주제, 사례금, 소요 시간, 후원 기관)은 저울 위의 추이다. <strong>레버리지</strong>(leverage)는 그 속성이 이 사람에게 얼마나 중요한지, 곧 추가 받침점에서 얼마나 멀리 있는지이다. 같은 사례금 1만 원도 대학생에게는 긴 지렛대이지만 고소득 직장인에게는 짧은 지렛대이다. <strong>현저성</strong>(salience)은 요청 순간 그 속성이 얼마나 <strong>눈에 띄게</strong> 제시되었는지이다. 사람은 눈에 띈 속성들만 저울에 올려 참여 여부를 결정한다.</p>
+<p>그래서 좋은 조사원은 대상자의 첫 반응을 보고 그 사람에게 중요한 속성을 앞세운다. 자녀 교육에 관심 있어 보이는 부모에게는 “이 조사 결과가 교육 정책에 쓰인다”를, 바빠 보이는 사람에게는 “10분이면 끝난다”를 강조한다. 조사자는 대상자에게 무엇이 중요한지 미리 알기 어렵지만, 대화가 진행되면서 드러나는 단서에 맞추어 강조점을 바꾸면 응답 여부가 달라진다.</p>
+<p>이 이론에는 무응답 편향에 대한 중요한 경고도 담겨 있다. 조사 요청에서 <strong>주제</strong>를 크게 강조하면, 그 주제에 관심 있는 사람만 응하게 되어 주제 관심 편향이 커진다. 그래서 조사 안내문은 주제를 너무 구체적으로 내세우지 않는 경우가 많다.</p>
 </section>
 </section>
 <section id="요청된-데이터를-제공할-수-없는-경우의-단위-무응답" class="level3" data-number="2.3">
 <h3 data-number="2.3" class="anchored" data-anchor-id="요청된-데이터를-제공할-수-없는-경우의-단위-무응답"><span class="header-section-number">2.3</span> 요청된 데이터를 제공할 수 없는 경우의 단위 무응답</h3>
-<p>단위 무응답은 응답자가 설문에 응할 의사가 있음에도 불구하고, 요청된 데이터를 제공할 수 없는 경우에도 발생할 수 있다.</p>
-<ul>
-<li>설문이 제공되는 언어를 전혀 이해하지 못하거나 인지적 제약이 있는 경우</li>
-<li>건강 문제로 인해 응답이 어려운 경우</li>
-<li>문해력에 제한이 있어 설문지를 읽거나 해석하는 데 어려움을 겪는 경우</li>
-<li>기업 조사에서 조사 형식이 적절하지 않거나 시간이 부족한 경우</li>
-</ul>
+<p>참여할 뜻이 있어도 요청된 정보를 제공할 수 없는 경우가 있다. 설문이 한국어로만 제공되는데 한국어를 잘 모르는 이주민, 치매나 중증 질환으로 면접이 어려운 고령자, 글을 읽기 어려워 자기기입식 설문지를 작성하지 못하는 사람이 그렇다. 사업체 조사에서는 담당자가 요청된 회계 자료를 그 형식으로 갖고 있지 않거나, 조사 기간 안에 정리할 시간이 없는 경우가 해당한다.</p>
+<p>이런 응답 불능은 특정 집단에 몰리므로, 무시하면 그 집단이 조사에서 체계적으로 빠진다. 외국인 주민이 많은 지역의 조사라면 다국어 설문지나 통역을 준비하고, 고령자 조사라면 가족의 대리 응답을 허용하며, 사업체 조사라면 응답 기간을 늘리거나 행정자료로 일부 항목을 대신한다.</p>
 </section>
 </section>
 <section id="응답률-계산" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="응답률-계산"><span class="header-section-number">3</span> 응답률 계산</h2>
 <section id="무응답이-통계-품질에-미치는-영향" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="무응답이-통계-품질에-미치는-영향"><span class="header-section-number">3.1</span> 무응답이 통계 품질에 미치는 영향</h3>
-<p>무응답으로 인해 발생하는 편향은 무응답의 원인이 조사 대상이 되는 통계적 특성과 연관될 때 더욱 심각해진다.</p>
+<p>무응답이 편향을 만드는지는 <strong>무응답의 원인이 조사하려는 변수와 관련되어 있는가</strong>에 달려 있다. 이것이 이 장의 핵심 원리이다. 비가 와서 조사원이 하루 쉬는 바람에 일부 가구와 연락이 안 되었다면, 그 무응답은 가구의 소득과 아무 관련이 없다. 응답률은 떨어지지만 소득 추정에는 편향이 생기지 않는다. 반면 소득이 높은 가구일수록 소득 공개를 꺼려 거절한다면, 응답률이 높더라도 소득 추정은 아래로 치우친다.</p>
 <div class="callout callout-style-default callout-important no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -816,12 +876,17 @@ window.Quarto = {
 <p><strong>실제 사례:</strong> HIV 유병률 조사 — 금전적 보상까지 제공했으나 감염자의 응답률은 여전히 낮았다. 사회적 낙인으로 인한 기피 → 감염률 과소추정 발생</p>
 </div>
 </div>
-<p>무응답 편향이 발생하는지를 판단하기 위해서는 응답 여부에 영향을 미치는 인과 메커니즘을 고려해야 한다. 문제는 대부분의 경우 연구자가 무응답이 어떤 특성과 연관되어 발생하는지를 명확히 파악하기 어렵다는 데 있다.</p>
+<p>HIV 사례는 이 원리를 극적으로 보여 준다. 감염 여부 자체가 응답 여부를 결정하는 원인이었다. 이런 경우 사례금을 올려 응답률을 높여도 늘어나는 응답자는 대부분 비감염자이고, 감염자는 여전히 빠진다. 응답률이 올라가도 편향은 거의 그대로이다.</p>
+<p>Groves와 Peytcheva(2008)는 59개 조사에서 무응답 편향을 측정한 연구들을 종합했다. 조사의 응답률과 무응답 편향의 크기 사이에는 생각보다 약한 관계만 있었다. 응답률이 높은 조사에서도 큰 편향이 나타났고, 응답률이 낮은 조사에서도 편향이 작은 변수가 많았다. 편향의 크기를 좌우한 것은 응답률보다 <strong>변수와 응답 성향의 관계</strong>였다.</p>
+<p>문제는 대부분의 경우 무응답이 어떤 특성과 관련되어 생기는지를 연구자가 확실히 알 수 없다는 것이다. 무응답자에 대해서는 정의상 아는 것이 거의 없기 때문이다. 그래서 무응답 편향을 판단하려면 응답 여부에 영향을 주는 원인, 곧 응답의 <strong>인과 메커니즘</strong>을 이론과 보조 자료로 추론해야 한다.</p>
 </section>
 <section id="응답률-계산-1" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="응답률-계산-1"><span class="header-section-number">3.2</span> 응답률 계산</h3>
 <section id="무응답-편향-계산-공식" class="level4" data-number="3.2.1">
 <h4 data-number="3.2.1" class="anchored" data-anchor-id="무응답-편향-계산-공식"><span class="header-section-number">3.2.1</span> 무응답 편향 계산 공식</h4>
+<p>무응답 편향의 크기를 수식으로 표현해 보자. 표본 <span class="math inline">\(n_s\)</span>명 가운데 <span class="math inline">\(r_s\)</span>명이 응답하고 <span class="math inline">\(m_s\)</span>명이 응답하지 않았다. 표본 전체의 평균 <span class="math inline">\(\bar y_s\)</span>는 응답자 평균 <span class="math inline">\(\bar y_r\)</span>과 무응답자 평균 <span class="math inline">\(\bar y_m\)</span>을 인원수로 가중 평균한 것이다.</p>
+<p><span class="math display">\[\bar y_s = \frac{r_s}{n_s}\bar y_r + \frac{m_s}{n_s}\bar y_m\]</span></p>
+<p>우리가 실제로 계산할 수 있는 것은 응답자 평균 <span class="math inline">\(\bar y_r\)</span>뿐이다. 이것이 원래 얻으려던 표본 전체 평균 <span class="math inline">\(\bar y_s\)</span>와 얼마나 다른지 위 식을 정리하면 다음과 같다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -843,7 +908,7 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><span class="math inline">\({\overline{y}}_{s}\)</span></td>
-<td>특정 표본에서 선택된 전체 응답의 평균</td>
+<td>표본 전체(응답자와 무응답자 모두)의 평균</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\({\overline{y}}_{r}\)</span></td>
@@ -869,17 +934,29 @@ window.Quarto = {
 </table>
 </div>
 </div>
-<p>무응답자의 평균, <span class="math inline">\({\overline{y}}_{m}\)</span>을 알 수 없으나 확률적인 특성을 가질 수 있으므로 이를 반영한 보다 일반적인 편향 공식은 다음과 같다.</p>
-<p><span class="math display">\[\text{bias}({\overline{y}}_{r}) = \text{Cov}(r_{i},Y_{i}) + E\left\lbrack \left( \frac{m_{s}}{n_{s}} \right)({\overline{y}}_{r} - \overline{Y}) \right\rbrack\]</span></p>
-<p>무응답자의 특성이 더욱 뚜렷해지고 무응답률이 낮아지더라도, 무응답 오류가 반드시 감소하는 것은 아니다. 단순히 응답률을 높이는 것만으로는 통계적 편향을 효과적으로 줄이기 어렵다는 점을 시사한다.</p>
+<p>이 식은 단순하지만 무응답에 대해 알아야 할 거의 모든 것을 담고 있다. 편향은 두 값의 <strong>곱</strong>이다. 하나는 <strong>무응답률</strong> <span class="math inline">\(m_s/n_s\)</span>이고, 다른 하나는 <strong>응답자와 무응답자의 차이</strong> <span class="math inline">\(\bar y_r - \bar y_m\)</span>이다. 어느 하나가 0이면 편향은 0이다. 무응답률이 50%라도 무응답자가 응답자와 같다면 편향은 없다. 무응답률이 10%뿐이라도 무응답자가 응답자와 크게 다르면 편향은 클 수 있다.</p>
+<p>예를 들어 1,000명을 뽑아 600명이 응답했고, 응답자 가운데 어떤 정책의 지지율이 52%였다고 하자. 무응답자 400명의 지지율이 40%였다면, 편향은 <span class="math inline">\(0.4 \times (52 - 40) = 4.8\%\)</span>p이다. 실제 표본 전체의 지지율은 47.2%인데 52%로 보도되는 것이다. 아래 그림은 응답률과 두 집단의 차이에 따라 편향이 어떻게 달라지는지 보여 준다. 응답률 70%에 차이 20인 조사가 응답률 40%에 차이 5인 조사보다 편향이 두 배 크다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/nr_bias_rate.svg" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>응답률과 무응답 편향. 편향은 무응답률과 두 집단 차이의 곱이므로, 응답률이 높은 조사도 두 집단의 차이가 크면 편향이 더 클 수 있다</figcaption>
+</figure>
+</div>
+<p>위 식은 각 사람이 응답자이거나 무응답자로 <strong>정해져 있다</strong>고 본 것이다(결정적 관점). 현실에서는 같은 사람도 어느 날은 응답하고 어느 날은 거절한다. 그래서 각 사람 <span class="math inline">\(i\)</span>가 응답할 <strong>확률</strong> <span class="math inline">\(\rho_i\)</span>(응답 성향, response propensity)를 갖는다고 보는 것이 더 자연스럽다(확률적 관점). 이 관점에서 응답자 평균의 편향은 근사적으로</p>
+<p><span class="math display">\[\text{bias}({\overline{y}}_{r}) \approx \frac{\text{Cov}(\rho_{i},Y_{i})}{\bar\rho}\]</span></p>
+<p>이다. 여기서 <span class="math inline">\(\bar\rho\)</span>는 평균 응답 성향, 곧 기대 응답률이고, <span class="math inline">\(\text{Cov}(\rho_i, Y_i)\)</span>는 응답 성향과 조사 변수의 공분산이다. 이 식은 결정적 공식보다 더 분명하게 핵심을 말해 준다. <strong>편향을 만드는 것은 응답 성향과 조사 변수의 상관이다.</strong> 소득이 높을수록 응답할 확률이 낮다면 공분산이 음수이고, 응답자 평균 소득은 아래로 치우친다. 응답 성향이 소득과 무관하다면 공분산이 0이고, 응답률이 아무리 낮아도 편향은 없다.</p>
+<p>이 식은 또한 응답률을 높이는 노력이 왜 편향을 반드시 줄이지는 못하는지 설명한다. 응답률을 높이려고 쓴 방법(예: 사례금 인상)이 주로 원래 응답 성향이 높던 집단의 응답을 더 늘린다면, 평균 응답률 <span class="math inline">\(\bar\rho\)</span>는 올라가도 응답 성향과 조사 변수의 공분산은 오히려 커질 수 있다. 그러면 편향이 줄지 않거나 커진다. 응답률은 높이되, <strong>응답이 적은 집단</strong>의 응답을 높이는 쪽으로 노력을 집중해야 하는 이유이다.</p>
 </section>
 <section id="응답률-계산-공식" class="level4" data-number="3.2.2">
 <h4 data-number="3.2.2" class="anchored" data-anchor-id="응답률-계산-공식"><span class="header-section-number">3.2.2</span> 응답률 계산 공식</h4>
+<p>응답률은 간단해 보이지만 계산 방식에 따라 크게 달라진다. 1,000명에게 연락해 400명이 응답했다면 응답률은 40%일까? 1,000명 가운데 100명은 결번이었고, 200명은 끝내 연락이 안 되어 조사 대상인지조차 알 수 없었다면 이야기가 달라진다. 조사기관마다 이런 사례를 다르게 처리하면 응답률을 비교할 수 없다. 그래서 미국여론조사학회(AAPOR)는 사례를 분류하는 표준 방식과 여러 응답률 공식을 정했다. 가장 널리 쓰이는 공식(AAPOR RR3에 해당)은 다음과 같다.</p>
 <p><span class="math display">\[\frac{I}{I + R + NC + O + e(UH + UO)}\]</span></p>
-<p>여기서 <span class="math inline">\(I\)</span>은 조사 완료자 수, <span class="math inline">\(R\)</span>은 거절 및 중단, <span class="math inline">\(NC\)</span>은 미접촉, <span class="math inline">\(O\)</span>은 기타 적격 사례, <span class="math inline">\(UH\)</span>은 조사대상자 여부가 불분명한 사례, <span class="math inline">\(UO\)</span>은 기타 적격 여부가 불분명한 사례, <span class="math inline">\(e\)</span>은 적격 여부가 불분명한 사례 중 적격으로 추정되는 비율이다.</p>
+<p>여기서 <span class="math inline">\(I\)</span>은 조사 완료자 수, <span class="math inline">\(R\)</span>은 거절 및 중단, <span class="math inline">\(NC\)</span>은 미접촉, <span class="math inline">\(O\)</span>은 기타 적격 사례(언어 장벽, 건강 문제 등), <span class="math inline">\(UH\)</span>은 조사대상자 여부가 불분명한 사례(예: 끝내 연락이 안 된 번호), <span class="math inline">\(UO\)</span>은 기타 적격 여부가 불분명한 사례, <span class="math inline">\(e\)</span>은 적격 여부가 불분명한 사례 가운데 적격으로 추정되는 비율이다.</p>
+<p>분모의 의미를 보자. 분모는 <strong>조사 대상이 되는 표본 수</strong>이다. 결번이나 사업체 번호, 조사 대상 연령이 아닌 사람처럼 <strong>부적격</strong>으로 확인된 사례는 처음부터 분모에서 뺀다. 그런데 끝내 연락이 안 되어 적격인지 알 수 없는 사례가 문제이다. 이것을 모두 분모에 넣으면 응답률이 과소 계산되고, 모두 빼면 과대 계산된다. 그래서 적격 여부가 확인된 사례들 가운데 적격의 비율을 계산해, 불분명한 사례에도 그 비율만큼 적격이 있다고 가정한다.</p>
 <p><span class="math display">\[e = \frac{I + R + NC + O}{I + R + NC + O + \text{샘플에 포함된 부적격 사례}}\]</span></p>
+<p>예를 들어 적격으로 확인된 사례가 800건, 부적격으로 확인된 사례가 200건이면 <span class="math inline">\(e = 800/1000 = 0.8\)</span>이다. 적격 여부가 불분명한 사례가 300건이면 그 가운데 240건을 적격으로 보고 분모에 넣는다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
-<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon no-icon"></i>
 </div>
@@ -888,7 +965,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
 <colgroup>
@@ -905,19 +982,29 @@ window.Quarto = {
 </thead>
 <tbody>
 <tr class="odd">
+<td><strong>협조율</strong></td>
+<td><span class="math inline">\(I / (I + R + O)\)</span></td>
+<td>접촉된 적격 사례 가운데 응답한 비율, 설득 효과 평가</td>
+</tr>
+<tr class="even">
 <td><strong>거절률</strong></td>
-<td><span class="math inline">\(R / (I + R)\)</span></td>
-<td>조사 접근 방식의 효과성 평가</td>
+<td><span class="math inline">\(R / (I + R + NC + O + e(UH + UO))\)</span></td>
+<td>적격 표본 가운데 거절한 비율, 조사 접근 방식의 효과성 평가</td>
+</tr>
+<tr class="odd">
+<td><strong>접촉률</strong></td>
+<td><span class="math inline">\((I + R + O) / (I + R + NC + O + e(UH + UO))\)</span></td>
+<td>적격 표본 가운데 연락이 닿은 비율, 접촉 전략 평가</td>
 </tr>
 <tr class="even">
 <td><strong>포괄률</strong></td>
 <td>응답 단위가 차지하는 비율</td>
-<td>기업 조사에서 규모 기반 평가</td>
+<td>기업 조사에서 규모 기반 평가 (예: 응답 사업체의 매출 합 ÷ 전체 매출)</td>
 </tr>
 <tr class="odd">
 <td><strong>복합 응답률</strong></td>
 <td>각 단계 응답률의 곱</td>
-<td>다단계 표본 조사에서 활용</td>
+<td>다단계 표본 조사, 패널 조사에서 활용</td>
 </tr>
 </tbody>
 </table>
@@ -925,6 +1012,7 @@ window.Quarto = {
 </div>
 </div>
 </div>
+<p>응답률을 접촉률과 협조율로 나누어 보면 무응답의 원인을 진단할 수 있다. 위의 정의에서 응답률 = 접촉률 × 협조율이 정확히 성립하므로, 응답률이 낮은 원인이 연락이 안 되어서인지(접촉률 문제) 연락은 되었는데 거절해서인지(협조율 문제) 알 수 있다. 앞의 경우라면 연락 시도를 늘리고 시간대를 바꾸고, 뒤의 경우라면 안내문과 인센티브, 조사원 교육을 개선한다. 패널 조사에서는 첫 회 응답률과 이후 매회 유지율을 곱한 <strong>누적 응답률</strong>이 실제 대표성을 판단하는 기준이 된다. 첫 회 응답률 70%에 매년 90%씩 유지되면 5차년도의 누적 응답률은 <span class="math inline">\(0.7 \times 0.9^4 = 46\%\)</span>이다.</p>
 </section>
 </section>
 </section>
@@ -932,7 +1020,7 @@ window.Quarto = {
 <h2 data-number="4" class="anchored" data-anchor-id="항목-무응답"><span class="header-section-number">4</span> 항목 무응답</h2>
 <section id="항목-무응답-정의" class="level3" data-number="4.1">
 <h3 data-number="4.1" class="anchored" data-anchor-id="항목-무응답-정의"><span class="header-section-number">4.1</span> 항목 무응답 정의</h3>
-<p>항목 무응답은 설문조사에서 응답자가 전체 설문에 참여하였음에도 불구하고 특정 질문에 대해서만 응답하지 않는 경우를 의미한다.</p>
+<p><strong>항목 무응답</strong>은 응답자가 설문에는 참여했지만 특정 질문에만 답하지 않은 경우이다. 단위 무응답과 달리 응답자가 이미 조사에 협조하고 있으므로, 무응답의 원인은 참여 의지보다 <strong>그 질문 자체</strong>에 있는 경우가 많다. 항목 무응답이 가장 많이 생기는 문항은 어느 나라에서나 <strong>소득</strong>이다. 우리나라 가구조사에서도 소득 문항은 다른 문항보다 무응답이 훨씬 많고, 응답하더라도 대략 반올림한 값이 많다. 소득은 민감하고, 정확히 모르는 경우가 많으며, 계산하기도 어렵기 때문이다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -971,8 +1059,9 @@ window.Quarto = {
 </table>
 </div>
 </div>
-<p>항목 무응답의 주요 원인에는 다음과 같은 요인이 포함된다. 첫째, 응답자가 질문의 의도를 충분히 이해하지 못할 경우 답변을 생략할 수 있다. 둘째, 질문에 대한 정보를 기억해내기 어렵거나, 정확한 수치를 제공하기 어려운 상황도 무응답으로 이어질 수 있다. 셋째, 응답자가 질문 내용이 민감하다고 느끼거나, 정보를 공개할 동기나 의지가 부족한 경우에도 응답을 거부할 가능성이 있다.</p>
+<p>항목 무응답의 원인은 3장에서 본 응답 과정의 단계와 연결된다. 첫째, 응답자가 질문의 뜻을 이해하지 못하면 답을 건너뛴다(<strong>이해</strong> 단계). 둘째, 필요한 정보를 기억해 내지 못하거나 정확한 수치를 계산하기 어려우면 “모르겠다”고 답한다(<strong>인출</strong>과 <strong>판단</strong> 단계). 셋째, 질문이 민감하다고 느끼거나 정보를 공개할 동기가 부족하면 답을 거부한다(<strong>응답</strong> 단계). 넷째로, 대략적인 답은 할 수 있지만 그것이 부정확하다고 생각해 차라리 답하지 않는 경우도 있다. 응답자가 “정확한 답을 해야 한다”는 부담을 크게 느낄수록 이런 무응답이 늘어난다.</p>
 <p><strong>Beatty-Herrmann 모델</strong></p>
+<p>Beatty와 Herrmann(2002)은 응답자가 질문을 받았을 때 그 정보가 머릿속에 어떤 상태로 있는지에 따라 항목 무응답을 설명했다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1021,15 +1110,17 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </table>
 </div>
 </div>
-<p>이 모델은 항목 무응답을 단순한 의사결정 결과가 아니라, 응답자의 인지적 정보 처리 과정의 산물로 이해할 수 있도록 도와주며, 질문 설계와 조사 전략 수립에 유용한 시사점을 제공한다.</p>
+<p>예를 들어 “귀하의 나이는?”은 <strong>가용한 정보</strong>이다. 누구나 즉시 답한다. “지난달 휴대전화 요금은?”은 <strong>접근 가능한 정보</strong>이다. 잠깐 생각하거나 앱을 확인하면 답할 수 있다. “작년 가구 총소득은?”은 많은 사람에게 <strong>추정 가능한 정보</strong>이다. 정확한 값은 모르지만 월급에 12를 곱하고 상여금을 더해 추정할 수 있다. 그런데 배우자의 소득을 전혀 모르는 사람에게 가구 총소득은 <strong>추정 불가</strong>한 정보이다. 이 사람은 무응답할 수밖에 없다.</p>
+<p>이 모델의 장점은 항목 무응답을 응답자의 의지 문제가 아니라 <strong>인지 과정의 결과</strong>로 이해하게 해 준다는 것이다. 그렇다면 처방도 달라진다. 추정 가능한 정보에 대해서는 응답자가 추정하도록 도와주면 된다. “정확하지 않아도 대략적인 금액을 말씀해 주십시오”라고 안내하거나, 정확한 금액 대신 구간으로 답하게 하면 무응답이 크게 줄어든다. 추정 불가한 정보에 대해서는 그 정보를 아는 다른 가구원에게 묻거나, 행정자료를 활용해야 한다.</p>
 </section>
 <section id="항목-무응답-줄이기-위한-설계적-요소" class="level3" data-number="4.2">
 <h3 data-number="4.2" class="anchored" data-anchor-id="항목-무응답-줄이기-위한-설계적-요소"><span class="header-section-number">4.2</span> 항목 무응답 줄이기 위한 설계적 요소</h3>
 <section id="응답-과정" class="level4" data-number="4.2.1">
 <h4 data-number="4.2.1" class="anchored" data-anchor-id="응답-과정"><span class="header-section-number">4.2.1</span> 응답 과정</h4>
-<p>응답 과정은 설문조사에서 응답이 이루어지기까지의 일련의 단계로 구성되며, 일반적으로 접촉 단계, 초기 결정 단계, 그리고 최종 결정 단계의 세 단계로 구분된다.</p>
+<p>무응답을 줄이는 설계를 이해하려면, 대상자가 조사 요청을 받고 최종적으로 응답(또는 무응답)에 이르는 과정을 단계별로 보는 것이 좋다. 이 과정은 흔히 세 단계로 나뉜다. <strong>접촉 단계</strong>는 조사 요청이 대상자에게 닿는 단계이고, <strong>초기 결정 단계</strong>는 대상자가 요청을 듣고 처음 응답 여부를 정하는 단계이며, <strong>최종 결정 단계</strong>는 처음에 거절했거나 망설인 대상자가 다시 설득을 받아 최종적으로 결정하는 단계이다.</p>
+<p>이 세 단계는 주로 조사 참여 여부, 곧 <strong>단위 무응답</strong>에 관한 것이지만, 항목 무응답과도 이어진다. 초기 결정 단계에서 조사에 대한 신뢰가 충분히 형성되지 않은 채 마지못해 참여한 응답자는, 조사 중간에 민감한 문항이 나오면 답을 거부하거나 조사를 중단하기 쉽다. 반대로 사전 안내와 공신력 있는 기관 소개로 신뢰가 쌓인 응답자는 소득 문항에도 더 잘 답한다. 단위 무응답을 줄이는 노력이 항목 무응답도 줄이는 것이다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
-<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-13-contents" aria-controls="callout-13" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-14-contents" aria-controls="callout-14" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon no-icon"></i>
 </div>
@@ -1038,7 +1129,7 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-13" class="callout-13-contents callout-collapse collapse">
+<div id="callout-14" class="callout-14-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><strong>① 접촉 단계</strong> - 자료 수집 기간을 충분히 확보 - 조사원 업무량 적절히 배분 - 시간대별 통화 시도 전략 수립</p>
 <p><strong>② 초기 결정 단계</strong> - 사전 통지로 신뢰 형성 - 적절한 인센티브 제공 (현금 보상이 물품보다 효과적) - 조사 후원 기관의 공신력 활용 - 설문 길이 최소화 (1페이지 증가 시 응답률 0.4%p 감소)</p>
@@ -1049,17 +1140,19 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </section>
 <section id="항목-무응답-줄이기-단계" class="level4" data-number="4.2.2">
 <h4 data-number="4.2.2" class="anchored" data-anchor-id="항목-무응답-줄이기-단계"><span class="header-section-number">4.2.2</span> 항목 무응답 줄이기 단계</h4>
-<p>설문 대상자와의 접촉 시도 횟수와 시기는 응답률에 중요한 영향을 미친다. 전화나 대면 조사의 경우, 응답자와의 접촉 가능성이 높은 시간대는 일반적으로 일요일부터 목요일까지의 저녁 시간대와 주말 낮 시간대이다.</p>
-<p>인센티브는 응답 동기를 높이는 또 다른 요인이다. 현금 보상이 물품 보상보다 더 효과적인 것으로 나타났으며, 설문 완료 이후보다 요청 이전에 인센티브를 제공할 경우 응답률이 더 높게 나타나는 경향이 있다.</p>
-<p>응답자가 느끼는 부담도 응답률에 영향을 미친다. 실제로 자기기입식 설문지의 페이지 수가 한 장 늘어날 때마다 응답률이 평균 0.4%포인트 감소한다는 연구 결과도 있다.</p>
+<p>각 단계에서 쓸 수 있는 방법을 살펴보자.</p>
+<p><strong>접촉 단계</strong>에서는 연락 시도의 횟수와 시기가 중요하다. 전화나 방문 조사라면 사람들이 집에 있을 가능성이 높은 평일 저녁과 주말 낮에 시도를 집중한다. 조사 기간을 충분히 잡고, 조사원 한 명에게 너무 많은 가구를 배정하지 않아야 어려운 가구까지 여러 번 찾아갈 수 있다.</p>
+<p><strong>초기 결정 단계</strong>에서 가장 효과가 확실한 방법은 <strong>인센티브</strong>이다. 많은 실험 연구에서 현금이 물품보다 효과적이었고, 특히 조사를 마친 뒤에 주겠다고 약속하는 것보다 요청할 때 <strong>먼저 주는</strong>(선지급, 무조건부) 인센티브가 응답률을 더 높였다. 선지급 인센티브는 “먼저 호의를 받았으니 보답해야 한다”는 상호성의 규범을 자극한다. 응답자가 느끼는 <strong>부담</strong>도 응답률을 좌우한다. 자기기입식 설문지의 쪽수가 한 장 늘 때마다 응답률이 평균 0.4%포인트 떨어진다는 고전적 연구 결과가 있다. 설문을 짧게 만드는 것은 그 자체로 무응답 대책이다.</p>
+<p>항목 무응답에 특화된 설계도 있다. 소득처럼 무응답이 많은 문항에는 <strong>구간형 후속 질문</strong>(unfolding brackets)을 쓴다. 정확한 금액을 거부하거나 모른다고 한 응답자에게 “그렇다면 연 3,000만 원보다 많습니까, 적습니까?”, “5,000만 원보다는요?”처럼 차례로 물어 구간을 좁혀 간다. 정확한 금액은 몰라도 이 정도는 답할 수 있는 응답자가 많으므로, 완전한 무응답이 구간 정보로 바뀐다. 이 구간 정보는 뒤에서 볼 대체에서 매우 유용하다. 또 민감한 문항을 설문 후반부에 두고, “모름”과 “응답 거절”을 구분해 기록하는 것도 중요하다. 둘은 무응답의 원인이 다르므로 대체할 때 다르게 다룰 수 있다.</p>
+<p><strong>최종 결정 단계</strong>에서는 처음에 거절한 사람을 다시 설득한다(<strong>거절 전환</strong>). 거절 사유를 담은 맞춤형 설득 편지를 보내고, 경험 많은 조사원으로 바꾸어 다시 방문하거나, 전화조사에서 거절한 사람에게 방문이나 웹 조사로 방식을 바꾸어 접근한다.</p>
 </section>
 <section id="통계적-기법-활용" class="level4" data-number="4.2.3">
 <h4 data-number="4.2.3" class="anchored" data-anchor-id="통계적-기법-활용"><span class="header-section-number">4.2.3</span> 통계적 기법 활용</h4>
-<p>무응답 문제를 해결하기 위해 통계적 분석 기법을 활용한 다양한 방법이 개발되어 왔다.</p>
-<ul>
-<li><strong>이중 단계 표본 추출:</strong> 무응답자 중 일부를 확률적으로 다시 추출하여 새로운 방식으로 접촉을 시도하고 응답을 유도하는 방법이다.</li>
-<li><strong>조사 후 보정:</strong> 기존 응답자의 데이터를 바탕으로 무응답자의 특성을 보정하는 방식이다.</li>
-</ul>
+<p>설계로 무응답을 모두 막을 수는 없다. 그래서 무응답을 통계적으로 다루는 기법들이 개발되었다. 크게 두 갈래가 있다.</p>
+<p>하나는 <strong>이중 단계 표본 추출</strong>(two-phase sampling for nonresponse)이다. 무응답자 전체를 쫓아가는 대신, 무응답자 가운데 일부를 확률적으로 다시 뽑아 비싸지만 효과적인 방법(방문 면접, 높은 사례금)으로 집중 조사한다. 예를 들어 1,000명 가운데 600명이 응답해 평균이 50이었고, 무응답자 400명 가운데 100명(4분의 1)을 다시 뽑아 집중 조사한 결과 평균이 40이었다고 하자. 이 100명은 무응답자 400명을 대표하는 확률표본이므로, 전체 평균은</p>
+<p><span class="math display">\[\bar y = \frac{600}{1000}\times 50 + \frac{400}{1000}\times 40 = 46\]</span></p>
+<p>으로 추정된다. 응답자만으로 계산한 50보다 참값에 가까운 추정이다. 이 방법은 무응답자에 대한 <strong>실제 자료</strong>를 얻는다는 점에서 강력하지만, 두 번째 단계의 응답률도 높아야 한다는 조건이 있다.</p>
+<p>다른 하나는 <strong>조사 후 보정</strong>이다. 이미 얻은 응답자 자료와 보조 정보를 이용해, 무응답 때문에 생긴 치우침을 가중치 조정이나 대체로 바로잡는다. 다음 절의 주제가 바로 이것이다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1077,6 +1170,7 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </ul>
 </div>
 </div>
+<p>이 과제들은 무응답 연구가 아직 답을 찾고 있는 질문들이다. 어렵게 설득해 얻은 응답자는 마지못해 답하므로 항목 무응답이 많고 대충 답하는 경향이 있다. 그렇다면 응답률을 높이려고 쓴 비용이 측정 오류를 늘리는 대가를 치를 수도 있다. 또 한정된 예산을 연락이 안 되는 사람을 찾는 데 쓸지, 거절한 사람을 설득하는 데 쓸지는 두 집단이 각각 응답자와 얼마나 다른지에 달려 있다. 1장의 총조사오차 관점에서, 무응답 오류만 줄이는 것이 아니라 전체 오차를 줄이는 방향으로 자원을 배분해야 한다.</p>
 </section>
 </section>
 </section>
@@ -1199,15 +1293,25 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </tr>
 </tbody>
 </table>
-<p>항목 무응답은 조사 대상자가 전체 설문에는 응답했지만, 일부 질문에만 응답하지 않아 특정 항목의 데이터가 결측되는 경우를 의미한다. 항목 무응답이 많아지면 분석 가능한 표본 수가 줄어들고, 결측된 응답이 특정 집단에 집중될 경우 해당 변수와 관련된 분석 결과에 편향이 발생할 수 있다.</p>
+<p>항목 무응답이 많아지면 분석에 쓸 수 있는 표본이 줄어든다. 더 심각한 문제는, 결측이 특정 집단에 몰리면 그 변수에 대한 분석이 편향된다는 것이다. 가장 쉬운 대응은 결측이 있는 응답자를 분석에서 빼는 <strong>완전자료 분석</strong>(complete case analysis)이다. 대부분의 통계 프로그램이 기본으로 이렇게 한다. 그런데 이것이 괜찮은지는 결측이 <strong>어떤 이유로</strong> 생겼는지에 달려 있다. 대체 방법을 고르기 전에 반드시 이해해야 할 개념이 Rubin(1976)이 정리한 세 가지 <strong>결측 메커니즘</strong>이다.</p>
+<p><strong>완전 무작위 결측</strong>(MCAR, missing completely at random)은 결측 여부가 어떤 변수와도 관련이 없는 경우이다. 조사원이 실수로 한 쪽을 건너뛰었거나, 자료 입력 중에 일부가 무작위로 지워진 경우가 그렇다. 이때 응답자는 전체 표본의 무작위 부분집합이므로 완전자료 분석도 편향이 없다. 표본만 줄어들 뿐이다.</p>
+<p><strong>무작위 결측</strong>(MAR, missing at random)은 결측 여부가 <strong>관측된 다른 변수</strong>와 관련되어 있지만, 그 변수들을 고려하고 나면 결측되는 값 자체와는 관련이 없는 경우이다. 예를 들어 나이가 많을수록 소득 문항에 답하지 않지만, 같은 나이끼리 비교하면 소득이 높든 낮든 무응답 확률이 같은 경우이다. 이때 완전자료 분석은 편향된다. 응답자에 젊은 사람이 많이 남기 때문이다. 하지만 나이 정보를 이용해 보정하면 편향을 없앨 수 있다. 대부분의 대체 방법은 이 MAR 가정 아래에서 정당화된다.</p>
+<p><strong>비무작위 결측</strong>(MNAR, missing not at random)은 결측 여부가 <strong>결측된 값 자체</strong>에 따라 달라지는 경우이다. 같은 나이와 직업이라도 소득이 높은 사람일수록 소득 공개를 꺼린다면 MNAR이다. 이때는 관측된 정보만으로 편향을 완전히 없앨 수 없다. 결측된 값이 어떻게 결측되었는지에 대한 추가 가정이 필요하고, 그 가정은 자료로 검증할 수 없다. 그래서 MNAR이 의심되면 여러 가정을 바꿔 가며 결과가 얼마나 달라지는지 보는 <strong>민감도 분석</strong>을 한다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/missing_mechanisms.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>세 가지 결측 메커니즘. 빈 원은 결측되어 보이지 않는 값이다. MCAR에서는 관측된 평균(실선)이 참 평균(점선)과 같지만, MAR과 MNAR에서는 소득이 높은 사람이 더 많이 빠져 관측된 평균이 낮아진다. MAR은 나이로 보정할 수 있지만 MNAR은 그렇지 않다</figcaption>
+</figure>
+</div>
+<p>어떤 메커니즘인지 자료만으로 확정할 수는 없다. 다만 결측 여부와 관측된 변수들의 관계를 보면 MCAR이 아님은 확인할 수 있고, 보조 변수를 많이 모아 둘수록 MAR 가정이 그럴듯해진다. 그래서 좋은 조사는 소득처럼 결측이 많을 변수를 예측하는 데 도움이 되는 변수(직업, 근로시간, 주택 유형, 앞에서 본 구간형 응답 등)를 함께 수집한다.</p>
 <section id="가중치-조정" class="level3" data-number="5.1">
 <h3 data-number="5.1" class="anchored" data-anchor-id="가중치-조정"><span class="header-section-number">5.1</span> 가중치 조정</h3>
-<p>가중치 조정은 단위 무응답으로 인해 발생하는 대표성 문제를 완화하기 위한 방법 중 하나이다. 이 방법은 응답하지 않은 표본의 특성을 고려하여, 응답자에게 부여된 가중치를 조정함으로써 전체 모집단의 분포를 보다 정확하게 반영하고자 한다.</p>
+<p><strong>가중치 조정</strong>은 주로 <strong>단위 무응답</strong>을 보정하는 방법이다. 단위 무응답자에 대해서는 문항 응답이 하나도 없으므로 개별 값을 채워 넣을 수 없다. 대신 응답자들의 가중치를 키워서, 응답한 사람이 응답하지 않은 비슷한 사람의 몫까지 대표하게 한다. 2장에서 가중치는 “표본 한 명이 모집단 몇 명을 대표하는가”라고 했다. 무응답 가중치 조정은 이 대표 범위를 넓히는 것이다.</p>
 <section id="후보정-가중치post-stratification-weighting" class="level4" data-number="5.1.1">
 <h4 data-number="5.1.1" class="anchored" data-anchor-id="후보정-가중치post-stratification-weighting"><span class="header-section-number">5.1.1</span> 후보정 가중치(Post-Stratification Weighting)</h4>
-<p>후보정 가중치는 모집단의 이미 알려진 특성을 바탕으로 응답자의 가중치를 조정하는 방법이다.</p>
+<p><strong>후보정 가중치</strong>(사후층화 가중치)는 모집단에서 이미 알려진 분포(성, 연령, 지역 등)에 표본의 분포를 맞추는 방법이다. 주민등록 인구 통계처럼 신뢰할 수 있는 모집단 분포가 있어야 한다.</p>
 <p><span class="math display">\[w_{i} = \frac{N_{g}}{n_{g}}\]</span></p>
-<p>여기서, <span class="math inline">\(w_{i}\)</span>은 응답자 i의 새로운 가중치, <span class="math inline">\(N_{g}\)</span>은 모집단 내 해당 그룹 <span class="math inline">\(g\)</span>의 크기, <span class="math inline">\(n_{g}\)</span>은 표본 내 해당 그룹 <span class="math inline">\(g\)</span>의 응답자 수이다.</p>
+<p>여기서 <span class="math inline">\(w_{i}\)</span>은 응답자 <span class="math inline">\(i\)</span>의 새로운 가중치, <span class="math inline">\(N_{g}\)</span>은 모집단에서 응답자 <span class="math inline">\(i\)</span>가 속한 그룹 <span class="math inline">\(g\)</span>의 크기, <span class="math inline">\(n_{g}\)</span>은 표본에서 그룹 <span class="math inline">\(g\)</span>의 응답자 수이다. 각 그룹의 가중치 합이 모집단 크기 <span class="math inline">\(N_g\)</span>와 같아지므로, 가중 표본의 그룹 구성이 모집단과 정확히 일치한다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1223,23 +1327,30 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 <p>남성 응답의 영향을 증가시키고 여성 응답의 영향을 감소시켜 모집단의 성별 비율을 반영한다.</p>
 </div>
 </div>
+<p>위 예에서는 모집단을 100으로 놓은 <strong>상대 가중치</strong>를 계산했다. 실제 모집단 크기를 쓰면 남성이 600만 명일 때 <span class="math inline">\(w = 6{,}000{,}000/50 = 120{,}000\)</span>이 되지만, 비율과 평균을 계산할 때는 상대 가중치와 결과가 같다. 가중 평균은 남성 응답의 평균에 0.6을, 여성 응답의 평균에 0.4를 곱해 더한 것이 된다.</p>
+<p>후보정의 효과는 무응답이 그 그룹 변수와 관련되어 있을 때 나타난다. 남성의 응답률이 낮아서 남성이 적게 잡혔다면, 후보정은 성별 구성의 치우침을 바로잡는다. 하지만 같은 남성 안에서 응답한 사람과 응답하지 않은 사람이 다르다면(예: 응답한 남성은 정치 관심이 높다), 후보정으로는 그 차이를 바로잡을 수 없다. 가중치 조정이 무응답 편향을 없애려면 <strong>그룹 안에서는 무응답이 무작위</strong>여야 한다. 앞에서 본 MAR 가정과 같은 생각이다. 실무에서는 여러 변수의 주변 분포를 동시에 맞추는 <strong>레이킹</strong>(raking)을 많이 쓴다. 성×연령×지역의 모든 칸에 충분한 표본이 없을 때, 성별 분포, 연령 분포, 지역 분포를 차례로 맞추는 과정을 수렴할 때까지 반복한다.</p>
 </section>
 <section id="무응답-가중치-조정nonresponse-weighting-adjustment" class="level4" data-number="5.1.2">
 <h4 data-number="5.1.2" class="anchored" data-anchor-id="무응답-가중치-조정nonresponse-weighting-adjustment"><span class="header-section-number">5.1.2</span> 무응답 가중치 조정(Nonresponse Weighting Adjustment)</h4>
-<p>무응답 가중치 조정은 응답자의 특성을 기준으로 유사한 무응답자 그룹을 식별한 후, 해당 응답자의 가중치를 조정하여 무응답으로 인한 편향을 보정하는 방법이다.</p>
+<p><strong>무응답 가중치 조정</strong>은 표본 명부에 있는 정보(지역, 주택 유형 등)로 표본을 그룹(<strong>가중 조정 칸</strong>)으로 나누고, 각 그룹의 응답률의 역수를 설계 가중치에 곱하는 방법이다. 후보정이 모집단 분포에 맞추는 것이라면, 무응답 조정은 원래 <strong>표본</strong> 분포에 맞추는 것이다.</p>
 <p><span class="math display">\[w_{i} = \frac{1}{p_{i}}, \quad w_{i} = w_{i}^{\text{기존}} \times \frac{1}{{\widehat{p}}_{g}}\]</span></p>
-<p>여기서, <span class="math inline">\({\widehat{p}}_{g} = \frac{n_{g}}{m_{g}}\)</span> (해당 그룹의 응답률), <span class="math inline">\(n_{g}\)</span>은 해당 그룹 내 응답자 수, <span class="math inline">\(m_{g}\)</span>은 해당 그룹 내 전체 표본 수이다.</p>
+<p>여기서 <span class="math inline">\({\widehat{p}}_{g} = \frac{n_{g}}{m_{g}}\)</span> (해당 그룹의 응답률), <span class="math inline">\(n_{g}\)</span>은 해당 그룹 내 응답자 수, <span class="math inline">\(m_{g}\)</span>은 해당 그룹 내 전체 표본 수이다. 첫 번째 식은 원리를 보여 준다. 응답자 <span class="math inline">\(i\)</span>가 응답할 확률이 <span class="math inline">\(p_i\)</span>라면, 그 사람은 자신과 같은 사람 <span class="math inline">\(1/p_i\)</span>명을 대표해야 한다. 이 확률을 개인별로 알 수는 없으므로, 두 번째 식처럼 그룹의 응답률로 추정한다.</p>
 <blockquote class="blockquote">
 <p><strong>예시:</strong> 20대의 응답률이 50%라면 <span class="math inline">\(w_{\text{20대}} = \frac{1}{0.5} = 2.0\)</span>으로 가중치를 2배 증가시켜 모집단의 특성을 반영한다.</p>
 </blockquote>
+<p>설계 가중치가 100인 표본에서 20대의 응답률이 50%, 60대의 응답률이 80%라면, 조정된 가중치는 20대 <span class="math inline">\(100 \times 2 = 200\)</span>, 60대 <span class="math inline">\(100 \times 1.25 = 125\)</span>이다. 응답률이 낮은 그룹의 응답자가 더 많은 사람을 대표하게 된다. 그룹이 많아지면 칸마다 응답률을 계산하는 대신, 로지스틱 회귀로 개인별 <strong>응답 성향 점수</strong>를 추정해 그 역수를 가중치로 쓰기도 한다.</p>
+<p>가중치 조정에도 대가가 있다. 가중치가 들쭉날쭉할수록 추정값의 분산이 커진다. 응답률이 10%인 그룹의 응답자는 가중치가 10배가 되어, 그 몇 명의 응답이 결과를 크게 흔든다. 그래서 실무에서는 너무 큰 가중치를 일정 수준에서 자르는 <strong>가중치 절단</strong>(trimming)을 하기도 한다. 편향을 조금 남기는 대신 분산을 줄이는 맞바꿈이다.</p>
 </section>
 </section>
 <section id="평균-중앙값-최빈값-대체" class="level3" data-number="5.2">
 <h3 data-number="5.2" class="anchored" data-anchor-id="평균-중앙값-최빈값-대체"><span class="header-section-number">5.2</span> 평균, 중앙값, 최빈값 대체</h3>
+<p>지금부터는 <strong>항목 무응답</strong>을 보정하는 대체 방법들이다. 가장 단순한 것부터 시작하자.</p>
 <section id="평균-또는-중앙값-대체meanmedian-imputation" class="level4" data-number="5.2.1">
 <h4 data-number="5.2.1" class="anchored" data-anchor-id="평균-또는-중앙값-대체meanmedian-imputation"><span class="header-section-number">5.2.1</span> 평균 또는 중앙값 대체(Mean/Median Imputation)</h4>
-<p>평균 대체는 결측값을 해당 변수의 평균 값으로 대체하는 방법이며, 중앙값 대체는 결측값을 해당 변수의 중앙값으로 대체하는 방식이다. 두 방법 모두 결측값을 단일 값으로 채우는 단순 대체 방식에 속하며, 주로 소득, 나이, 키, 체중과 같은 연속형 변수에 적용된다.</p>
-<p><span class="math display">\[X_{\text{missing}} = \frac{1}{n}\overset{n}{\sum_{i = 1}}X_{i}, \quad X_{\text{missing}} = \text{Median}(X_{1},X_{2},\ldots,X_{n})\]</span></p>
+<p><strong>평균 대체</strong>는 결측값을 응답자들의 평균으로, <strong>중앙값 대체</strong>는 응답자들의 중앙값으로 채운다. 계산이 간단하고 결과 자료가 “완전해” 보이므로 실무에서 흔히 쓰인다. 소득, 나이, 키, 체중 같은 연속형 변수에 적용한다.</p>
+<p><span class="math display">\[X_{\text{missing}} = \frac{1}{n}\sum_{i = 1}^{n}X_{i}, \quad X_{\text{missing}} = \text{Median}(X_{1},X_{2},\ldots,X_{n})\]</span></p>
+<p>여기서 <span class="math inline">\(X_1, \ldots, X_n\)</span>은 그 변수에 응답한 <span class="math inline">\(n\)</span>명의 값이다.</p>
+<p>평균 대체에는 심각한 문제가 세 가지 있다. 첫째, <strong>평균의 편향을 고치지 못한다.</strong> 평균 대체 후의 평균은 응답자 평균과 똑같다. 결측이 MAR이나 MNAR이라 응답자 평균이 치우쳐 있다면, 평균 대체는 그 치우침을 그대로 둔다. 둘째, <strong>분산을 과소 추정한다.</strong> 결측된 사람 모두에게 같은 값을 넣으므로 자료의 흩어짐이 인위적으로 줄어든다. 결측률이 30%이면 분산이 대략 30% 줄어든다. 셋째, <strong>변수 간의 관계를 약화시킨다.</strong> 대체된 값은 다른 변수와 아무 관련이 없는 상수이므로, 상관계수와 회귀계수가 0 쪽으로 줄어든다. 그리고 이렇게 “완성된” 자료를 원래 자료처럼 분석하면 표본 크기가 실제보다 커 보여 표준오차가 더 작게 계산된다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1258,16 +1369,24 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 <p>→ 공통 한계: <strong>결측 불확실성을 전혀 반영하지 못함</strong> → 다중 대체 권장</p>
 </div>
 </div>
+<p>아래 그림은 같은 자료에 세 가지 대체를 적용한 결과이다. 평균 대체(왼쪽)는 결측값을 모두 한 줄에 놓아 분포에 뾰족한 기둥을 만들고, 표준편차와 상관계수를 크게 줄인다. 회귀 대체(가운데)는 나이와의 관계를 살리지만, 대체값이 모두 회귀선 위에 놓여 상관을 실제보다 <strong>크게</strong> 만든다. 회귀 예측값에 잔차만큼의 무작위 잡음을 더한 확률적 회귀 대체(오른쪽)는 분포와 관계를 모두 원래에 가깝게 유지한다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/imputation_distortion.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>단순 대체가 자료를 왜곡하는 방식. 회색은 관측값, 빨강은 대체값이다. 평균 대체는 분산과 상관을 줄이고, 회귀 대체는 상관을 부풀린다. 확률적 회귀 대체가 원래 자료의 성질을 가장 잘 유지한다</figcaption>
+</figure>
+</div>
 </section>
 <section id="최빈값-대체mode-imputation" class="level4" data-number="5.2.2">
 <h4 data-number="5.2.2" class="anchored" data-anchor-id="최빈값-대체mode-imputation"><span class="header-section-number">5.2.2</span> 최빈값 대체(Mode Imputation)</h4>
-<p>최빈값 대체는 결측값을 해당 변수에서 가장 자주 나타나는 값으로 대체하는 방법이다. 성별, 직업, 지역과 같은 범주형 변수에서 주로 사용된다.</p>
+<p><strong>최빈값 대체</strong>는 결측값을 그 변수에서 가장 많이 나온 값으로 채운다. 성별, 직업, 지역 같은 범주형 변수에 쓴다.</p>
 <p><span class="math display">\[X_{\text{missing}} = \text{Mode}(X_{1},X_{2},\ldots,X_{n})\]</span></p>
+<p>평균 대체와 같은 문제가 범주형에서 나타난다. 결측된 사람을 모두 가장 흔한 범주에 넣으므로 그 범주의 비율이 부풀려진다. 직업이 결측된 사람 300명을 모두 “사무직”으로 채우면 사무직 비율이 실제보다 크게 나온다. 단순 대체는 결측이 아주 적고(몇 % 이내) 분석 목적이 단순할 때만 쓰는 것이 좋다.</p>
 </section>
 </section>
 <section id="핫덱hot-deck-또는-콜드덱cold-deck-대체" class="level3" data-number="5.3">
 <h3 data-number="5.3" class="anchored" data-anchor-id="핫덱hot-deck-또는-콜드덱cold-deck-대체"><span class="header-section-number">5.3</span> 핫덱(Hot Deck) 또는 콜드덱(Cold Deck) 대체</h3>
-<p>핫덱(Hot Deck)과 콜드덱(Cold Deck) 대체 방법은 결측 데이터를 보완하기 위해 사용되는 대표적인 대체 기법이다. 이들은 무응답자의 값을 유사한 응답자나 외부 데이터로부터 가져와 채워 넣는 방식으로, 특히 설문조사나 표본조사에서 자주 활용된다.</p>
+<p><strong>핫덱</strong>과 <strong>콜드덱</strong> 대체는 결측값을 계산된 통계량이 아니라 <strong>실제로 관측된 다른 사람의 값</strong>으로 채운다. 값을 빌려주는 사람을 <strong>기증자</strong>(donor)라 한다. 이름은 천공 카드로 자료를 처리하던 시절에서 왔다. 지금 처리 중인 카드 묶음(hot deck)에서 기증자를 찾으면 핫덱, 예전에 처리해 둔 카드 묶음(cold deck)에서 찾으면 콜드덱이다. 실제 관측값을 쓰므로 대체값이 언제나 현실적인 값이라는 장점이 있다. 평균 대체처럼 “소득 3,847.2만 원”이나 “자녀 1.4명” 같은 값이 생기지 않는다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1319,29 +1438,35 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 <section id="핫덱-대체-hot-deck-imputation" class="level4" data-number="5.3.1">
 <h4 data-number="5.3.1" class="anchored" data-anchor-id="핫덱-대체-hot-deck-imputation"><span class="header-section-number">5.3.1</span> 핫덱 대체 (Hot Deck Imputation)</h4>
 <p><span class="math display">\[Y_{\text{결측값},i} = Y_{\text{유사},j}\]</span></p>
-<p>핫덱 대체에서 유사한 응답자를 선택하는 방법: ① <strong>계층적 방법</strong> (성별·연령·지역 기준 그룹화), ② <strong>무작위 방법</strong> (동일 모집단 내 임의 선택), ③ <strong>최근접 이웃 방법</strong> (유사도 수치 계산 후 선택)</p>
+<p>결측된 응답자 <span class="math inline">\(i\)</span>의 값을 같은 조사 안에서 비슷한 응답자 <span class="math inline">\(j\)</span>의 값으로 채운다. 핵심은 “비슷한” 기증자를 어떻게 찾느냐이다. 세 가지 방법이 있다. ① <strong>계층적 방법</strong>은 성별, 연령대, 지역 등으로 <strong>대체 칸</strong>(imputation class)을 만들고, 같은 칸 안의 응답자 가운데 기증자를 고른다. ② <strong>무작위 방법</strong>은 같은 칸(또는 전체) 안에서 기증자를 무작위로 뽑는다. ③ <strong>최근접 이웃 방법</strong>은 여러 변수로 거리를 계산해 가장 가까운 응답자를 기증자로 고른다.</p>
 <blockquote class="blockquote">
 <p><strong>예시:</strong> 소득 정보가 결측된 응답자 A(20대 남성, 대졸)에 대해 동일 특성의 응답자 B의 소득값으로 대체한다.</p>
 </blockquote>
+<p>같은 칸 안에서 기증자를 <strong>무작위로</strong> 고르는 것이 중요하다. 같은 칸에 응답자가 여러 명 있는데 늘 첫 번째 사람만 기증자로 쓰면, 그 한 사람의 값이 여러 번 복제되어 분포가 왜곡된다. 무작위로 고르면 대체된 값들이 칸 안의 실제 분포를 따른다. 핫덱은 대체 칸 안에서 결측이 무작위라는 가정(MAR) 아래에서 편향을 줄인다. 통계청을 비롯한 많은 통계기관이 가구조사의 항목 무응답 처리에 핫덱 방식을 써 왔다.</p>
 </section>
 <section id="콜드덱-대체-cold-deck-imputation" class="level4" data-number="5.3.2">
 <h4 data-number="5.3.2" class="anchored" data-anchor-id="콜드덱-대체-cold-deck-imputation"><span class="header-section-number">5.3.2</span> 콜드덱 대체 (Cold Deck Imputation)</h4>
 <p><span class="math display">\[Y_{\text{결측값},i} = Y_{\text{이전조사},k}\]</span></p>
+<p>콜드덱은 현재 조사 밖의 자료, 대개 <strong>같은 응답자의 과거 조사 값</strong>이나 외부 자료에서 값을 가져온다. 패널 조사에서 특히 유용하다.</p>
 <blockquote class="blockquote">
-<p><strong>예시:</strong> 2025년 소득 조사에서 결측된 30대 남성 응답자 A에게 2020년 인구조사의 동일 집단 평균 소득 4,000만 원을 대체한다.</p>
+<p><strong>예시:</strong> 2025년 패널 조사에서 응답자 A의 소득이 결측되었는데, 같은 응답자의 2024년 소득이 4,000만 원으로 기록되어 있다면, 이 값(필요하면 1년간의 평균 임금 상승률을 반영한 값)으로 대체한다.</p>
 </blockquote>
+<p>같은 사람의 과거 값은 그 사람의 현재 값을 예측하는 가장 좋은 정보인 경우가 많다. 하지만 그사이 직장을 옮기거나 퇴직했다면 과거 값은 크게 틀린다. 또 과거 값을 그대로 쓰면 그 사람의 소득이 변하지 않은 것으로 처리되어 소득 변동이 과소 측정된다. 콜드덱 값은 현재 조사의 다른 정보(취업 상태 변화 등)와 맞는지 확인한 뒤 써야 한다.</p>
 </section>
 </section>
 <section id="모델-기반-대체model-based-imputation" class="level3" data-number="5.4">
 <h3 data-number="5.4" class="anchored" data-anchor-id="모델-기반-대체model-based-imputation"><span class="header-section-number">5.4</span> 모델 기반 대체(Model-Based Imputation)</h3>
-<p>모델 기반 대체는 통계적 또는 기계 학습 모델을 활용하여 결측값을 예측하는 방법이다. 변수 간의 관계를 고려한다는 점에서 보다 정교하고 유연한 접근이 가능하다.</p>
+<p><strong>모델 기반 대체</strong>는 통계 모형이나 기계 학습 모형으로 결측값을 예측해 채운다. 결측된 변수와 다른 변수들의 관계를 명시적으로 이용하므로, 대체 칸을 나누는 핫덱보다 많은 변수를 유연하게 반영할 수 있다.</p>
 <section id="회귀-대체regression-imputation" class="level4" data-number="5.4.1">
 <h4 data-number="5.4.1" class="anchored" data-anchor-id="회귀-대체regression-imputation"><span class="header-section-number">5.4.1</span> 회귀 대체(Regression Imputation)</h4>
-<p>회귀 대체는 응답자의 데이터를 활용하여 회귀 모형을 구성한 뒤, 이를 바탕으로 무응답자의 결측값을 예측하는 방법이다.</p>
+<p><strong>회귀 대체</strong>는 응답자 자료로 결측 변수를 종속변수로 하는 회귀 모형을 추정한 뒤, 결측된 사람의 설명변수 값을 넣어 예측값을 구해 채운다.</p>
 <p><strong>선형 회귀 모델 (측정형 무응답)</strong></p>
 <p><span class="math display">\[Y_{\text{miss}} = \widehat{Y} = {\widehat{\beta}}_{0} + {\widehat{\beta}}_{1}X_{1} + {\widehat{\beta}}_{2}X_{2} + \ldots + {\widehat{\beta}}_{k}X_{k}\]</span></p>
+<p>소득을 연령, 학력, 직업, 근로시간으로 예측하는 식이다. 평균 대체와 달리 결측된 사람의 특성을 반영하므로, 결측이 MAR이고 모형이 맞다면 평균의 편향을 바로잡는다.</p>
 <p><strong>다항 로짓회귀모형 (범주형 무응답)</strong></p>
 <p><span class="math display">\[P(Y = j|X) = \frac{\exp(X\beta_{j})}{\sum_{k = 1}^{J}\exp(X\beta_{k})}, \quad j = 1,2,\ldots,J\]</span></p>
+<p>결측 변수가 범주형이면 각 범주에 속할 확률을 예측한다(식별을 위해 한 범주의 <span class="math inline">\(\beta\)</span>는 0으로 둔다). 범주가 두 개이면 로지스틱 회귀가 된다. 대체값으로는 확률이 가장 큰 범주를 쓰기보다, 예측 확률에 따라 범주를 <strong>무작위로 뽑는</strong> 것이 좋다. 가장 큰 범주만 쓰면 최빈값 대체처럼 그 범주가 부풀려지기 때문이다.</p>
+<p>회귀 대체의 약점은 앞의 그림에서 보았다. 예측값은 모두 회귀선 위에 놓이므로, 대체된 사람들은 같은 특성이면 모두 같은 소득을 갖게 된다. 실제로는 같은 나이, 같은 학력이라도 소득은 흩어져 있다. 그래서 회귀 대체는 분산을 과소 추정하고 변수 간 상관을 과대 추정한다. 해결책은 예측값에 잔차 분포에서 뽑은 <strong>무작위 잡음</strong>을 더하는 것이다(<strong>확률적 회귀 대체</strong>). 그러면 개별 대체값의 분포가 실제 분포와 비슷해진다. 그래도 남는 문제가 있다. 대체한 자료를 하나의 완전한 자료처럼 분석하면, 그 대체값들이 <strong>추측</strong>이라는 사실이 표준오차에 반영되지 않는다. 이 문제를 해결하는 것이 다중 대체이다.</p>
 </section>
 <section id="다중-대체multiple-imputation-mi" class="level4" data-number="5.4.2">
 <h4 data-number="5.4.2" class="anchored" data-anchor-id="다중-대체multiple-imputation-mi"><span class="header-section-number">5.4.2</span> 다중 대체(Multiple Imputation, MI)</h4>
@@ -1359,52 +1484,178 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 <p><strong>적용 시점:</strong> 결측 메커니즘이 MAR(Missing At Random)이고 결측률이 높을 때 특히 효과적</p>
 </div>
 </div>
-<p>다중 대체(Multiple Imputation)는 결측값을 하나의 예측값으로 대체하는 단일 대체 방법과 달리, 여러 개의 가능한 대체값을 생성하여 결측에 따른 불확실성을 반영하는 방식이다.</p>
-<p>다중 대체 단계:</p>
-<p><strong>1. 대체(Imputation)</strong></p>
-<p>다중 대체는 결측값이 존재하는 데이터를 대상으로 여러 개의 대체값을 생성하는 절차를 포함한다. 예를 들어, 소득 변수에 결측값이 존재하는 경우 연령, 교육 수준, 직업 등의 변수를 활용하여 소득을 예측하는 회귀 모형을 구축하고, 확률적 요소를 반영한 서로 다른 다섯 개의 대체 데이터셋을 생성한다.</p>
+<p><strong>다중 대체</strong>(Rubin, 1987)의 생각은 이렇다. 결측된 값을 우리는 모른다. 그러니 하나의 값을 정답인 것처럼 넣지 말고, <strong>그럴듯한 값을 여러 번</strong> 넣어 보자. 다섯 번 넣었는데 분석 결과가 거의 같다면 결측 때문에 생긴 불확실성은 작은 것이고, 매번 크게 달라진다면 불확실성이 큰 것이다. 그 차이를 최종 표준오차에 반영하면, 결측이 있다는 사실을 정직하게 드러낼 수 있다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/무응답01.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:40.0%"></p>
+<p><img src="images/mi_process.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>다중 대체의 세 단계. 결측값을 m번 서로 다르게 채워 m개의 완전한 자료를 만들고, 각각을 똑같이 분석한 뒤, 결과를 루빈의 규칙으로 하나로 합친다</figcaption>
 </figure>
 </div>
-<p>결측값이 있는 ID 3, 5번의 소득을 5가지 방법으로 대체하여 총 5개의 데이터셋을 생성하여 대체값 추정하였다.</p>
-<p>데이터셋 1: ID 3 → 3,500 / ID 5 → 4,000</p>
-<p>데이터셋 2: ID 3 → 3,800 / ID 5 → 4,200</p>
-<p>데이터셋 3: ID 3 → 3,600 / ID 5 → 4,100</p>
-<p>데이터셋 4: ID 3 → 3,700 / ID 5 → 4,300</p>
-<p>데이터셋 5: ID 3 → 3,900 / ID 5 → 4,500</p>
+<p>다중 대체 단계:</p>
+<p><strong>1. 대체(Imputation)</strong></p>
+<p>결측값이 있는 자료로부터 대체값을 <strong>서로 다르게</strong> 여러 번 만든다. 예를 들어 소득에 결측이 있으면 연령, 교육 수준, 직업으로 소득을 예측하는 회귀 모형을 세우고, 확률적 요소를 넣어 서로 다른 대체 자료 5개를 만든다. 확률적 요소는 두 가지이다. 하나는 앞에서 본 잔차의 무작위 잡음이고, 다른 하나는 <strong>회귀계수 자체의 불확실성</strong>이다. 회귀계수도 표본에서 추정한 값이므로, 매번 계수를 그 추정 분포에서 새로 뽑아 쓴다(또는 응답자 자료를 부트스트랩해 매번 모형을 다시 추정한다).</p>
+<p>다음과 같은 자료를 생각해 보자(소득 단위: 만 원).</p>
+<table class="table-striped caption-top table">
+<caption>소득에 결측이 있는 자료</caption>
+<thead>
+<tr class="header">
+<th style="text-align: center;">ID</th>
+<th style="text-align: center;">연령</th>
+<th style="text-align: center;">교육 수준</th>
+<th style="text-align: center;">직업</th>
+<th style="text-align: center;">소득</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">35</td>
+<td style="text-align: center;">대졸</td>
+<td style="text-align: center;">엔지니어</td>
+<td style="text-align: center;">4,500</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">40</td>
+<td style="text-align: center;">대학원</td>
+<td style="text-align: center;">교수</td>
+<td style="text-align: center;">5,200</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">28</td>
+<td style="text-align: center;">고졸</td>
+<td style="text-align: center;">판매직</td>
+<td style="text-align: center;"><strong>? (결측)</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">50</td>
+<td style="text-align: center;">대졸</td>
+<td style="text-align: center;">관리자</td>
+<td style="text-align: center;">6,000</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">5</td>
+<td style="text-align: center;">30</td>
+<td style="text-align: center;">전문대</td>
+<td style="text-align: center;">사무직</td>
+<td style="text-align: center;"><strong>? (결측)</strong></td>
+</tr>
+</tbody>
+</table>
+<p>결측값이 있는 ID 3, 5번의 소득을 서로 다른 5가지 방식으로 대체하여 총 5개의 데이터셋을 생성하였다.</p>
+<table class="table-striped caption-top table">
+<caption>다섯 개의 대체 데이터셋</caption>
+<thead>
+<tr class="header">
+<th style="text-align: center;">데이터셋</th>
+<th style="text-align: center;">ID 3 소득</th>
+<th style="text-align: center;">ID 5 소득</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">3,500</td>
+<td style="text-align: center;">4,000</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">3,800</td>
+<td style="text-align: center;">4,200</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">3,600</td>
+<td style="text-align: center;">4,100</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">3,700</td>
+<td style="text-align: center;">4,300</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">5</td>
+<td style="text-align: center;">3,900</td>
+<td style="text-align: center;">4,500</td>
+</tr>
+</tbody>
+</table>
+<p>대체값이 데이터셋마다 다르다는 것이 핵심이다. ID 3의 소득은 3,500에서 3,900 사이에서 흔들린다. 이 흔들림이 곧 “우리는 ID 3의 소득을 정확히 모른다”는 사실의 표현이다.</p>
 <p><strong>2. 분석(Analysis)</strong></p>
-<p>생성된 각 대체 데이터셋을 이용하여 동일한 분석을 수행한다. 예를 들어, 소득과 연령 간의 회귀 분석을 수행하면, 각 데이터셋에서 회귀 계수(β) = 0.25, 0.27, 0.26, 0.28, 0.29</p>
+<p>다섯 개의 완전한 자료 각각에 <strong>같은 분석</strong>을 한다. 예를 들어 소득과 연령의 회귀 분석을 하면 데이터셋마다 회귀계수 <span class="math inline">\(\hat\beta_j\)</span>와 그 표준오차가 나온다. 다섯 개의 회귀계수가 0.25, 0.27, 0.26, 0.28, 0.29였고, 각 분석의 표준오차는 모두 0.03이었다고 하자.</p>
 <p><strong>3. 결합(Pooling)</strong></p>
-<p>여러 개의 분석 결과를 결합하여 최종 추정치를 계산한다. Rubin’s Rules을 사용하여 평균과 표준 오차를 결합한다.</p>
-<p><span class="math display">\[\overline{\beta} = \frac{1}{m}\overset{m}{\sum_{j = 1}}\beta_{j}, \quad T = W + \left( 1 + \frac{1}{m} \right)B\]</span></p>
-<p>여기서, <span class="math inline">\(m = 5\)</span> (대체 데이터셋 개수), <span class="math inline">\(W\)</span>는 대체 데이터셋 내부의 분산(Within-Imputation Variance), <span class="math inline">\(B\)</span>는 대체 데이터셋 간의 분산(Between-Imputation Variance)</p>
-<p>최종적으로 회귀 계수(β) = 0.27 ± 0.02로 사용한다.</p>
+<p>다섯 개의 결과를 <strong>루빈의 규칙</strong>(Rubin’s rules)으로 하나로 합친다. 최종 추정값은 다섯 추정값의 평균이고, 최종 분산은 두 부분의 합이다.</p>
+<p><span class="math display">\[\overline{\beta} = \frac{1}{m}\sum_{j = 1}^{m}\hat\beta_{j}, \quad T = W + \left( 1 + \frac{1}{m} \right)B\]</span></p>
+<p>여기서 <span class="math inline">\(m\)</span>은 대체 데이터셋 개수, <span class="math inline">\(W = \frac{1}{m}\sum_j \text{SE}_j^2\)</span>는 <strong>대체 내 분산</strong>(Within-Imputation Variance)으로 각 분석의 분산을 평균한 것이며, 결측이 없었더라도 있었을 표본 분산이다. <span class="math inline">\(B = \frac{1}{m-1}\sum_j(\hat\beta_j - \overline\beta)^2\)</span>는 <strong>대체 간 분산</strong>(Between-Imputation Variance)으로, 대체값이 달라질 때 결과가 얼마나 흔들리는지, 곧 <strong>결측 때문에 생긴 불확실성</strong>이다. <span class="math inline">\((1 + 1/m)\)</span>은 유한한 개수의 대체로 <span class="math inline">\(B\)</span>를 추정한 데 대한 보정이다.</p>
+<p>예제에 적용해 보자. <span class="math inline">\(\overline\beta = (0.25 + 0.27 + 0.26 + 0.28 + 0.29)/5 = 0.27\)</span>이다. <span class="math inline">\(W = 0.03^2 = 0.0009\)</span>이고, <span class="math inline">\(B = [(-0.02)^2 + 0^2 + (-0.01)^2 + 0.01^2 + 0.02^2]/4 = 0.001/4 = 0.00025\)</span>이다. 따라서</p>
+<p><span class="math display">\[T = 0.0009 + 1.2 \times 0.00025 = 0.0012, \qquad \text{SE} = \sqrt{0.0012} = 0.035\]</span></p>
+<p>최종 회귀계수는 0.27, 표준오차는 0.035이다. 대체값 하나만 넣고 분석했다면 표준오차를 0.03으로 보고했을 것이다. 다중 대체는 결측 때문에 표준오차가 약 15% 더 커져야 한다는 사실을 알려 준다. 전체 분산 가운데 결측 때문에 생긴 몫, 곧 <strong>결측 정보 비율</strong>은 <span class="math inline">\((1 + 1/m)B/T = 0.0003/0.0012 = 0.25\)</span>이다. 결측이 정보의 4분의 1을 앗아 갔다는 뜻이다.</p>
+<p>몇 번 대체해야 할까? 고전적으로는 3~5번이면 충분하다고 했지만, 요즘은 계산이 쉬워져 결측 정보 비율이 클수록 20번 이상 대체하는 것을 권한다. 실무에서는 여러 변수에 동시에 결측이 있을 때 변수마다 조건부 모형을 돌려 가며 대체하는 <strong>연쇄 방정식 다중 대체</strong>(MICE)를 많이 쓴다. R의 <code>mice</code> 패키지, Python의 <code>IterativeImputer</code>가 이 방법을 구현한다.</p>
 </section>
 </section>
 <section id="최근접-이웃-대체nearest-neighbor-imputation" class="level3" data-number="5.5">
 <h3 data-number="5.5" class="anchored" data-anchor-id="최근접-이웃-대체nearest-neighbor-imputation"><span class="header-section-number">5.5</span> 최근접 이웃 대체(Nearest Neighbor Imputation)</h3>
-<p>응답자 간의 유사성을 바탕으로 결측값을 대체하는 방법은, 기존 응답자 중에서 가장 유사한 대상을 찾아 해당 값을 그대로 할당하는 방식이다.</p>
+<p><strong>최근접 이웃 대체</strong>는 결측된 응답자와 <strong>가장 비슷한 응답자</strong>를 찾아 그 값을 빌려 온다. 핫덱의 일종이지만, 대체 칸을 미리 나누지 않고 여러 변수로 계산한 <strong>거리</strong>로 비슷함을 잰다.</p>
 <p><strong>거리계산</strong></p>
 <p><span class="math display">\[d(i,j) = \sqrt{(X_{i1} - X_{j1})^{2} + (X_{i2} - X_{j2})^{2} + \ldots + (X_{ik} - X_{jk})^{2}}\]</span></p>
+<p><span class="math inline">\(X_{i1}, \ldots, X_{ik}\)</span>는 응답자 <span class="math inline">\(i\)</span>의 보조 변수 값(나이, 경력 등)이다. 변수들의 단위가 다르면(나이는 수십, 소득은 수천) 큰 단위의 변수가 거리를 지배하므로, 거리를 계산하기 전에 각 변수를 표준화한다. 범주형 변수는 같으면 0, 다르면 1로 두는 식으로 거리에 포함한다.</p>
 <p>가장 가까운 이웃인 응답자 <span class="math inline">\(j^{*}\)</span>를 찾고 해당 응답자의 값을 무응답자 <span class="math inline">\(i\)</span>에게 대체한다.</p>
 <p><span class="math display">\[Y_{\text{결측값},i} = Y_{\text{유사},j^{*}}\]</span></p>
 <p><strong>K-최근접 이웃(K-Nearest Neighbors, KNN) 대체</strong></p>
+<p>이웃 한 명의 값만 쓰면 그 사람이 우연히 특이한 값을 가졌을 때 대체값이 크게 틀린다. 가까운 이웃 <span class="math inline">\(K\)</span>명의 값을 평균하면 더 안정적이다.</p>
 <p><span class="math display">\[Y_{\text{miss},i} = \frac{1}{K}\sum_{j \in KNN(i)}Y_{j}\]</span></p>
 <p>여기서 <span class="math inline">\(KNN(i)\)</span>은 무응답자 <span class="math inline">\(i\)</span>와 가장 가까운 <span class="math inline">\(K\)</span>개의 응답자 집합, <span class="math inline">\(Y_{j}\)</span>은 선택된 이웃 응답자의 값이다.</p>
 <blockquote class="blockquote">
 <p><strong>예시:</strong> 소득 결측 응답자 A(35세, 대졸, 엔지니어) → 유사 응답자 B, C 선택(K=2) → <span class="math inline">\(\widehat{Y}_{A} = \frac{4,500 + 4,700}{2} = 4,600\)</span>만원</p>
 </blockquote>
+<table class="table-striped caption-top table">
+<caption>최근접 이웃 대체 예시</caption>
+<thead>
+<tr class="header">
+<th style="text-align: center;">응답자</th>
+<th style="text-align: center;">연령</th>
+<th style="text-align: center;">교육 수준</th>
+<th style="text-align: center;">직업</th>
+<th style="text-align: center;">소득(만 원)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">A (결측)</td>
+<td style="text-align: center;">35</td>
+<td style="text-align: center;">대졸</td>
+<td style="text-align: center;">엔지니어</td>
+<td style="text-align: center;">?</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">B</td>
+<td style="text-align: center;">36</td>
+<td style="text-align: center;">대졸</td>
+<td style="text-align: center;">엔지니어</td>
+<td style="text-align: center;">4,500</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">C</td>
+<td style="text-align: center;">34</td>
+<td style="text-align: center;">대졸</td>
+<td style="text-align: center;">엔지니어</td>
+<td style="text-align: center;">4,700</td>
+</tr>
+</tbody>
+</table>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/무응답02.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:40.0%"></p>
+<p><img src="images/knn_imputation.svg" class="img-fluid figure-img" style="width:75.0%"></p>
+<figcaption>KNN 대체. 별 표시가 소득이 결측된 응답자이고, 나이와 경력으로 잰 거리가 가장 가까운 응답자 세 명(파랑)의 소득을 평균해 대체값으로 쓴다</figcaption>
 </figure>
 </div>
+<p><span class="math inline">\(K\)</span>를 정하는 것은 맞바꿈이다. <span class="math inline">\(K\)</span>가 작으면 정말 비슷한 사람의 값을 쓰지만 우연에 흔들리고, <span class="math inline">\(K\)</span>가 크면 안정적이지만 덜 비슷한 사람까지 섞여 평균 쪽으로 끌려간다. <span class="math inline">\(K\)</span>명의 평균을 쓰면 회귀 대체처럼 대체값의 분산이 줄어든다는 점도 기억하자. 분포를 보존하려면 <span class="math inline">\(K\)</span>명 가운데 한 명을 <strong>무작위로</strong> 골라 그 값을 쓰는 방법이 낫다.</p>
 </section>
 <section id="기계-학습-기반-대체machine-learning-imputation" class="level3" data-number="5.6">
 <h3 data-number="5.6" class="anchored" data-anchor-id="기계-학습-기반-대체machine-learning-imputation"><span class="header-section-number">5.6</span> 기계 학습 기반 대체(Machine Learning Imputation)</h3>
-<p>기계 학습 기반 대체는 평균 대체나 핫덱 대체와 같은 전통적인 방식보다 더 정교한 예측 기법을 활용하여 결측값을 보완하는 방법이다.</p>
+<p>기계 학습 기반 대체는 평균 대체나 핫덱 같은 전통적 방법보다 유연한 예측 모형으로 결측값을 채운다. 변수가 많고 관계가 비선형적이거나 상호작용이 복잡할 때 특히 유리하다. 예를 들어 소득이 나이에 따라 늘다가 퇴직 연령 이후 급격히 줄고, 그 패턴이 직업마다 다르다면, 선형 회귀보다 트리 기반 모형이 이 관계를 더 잘 잡아낸다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1449,25 +1700,32 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 <p><strong>공통 절차:</strong> ① 결측 없는 데이터로 모델 학습 → ② 결측 데이터에 예측 적용 → ③ 예측값으로 결측 대체</p>
 </div>
 </div>
+<p>한 가지 주의가 필요하다. 기계 학습 모형은 <strong>예측 정확도</strong>를 높이도록 만들어졌다. 그런데 대체의 목적은 개별 값을 맞히는 것이 아니라 <strong>분포와 관계를 보존해 올바른 추론을 하는 것</strong>이다. 예측값을 그대로 넣으면 회귀 대체와 똑같이 분산이 줄고 불확실성이 무시된다. 그래서 기계 학습 대체도 다중 대체의 틀 안에서, 예측에 무작위성을 더해 여러 번 대체하는 방식으로 쓰는 것이 바람직하다.</p>
 <section id="랜덤-포레스트-기반-대체-random-forest-imputation" class="level4" data-number="5.6.1">
 <h4 data-number="5.6.1" class="anchored" data-anchor-id="랜덤-포레스트-기반-대체-random-forest-imputation"><span class="header-section-number">5.6.1</span> 랜덤 포레스트 기반 대체 (Random Forest Imputation)</h4>
-<p>랜덤 포레스트는 여러 개의 결정 트리를 앙상블하여 예측하는 모델로, 결측값을 예측할 때 기존 응답자의 데이터를 활용하여 학습한 후, 이를 바탕으로 결측값을 예측한다.</p>
-<p><span class="math display">\[\widehat{Y} = \frac{1}{T}\overset{T}{\sum_{t = 1}}f_{t}(X)\]</span></p>
-<p>여기서, <span class="math inline">\(T\)</span> 랜덤 포레스트에서 사용된 결정 트리의 개수, <span class="math inline">\(f_{t}(X)\)</span>은 각 트리에서의 예측값, <span class="math inline">\(\widehat{Y}\)</span>은 최종 대체값 (회귀: 평균, 분류: 다수결)</p>
-<p>이 방법은 변수 간 상호작용이나 비선형 관계를 잘 포착할 수 있으며, 기존 데이터의 분포를 유지하면서도 예측 정확도를 높이는 데 효과적이다.</p>
+<p><strong>랜덤 포레스트</strong>는 많은 결정 트리를 만들어 그 예측을 모으는 앙상블 모형이다. 각 트리는 자료의 부트스트랩 표본과 무작위로 고른 일부 변수로 만들어지므로 트리마다 조금씩 다르고, 그 예측을 평균하면 하나의 트리보다 안정적이다.</p>
+<p><span class="math display">\[\widehat{Y} = \frac{1}{T}\sum_{t = 1}^{T}f_{t}(X)\]</span></p>
+<p>여기서 <span class="math inline">\(T\)</span>는 랜덤 포레스트에서 사용된 결정 트리의 개수, <span class="math inline">\(f_{t}(X)\)</span>은 각 트리에서의 예측값, <span class="math inline">\(\widehat{Y}\)</span>은 최종 대체값(회귀: 평균, 분류: 다수결)이다.</p>
+<p>랜덤 포레스트는 변수 간 상호작용과 비선형 관계를 스스로 찾아내고, 연속형과 범주형 변수를 함께 다룰 수 있으며, 이상값에 덜 민감하다. 여러 변수에 결측이 있을 때 각 변수를 번갈아 랜덤 포레스트로 대체하며 수렴할 때까지 반복하는 <strong>missForest</strong> 알고리즘이 널리 쓰인다.</p>
 </section>
 <section id="k-최근접-이웃knn-기반-대체" class="level4" data-number="5.6.2">
 <h4 data-number="5.6.2" class="anchored" data-anchor-id="k-최근접-이웃knn-기반-대체"><span class="header-section-number">5.6.2</span> K-최근접 이웃(KNN) 기반 대체</h4>
-<p>KNN 기반 대체는 결측값이 있는 관측치에 대해, 해당 관측치와 유사한 특성을 가진 다른 관측치들을 찾아 그 정보를 이용해 결측값을 보완하는 기계 학습 기반 방법이다.</p>
+<p>KNN 기반 대체는 앞 절의 최근접 이웃 대체를 기계 학습의 관점에서 본 것이다. 결측값이 있는 관측치와 비슷한 특성을 가진 관측치들을 찾아 그 정보로 결측값을 채운다.</p>
 <p><span class="math display">\[Y_{\text{miss},i} = \frac{1}{K}\sum_{j \in KNN(i)}Y_{j}\]</span></p>
-<p>연속형 변수의 경우 K개의 이웃값의 평균으로, 범주형 변수의 경우 최빈값으로 대체한다.</p>
+<p>연속형 변수는 <span class="math inline">\(K\)</span>개 이웃값의 평균으로, 범주형 변수는 이웃들의 최빈값으로 대체한다. 모형을 따로 학습하지 않아 간단하지만, 변수가 아주 많아지면 모든 점 사이의 거리가 비슷해져 “가까운 이웃”의 의미가 약해진다(<strong>차원의 저주</strong>). 그래서 거리 계산에는 결측 변수와 관련이 깊은 몇 개의 변수만 골라 쓰는 것이 좋다.</p>
 </section>
 <section id="신경망neural-network-기반-대체" class="level4" data-number="5.6.3">
 <h4 data-number="5.6.3" class="anchored" data-anchor-id="신경망neural-network-기반-대체"><span class="header-section-number">5.6.3</span> 신경망(Neural Network) 기반 대체</h4>
-<p>신경망을 활용한 결측값 대체는, 특히 변수 간 관계가 복잡하고 비선형적인 경우에 효과적인 방법이다. 다층 퍼셉트론(MLP)을 기반으로 가중치 <span class="math inline">\(w\)</span>를 최적화하여 결측값을 예측한다.</p>
+<p><strong>신경망</strong>을 이용한 대체는 변수 간 관계가 매우 복잡하고 비선형적인 대규모 자료에서 효과적이다. 가장 기본적인 다층 퍼셉트론(MLP)은 입력 변수들의 가중합에 비선형 함수를 적용하는 층을 여러 겹 쌓아 결측값을 예측한다.</p>
 <p><span class="math display">\[Y_{\text{miss}} = f(WX + b)\]</span></p>
-<p>여기서, <span class="math inline">\(f\)</span>은 활성화 함수(예: ReLU, Sigmoid), <span class="math inline">\(W\)</span>은 가중치, <span class="math inline">\(X\)</span>은 입력 변수, <span class="math inline">\(b\)</span>는 편향이다.</p>
-<p><strong>절차:</strong> 1. 결측값이 없는 데이터를 이용해 신경망 모델을 학습한다. 2. 학습된 모델을 사용하여 결측이 발생한 관측값의 입력 변수들을 모델에 넣고 예측한다. 3. 예측값을 원래 데이터의 결측값에 대체하여 보완한다.</p>
+<p>여기서 <span class="math inline">\(f\)</span>는 활성화 함수(예: ReLU, Sigmoid), <span class="math inline">\(W\)</span>는 가중치, <span class="math inline">\(X\)</span>는 입력 변수, <span class="math inline">\(b\)</span>는 편향(절편)이다. 실제 모형은 이런 층을 여러 개 연결한 것이고, 가중치 <span class="math inline">\(W\)</span>와 <span class="math inline">\(b\)</span>는 오차를 최소화하도록 학습한다.</p>
+<p><strong>절차:</strong></p>
+<ol type="1">
+<li>결측값이 없는 데이터를 이용해 신경망 모델을 학습한다.</li>
+<li>학습된 모델을 사용하여 결측이 발생한 관측값의 입력 변수들을 모델에 넣고 예측한다.</li>
+<li>예측값을 원래 데이터의 결측값에 대체하여 보완한다.</li>
+</ol>
+<p>신경망은 강력하지만, 많은 자료가 필요하고 학습 결과를 해석하기 어렵다. 수천 명 규모의 일반적인 사회조사에서는 회귀 기반 다중 대체나 랜덤 포레스트보다 나은 성능을 보이지 않는 경우가 많다. 방법의 복잡성보다 <strong>대체 모형에 좋은 보조 변수를 넣는 것</strong>이 대체의 질을 훨씬 크게 좌우한다.</p>
 </section>
 </section>
 <section id="재조사-및-보완-조사follow-up-survey-call-back" class="level3" data-number="5.7">
@@ -1486,8 +1744,9 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 <p><strong>활용 분야:</strong> 정부 통계, 보건의료 연구, 선거 여론조사 등 정책 결정이나 사회적 영향력이 큰 조사</p>
 </div>
 </div>
+<p>지금까지의 대체 방법은 모두 <strong>가정</strong>에 기대고 있었다. MAR 가정, 모형의 형태, 기증자가 수용자와 비슷하다는 가정이다. 이 가정들이 틀리면 대체값도 틀린다. 특히 MNAR인 경우에는 어떤 통계적 대체도 편향을 완전히 없애지 못한다. 결측된 값을 정말로 알고 싶다면, 결국 그 사람에게 다시 물어야 한다.</p>
 <p><strong>후속 조사(Follow-up Survey)</strong></p>
-<p>초기 조사에서 응답하지 않은 대상자에게 다시 연락하여 응답을 유도하는 방식이다.</p>
+<p><strong>후속 조사</strong>는 처음 조사에서 응답하지 않은 대상자(또는 특정 문항에 답하지 않은 응답자)에게 다시 연락해 응답을 얻는 방법이다.</p>
 <table class="table-striped caption-top table">
 <caption>후속 조사 방법 비교</caption>
 <colgroup>
@@ -1520,17 +1779,20 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </tr>
 </tbody>
 </table>
+<p>항목 무응답에 대한 후속 조사는 조사 직후 자료를 검토할 때 특히 효과적이다. 사업체 조사에서 매출액 항목이 비었거나 다른 항목과 맞지 않으면, 조사원이 담당자에게 전화해 확인한다. 앞에서 본 이중 단계 표본 추출은 후속 조사를 무응답자 전체가 아니라 확률표본에만 집중해 비용을 줄이는 방법이다.</p>
 <p><strong>보완 조사(Supplementary Survey)</strong></p>
-<p>기존 조사 방식과는 다른 대체 수단을 활용하여 무응답자에게서 응답을 확보하는 방식이다. 조사 모드 변경(mode switch) 또는 혼합 모드 설계(mixed-mode design)로도 불리며, 단 조사 방식이 다를 경우 모드 효과(mode effect)가 발생할 수 있으므로 결합 시 적절한 통계적 조정이 필요하다.</p>
+<p><strong>보완 조사</strong>는 처음과 <strong>다른 조사 방식</strong>으로 무응답자에게 접근하는 방법이다. 우편 조사 무응답자에게 전화를, 전화 조사 무응답자에게 방문을, 방문해도 못 만난 가구에 웹 조사 링크를 보내는 식이다. 이것을 조사 방식 전환(mode switch) 또는 <strong>혼합 방식 설계</strong>(mixed-mode design)라 한다. 통계청의 여러 가구조사가 인터넷 조사와 면접 조사를 함께 쓰는 것도 이런 설계이다. 사람마다 편한 방식이 다르므로, 여러 방식을 제공하면 응답률이 오른다.</p>
+<p>다만 조사 방식이 다르면 같은 질문에도 응답이 달라질 수 있다(<strong>모드 효과</strong>, mode effect). 3장에서 보았듯, 조사원 앞에서 답하는 면접과 혼자 답하는 웹 조사는 민감한 문항의 응답이 다르다. 그러면 방식에 따른 응답 차이가 사람들의 실제 차이와 섞인다. 그래서 혼합 방식 자료를 결합할 때는 모드 효과를 추정하고 통계적으로 조정해야 하며, 설계 단계에서부터 방식마다 질문 형식을 최대한 같게 맞추는 것이 중요하다.</p>
 </section>
 <section id="데이터-결합data-fusion" class="level3" data-number="5.8">
 <h3 data-number="5.8" class="anchored" data-anchor-id="데이터-결합data-fusion"><span class="header-section-number">5.8</span> 데이터 결합(Data Fusion)</h3>
-<p>데이터 결합은 현재 조사 데이터와 외부의 행정 기록, 과거 조사 데이터 등을 연결하여 결측값을 보완하는 방식이다.</p>
+<p><strong>데이터 결합</strong>은 조사 자료를 행정 기록이나 다른 조사 자료와 연결해 결측값을 채우는 방법이다. 엄밀하게는 두 가지를 구분한다. 같은 사람의 기록을 식별자로 직접 연결하는 것을 <strong>레코드 연계</strong>(record linkage)라 하고, 공통 식별자 없이 비슷한 특성의 사람끼리 짝지어 정보를 옮기는 것을 <strong>통계적 매칭</strong>(statistical matching, 좁은 뜻의 data fusion)이라 한다.</p>
 <p><strong>정확한 키 매칭(Exact Matching)</strong></p>
-<p>유일한 식별자(주민등록번호, 사업자등록번호 등)를 활용한 데이터 결합 방식은 가장 정밀하고 신뢰도 높은 방법이다.</p>
+<p>주민등록번호나 사업자등록번호 같은 유일한 식별자로 연결하는 방법은 가장 정밀하고 신뢰도가 높다. 같은 사람의 실제 기록을 가져오므로, 대체가 아니라 <strong>진짜 값</strong>을 얻는 것이다.</p>
 <blockquote class="blockquote">
 <p><strong>예시:</strong> 인구조사 데이터 + 국세청 소득 신고 자료를 주민등록번호 기준으로 결합 → 소득 무응답자 보완</p>
 </blockquote>
+<p>우리나라는 행정자료가 잘 정비되어 있어 이 방법을 적극적으로 쓴다. 인구주택총조사는 2015년부터 주민등록, 건축물대장 등 행정자료를 연계하는 <strong>등록센서스</strong>로 바뀌어, 현장 조사는 일부 표본에만 한다. 가계금융복지조사는 국세청 소득 자료와 건강보험 자료 같은 행정자료를 활용해 응답 소득을 보완한다. 이렇게 하면 소득 무응답과 과소 보고 문제를 크게 줄일 수 있다. 다만 행정자료에도 한계가 있다. 신고되지 않은 소득은 행정자료에도 없고, 행정자료의 개념(예: 과세 소득)이 조사의 개념(예: 가처분 소득)과 다를 수 있다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1548,9 +1810,543 @@ Beatty-Herrmann 모델: 응답자의 네 가지 인지 상태
 </ul>
 </div>
 </div>
-
-
+<p>데이터 결합은 개인정보 보호와 늘 긴장 관계에 있다. 서로 다른 기관의 자료를 연결하면 한 사람에 대해 훨씬 많은 것을 알게 되고, 그만큼 재식별의 위험도 커진다. 우리나라는 2020년 개정된 개인정보 보호법에 따라 <strong>가명정보</strong>를 지정된 전문 기관에서만 결합하도록 하고 있으며, 결합된 자료는 안전한 분석 환경 안에서만 쓰고 반출을 엄격히 심사한다. 연구자는 조사 단계에서 응답자에게 행정자료 연계 가능성을 알리고 동의를 받는 것이 바람직하다. 무응답을 줄이려는 노력이 응답자의 신뢰를 해친다면, 장기적으로는 더 많은 무응답을 부르게 된다.</p>
+<hr>
 </section>
+</section>
+<section id="실습문제" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="실습문제">실습문제</h2>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 1. 무응답의 유형 구분
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>가구 면접조사에서 다음 사례를 단위 무응답(비접촉·거절·응답 불능)과 항목 무응답으로 구분하라. (가) 다섯 번 방문했지만 매번 집에 아무도 없었다. (나) 조사원이 공동현관 앞에서 인터폰으로 설명했지만 “관심 없다”며 끊었다. (다) 조사에 응했지만 “가구 부채” 문항에서 “그건 말하고 싶지 않다”고 했다. (라) 대상자가 최근 입국한 이주 노동자로 한국어를 거의 못 했다. (마) 공동현관 출입 통제로 가구 문 앞까지 가지 못했다.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-25-contents" aria-controls="callout-25" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-25" class="callout-25-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) <strong>단위 무응답 – 비접촉.</strong> 요청이 대상자에게 전달되지 않았다.</p>
+<p>(나) <strong>단위 무응답 – 거절.</strong> 요청을 전달받고 거절했다.</p>
+<p>(다) <strong>항목 무응답.</strong> 조사에는 참여했고 특정 문항만 거부했다(민감성).</p>
+<p>(라) <strong>단위 무응답 – 응답 불능.</strong> 참여 의사와 별개로 언어 장벽 때문에 응답할 수 없다. 다국어 설문지나 통역으로 줄일 수 있다.</p>
+<p>(마) <strong>단위 무응답 – 비접촉.</strong> 물리적 접근 장벽 때문에 요청을 전달하지 못했다. 관리사무소 협조 요청이나 사전 우편 안내로 줄일 수 있다.</p>
+<p>유형을 구분해 기록해야 하는 이유는 원인마다 대책이 다르고, 빠지는 사람의 특성(편향의 방향)도 다르기 때문이다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 2. 무응답 편향 계산
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>가구 1,000곳을 뽑아 월평균 소득을 조사했다. 700가구가 응답했고 응답 가구의 평균은 480만 원이었다. 나중에 행정자료로 확인해 보니 무응답 300가구의 평균은 600만 원이었다. (1) 응답자 평균의 무응답 편향을 구하라. (2) 응답률이 90%로 올라가도 무응답자 평균이 600만 원, 응답자 평균이 480만 원이라면 편향은 얼마인가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-27-contents" aria-controls="callout-27" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-27" class="callout-27-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\bar y_r - \bar y_s = \dfrac{m_s}{n_s}(\bar y_r - \bar y_m) = 0.3 \times (480 - 600) = -36\)</span>만 원이다. 표본 전체의 평균은 <span class="math inline">\((700 \times 480 + 300 \times 600)/1000 = 516\)</span>만 원인데, 응답자만으로는 480만 원으로 36만 원 과소 추정된다.</p></li>
+<li><p><span class="math inline">\(0.1 \times (480 - 600) = -12\)</span>만 원이다. 편향은 3분의 1로 줄지만 사라지지 않는다. 편향은 무응답률과 두 집단 차이의 <strong>곱</strong>이므로, 응답률을 높이는 것만큼 두 집단의 차이가 얼마인지가 중요하다. 실제로는 응답률을 높이는 과정에서 새로 응답한 사람들이 원래 응답자와 비슷하다면, 남은 무응답자는 오히려 더 극단적인 집단이 되어 차이가 커질 수도 있다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 3. 응답 성향과 편향
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>어떤 조사에서 응답 성향 <span class="math inline">\(\rho_i\)</span>의 평균이 0.5, 표준편차가 0.1이고, 조사 변수 <span class="math inline">\(Y\)</span>(월 소득, 만 원)의 표준편차는 300이며, <span class="math inline">\(\rho\)</span>와 <span class="math inline">\(Y\)</span>의 상관계수는 −0.2이다. (1) 응답자 평균의 근사 편향 <span class="math inline">\(\text{Cov}(\rho, Y)/\bar\rho\)</span>를 구하라. (2) 모든 사람의 응답 성향을 똑같이 0.2씩 높이는 인센티브를 주면 편향은 어떻게 되는가? (3) 인센티브가 원래 응답 성향이 높던 저소득층의 응답만 더 높인다면 편향은 어떻게 될 것인가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-29-contents" aria-controls="callout-29" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-29" class="callout-29-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\text{Cov}(\rho, Y) = -0.2 \times 0.1 \times 300 = -6\)</span>이므로 편향은 <span class="math inline">\(-6/0.5 = -12\)</span>만 원이다. 소득이 높을수록 응답 성향이 낮아 응답자 평균이 아래로 치우친다.</p></li>
+<li><p>모든 사람에게 같은 상수를 더하면 공분산은 변하지 않고 <span class="math inline">\(\bar\rho\)</span>만 0.7이 된다. 편향은 <span class="math inline">\(-6/0.7 = -8.6\)</span>만 원으로 줄어든다.</p></li>
+<li><p>저소득층(원래 <span class="math inline">\(\rho\)</span>가 높던 사람)의 <span class="math inline">\(\rho\)</span>만 더 커지면, <span class="math inline">\(\rho\)</span>와 <span class="math inline">\(Y\)</span>의 음의 관계가 더 강해져 공분산의 절댓값이 커진다. 응답률은 올라가도 편향은 줄지 않거나 오히려 커질 수 있다. 응답률을 높이는 노력은 <strong>응답 성향이 낮은 집단</strong>(이 경우 고소득층)에 집중해야 편향을 줄인다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 4. AAPOR 응답률
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>전화조사의 최종 사례 분류가 다음과 같다. 완료 <span class="math inline">\(I = 600\)</span>, 거절 <span class="math inline">\(R = 250\)</span>, 적격이지만 미접촉 <span class="math inline">\(NC = 100\)</span>, 기타 적격 <span class="math inline">\(O = 50\)</span>, 부적격(결번, 사업체 등) 250, 적격 여부 불명 <span class="math inline">\(UH = 200\)</span>. <span class="math inline">\(e\)</span>, 응답률(RR3), 협조율, 접촉률을 구하고, 응답률 = 접촉률 × 협조율임을 확인하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-31-contents" aria-controls="callout-31" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-31" class="callout-31-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>적격 확인 사례는 <span class="math inline">\(600 + 250 + 100 + 50 = 1000\)</span>, 부적격은 250이므로 <span class="math inline">\(e = 1000/1250 = 0.8\)</span>이다. 불명 사례 200건 가운데 160건을 적격으로 본다.</p>
+<ul>
+<li>응답률: <span class="math inline">\(\dfrac{600}{1000 + 0.8 \times 200} = \dfrac{600}{1160} = 51.7\%\)</span></li>
+<li>협조율: <span class="math inline">\(\dfrac{I}{I + R + O} = \dfrac{600}{900} = 66.7\%\)</span></li>
+<li>접촉률: <span class="math inline">\(\dfrac{I + R + O}{1160} = \dfrac{900}{1160} = 77.6\%\)</span></li>
+</ul>
+<p><span class="math inline">\(0.776 \times 0.667 = 0.517\)</span>로 응답률과 같다. 이 조사는 연락이 닿은 사람의 3분의 1이 거절했으므로, 접촉 전략보다 <strong>설득과 신뢰 형성</strong>(사전 안내, 인센티브, 조사원 교육)을 개선하는 것이 우선이다.</p>
+<p>만약 불명 사례를 모두 분모에 넣었다면 응답률은 <span class="math inline">\(600/1200 = 50.0\%\)</span>, 모두 뺐다면 <span class="math inline">\(600/1000 = 60.0\%\)</span>이다. 같은 조사라도 계산 방식에 따라 응답률이 10%p나 달라지므로, 응답률을 보고할 때는 반드시 어떤 공식을 썼는지 밝혀야 한다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 5. 이중 단계 표본 추출
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>주당 운동 시간을 조사하려고 2,000명에게 웹 조사를 했다. 1,200명이 응답했고 평균은 3.2시간이었다. 무응답자 800명 가운데 200명(4분의 1)을 무작위로 뽑아 방문 면접을 했더니 모두 응답했고 평균은 2.4시간이었다. 전체 평균을 추정하고, 응답자만으로 계산한 값과 비교하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-33-contents" aria-controls="callout-33" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-33" class="callout-33-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>방문 면접한 200명은 무응답자 800명의 확률표본이므로, 무응답자 집단의 평균을 2.4시간으로 추정할 수 있다.</p>
+<p><span class="math display">\[\bar y = \frac{1200}{2000}\times 3.2 + \frac{800}{2000}\times 2.4 = 1.92 + 0.96 = 2.88\text{시간}\]</span></p>
+<p>응답자만으로 계산한 3.2시간은 0.32시간(약 11%) 과대 추정이었다. 운동에 관심 있는 사람이 웹 조사에 더 잘 응했기 때문으로 보인다(주제 관심 가설). 이중 단계 추출은 무응답자에 대한 <strong>실제 자료</strong>를 얻으므로 MNAR 상황에서도 편향을 줄일 수 있지만, 두 번째 단계에서도 무응답이 생기면 그만큼 다시 가정이 필요해진다. 또한 두 번째 단계의 표본은 각자 4명을 대표하므로 추정값의 분산이 커진다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 6. 후보정 가중치
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>1,000명 조사에서 연령대별 응답자 수와 하루 스마트폰 사용 시간(시간)의 평균이 다음과 같다. 주민등록 인구로 본 모집단 구성비는 20~39세 35%, 40~59세 38%, 60세 이상 27%이다. 각 연령대의 상대 가중치를 구하고, 가중 전후의 평균을 비교하라.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">연령대</th>
+<th style="text-align: center;">응답자 수</th>
+<th style="text-align: center;">평균 사용 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">20~39세</td>
+<td style="text-align: center;">250</td>
+<td style="text-align: center;">5.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">40~59세</td>
+<td style="text-align: center;">400</td>
+<td style="text-align: center;">3.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">60세 이상</td>
+<td style="text-align: center;">350</td>
+<td style="text-align: center;">1.5</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-35-contents" aria-controls="callout-35" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-35" class="callout-35-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>모집단을 1,000명으로 놓으면 <span class="math inline">\(N_g\)</span>는 350, 380, 270이므로 가중치 <span class="math inline">\(w_g = N_g/n_g\)</span>는</p>
+<p><span class="math display">\[w_{20\text{-}39} = \frac{350}{250} = 1.40, \quad w_{40\text{-}59} = \frac{380}{400} = 0.95, \quad w_{60+} = \frac{270}{350} = 0.77\]</span></p>
+<p>이다. 응답이 적었던 청년층의 가중치가 커지고, 응답이 많았던 노년층의 가중치가 작아진다.</p>
+<ul>
+<li>가중 전: <span class="math inline">\((250 \times 5.0 + 400 \times 3.0 + 350 \times 1.5)/1000 = 2.975\)</span>시간</li>
+<li>가중 후: <span class="math inline">\(0.35 \times 5.0 + 0.38 \times 3.0 + 0.27 \times 1.5 = 3.295\)</span>시간</li>
+</ul>
+<p>가중하지 않으면 0.32시간 과소 추정한다. 노년층이 표본에 많이 들어온 것은 전화를 잘 받고 집에 자주 있기 때문이며, 이런 치우침은 우리나라 전화조사에서 흔하다. 다만 후보정은 연령대 <strong>안에서는</strong> 응답자와 무응답자가 같다는 가정 위에 있다. 같은 20대라도 응답한 사람이 스마트폰을 덜 쓰는 사람이라면 이 보정으로는 바로잡을 수 없다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 7. 무응답 가중치 조정
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>설계 가중치가 모두 500인 가구 표본에서, 아파트 가구는 400가구 가운데 180가구(45%), 단독주택 가구는 200가구 가운데 150가구(75%)가 응답했다. 무응답 조정 가중치를 구하고, 조정 후 가중치의 합이 원래 표본이 대표하던 가구 수와 같은지 확인하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-37-contents" aria-controls="callout-37" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-37" class="callout-37-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>아파트: <span class="math inline">\(500 \times \dfrac{1}{0.45} = 1111.1\)</span></li>
+<li>단독주택: <span class="math inline">\(500 \times \dfrac{1}{0.75} = 666.7\)</span></li>
+</ul>
+<p>가중치 합은 아파트 <span class="math inline">\(180 \times 1111.1 = 200{,}000\)</span>, 단독주택 <span class="math inline">\(150 \times 666.7 = 100{,}000\)</span>이다. 원래 표본이 대표하던 가구 수(아파트 <span class="math inline">\(400 \times 500 = 200{,}000\)</span>, 단독주택 <span class="math inline">\(200 \times 500 = 100{,}000\)</span>)와 같다. 무응답 조정은 응답자가 같은 그룹의 무응답자 몫까지 떠맡게 하여, 그룹별 대표 규모를 원래대로 되돌린다.</p>
+<p>아파트 가구의 응답률이 낮은 것은 공동현관 출입 통제, 맞벌이와 1인 가구 비율 같은 이유 때문일 수 있다. 주택 유형이 조사 변수(예: 근로시간)와 관련되어 있다면 이 조정이 편향을 상당히 줄인다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 8. 결측 메커니즘 판단
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 상황의 결측 메커니즘이 MCAR, MAR, MNAR 가운데 무엇에 가까운지 판단하고, 완전자료 분석이 편향되는지 말하라. (가) 설문지 인쇄 오류로 무작위로 섞인 10%의 설문지에서 한 쪽이 빠졌다. (나) 고령 응답자일수록 인터넷 사용 시간 문항을 건너뛰는데, 같은 나이끼리는 사용 시간과 무관하다. (다) 우울 증상이 심한 사람일수록 우울 척도 문항에 답하지 않는다. (라) 소득이 높을수록 소득 문항에 무응답하는데, 소득은 직업과 학력으로 잘 예측되고 같은 직업·학력 안에서는 무응답이 소득과 무관하다.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-39-contents" aria-controls="callout-39" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-39" class="callout-39-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) <strong>MCAR.</strong> 결측이 어떤 변수와도 관계가 없다. 완전자료 분석은 편향되지 않고 표본만 10% 줄어든다.</p>
+<p>(나) <strong>MAR.</strong> 결측이 관측된 변수(나이)에 따라 달라지지만, 나이를 고려하면 결측 값 자체와는 무관하다. 완전자료 분석은 젊은 사람이 많이 남아 인터넷 사용 시간을 과대 추정한다. 나이를 이용한 가중치나 대체로 바로잡을 수 있다.</p>
+<p>(다) <strong>MNAR.</strong> 결측 여부가 결측된 값(우울 정도) 자체에 달려 있다. 완전자료 분석은 우울 수준을 과소 추정하고, 관측된 변수만으로는 완전히 보정할 수 없다. 이전 조사의 우울 점수, 의료 이용 기록 같은 강한 보조 정보를 찾거나 민감도 분석을 해야 한다.</p>
+<p>(라) <strong>MAR.</strong> 겉으로는 “소득이 높을수록 무응답”이라 MNAR처럼 보이지만, 직업과 학력이라는 관측 변수로 그 관계가 설명된다면 MAR이다. 완전자료 분석은 소득을 과소 추정하지만, 직업과 학력을 넣은 대체 모형으로 편향을 줄일 수 있다. 이 예는 <strong>보조 변수를 잘 모으면 MNAR을 MAR에 가깝게 만들 수 있다</strong>는 점을 보여 준다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 9. 평균 대체의 함정
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>100명 가운데 70명이 응답한 월 소득 자료에서, 응답자 평균은 400만 원, 표준편차는 100만 원이다. 결측 30명을 평균 400만 원으로 채운 뒤 100명 자료로 표준편차와 평균의 표준오차를 계산하면 얼마가 되는가? 응답자 70명만으로 계산한 표준오차와 비교하고, 무엇이 잘못되었는지 설명하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-41-contents" aria-controls="callout-41" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-41" class="callout-41-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>대체된 30개 값은 평균과 같으므로 편차 제곱합에 아무것도 더하지 않는다. 편차 제곱합은 응답자 70명의 것, 곧 <span class="math inline">\(69 \times 100^2 = 690{,}000\)</span>뿐이다. 100명 자료의 분산은 <span class="math inline">\(690{,}000/99 = 6{,}970\)</span>, 표준편차는 83.5만 원이다. 평균의 표준오차는 <span class="math inline">\(83.5/\sqrt{100} = 8.3\)</span>만 원이다.</p>
+<p>응답자 70명만으로 계산한 표준오차는 <span class="math inline">\(100/\sqrt{70} = 12.0\)</span>만 원이다. 평균 대체 후의 표준오차는 이보다 30%나 작다. 정보는 70명분밖에 없는데, 평균 대체는 (1) 표준편차를 100에서 83.5로 줄이고 (2) 표본 크기를 70에서 100으로 부풀려서, 이중으로 정밀도를 과장한다. 이 자료로 신뢰구간을 계산하면 너무 좁아지고, 가설검정에서는 유의하지 않은 차이를 유의하다고 잘못 판단하게 된다. 또한 결측이 MCAR이 아니라면 평균 400만 원 자체가 편향되어 있는데, 평균 대체는 그 편향을 그대로 둔다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 10. 루빈의 규칙
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>소득 결측을 다중 대체(<span class="math inline">\(m = 5\)</span>)한 뒤 평균 소득(만 원)을 추정했다. 다섯 데이터셋의 추정값은 4,210, 4,260, 4,180, 4,300, 4,250이고, 각 데이터셋에서 계산한 표준오차는 모두 40이다. 최종 추정값, 표준오차, 결측 정보 비율을 구하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-43-contents" aria-controls="callout-43" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-43" class="callout-43-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>최종 추정값은 <span class="math inline">\(\overline Q = (4210 + 4260 + 4180 + 4300 + 4250)/5 = 4240\)</span>이다.</p>
+<p>대체 내 분산: <span class="math inline">\(W = 40^2 = 1600\)</span>.</p>
+<p>대체 간 분산: 편차가 −30, 20, −60, 60, 10이므로 <span class="math inline">\(B = (900 + 400 + 3600 + 3600 + 100)/4 = 2150\)</span>.</p>
+<p>전체 분산: <span class="math inline">\(T = W + (1 + 1/5)B = 1600 + 1.2 \times 2150 = 4180\)</span>, 표준오차 <span class="math inline">\(\sqrt{4180} = 64.7\)</span>.</p>
+<p>결측 정보 비율: <span class="math inline">\((1 + 1/m)B/T = 2580/4180 = 0.62\)</span>.</p>
+<p>대체값 하나만 넣고 분석했다면 표준오차를 40으로 보고했을 것이다. 실제로는 결측 때문에 불확실성이 훨씬 커서 표준오차가 64.7이다. 결측 정보 비율이 62%로 매우 높으므로 대체 결과가 대체 모형에 크게 의존한다는 뜻이다. 이런 경우 대체 횟수를 20번 이상으로 늘리고, 대체 모형에 좋은 보조 변수를 추가해야 한다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 11. 최근접 이웃 대체
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>연봉(만 원)이 결측된 응답자 A(나이 42세, 근속 15년)를 위해 다음 응답자들 가운데 기증자를 찾는다. (두 변수의 단위가 같다고 보고 표준화 없이 유클리드 거리를 쓴다.)</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">응답자</th>
+<th style="text-align: center;">나이</th>
+<th style="text-align: center;">근속연수</th>
+<th style="text-align: center;">연봉</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">B</td>
+<td style="text-align: center;">40</td>
+<td style="text-align: center;">14</td>
+<td style="text-align: center;">5,200</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">C</td>
+<td style="text-align: center;">45</td>
+<td style="text-align: center;">18</td>
+<td style="text-align: center;">6,100</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">D</td>
+<td style="text-align: center;">38</td>
+<td style="text-align: center;">10</td>
+<td style="text-align: center;">4,300</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">E</td>
+<td style="text-align: center;">43</td>
+<td style="text-align: center;">16</td>
+<td style="text-align: center;">5,600</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">F</td>
+<td style="text-align: center;">55</td>
+<td style="text-align: center;">25</td>
+<td style="text-align: center;">7,000</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>최근접 이웃 1명으로 대체하면 대체값은 얼마인가? (2) <span class="math inline">\(K = 3\)</span>이면? (3) 실제 분석에서는 왜 표준화가 필요한가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-45-contents" aria-controls="callout-45" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-45" class="callout-45-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>A와의 거리는 B <span class="math inline">\(\sqrt{2^2 + 1^2} = 2.24\)</span>, C <span class="math inline">\(\sqrt{3^2 + 3^2} = 4.24\)</span>, D <span class="math inline">\(\sqrt{4^2 + 5^2} = 6.40\)</span>, E <span class="math inline">\(\sqrt{1^2 + 1^2} = 1.41\)</span>, F <span class="math inline">\(\sqrt{13^2 + 10^2} = 16.40\)</span>이다.</p>
+<ol type="1">
+<li><p>가장 가까운 E의 연봉 <strong>5,600만 원</strong>으로 대체한다.</p></li>
+<li><p>가까운 세 명 E, B, C의 평균 <span class="math inline">\((5600 + 5200 + 6100)/3 = 5{,}633\)</span>만 원으로 대체한다.</p></li>
+<li><p>나이(세)와 근속연수(년)처럼 단위가 비슷하면 괜찮지만, 나이와 소득(만 원)을 함께 쓰면 소득의 차이(수백~수천)가 거리를 지배해 나이는 사실상 무시된다. 각 변수를 평균 0, 표준편차 1로 표준화한 뒤 거리를 계산해야 모든 변수가 공정하게 반영된다. 또한 <span class="math inline">\(K\)</span>명의 평균을 쓰면 대체값의 분산이 줄어드므로, 분포를 보존하려면 <span class="math inline">\(K\)</span>명 가운데 한 명을 무작위로 골라 그 값을 쓰는 방법도 고려한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 12. Python으로 비교하는 대체 방법
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>나이 25~60세인 500명의 연소득(만 원)을 시뮬레이션한다. 소득은 나이가 많을수록 높고, 나이가 많을수록 소득 문항에 무응답할 확률이 높다(MAR). 완전자료 분석, 평균 대체, 회귀 대체, 다중 대체(<span class="math inline">\(m = 20\)</span>)로 평균 소득을 추정하고, 500번 반복해 각 방법의 편향과 95% 신뢰구간 포함률을 비교하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-47-contents" aria-controls="callout-47" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-47" class="callout-47-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">2026</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_data(n<span class="op">=</span><span class="dv">500</span>):</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    age <span class="op">=</span> rng.uniform(<span class="dv">25</span>, <span class="dv">60</span>, n)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    income <span class="op">=</span> <span class="dv">1500</span> <span class="op">+</span> <span class="dv">70</span><span class="op">*</span>age <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">900</span>, n)          <span class="co"># 연소득(만 원): 나이가 많을수록 높다</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    p_miss <span class="op">=</span> <span class="dv">1</span><span class="op">/</span>(<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>(age <span class="op">-</span> <span class="dv">45</span>)<span class="op">/</span><span class="dv">5</span>))                  <span class="co"># MAR: 나이가 많을수록 소득 무응답이 많다</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    miss <span class="op">=</span> rng.random(n) <span class="op">&lt;</span> p_miss</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> age, income, miss</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit(x, y):                                               <span class="co"># 단순회귀 계수와 잔차 표준편차</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.column_stack([np.ones_like(x), x])<span class="op">;</span> b <span class="op">=</span> np.linalg.lstsq(X, y, rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>]</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> b, np.std(y <span class="op">-</span> X <span class="op">@</span> b, ddof<span class="op">=</span><span class="dv">2</span>), X</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> methods(age, y, miss, m<span class="op">=</span><span class="dv">20</span>):</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    obs <span class="op">=</span> <span class="op">~</span>miss<span class="op">;</span> out <span class="op">=</span> {}</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    out[<span class="st">"완전자료 분석"</span>] <span class="op">=</span> (y[obs].mean(), y[obs].std(ddof<span class="op">=</span><span class="dv">1</span>)<span class="op">/</span>np.sqrt(obs.<span class="bu">sum</span>()))</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    ym <span class="op">=</span> y.copy()<span class="op">;</span> ym[miss] <span class="op">=</span> y[obs].mean()</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    out[<span class="st">"평균 대체"</span>] <span class="op">=</span> (ym.mean(), ym.std(ddof<span class="op">=</span><span class="dv">1</span>)<span class="op">/</span>np.sqrt(<span class="bu">len</span>(y)))</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    b, s, _ <span class="op">=</span> fit(age[obs], y[obs])</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    yr <span class="op">=</span> y.copy()<span class="op">;</span> yr[miss] <span class="op">=</span> b[<span class="dv">0</span>] <span class="op">+</span> b[<span class="dv">1</span>]<span class="op">*</span>age[miss]</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    out[<span class="st">"회귀 대체"</span>] <span class="op">=</span> (yr.mean(), yr.std(ddof<span class="op">=</span><span class="dv">1</span>)<span class="op">/</span>np.sqrt(<span class="bu">len</span>(y)))</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    est, var <span class="op">=</span> [], []</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(m):                                       <span class="co"># 다중 대체: 모수 불확실성(부트스트랩) + 잔차 잡음</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>        idx <span class="op">=</span> rng.choice(np.flatnonzero(obs), obs.<span class="bu">sum</span>())</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>        bb, ss, _ <span class="op">=</span> fit(age[idx], y[idx])</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>        yi <span class="op">=</span> y.copy()<span class="op">;</span> yi[miss] <span class="op">=</span> bb[<span class="dv">0</span>] <span class="op">+</span> bb[<span class="dv">1</span>]<span class="op">*</span>age[miss] <span class="op">+</span> rng.normal(<span class="dv">0</span>, ss, miss.<span class="bu">sum</span>())</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>        est.append(yi.mean())<span class="op">;</span> var.append(yi.var(ddof<span class="op">=</span><span class="dv">1</span>)<span class="op">/</span><span class="bu">len</span>(y))</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    W, B <span class="op">=</span> np.mean(var), np.var(est, ddof<span class="op">=</span><span class="dv">1</span>)<span class="op">;</span> T <span class="op">=</span> W <span class="op">+</span> (<span class="dv">1</span> <span class="op">+</span> <span class="dv">1</span><span class="op">/</span>m)<span class="op">*</span>B</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    out[<span class="st">"다중 대체(m=20)"</span>] <span class="op">=</span> (np.mean(est), np.sqrt(T))</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>age, y, miss <span class="op">=</span> make_data()</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"참 평균 = </span><span class="sc">{</span>y<span class="sc">.</span>mean()<span class="sc">:.0f}</span><span class="ss">,  결측률 = </span><span class="sc">{</span>miss<span class="sc">.</span>mean()<span class="sc">:.1%}</span><span class="ss">"</span>)</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, (e, se) <span class="kw">in</span> methods(age, y, miss).items():</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>k<span class="sc">:12s}</span><span class="ss"> 추정 </span><span class="sc">{</span>e<span class="sc">:6.0f}</span><span class="ss">   표준오차 </span><span class="sc">{</span>se<span class="sc">:5.1f}</span><span class="ss">"</span>)</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>R, cover, bias <span class="op">=</span> <span class="dv">500</span>, {}, {}</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(R):</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>    age, y, miss <span class="op">=</span> make_data()<span class="op">;</span> mu <span class="op">=</span> <span class="dv">1500</span> <span class="op">+</span> <span class="dv">70</span><span class="op">*</span><span class="fl">42.5</span>          <span class="co"># 모집단 참 평균</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, (e, se) <span class="kw">in</span> methods(age, y, miss).items():</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>        cover[k] <span class="op">=</span> cover.get(k, <span class="dv">0</span>) <span class="op">+</span> (<span class="bu">abs</span>(e <span class="op">-</span> mu) <span class="op">&lt;</span> <span class="fl">1.96</span><span class="op">*</span>se)<span class="op">;</span> bias[k] <span class="op">=</span> bias.get(k, <span class="dv">0</span>) <span class="op">+</span> (e <span class="op">-</span> mu)<span class="op">/</span>R</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">반복 </span><span class="sc">{</span>R<span class="sc">}</span><span class="ss">회: 평균 편향과 95% 신뢰구간 포함률"</span>)</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> cover:</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>k<span class="sc">:12s}</span><span class="ss"> 편향 </span><span class="sc">{</span>bias[k]<span class="sc">:+7.1f}</span><span class="ss">   포함률 </span><span class="sc">{</span>cover[k]<span class="op">/</span>R<span class="sc">:.1%}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>참 평균 = 4486,  결측률 = 42.4%
+  완전자료 분석      추정   4146   표준오차  62.4
+  평균 대체        추정   4146   표준오차  35.9
+  회귀 대체        추정   4511   표준오차  43.1
+  다중 대체(m=20)  추정   4514   표준오차  83.6
+
+반복 500회: 평균 편향과 95% 신뢰구간 포함률
+  완전자료 분석      편향  -406.4   포함률 0.0%
+  평균 대체        편향  -406.4   포함률 0.0%
+  회귀 대체        편향    +4.9   포함률 74.8%
+  다중 대체(m=20)  편향    +3.6   포함률 92.6%</code></pre>
+<p>결과를 방법별로 읽어 보자.</p>
+<ul>
+<li><strong>완전자료 분석</strong>은 약 406만 원 과소 추정한다. 나이 많은(소득 높은) 사람이 더 많이 빠졌기 때문이다. 편향이 표준오차보다 훨씬 커서, 95% 신뢰구간이 참값을 <strong>한 번도</strong> 포함하지 못했다.</li>
+<li><strong>평균 대체</strong>는 추정값이 완전자료 분석과 똑같다. 편향을 전혀 고치지 못하면서 표준오차만 62.4에서 35.9로 줄여, 틀린 답을 더 확신하게 만든다.</li>
+<li><strong>회귀 대체</strong>는 나이 정보를 이용해 편향을 거의 없앴다(+4.9). MAR 상황에서 관측 변수를 이용한 대체가 효과적임을 보여 준다. 그러나 대체값을 실제 값처럼 취급해 표준오차를 과소 추정하므로, 포함률이 74.8%로 명목 수준 95%에 크게 못 미친다.</li>
+<li><strong>다중 대체</strong>는 편향도 거의 없고(+3.6), 대체 간 분산 <span class="math inline">\(B\)</span>를 반영해 표준오차가 83.6으로 커졌다. 포함률 92.6%로 95%에 가깝다. 결측률이 42%로 높은 상황에서 정직한 불확실성을 보고한 것이다.</li>
+</ul>
+<p>교훈은 두 가지이다. 첫째, 편향을 없애는 것은 <strong>보조 변수(여기서는 나이)를 대체 모형에 넣는 것</strong>이다. 둘째, 올바른 표준오차를 얻는 것은 <strong>불확실성을 반영하는 다중 대체</strong>이다. 결측이 MNAR이었다면(같은 나이에서도 소득이 높을수록 무응답) 회귀 대체와 다중 대체도 편향을 완전히 없애지 못한다. 직접 <code>p_miss</code>를 소득의 함수로 바꾸어 확인해 보자.</p>
+</div>
+</div>
+</div>
+
+
 </section>
 
 </main> <!-- /main -->
