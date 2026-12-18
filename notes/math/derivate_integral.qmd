@@ -92,8 +92,42 @@ x = sp.Symbol('x')
 f = 5*(x**2 - 2*x)**2
 
 derivative = sp.diff(f, x)
-print(derivative)
+print(sp.factor(derivative))
 ```
+
+체인룰로 손으로 계산하면 $f'(x) = 5 \cdot 2(x^2 - 2x)(2x - 2) = 20x(x-1)(x-2)$이며, `sp.factor`의 결과도 같은 식(`20*x*(x - 2)*(x - 1)`)이다.
+
+### 편미분과 그래디언트 (Partial Derivative & Gradient)
+
+통계 모형의 목적함수는 대부분 모수가 여러 개인 다변수 함수이다. 예를 들어 단순회귀의 잔차제곱합 $S(\beta_0, \beta_1)$는 두 변수의 함수이다. 이때 **한 변수만 움직이고 나머지는 상수로 고정**하여 미분하는 것을 편미분이라 한다.
+
+::: {.callout-note title="편미분의 정의"}
+$$\frac{\partial f}{\partial x}(x, y) = \lim_{h \to 0}\frac{f(x+h, y) - f(x, y)}{h}, \qquad \frac{\partial f}{\partial y}(x, y) = \lim_{h \to 0}\frac{f(x, y+h) - f(x, y)}{h}$$
+:::
+
+::: {.callout-tip title="예제: 편미분"}
+$f(x, y) = x^2 y + 3y^2$일 때
+
+$$\frac{\partial f}{\partial x} = 2xy \quad (y\text{는 상수 취급}), \qquad \frac{\partial f}{\partial y} = x^2 + 6y \quad (x\text{는 상수 취급})$$
+:::
+
+**그래디언트 (Gradient)**
+
+모든 편미분을 모아 만든 벡터를 그래디언트라 한다.
+
+$$\nabla f(\mathbf{x}) = \left(\frac{\partial f}{\partial x_1}, \frac{\partial f}{\partial x_2}, \ldots, \frac{\partial f}{\partial x_p}\right)^{T}$$
+
+- 그래디언트는 함수값이 **가장 빠르게 증가하는 방향**을 가리킨다. 반대 방향 $-\nabla f$는 가장 빠르게 감소하는 방향이다.
+- 다변수 함수의 극값 후보는 $\nabla f = \mathbf{0}$인 점이다. OLS의 정규방정식이 바로 $\nabla S = \mathbf{0}$이다.
+
+**헤시안 행렬 (Hessian)**
+
+2차 편미분을 모은 행렬로, 1변수의 2차 미분 테스트를 다변수로 확장한 것이다.
+
+$$H = \begin{pmatrix} \dfrac{\partial^2 f}{\partial x^2} & \dfrac{\partial^2 f}{\partial x \partial y} \\[2mm] \dfrac{\partial^2 f}{\partial y \partial x} & \dfrac{\partial^2 f}{\partial y^2} \end{pmatrix}$$
+
+- $\nabla f = \mathbf{0}$인 점에서 $H$가 양정치(모든 고유값 > 0)이면 극소, 음정치이면 극대이다.
+- 최대우도추정에서 로그우도의 헤시안에 $-1$을 곱한 것이 **피셔 정보량(Fisher information)** 이며, 그 역행렬로 추정량의 분산을 구한다.
 
 ### 미분 응용
 
@@ -119,9 +153,11 @@ $$f'(c) = 0$$
 
 | 조건 | 의미 | 형태 |
 |------|------|------|
-| $f''(x) > 0$ | Concave up (위로 볼록) | ∪ |
-| $f''(x) < 0$ | Concave down (아래로 볼록) | ∩ |
+| $f''(x) > 0$ | Concave up (아래로 볼록, convex) | ∪ |
+| $f''(x) < 0$ | Concave down (위로 볼록, concave) | ∩ |
 | $f''(x)$ 부호 변화 | **변곡점** | 오목성 전환점 |
+
+> 우리나라 교과서는 그래프가 볼록하게 튀어나온 방향으로 이름을 붙인다. $f''(x) > 0$이면 그래프가 아래쪽으로 볼록(∪)하므로 '아래로 볼록'이다. 최적화에서 말하는 **볼록함수(convex function)** 가 바로 이 경우이며, 볼록함수는 극솟값이 곧 최솟값이다.
 
 ![](images/오목성.png){fig-align="center" width="40%"}
 
@@ -187,6 +223,39 @@ plt.legend(); plt.grid(); plt.show()
 
 ![](images/OLS예제그래프.png){fig-align="center"}
 
+#### 통계학 응용: 최대우도추정 (MLE)
+
+관측된 자료가 나올 가능성(우도)을 가장 크게 만드는 모수를 추정값으로 삼는 방법이다. 우도는 곱의 형태라서, 로그를 취해 합으로 바꾼 뒤 미분한다.
+
+$$L(\theta) = \prod_{i=1}^{n} f(x_i;\theta) \quad\Longrightarrow\quad \ell(\theta) = \ln L(\theta) = \sum_{i=1}^{n}\ln f(x_i;\theta), \qquad \frac{d\ell}{d\theta} = 0$$
+
+::: {.callout-tip title="예제: 베르누이 분포의 MLE"}
+동전을 $n$번 던져 앞면이 나오면 $x_i = 1$, 뒷면이면 $x_i = 0$이라 하자. $f(x;p) = p^{x}(1-p)^{1-x}$이므로
+
+$$\ell(p) = \sum_{i=1}^{n}\left[x_i\ln p + (1-x_i)\ln(1-p)\right] = s\ln p + (n-s)\ln(1-p), \quad s = \sum x_i$$
+
+$$\frac{d\ell}{dp} = \frac{s}{p} - \frac{n-s}{1-p} = 0 \;\Longrightarrow\; \hat{p} = \frac{s}{n} = \bar{x}$$
+
+$\dfrac{d^2\ell}{dp^2} = -\dfrac{s}{p^2} - \dfrac{n-s}{(1-p)^2} < 0$이므로 극대이다. 즉 **앞면이 나온 비율**이 최대우도추정값이다.
+:::
+
+#### 경사하강법 (Gradient Descent)
+
+$\nabla f = \mathbf{0}$을 식으로 풀 수 없을 때(로지스틱 회귀, 신경망 등)는 반복 계산으로 최솟값을 찾는다. 현재 위치에서 기울기의 **반대 방향**으로 조금씩 이동한다.
+
+$$\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_{t} - \eta\,\nabla f(\boldsymbol{\theta}_{t})$$
+
+- $\eta$: **학습률(learning rate)** — 한 번에 이동하는 보폭
+- 기울기가 양수이면 왼쪽으로, 음수이면 오른쪽으로 이동하며, 최솟값 근처에서는 기울기가 0에 가까워져 보폭도 자연히 줄어든다.
+
+![경사하강법의 이동 경로(왼쪽)와 학습률에 따른 수렴 속도(오른쪽)](images/gradient_descent.png){fig-align="center" width="90%"}
+
+::: {.callout-important title="학습률 선택"}
+- 너무 작으면: 수렴은 하지만 매우 느리다.
+- 너무 크면: 최솟값을 지나쳐 진동하다가 **발산**한다.
+- 위 예에서 $f(\theta) = (\theta-3)^2 + 1$이면 $\theta_{t+1} - 3 = (1 - 2\eta)(\theta_t - 3)$이므로 $|1 - 2\eta| < 1$, 즉 $0 < \eta < 1$일 때만 수렴한다.
+:::
+
 #### 한계효용체감의 법칙
 
 한계효용(marginal utility)은 재화 1단위 추가 소비 시 증가하는 총효용의 변화분이다. 인간은 가장 시급한 욕구부터 충족하는 특성 때문에, 소비량이 늘수록 한계효용은 감소한다.
@@ -210,8 +279,12 @@ $Q$: 생산량, $K$: 자본, $L$: 노동, $A, \alpha, \beta$: 모수
 
 $$\ln Q = \ln A + \alpha \ln L + \beta \ln K$$
 
-- $\dfrac{\partial \ln Q}{\partial L} = \alpha$: 노동의 생산탄력성 (한계 노동 생산량)
-- $\dfrac{\partial \ln Q}{\partial K} = \beta$: 자본의 생산탄력성 (한계 자본 생산량)
+- $\dfrac{\partial \ln Q}{\partial \ln L} = \alpha$: 노동의 생산탄력성 — 노동을 1% 늘리면 생산량이 약 $\alpha\%$ 증가
+- $\dfrac{\partial \ln Q}{\partial \ln K} = \beta$: 자본의 생산탄력성 — 자본을 1% 늘리면 생산량이 약 $\beta\%$ 증가
+- 한계생산(marginal product)은 탄력성과 다르다: $\dfrac{\partial Q}{\partial L} = \alpha\dfrac{Q}{L}$, $\dfrac{\partial Q}{\partial K} = \beta\dfrac{Q}{K}$
+- $\alpha + \beta = 1$이면 규모수익불변(모든 투입을 2배로 하면 생산량도 2배)
+
+로그-로그 회귀모형 $\ln y = \beta_0 + \beta_1 \ln x$의 계수 $\beta_1$이 탄력성으로 해석되는 것도 같은 원리이다.
 
 ---
 
@@ -377,3 +450,232 @@ print(f"P(-1 ≤ Z ≤ 1) ≈ {result:.4f}")   # → 0.6827
 | 분산 | $\text{Var}(X) = \displaystyle\int_{-\infty}^{\infty} (x-\mu)^2 f(x)\,dx$ |
 | CDF | $F(x) = \displaystyle\int_{-\infty}^{x} f(t)\,dt$ |
 | $P$번째 백분위 | $F(x_P) = \displaystyle\int_{-\infty}^{x_P} f(x)\,dx = \dfrac{P}{100}$ |
+
+### 이중적분과 결합확률
+
+두 연속형 확률변수 $X, Y$의 확률은 결합확률밀도함수 $f(x, y)$를 영역 위에서 **두 번 적분**하여 구한다. 안쪽 적분을 먼저 계산하고(나머지 변수는 상수 취급), 그 결과를 바깥 변수로 다시 적분한다.
+
+$$P\big((X, Y) \in A\big) = \iint_A f(x, y)\,dy\,dx, \qquad \int_{-\infty}^{\infty}\int_{-\infty}^{\infty} f(x, y)\,dy\,dx = 1$$
+
+**주변밀도함수**는 다른 변수를 적분하여 없앤 것이다: $f_X(x) = \displaystyle\int_{-\infty}^{\infty} f(x, y)\,dy$
+
+::: {.callout-tip title="예제: 결합확률 계산"}
+$f(x, y) = x + y$, $0 \leq x \leq 1$, $0 \leq y \leq 1$일 때
+
+- 전체 적분: $\displaystyle\int_0^1\int_0^1 (x + y)\,dy\,dx = \int_0^1\left(x + \frac{1}{2}\right)dx = \frac{1}{2} + \frac{1}{2} = 1$ → 확률밀도함수 조건 충족
+- 주변밀도: $f_X(x) = \displaystyle\int_0^1 (x + y)\,dy = x + \frac{1}{2}$
+- $P(X \leq 0.5,\, Y \leq 0.5) = \displaystyle\int_0^{0.5}\int_0^{0.5}(x + y)\,dy\,dx = \int_0^{0.5}\left(0.5x + 0.125\right)dx = 0.0625 + 0.0625 = 0.125$
+:::
+
+---
+
+## 실습문제
+
+각 문제를 먼저 직접 풀어 본 뒤 **풀이**를 펼쳐 확인한다. 문제 11은 Python으로 실행해 보는 실습이다.
+
+::: {.callout-note icon=false}
+## 문제 1. 미분의 정의
+미분의 정의 $f'(a) = \lim_{h \to 0}\dfrac{f(a+h) - f(a)}{h}$를 이용하여 $f(x) = x^2$의 $x = 3$에서의 미분값을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$$\frac{f(3+h) - f(3)}{h} = \frac{(9 + 6h + h^2) - 9}{h} = 6 + h \;\xrightarrow{h \to 0}\; 6$$
+
+따라서 $f'(3) = 6$이다. 거듭제곱 규칙 $f'(x) = 2x$에 $x = 3$을 넣은 값과 같다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. 미분 규칙과 시그모이드
+(1) $f(x) = x^3 e^{2x}$를 미분하라.
+
+(2) $g(x) = \ln(1 + e^x)$를 미분하고, 그 결과가 시그모이드 함수 $\sigma(x) = \dfrac{1}{1 + e^{-x}}$와 같음을 보여라.
+
+(3) $\sigma'(x) = \sigma(x)\{1 - \sigma(x)\}$임을 보여라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 곱의 법칙과 체인룰: $f'(x) = 3x^2 e^{2x} + x^3 \cdot 2e^{2x} = x^2 e^{2x}(3 + 2x)$
+
+(2) 체인룰: $g'(x) = \dfrac{e^x}{1 + e^x}$. 분자·분모를 $e^x$로 나누면 $\dfrac{1}{e^{-x} + 1} = \sigma(x)$이다.
+
+(3) $\sigma(x) = (1 + e^{-x})^{-1}$을 체인룰로 미분하면
+
+$$\sigma'(x) = \frac{e^{-x}}{(1 + e^{-x})^2} = \frac{1}{1 + e^{-x}} \cdot \frac{e^{-x}}{1 + e^{-x}} = \sigma(x)\{1 - \sigma(x)\}$$
+
+이 성질 덕분에 로지스틱 회귀와 신경망에서 기울기를 간단히 계산할 수 있다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3. 최댓값 — 연령과 소득
+연령 $x$(세)와 연소득 $y$(백만 원)의 관계가 $y = -0.04x^2 + 3.6x - 20$으로 추정되었다. 소득이 최대가 되는 연령과 그때의 연소득을 구하고, 2차 미분 테스트로 최댓값임을 확인하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$y' = -0.08x + 3.6 = 0$에서 $x = 45$세.
+
+$y'' = -0.08 < 0$이므로 $x = 45$에서 극대(최대)이다.
+
+$y(45) = -0.04 \times 2025 + 3.6 \times 45 - 20 = -81 + 162 - 20 = 61$, 즉 연소득 **6,100만 원**이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. 편미분과 그래디언트
+$f(x, y) = x^2 y + 3y^2 - 2x$에 대하여 $\dfrac{\partial f}{\partial x}$, $\dfrac{\partial f}{\partial y}$를 구하고, 점 $(1, 2)$에서의 그래디언트 $\nabla f(1, 2)$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$$\frac{\partial f}{\partial x} = 2xy - 2, \qquad \frac{\partial f}{\partial y} = x^2 + 6y$$
+
+$$\nabla f(1, 2) = (2 \cdot 1 \cdot 2 - 2,\; 1 + 12) = (2,\; 13)$$
+
+점 $(1, 2)$에서 함수값이 가장 빠르게 증가하는 방향은 $(2, 13)$, 가장 빠르게 감소하는 방향은 $(-2, -13)$이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. OLS 추정치 계산
+다음 자료로 단순회귀 $\hat{y} = \hat\beta_0 + \hat\beta_1 x$의 OLS 추정치를 구하라.
+
+| $x$ | 1 | 2 | 3 | 4 | 5 |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| $y$ | 2 | 4 | 5 | 4 | 5 |
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$\bar{x} = 3$, $\bar{y} = 4$
+
+| $x - \bar{x}$ | $-2$ | $-1$ | $0$ | $1$ | $2$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| $y - \bar{y}$ | $-2$ | $0$ | $1$ | $0$ | $1$ |
+
+$\sum(x - \bar{x})(y - \bar{y}) = 4 + 0 + 0 + 0 + 2 = 6$, $\sum(x - \bar{x})^2 = 10$
+
+$$\hat\beta_1 = \frac{6}{10} = 0.6, \qquad \hat\beta_0 = 4 - 0.6 \times 3 = 2.2$$
+
+추정식은 $\hat{y} = 2.2 + 0.6x$이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. 최대우도추정 — 포아송 분포
+어느 콜센터에 1분 동안 걸려 온 전화 수를 5번 관측하였더니 $2, 3, 1, 4, 0$건이었다. 전화 수가 포아송 분포 $P(X = x) = \dfrac{e^{-\lambda}\lambda^{x}}{x!}$를 따른다고 할 때 $\lambda$의 최대우도추정값을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$$\ell(\lambda) = \sum_{i=1}^{n}\left(-\lambda + x_i\ln\lambda - \ln x_i!\right) = -n\lambda + \left(\sum x_i\right)\ln\lambda - \sum\ln x_i!$$
+
+$$\frac{d\ell}{d\lambda} = -n + \frac{\sum x_i}{\lambda} = 0 \;\Longrightarrow\; \hat\lambda = \frac{\sum x_i}{n} = \bar{x}$$
+
+$\dfrac{d^2\ell}{d\lambda^2} = -\dfrac{\sum x_i}{\lambda^2} < 0$이므로 최대이다. 자료에서 $\hat\lambda = \dfrac{2 + 3 + 1 + 4 + 0}{5} = 2$건/분이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. 정적분 계산
+(1) $\displaystyle\int_0^2 (3x^2 - 2x)\,dx$ (2) $\displaystyle\int_1^e \frac{1}{x}\,dx$ (3) $\displaystyle\int_0^1 x e^{x}\,dx$ (부분적분)
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\Big[x^3 - x^2\Big]_0^2 = 8 - 4 = 4$
+
+(2) $\Big[\ln x\Big]_1^e = 1 - 0 = 1$
+
+(3) $u = x$, $dv = e^x dx$로 두면 $\displaystyle\int x e^x dx = xe^x - e^x$이므로 $\Big[xe^x - e^x\Big]_0^1 = (e - e) - (0 - 1) = 1$
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. 확률밀도함수 — 상수, 확률, 기댓값, 분산
+확률변수 $X$의 밀도함수가 $f(x) = c\,x(2 - x)$, $0 \leq x \leq 2$ (그 밖에서는 0)이다.
+
+(1) 상수 $c$를 구하라. (2) $P(X \leq 0.5)$를 구하라. (3) $E(X)$와 $\text{Var}(X)$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\displaystyle\int_0^2 (2x - x^2)\,dx = \left[x^2 - \frac{x^3}{3}\right]_0^2 = 4 - \frac{8}{3} = \frac{4}{3}$이므로 $c = \dfrac{3}{4}$.
+
+(2) $\dfrac{3}{4}\left[x^2 - \dfrac{x^3}{3}\right]_0^{0.5} = \dfrac{3}{4}\left(0.25 - \dfrac{0.125}{3}\right) = \dfrac{3}{4} \times \dfrac{5}{24} = \dfrac{5}{32} \approx 0.156$
+
+(3) 밀도함수가 $x = 1$을 중심으로 대칭이므로 $E(X) = 1$. 적분으로 확인하면 $\dfrac{3}{4}\displaystyle\int_0^2 (2x^2 - x^3)\,dx = \dfrac{3}{4}\left(\dfrac{16}{3} - 4\right) = 1$.
+
+$E(X^2) = \dfrac{3}{4}\displaystyle\int_0^2 (2x^3 - x^4)\,dx = \dfrac{3}{4}\left(8 - \dfrac{32}{5}\right) = 1.2$이므로 $\text{Var}(X) = 1.2 - 1^2 = 0.2$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. 지수분포 — 대기시간
+버스 대기시간 $X$(분)가 지수분포 $f(x) = \lambda e^{-\lambda x}$ ($x \geq 0$), $\lambda = 0.5$를 따른다.
+
+(1) 3분 넘게 기다릴 확률 $P(X > 3)$을 구하라.
+
+(2) 부분적분으로 평균 대기시간 $E(X) = \dfrac{1}{\lambda}$임을 보여라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $P(X > 3) = \displaystyle\int_3^\infty 0.5e^{-0.5x}\,dx = \Big[-e^{-0.5x}\Big]_3^\infty = e^{-1.5} \approx 0.223$
+
+(2) $u = x$, $dv = \lambda e^{-\lambda x}dx$로 두면 $v = -e^{-\lambda x}$이므로
+
+$$E(X) = \Big[-xe^{-\lambda x}\Big]_0^\infty + \int_0^\infty e^{-\lambda x}\,dx = 0 + \frac{1}{\lambda}$$
+
+$\lambda = 0.5$이면 평균 대기시간은 2분이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. 이중적분 — 결합밀도와 독립성
+$f(x, y) = c\,xy$, $0 \leq x \leq 1$, $0 \leq y \leq 2$일 때
+
+(1) 상수 $c$를 구하라. (2) $P(X \leq 0.5,\; Y \leq 1)$을 구하라. (3) 주변밀도 $f_X(x)$, $f_Y(y)$를 구하고 $X$와 $Y$가 독립인지 판단하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\displaystyle\int_0^1\int_0^2 xy\,dy\,dx = \int_0^1 2x\,dx = 1$이므로 $c = 1$.
+
+(2) $\displaystyle\int_0^{0.5}\int_0^1 xy\,dy\,dx = \int_0^{0.5} x\,dx \times \int_0^1 y\,dy = 0.125 \times 0.5 = 0.0625$
+
+(3) $f_X(x) = \displaystyle\int_0^2 xy\,dy = 2x$ ($0 \leq x \leq 1$), $f_Y(y) = \displaystyle\int_0^1 xy\,dx = \dfrac{y}{2}$ ($0 \leq y \leq 2$).
+
+$f_X(x)f_Y(y) = 2x \cdot \dfrac{y}{2} = xy = f(x, y)$이므로 $X$와 $Y$는 **독립**이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. [Python 실습] 경사하강법으로 회귀계수 추정
+문제 5의 자료에 대해, 평균제곱오차 $\dfrac{1}{n}\sum(y_i - \beta_0 - \beta_1 x_i)^2$를 경사하강법으로 최소화하라. 초기값 $(\beta_0, \beta_1) = (0, 0)$, 학습률 $\eta = 0.05$로 2,000번 반복하고, 결과가 문제 5의 OLS 추정치와 같은지 확인한다.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+import numpy as np
+
+x = np.array([1, 2, 3, 4, 5], dtype=float)
+y = np.array([2, 4, 5, 4, 5], dtype=float)
+n = len(x)
+
+b0, b1 = 0.0, 0.0      # 초기값
+eta = 0.05             # 학습률
+
+for it in range(1, 2001):
+    resid = y - (b0 + b1 * x)
+    grad_b0 = -2 * resid.sum() / n          # ∂(RSS/n)/∂β0
+    grad_b1 = -2 * (x * resid).sum() / n    # ∂(RSS/n)/∂β1
+    b0 -= eta * grad_b0
+    b1 -= eta * grad_b1
+    if it in (1, 10, 100, 2000):
+        print(f"반복 {it:>4}: b0 = {b0:.4f}, b1 = {b1:.4f}")
+```
+
+```
+반복    1: b0 = 0.4000, b1 = 1.3200
+반복   10: b0 = 0.6072, b1 = 1.0412
+반복  100: b0 = 1.8566, b1 = 0.6951
+반복 2000: b0 = 2.2000, b1 = 0.6000
+```
+
+반복이 진행될수록 $(\hat\beta_0, \hat\beta_1) = (2.2, 0.6)$으로 수렴하여, 정규방정식으로 구한 OLS 해와 일치한다. 학습률을 0.2 정도로 키우면 이 자료에서는 발산하는데, 직접 바꿔 실행해 보자.
+:::
