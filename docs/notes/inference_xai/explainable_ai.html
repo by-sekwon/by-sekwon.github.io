@@ -529,6 +529,70 @@ window.Quarto = {
   });
 })();
 </script>
+<!-- 강의노트(notes/) 페이지 전용: PDF 저장(인쇄) 버튼 + 인쇄용 스타일 -->
+<style>
+  .notes-pdf-bar { display:flex; flex-wrap:wrap; gap:.5rem; margin:.4rem 0 1.2rem; }
+  .notes-pdf-bar button {
+    border:1px solid #1e3a2f; background:#fff; color:#1e3a2f; border-radius:6px;
+    padding:.3rem .8rem; font-size:.85rem; cursor:pointer;
+  }
+  .notes-pdf-bar button:hover { background:#1e3a2f; color:#fff; }
+  .notes-pdf-bar .notes-pdf-hint { font-size:.78rem; color:#6c757d; align-self:center; }
+
+  @media print {
+    @page { size:A4; margin:16mm 14mm; }
+    #quarto-header, #quarto-sidebar, #quarto-margin-sidebar, #quarto-sidebar-glass,
+    .nav-footer, #quarto-back-to-top, .notes-pdf-bar, .code-copy-button,
+    #intro-popup, #intro-zoom, .quarto-title-banner .quarto-title-breadcrumbs { display:none !important; }
+    body, #quarto-content, main.content, .page-columns, .page-columns .content {
+      display:block !important; width:100% !important; max-width:100% !important;
+      margin:0 !important; padding:0 !important; grid-template-columns:none !important;
+    }
+    body { font-size:10.5pt; }
+    h1, h2, h3, h4 { break-after:avoid; page-break-after:avoid; }
+    table, figure, img, pre, .callout, mjx-container[display="true"] { break-inside:avoid; page-break-inside:avoid; }
+    img { max-width:100% !important; }
+    a[href]::after { content:none !important; }
+    /* 접힌 내용(풀이 등)은 인쇄 시 펼친다 */
+    .callout .collapse { display:block !important; height:auto !important; visibility:visible !important; }
+    .callout .callout-btn-toggle { display:none !important; }
+    /* '문제만' 모드에서는 풀이를 숨긴다 */
+    body.print-no-solution .solution { display:none !important; }
+  }
+</style>
+<script>
+(function () {
+  var p = location.pathname;
+  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
+  if (!header) return;
+  var hasSolution = !!document.querySelector(".solution");
+  var bar = document.createElement("div");
+  bar.className = "notes-pdf-bar";
+  function btn(label, withSolution) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = function () {
+      document.body.classList.toggle("print-no-solution", !withSolution);
+      window.print();
+    };
+    return b;
+  }
+  if (hasSolution) {
+    bar.appendChild(btn("📄 PDF 저장 (문제만)", false));
+    bar.appendChild(btn("📄 PDF 저장 (풀이 포함)", true));
+  } else {
+    bar.appendChild(btn("📄 PDF 저장", true));
+  }
+  var hint = document.createElement("span");
+  hint.className = "notes-pdf-hint";
+  hint.textContent = "인쇄 창에서 대상(프린터)을 'PDF로 저장'으로 선택하세요.";
+  bar.appendChild(hint);
+  header.insertAdjacentElement("afterend", bar);
+  window.addEventListener("afterprint", function () { document.body.classList.remove("print-no-solution"); });
+})();
+</script>
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     const icon = "";

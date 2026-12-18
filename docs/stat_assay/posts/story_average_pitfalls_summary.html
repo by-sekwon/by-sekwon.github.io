@@ -976,7 +976,7 @@ window.Quarto = {
 <section id="강바닥은-평평하지-않다" class="level2">
 <h2 class="anchored" data-anchor-id="강바닥은-평평하지-않다">강바닥은 평평하지 않다</h2>
 <p>강의 폭 20m 단면을 가정해보자. 양쪽 강가는 얕고, 가운데로 갈수록 깊어지는 것이 자연스러운 하천의 모양이다.</p>
-<div id="178134f4" class="cell" data-execution_count="1">
+<div id="2409abec" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -987,7 +987,7 @@ window.Quarto = {
 </div>
 </div>
 <p>이 강의 폭 전체를 평균 내면 정확히 1m가 나온다. 그런데 강가는 31cm에 불과하고, 가운데 물길은 2.05m에 달한다. 한국 성인 평균 키(약 170cm 안팎)를 기준으로 보면, 가운데로 몇 걸음만 더 들어가도 발이 닿지 않는 깊이다. “평균 수심 1m라니 안전하겠지”라고 판단한 사람이 실제로 위험해지는 지점은 평균값 근처가 아니라, 평균이 감춰버린 가장 깊은 지점이다.</p>
-<div id="c4d90dc6" class="cell" data-execution_count="2">
+<div id="e174487d" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1092,6 +1092,70 @@ window.Quarto = {
     img.onload = function () { box.style.display = "block"; };
     img.src = "/images/site_intro.gif";
   });
+})();
+</script>
+<!-- 강의노트(notes/) 페이지 전용: PDF 저장(인쇄) 버튼 + 인쇄용 스타일 -->
+<style>
+  .notes-pdf-bar { display:flex; flex-wrap:wrap; gap:.5rem; margin:.4rem 0 1.2rem; }
+  .notes-pdf-bar button {
+    border:1px solid #1e3a2f; background:#fff; color:#1e3a2f; border-radius:6px;
+    padding:.3rem .8rem; font-size:.85rem; cursor:pointer;
+  }
+  .notes-pdf-bar button:hover { background:#1e3a2f; color:#fff; }
+  .notes-pdf-bar .notes-pdf-hint { font-size:.78rem; color:#6c757d; align-self:center; }
+
+  @media print {
+    @page { size:A4; margin:16mm 14mm; }
+    #quarto-header, #quarto-sidebar, #quarto-margin-sidebar, #quarto-sidebar-glass,
+    .nav-footer, #quarto-back-to-top, .notes-pdf-bar, .code-copy-button,
+    #intro-popup, #intro-zoom, .quarto-title-banner .quarto-title-breadcrumbs { display:none !important; }
+    body, #quarto-content, main.content, .page-columns, .page-columns .content {
+      display:block !important; width:100% !important; max-width:100% !important;
+      margin:0 !important; padding:0 !important; grid-template-columns:none !important;
+    }
+    body { font-size:10.5pt; }
+    h1, h2, h3, h4 { break-after:avoid; page-break-after:avoid; }
+    table, figure, img, pre, .callout, mjx-container[display="true"] { break-inside:avoid; page-break-inside:avoid; }
+    img { max-width:100% !important; }
+    a[href]::after { content:none !important; }
+    /* 접힌 내용(풀이 등)은 인쇄 시 펼친다 */
+    .callout .collapse { display:block !important; height:auto !important; visibility:visible !important; }
+    .callout .callout-btn-toggle { display:none !important; }
+    /* '문제만' 모드에서는 풀이를 숨긴다 */
+    body.print-no-solution .solution { display:none !important; }
+  }
+</style>
+<script>
+(function () {
+  var p = location.pathname;
+  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
+  if (!header) return;
+  var hasSolution = !!document.querySelector(".solution");
+  var bar = document.createElement("div");
+  bar.className = "notes-pdf-bar";
+  function btn(label, withSolution) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = function () {
+      document.body.classList.toggle("print-no-solution", !withSolution);
+      window.print();
+    };
+    return b;
+  }
+  if (hasSolution) {
+    bar.appendChild(btn("📄 PDF 저장 (문제만)", false));
+    bar.appendChild(btn("📄 PDF 저장 (풀이 포함)", true));
+  } else {
+    bar.appendChild(btn("📄 PDF 저장", true));
+  }
+  var hint = document.createElement("span");
+  hint.className = "notes-pdf-hint";
+  hint.textContent = "인쇄 창에서 대상(프린터)을 'PDF로 저장'으로 선택하세요.";
+  bar.appendChild(hint);
+  header.insertAdjacentElement("afterend", bar);
+  window.addEventListener("afterprint", function () { document.body.classList.remove("print-no-solution"); });
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
