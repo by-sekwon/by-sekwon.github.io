@@ -152,16 +152,12 @@ window.Quarto = {
 
 <link rel="stylesheet" href="../../styles.css">
 <meta property="og:title" content="회귀분석 | 5. 로지스틱회귀 – 권세혁HOME">
-<meta property="og:image" content="https://by-sekwon.github.io/notes/linear_model/images/로지스틱_선형모형비교.png">
+<meta property="og:image" content="https://by-sekwon.github.io/notes/linear_model/images/lg_lpm.svg">
 <meta property="og:site_name" content="권세혁HOME">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image:height" content="470">
-<meta property="og:image:width" content="749">
 <meta name="twitter:title" content="회귀분석 | 5. 로지스틱회귀 – 권세혁HOME">
-<meta name="twitter:image" content="https://by-sekwon.github.io/notes/linear_model/images/로지스틱_선형모형비교.png">
+<meta name="twitter:image" content="https://by-sekwon.github.io/notes/linear_model/images/lg_lpm.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image-height" content="470">
-<meta name="twitter:image-width" content="749">
 </head>
 
 <body class="nav-sidebar docked nav-fixed quarto-light">
@@ -452,6 +448,7 @@ window.Quarto = {
   <li><a href="#모형-구조-및-해석" id="toc-모형-구조-및-해석" class="nav-link" data-scroll-target="#모형-구조-및-해석"><span class="header-section-number">4.2</span> 모형 구조 및 해석</a></li>
   <li><a href="#사례-분석" id="toc-사례-분석" class="nav-link" data-scroll-target="#사례-분석"><span class="header-section-number">4.3</span> 사례 분석</a></li>
   </ul></li>
+  <li><a href="#실습문제" id="toc-실습문제" class="nav-link" data-scroll-target="#실습문제">실습문제</a></li>
   </ul>
 </nav>
     </div>
@@ -483,6 +480,26 @@ window.Quarto = {
 </header>
 
 
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장에서 배우는 것">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장에서 배우는 것
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>일반화선형모형(GLM)의 세 구성요소와, 정규 오차항 없이 회귀모형을 세우는 방법</li>
+<li>확률·오즈·로짓의 관계, 오즈비의 올바른 해석과 흔한 오독</li>
+<li>최대우도추정: 스코어, 정보행렬, 뉴턴–랩슨, 그리고 Wald·우도비·스코어 검정</li>
+<li>타이타닉 사례: 변수를 빼면 해석이 어떻게 달라지는가, 교호작용, 평균한계효과</li>
+<li>혼동행렬, ROC, 임계값의 선택, 보정(calibration)과 교차검증</li>
+<li>범주가 셋 이상일 때: 다항 로짓과 조건부 로짓</li>
+</ul>
+</div>
+</div>
 <section id="일반화-선형모형" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="일반화-선형모형"><span class="header-section-number">1</span> 일반화 선형모형</h2>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
@@ -500,7 +517,8 @@ window.Quarto = {
 </div>
 <section id="일반화-선형모형-개념" class="level3" data-number="1.1">
 <h3 data-number="1.1" class="anchored" data-anchor-id="일반화-선형모형-개념"><span class="header-section-number">1.1</span> 일반화 선형모형 개념</h3>
-<p>전통적인 선형회귀모형은 목표변수가 연속형이고 정규분포를 따른다는 가정을 전제로 한다. 하지만 실제 자료에서는 목표변수가 이진형, 계수형, 범주형 등 다양한 형태로 나타난다. 예를 들어 구매 여부(예/아니오), 교통사고 건수, 고객의 만족도 척도 등은 정규분포 가정을 따르지 않는다.</p>
+<p>전통적인 선형회귀모형은 목표변수가 연속형이고, 설명변수가 주어졌을 때 정규분포를 따른다는 가정을 전제로 한다. 하지만 실제 자료에서는 목표변수가 이진형, 계수형, 범주형 등 다양한 형태로 나타난다. 예를 들어 구매 여부(예/아니오), 교통사고 건수, 고객의 만족도 척도 등은 정규분포 가정을 따르지 않는다.</p>
+<p>1972년 Nelder와 Wedderburn은 정규 선형모형, 로지스틱 회귀, 프로빗, 포아송 회귀가 모두 같은 구조를 가지며 <strong>같은 알고리즘으로 추정된다</strong>는 사실을 보이고, 이를 일반화선형모형이라 불렀다. 그 구조가 아래의 세 구성요소이다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -525,7 +543,7 @@ GLM 3가지 구성요소
 <tbody>
 <tr class="odd">
 <td><strong>확률분포 가정</strong></td>
-<td>목표변수 Y는 지수족에 속하는 분포(정규분포, 이항분포, 포아송분포, 감마분포 등)를 따른다고 가정</td>
+<td>목표변수 <span class="math inline">\(Y\)</span>는 지수족에 속하는 분포(정규분포, 이항분포, 포아송분포, 감마분포 등)를 따른다고 가정</td>
 </tr>
 <tr class="even">
 <td><strong>선형예측자</strong></td>
@@ -533,12 +551,55 @@ GLM 3가지 구성요소
 </tr>
 <tr class="odd">
 <td><strong>연결함수</strong></td>
-<td>기대값 <span class="math inline">\(\mu = E(Y\|X)\)</span>와 선형예측자 <span class="math inline">\(\eta\)</span>를 연결하는 함수 <span class="math inline">\(g(\mu) = \eta\)</span> 정의</td>
+<td>기대값 <span class="math inline">\(\mu = E(Y \mid X)\)</span>와 선형예측자 <span class="math inline">\(\eta\)</span>를 연결하는 함수 <span class="math inline">\(g(\mu) = \eta\)</span> 정의</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
+<p>선형회귀모형은 “평균 + 오차”로 쓴다. GLM은 그렇게 쓰지 않는다. <strong>분포를 먼저 정하고, 그 분포의 평균이 설명변수에 따라 어떻게 움직이는지를 쓴다.</strong> 흩어짐은 덧붙인 오차항이 아니라 분포 자체에서 나온다.</p>
+<table class="table-striped caption-top table">
+<caption>선형회귀는 GLM의 특수한 경우이다</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>선형회귀모형</th>
+<th>로지스틱 회귀</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>분포</td>
+<td><span class="math inline">\(Y \mid X \sim N(\mu, \sigma^2)\)</span></td>
+<td><span class="math inline">\(Y \mid X \sim \text{Bernoulli}(\pi)\)</span></td>
+</tr>
+<tr class="even">
+<td>평균</td>
+<td><span class="math inline">\(\mu = \eta\)</span></td>
+<td><span class="math inline">\(\pi = 1/(1 + e^{-\eta})\)</span></td>
+</tr>
+<tr class="odd">
+<td>분산</td>
+<td><span class="math inline">\(\sigma^2\)</span> (일정)</td>
+<td><span class="math inline">\(\pi(1 - \pi)\)</span> (평균이 정한다)</td>
+</tr>
+<tr class="even">
+<td>오차항</td>
+<td><span class="math inline">\(Y = \eta + \varepsilon\)</span></td>
+<td><strong>없다</strong></td>
+</tr>
+<tr class="odd">
+<td>추정</td>
+<td>최소제곱법 = 최대우도법</td>
+<td>최대우도법 (반복 계산)</td>
+</tr>
+</tbody>
+</table>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -580,23 +641,23 @@ GLM 3가지 구성요소
 <tr class="odd">
 <td><strong>순서형</strong> (학점 A-B-C, 리커트)</td>
 <td>다항분포</td>
-<td>로짓</td>
+<td>누적 로짓</td>
 <td>순서형 로지스틱 회귀</td>
 </tr>
 <tr class="even">
 <td><strong>명목형</strong> (직업, 거주지역, 혈액형)</td>
 <td>다항분포</td>
-<td>로짓</td>
+<td>기준범주 로짓</td>
 <td>다항 로지스틱 회귀</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p><strong>이진형(binary)</strong>: 두 가지 결과(예: 성공/실패, 합격/불합격, 구매/비구매)만 가질 수 있는 경우이므로 베르누이 분포에 따르므로 로지스틱 회귀, 프로빗 회귀 등을 사용한다.</p>
-<p><strong>이산형 정수형(count data)</strong>: 사건 발생 횟수를 나타내는 변수(예: 교통사고 건수, 병원 방문 횟수, 감염 환자 수)로 포아송 분포 또는 음이항 분포를 따르므로 포아송 회귀를 사용한다.</p>
-<p><strong>순서형(ordinal)</strong>: 순서 정보는 있으나 간격이 일정하지 않은 변수(예: 학점 A-B-C-D-F, 만족도 리커트 척도)는 다항 분포 기반이므로 순서형 로지스틱 회귀분석을 이용한다.</p>
-<p><strong>명목형(nominal)</strong>: 범주에 단순한 구분만 존재하고 순서가 없는 변수(예: 직업, 거주지역, 혈액형) 다항 분포 기반인 다항 로지스틱 회귀분석을 이용한다.</p>
+<p><strong>이진형(binary)</strong>: 두 가지 결과(예: 성공/실패, 합격/불합격, 구매/비구매)만 가질 수 있는 경우로, 베르누이 분포를 따르므로 로지스틱 회귀, 프로빗 회귀 등을 사용한다.</p>
+<p><strong>이산형 정수형(count data)</strong>: 사건 발생 횟수를 나타내는 변수(예: 교통사고 건수, 병원 방문 횟수, 감염 환자 수)로 포아송 분포를 먼저 생각하고 포아송 회귀를 사용한다. 포아송 분포는 평균과 분산이 같다. 실제 자료의 분산은 평균보다 큰 경우가 많은데, 이를 <strong>과대산포(overdispersion)</strong>라 하며 이때는 음이항 회귀나 준포아송(quasi-Poisson)을 쓴다. 무시하면 표준오차가 작게 나온다.</p>
+<p><strong>순서형(ordinal)</strong>: 순서 정보는 있으나 간격이 일정하지 않은 변수(예: 학점 A-B-C-D-F, 만족도 리커트 척도)는 다항 분포를 바탕으로 순서형 로지스틱 회귀분석을 이용한다. 가장 널리 쓰이는 비례오즈모형은 <span class="math inline">\(\text{logit}\,P(Y \le j) = \alpha_j - X\beta\)</span>로, 어느 지점에서 범주를 둘로 나누더라도 기울기 <span class="math inline">\(\beta\)</span>가 같다고 가정한다. 이 가정은 확인해야 한다.</p>
+<p><strong>명목형(nominal)</strong>: 범주에 단순한 구분만 존재하고 순서가 없는 변수(예: 직업, 거주지역, 혈액형)는 다항 분포에 기반한 다항 로지스틱 회귀분석을 이용한다. 이 장의 마지막 절에서 다룬다.</p>
 </section>
 <section id="왜-ols를-사용할-수-없나" class="level3" data-number="1.2">
 <h3 data-number="1.2" class="anchored" data-anchor-id="왜-ols를-사용할-수-없나"><span class="header-section-number">1.2</span> 왜 OLS를 사용할 수 없나?</h3>
@@ -629,19 +690,26 @@ OLS를 이진형 변수에 사용할 수 없는 3가지 이유
 </tr>
 <tr class="even">
 <td><strong>분산 불일치</strong></td>
-<td>이진형의 분산 <span class="math inline">\(Var(Y\|X) = p(1-p)\)</span>은 p에 따라 달라지나, OLS는 등분산 가정</td>
+<td>이진형의 분산 <span class="math inline">\(Var(Y \mid X) = p(1-p)\)</span>은 <span class="math inline">\(p\)</span>에 따라 달라지나, OLS의 통상적인 표준오차는 등분산 가정</td>
 </tr>
 <tr class="odd">
 <td><strong>선형성 불합리</strong></td>
-<td>현실에서 확률은 S자 모양 비선형 구조 → 직선으로는 설명 불가</td>
+<td>확률은 0과 1에 가까워질수록 변화가 둔해지는 S자 구조 → 넓은 범위를 직선으로는 설명 불가</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>첫째, 예측값의 범위 문제가 있다. 선형회귀식 <span class="math inline">\(Y = \beta_{0} + \beta_{1}X + \varepsilon\)</span>을 그대로 적용하면, 예측값 <span class="math inline">\(\widehat{Y}\)</span>는 이론적으로 모든 실수 값을 가질 수 있다. 그러나 이진형 변수는 성공 확률 p로 해석되어야 하므로, 예측값은 반드시 [0,1] 범위 안에 있어야 하나 실제로는 시험 점수 X=30일 때 <span class="math inline">\(\widehat{Y} = -0.3\)</span>처럼 음수가 나오거나, X=90일 때 <span class="math inline">\(\widehat{Y} = 1.2\)</span>처럼 1을 초과할 수 있어 확률 해석이 불가능하다.</p>
-<p>둘째, 분산 불일치 문제가 있다. 이진형 변수는 베르누이 확률변수이므로, 기대값은 <span class="math inline">\(E(Y|X) = p\)</span>, 분산은 <span class="math inline">\(Var(Y|X) = p(1 - p)\)</span>의 형태를 가진다. 즉, 분산이 확률 p의 크기에 따라 달라진다. 그러나 선형회귀에서는 오차항의 분산이 일정하다는 가정, 즉 <span class="math inline">\(Var(\varepsilon) = \sigma^{2}\)</span>를 전제로 한다. 이 가정이 깨지므로 추정량의 효율성과 검정의 타당성에 문제가 생긴다.</p>
-<p>셋째, 선형성 가정이 불합리하다는 점이다. 현실에서 사건 발생 확률은 설명변수가 증가한다고 직선적으로 증가하지 않는다. 보통은 S자 모양의 곡선을 따른다. 이러한 한계를 해결하기 위해 등장한 것이 로지스틱 회귀분석이다. 로지스틱 회귀에서는 확률 p를 직접 선형식으로 표현하지 않고, 로짓 변환을 사용한다. 로짓은 <span class="math inline">\(\text{logit}(p) = \log\frac{p}{1 - p}\)</span>로 정의되며, 이는 <span class="math inline">\(-\infty\)</span>부터 <span class="math inline">\(+\infty\)</span>까지 모든 실수 값을 가질 수 있다.</p>
+<p>첫째, 예측값의 범위 문제가 있다. 선형회귀식 <span class="math inline">\(Y = \beta_{0} + \beta_{1}X + \varepsilon\)</span>을 그대로 적용하면, 예측값 <span class="math inline">\(\widehat{Y}\)</span>는 이론적으로 모든 실수 값을 가질 수 있다. 그러나 이진형 변수의 평균은 성공 확률 <span class="math inline">\(p\)</span>이므로 예측값은 [0,1] 범위 안에 있어야 한다. 아래 그림 (a)의 직선은 시험 점수가 25점보다 낮으면 음수를, 89점보다 높으면 1을 넘는 값을 예측한다. 확률로 해석할 수 없는 값이다.</p>
+<p>둘째, 분산 불일치 문제가 있다. 이진형 변수는 베르누이 확률변수이므로, 기대값은 <span class="math inline">\(E(Y \mid X) = p\)</span>, 분산은 <span class="math inline">\(Var(Y \mid X) = p(1 - p)\)</span>의 형태를 가진다. 즉, 분산이 확률 <span class="math inline">\(p\)</span>의 크기에 따라 달라진다. 그러나 선형회귀에서는 오차항의 분산이 일정하다는 가정, 즉 <span class="math inline">\(Var(\varepsilon) = \sigma^{2}\)</span>를 전제로 한다. 이 가정이 깨지므로 추정량의 효율성과 검정의 타당성에 문제가 생긴다.</p>
+<p>셋째, 선형성 가정이 불합리하다는 점이다. 사건 발생 확률은 설명변수가 증가한다고 끝없이 직선적으로 증가하지 않는다. 합격 확률이 50%인 학생이 5점을 더 받으면 확률이 크게 오르지만, 이미 99%인 학생에게 5점은 거의 의미가 없다. 그래서 보통은 S자 모양의 곡선을 따른다. 이러한 한계를 해결하기 위해 등장한 것이 로지스틱 회귀분석이다. 로지스틱 회귀에서는 확률 <span class="math inline">\(p\)</span>를 직접 선형식으로 표현하지 않고, 로짓 변환을 사용한다. 로짓은 <span class="math inline">\(\text{logit}(p) = \log\frac{p}{1 - p}\)</span>로 정의되며, 이는 <span class="math inline">\(-\infty\)</span>부터 <span class="math inline">\(+\infty\)</span>까지 모든 실수 값을 가질 수 있다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_lpm.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>이진형 자료에 맞춘 직선과 로지스틱 곡선. 로그 오즈 척도로 보면 로지스틱 모형은 직선이다</figcaption>
+</figure>
+</div>
+<p>아래 코드는 확률 척도의 S자 곡선과 로짓 척도의 직선을 한 그림에 겹쳐 그린다. 두 선은 <strong>같은 모형</strong>을 다른 눈금으로 본 것이다.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -650,37 +718,33 @@ OLS를 이진형 변수에 사용할 수 없는 3가지 이유
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>logit <span class="op">=</span> beta0 <span class="op">+</span> beta1 <span class="op">*</span> X</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>logit))</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>fig, ax1 <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>,<span class="dv">5</span>))</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>ax1.plot(X, p, label<span class="op">=</span><span class="st">"Logistic (probability)"</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>ax1.set_ylim(<span class="op">-</span><span class="fl">0.05</span>, <span class="fl">1.05</span>)</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>ax1.set_ylabel(<span class="st">"Probability p"</span>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>ax1.axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>ax1.axhline(<span class="dv">1</span>, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>ax1.axvline(<span class="op">-</span>beta0<span class="op">/</span>beta1, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">"--"</span>, alpha<span class="op">=</span><span class="fl">0.7</span>)</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>ax2 <span class="op">=</span> ax1.twinx()</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>ax2.plot(X, logit, color<span class="op">=</span><span class="st">"red"</span>, linestyle<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"Linear prediction"</span>)</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>ax2.set_ylabel(<span class="st">"Linear prediction"</span>)</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>h1, l1 <span class="op">=</span> ax1.get_legend_handles_labels()</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>h2, l2 <span class="op">=</span> ax2.get_legend_handles_labels()</span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>ax1.legend(h1<span class="op">+</span>h2, l1<span class="op">+</span>l2, loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>ax1.set_title(<span class="st">"Linear vs Logistic (dual y-axes)"</span>)</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>ax1.set_xlabel(<span class="st">"Score (0-100)"</span>)</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>ax1.grid(<span class="va">True</span>)</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/로지스틱_선형모형비교.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
-</figure>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>fig, ax1 <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">5</span>))</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>ax1.plot(X, p, label<span class="op">=</span><span class="st">"Logistic (probability)"</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>ax1.axvline(<span class="op">-</span>beta0 <span class="op">/</span> beta1, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">"--"</span>)   <span class="co"># p = 0.5가 되는 점</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>ax1.set_xlabel(<span class="st">"Score (0-100)"</span>)<span class="op">;</span> ax1.set_ylabel(<span class="st">"Probability p"</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>ax2 <span class="op">=</span> ax1.twinx()</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>ax2.plot(X, logit, color<span class="op">=</span><span class="st">"red"</span>, linestyle<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"Linear predictor (log odds)"</span>)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>ax2.set_ylabel(<span class="st">"Linear predictor"</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 이진형 자료에 OLS를 쓰는 사람들도 있다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 이진형 자료에 OLS를 쓰는 사람들도 있다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>이진형 변수에 OLS를 적용한 모형을 <strong>선형확률모형(LPM, linear probability model)</strong>이라 한다. 확률이 대략 0.2~0.8에 머물고 관심이 평균적인 효과의 크기에 있을 때, 계수를 “확률이 몇 %p 변하는가”로 바로 읽을 수 있어 계량경제학에서 널리 쓴다. 이때도 분산이 일정하지 않으므로 <a href="../../notes/linear_model/lm_diagnosis.html">회귀진단</a> 장의 <strong>강건표준오차</strong>가 필수이다. 다만 개인별 확률을 예측하거나 확률이 0이나 1에 가까운 자료에는 적합하지 않다.</p>
+</div>
 </div>
 </section>
 <section id="연결함수-link-function" class="level3" data-number="1.3">
 <h3 data-number="1.3" class="anchored" data-anchor-id="연결함수-link-function"><span class="header-section-number">1.3</span> 연결함수 (Link Function)</h3>
-<p>일반화선형모형에서는 종속변수가 반드시 정규분포를 따를 필요가 없으며, 베르누이 분포, 포아송 분포, 다항 분포 등 다양한 분포를 따를 수 있다. 그러나 이들 분포에서 종속변수의 기대값 <span class="math inline">\(\mu = E(Y|X)\)</span>는 특정한 범위 제약을 갖는다.</p>
-<p>이때 필요한 것이 바로 연결함수이다. 연결함수는 기대값 <span class="math inline">\(\mu\)</span>를 변환하여 <span class="math inline">\(\eta\)</span>와 같은 스케일로 만들어주는 함수이다. 즉, <span class="math inline">\(g(\mu) = \eta\)</span> 형태를 가지며, 이를 통해 <span class="math inline">\(\mu\)</span>와 <span class="math inline">\(\eta\)</span> 사이의 불일치를 해소한다.</p>
+<p>일반화선형모형에서는 종속변수가 반드시 정규분포를 따를 필요가 없으며, 베르누이 분포, 포아송 분포, 다항 분포 등 다양한 분포를 따를 수 있다. 그러나 이들 분포에서 종속변수의 기대값 <span class="math inline">\(\mu = E(Y \mid X)\)</span>는 특정한 범위 제약을 갖는다. 확률은 0과 1 사이, 건수의 평균은 양수이다. 반면 선형예측자 <span class="math inline">\(\eta\)</span>는 어떤 실수도 될 수 있다.</p>
+<p>이때 필요한 것이 바로 연결함수이다. 연결함수는 기대값 <span class="math inline">\(\mu\)</span>를 변환하여 <span class="math inline">\(\eta\)</span>와 같은 스케일로 만들어주는 함수이다. 즉, <span class="math inline">\(g(\mu) = \eta\)</span> 형태를 가지며, 이를 통해 <span class="math inline">\(\mu\)</span>와 <span class="math inline">\(\eta\)</span> 사이의 불일치를 해소한다. 거꾸로 <span class="math inline">\(\mu = g^{-1}(\eta)\)</span>를 <strong>평균함수</strong>라 한다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -693,89 +757,174 @@ GLM 목표변수 분포별 연결함수
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
 <colgroup>
-<col style="width: 40%">
-<col style="width: 30%">
-<col style="width: 30%">
+<col style="width: 36%">
+<col style="width: 27%">
+<col style="width: 27%">
+<col style="width: 9%">
 </colgroup>
 <thead>
 <tr class="header">
 <th>목표변수 분포</th>
-<th>연결함수</th>
+<th>정준 연결함수</th>
 <th>평균함수</th>
+<th>분산</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><strong>정규분포</strong></td>
 <td>항등함수 <span class="math inline">\(g(\mu) = \mu\)</span></td>
-<td><span class="math inline">\(\mu = X\underset{¯}{b}\)</span></td>
+<td><span class="math inline">\(\mu = \eta\)</span></td>
+<td><span class="math inline">\(\sigma^2\)</span></td>
 </tr>
 <tr class="even">
 <td><strong>지수분포·감마분포</strong></td>
 <td>음의 역함수 <span class="math inline">\(g(\mu) = -\mu^{-1}\)</span></td>
-<td><span class="math inline">\(\mu = -X{\underset{¯}{b}}^{-1}\)</span></td>
+<td><span class="math inline">\(\mu = -\eta^{-1}\)</span></td>
+<td><span class="math inline">\(\phi\mu^2\)</span></td>
 </tr>
 <tr class="odd">
 <td><strong>포아송분포</strong></td>
 <td>로그함수 <span class="math inline">\(g(\mu) = \ln(\mu)\)</span></td>
-<td><span class="math inline">\(\mu = \exp(X\underset{¯}{b})\)</span></td>
+<td><span class="math inline">\(\mu = \exp(\eta)\)</span></td>
+<td><span class="math inline">\(\mu\)</span></td>
 </tr>
 <tr class="even">
 <td><strong>베르누이분포</strong></td>
 <td>로짓함수 <span class="math inline">\(g(\mu) = \ln\frac{\mu}{1-\mu}\)</span></td>
-<td><span class="math inline">\(\mu = \frac{1}{1+\exp(-X\underset{¯}{b})}\)</span></td>
+<td><span class="math inline">\(\mu = \frac{1}{1+\exp(-\eta)}\)</span></td>
+<td><span class="math inline">\(\mu(1 - \mu)\)</span></td>
 </tr>
 <tr class="odd">
-<td><strong>이항분포</strong></td>
+<td><strong>이항분포</strong> <span class="math inline">\(B(n, \pi)\)</span></td>
 <td>로짓함수 <span class="math inline">\(g(\mu) = \ln\frac{\mu}{n-\mu}\)</span></td>
-<td><span class="math inline">\(\mu = \frac{1}{1+\exp(-X\underset{¯}{b})}\)</span></td>
+<td><span class="math inline">\(\mu = \frac{n}{1+\exp(-\eta)}\)</span></td>
+<td><span class="math inline">\(\mu(1 - \mu/n)\)</span></td>
 </tr>
 <tr class="even">
 <td><strong>범주형·다항분포</strong></td>
-<td>로짓함수 <span class="math inline">\(g(\mu) = \ln\frac{\mu}{1-\mu}\)</span></td>
-<td><span class="math inline">\(\mu = \frac{1}{1+\exp(-X\underset{¯}{b})}\)</span></td>
+<td>기준범주 로짓 <span class="math inline">\(g_k = \ln\frac{\pi_k}{\pi_K}\)</span></td>
+<td><span class="math inline">\(\pi_k = \frac{\exp(\eta_k)}{\sum_j \exp(\eta_j)}\)</span></td>
+<td><span class="math inline">\(\pi_k(1 - \pi_k)\)</span></td>
 </tr>
 </tbody>
 </table>
+<p>여기서 <span class="math inline">\(\eta = X\beta\)</span>이다. 다항분포의 선형예측자는 범주마다 하나씩, 기준범주를 빼고 <span class="math inline">\(K - 1\)</span>개이다.</p>
 </div>
 </div>
-<p><strong>목표변수는 지수족이어야 한다.</strong>: GLM의 기본 구조 <span class="math inline">\(g(\mu) = \eta = X\beta\)</span>, <span class="math inline">\(\mu = E(Y|X)\)</span>이며 이에 필요한 전제는 다음과 같다. 분포의 평균과 분산이 간단한 형태로 표현되어야 한다. 그래야 기대값과 분산을 쉽게 다룰 수 있다. 지수족 분포는 평균과 분산이 모수(특히 자연모수)에 의해 단순하게 표현된다. 그리고 우도함수가 지수형태로 정리될 수 있어야 한다. 이렇게 해야 최대우도추정(MLE)이 수학적으로 해석 가능해지기 때문이다.</p>
+<p>표의 연결함수는 각 분포의 <strong>정준(canonical) 연결함수</strong>로, 분포의 자연모수를 그대로 선형예측자로 놓은 것이다. 계산이 간결해지는 장점이 있지만 반드시 이것을 써야 하는 것은 아니다. 감마분포에서는 평균이 항상 양수가 되고 계수를 비율로 해석할 수 있는 <strong>로그 연결</strong>을 실무에서 더 많이 쓴다.</p>
+<p><strong>목표변수는 지수족이어야 한다.</strong>: GLM의 기본 구조는 <span class="math inline">\(g(\mu) = \eta = X\beta\)</span>, <span class="math inline">\(\mu = E(Y \mid X)\)</span>이며 이에 필요한 전제는 다음과 같다. 분포의 평균과 분산이 간단한 형태로 표현되어야 한다. 그래야 기대값과 분산을 쉽게 다룰 수 있다. 지수족 분포는 평균과 분산이 모수(특히 자연모수)에 의해 단순하게 표현된다. 그리고 우도함수가 지수형태로 정리될 수 있어야 한다. 이렇게 해야 로그우도의 미분이 간단해져 모든 GLM을 하나의 알고리즘으로 추정할 수 있기 때문이다.</p>
 </section>
 <section id="일반화-선형모형-추정" class="level3" data-number="1.4">
 <h3 data-number="1.4" class="anchored" data-anchor-id="일반화-선형모형-추정"><span class="header-section-number">1.4</span> 일반화 선형모형 추정</h3>
-<p>모형 <span class="math inline">\(g(E(y)) = Xb + e\)</span>, <span class="math inline">\(e \sim N(0,\sigma^{2})\)</span></p>
+<p>모형: <span class="math inline">\(Y_i\)</span>는 서로 독립이고 지수족 분포를 따르며, <span class="math inline">\(g(E(Y_i)) = \mathbf{x}_i'\beta\)</span>이다. 선형회귀처럼 우변에 정규 오차 <span class="math inline">\(e \sim N(0, \sigma^2)\)</span>를 더하지 않는다.</p>
 <ul>
-<li>이진형 분포 <span class="math inline">\(P(y_{i} = 1) = p\)</span>, <span class="math inline">\(p = e^{(-\theta x)}\)</span> → <span class="math inline">\(g(p_{x}) = \ln(p_{x}) = -\theta x\)</span></li>
-<li>Poisson <span class="math inline">\(E(y) = \lambda\)</span>, <span class="math inline">\(\lambda = ne^{\theta}\)</span>, <span class="math inline">\(g(\lambda_{i}) = \ln(n_{i}) + \theta \cdot i\)</span></li>
+<li>이진형 분포 <span class="math inline">\(P(y_{i} = 1) = p_x\)</span>, <span class="math inline">\(p_x = e^{-\theta x}\)</span> → 로그 연결 <span class="math inline">\(g(p_{x}) = \ln(p_{x}) = -\theta x\)</span> (예: 나이 <span class="math inline">\(x\)</span>까지 생존할 확률)</li>
+<li>포아송 <span class="math inline">\(E(y_i) = \lambda_i\)</span>, <span class="math inline">\(\lambda_i = n_i e^{\theta i}\)</span> → <span class="math inline">\(g(\lambda_{i}) = \ln(\lambda_i) = \ln(n_{i}) + \theta i\)</span>. 계수가 1로 고정된 <span class="math inline">\(\ln(n_i)\)</span>를 <strong>오프셋(offset)</strong>이라 한다. 인구가 다른 지역의 환자 수를 비교할 때처럼 <em>건수</em>가 아니라 <em>율</em>을 모형화하는 방법이다.</li>
 </ul>
-<p><strong>지수족 exponential family</strong>: <span class="math inline">\(f(y;\theta) = h(x)\exp(\eta(\theta)T(x) - A(\theta))\)</span>로 표현되는 확률변수 y는 지수족이다. <span class="math inline">\(\theta\)</span>는 모수, <span class="math inline">\(T(x)\)</span>는 충분통계량이다.</p>
+<p><strong>지수족 exponential family</strong>: <span class="math inline">\(f(y;\theta) = h(y)\exp(\eta(\theta)T(y) - A(\theta))\)</span>로 표현되는 확률변수 <span class="math inline">\(y\)</span>는 지수족이다. <span class="math inline">\(\theta\)</span>는 모수, <span class="math inline">\(T(y)\)</span>는 충분통계량이다. 베르누이분포를 이 꼴로 써 보면 로짓이 왜 나타나는지 드러난다.</p>
+<p><span class="math display">\[\pi^y(1 - \pi)^{1 - y} = \exp\left(y \ln\frac{\pi}{1 - \pi} + \ln(1 - \pi)\right)\]</span></p>
+<p><span class="math inline">\(y\)</span>에 곱해진 자연모수가 바로 <span class="math inline">\(\ln\frac{\pi}{1 - \pi}\)</span>, 로짓이다. 로짓은 누군가 편의로 고른 함수가 아니라 베르누이분포 안에 들어 있던 함수이다.</p>
 <ul>
-<li>(성질) 지수족의 T(x)는 완비통계량이며 T(x)의 함수 중 불편성을 만족하는 통계량이 MVUE이다.</li>
-<li>(성질) 로그우도함수 <span class="math inline">\(\ln(f(y;\theta))\)</span>는 다음 성질을 갖는다. (1) score 함수 <span class="math inline">\(U = \frac{d\ln(f(y;\theta))}{d\theta}\)</span>의 기대값은 <span class="math inline">\(E(U) = 0\)</span> 이다. (2) U의 분산을 Information이라 정의한다. <span class="math inline">\(V(U) = J\)</span> (3) 스코어 함수의 <span class="math inline">\(\theta\)</span> 1차 미분의 기대값은 <span class="math inline">\(E(\frac{dU}{d\theta}) = -V(U) = -J\)</span> 관계식을 갖는다.</li>
+<li>(성질) 자연모수의 공간이 열린 집합을 포함하면(full rank) 지수족의 <span class="math inline">\(T\)</span>는 완비충분통계량이고, <span class="math inline">\(T\)</span>의 함수 중 불편성을 만족하는 통계량이 MVUE이다.</li>
+<li>(성질) 로그우도함수 <span class="math inline">\(\ell(\theta) = \ln f(y;\theta)\)</span>는 다음 성질을 갖는다. (1) 스코어 함수 <span class="math inline">\(U = \frac{d\ell}{d\theta}\)</span>의 기대값은 <span class="math inline">\(E(U) = 0\)</span>이다. (2) <span class="math inline">\(U\)</span>의 분산을 정보(information)라 정의한다. <span class="math inline">\(V(U) = J\)</span>. (3) 스코어 함수를 <span class="math inline">\(\theta\)</span>로 한 번 더 미분한 것의 기대값은 <span class="math inline">\(E(\frac{dU}{d\theta}) = -V(U) = -J\)</span>이다.</li>
 </ul>
-<p>정규분포, 감마분포, 포아송분포, 이항분포, 베타분포 등 대부분의 유명한 분포는 지수족이다. 스코어 함수 <span class="math inline">\(U = 0\)</span>을 N-R 방식으로 풀면 <span class="math inline">\(\theta\)</span>의 MVUE 추정치를 얻는다. <span class="math inline">\({\widehat{\theta}}^{(m)} = {\widehat{\theta}}^{(m - 1)} + \frac{U^{(m - 1)}}{J^{(m - 1)}}\)</span></p>
-<p><strong>추정량의 샘플링분포 <span class="math inline">\(\widehat{\theta} \sim ?\)</span></strong>: 대표본 이론에 의해 [이차형식] <span class="math inline">\(U'J^{-1}U \sim \chi^{2}(p)\)</span>, <span class="math inline">\(p\)</span>=모수의 개수</p>
-<p>MLE의 공분산: <span class="math inline">\(E[(\widehat{\theta} - \theta)'(\widehat{\theta} - \theta)] = J(\widehat{\theta})\)</span></p>
-<p>Wald 검정통계량: <span class="math inline">\((\widehat{\theta} - \theta)'J^{-1}(\widehat{\theta})(\widehat{\theta} - \theta) \sim \chi^{2}(p)\)</span></p>
-<p>LR 우도비 검정 <span class="math inline">\(H_{0}:\theta = 0\)</span></p>
-<p><span class="math display">\[\lambda = \frac{L(y;\widehat{\theta}\text{ under }H_{0})}{L(y;\widehat{\theta})},\quad 2\ln\lambda \sim \chi^{2}(1)\]</span></p>
+<p>정규분포, 감마분포, 포아송분포, 이항분포, 베타분포 등 많은 유명한 분포는 지수족이다. 스코어 방정식 <span class="math inline">\(U = 0\)</span>을 뉴턴–랩슨(N-R) 방식으로 풀면 <span class="math inline">\(\theta\)</span>의 <strong>최대우도추정치(MLE)</strong>를 얻는다.</p>
+<p><span class="math display">\[\widehat{\theta}^{(m)} = \widehat{\theta}^{(m - 1)} + \left[J^{(m - 1)}\right]^{-1}U^{(m - 1)}\]</span></p>
+<p>MLE는 대표본에서 일치성과 점근적 효율성을 갖지만 유한표본에서 불편은 아니다. 따라서 이 추정치를 MVUE라고 부를 수는 없다. 정보행렬의 기대값을 쓰면 <strong>피셔 스코어링</strong>이라 하며, 정준 연결에서는 뉴턴–랩슨과 완전히 같다. 로지스틱 회귀에서 스코어와 정보행렬은 다음과 같다.</p>
+<p><span class="math display">\[U = X'(\mathbf{y} - \boldsymbol\pi), \qquad J = X'WX, \quad W = \text{diag}\{\pi_i(1 - \pi_i)\}\]</span></p>
+<p><span class="math inline">\(U = 0\)</span>은 <span class="math inline">\(X'(\mathbf{y} - \widehat{\boldsymbol\pi}) = 0\)</span>, 즉 선형회귀의 정규방정식 <span class="math inline">\(X'(\mathbf{y} - \widehat{\mathbf{y}}) = 0\)</span>과 같은 꼴이다. 절편이 있으면 <strong>예측확률의 합이 실제 사건 수와 정확히 같다.</strong> 다만 <span class="math inline">\(\boldsymbol\pi\)</span>가 <span class="math inline">\(\beta\)</span>의 비선형 함수이므로 한 번에 풀리지 않고 반복해야 한다. 갱신식을 정리하면 매 단계가 가중최소제곱이 되므로 <strong>반복가중최소제곱(IRLS)</strong>이라고도 부른다.</p>
+<p><span class="math display">\[\widehat\beta^{(m)} = (X'WX)^{-1}X'W\mathbf{z}, \qquad z_i = \eta_i + \frac{y_i - \pi_i}{\pi_i(1 - \pi_i)}\]</span></p>
+<p><strong>추정량의 샘플링분포 <span class="math inline">\(\widehat{\theta} \sim ?\)</span></strong>: 대표본 이론에 의해 세 가지 검정통계량이 만들어진다. 모두 점근적으로 카이제곱분포를 따른다.</p>
+<p>MLE의 공분산: <span class="math inline">\(V(\widehat{\theta}) = E[(\widehat{\theta} - \theta)(\widehat{\theta} - \theta)'] \approx J^{-1}(\widehat{\theta})\)</span>. 정보가 많을수록 분산이 작다.</p>
+<table class="table-striped caption-top table">
+<caption><span class="math inline">\(q\)</span>는 귀무가설의 제약 수</caption>
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>검정</th>
+<th>통계량</th>
+<th>필요한 적합</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>스코어(LM)</strong></td>
+<td><span class="math inline">\(U'J^{-1}U \sim \chi^{2}(q)\)</span>, <span class="math inline">\(H_0\)</span>에서 계산</td>
+<td><span class="math inline">\(H_0\)</span> 모형만</td>
+<td>변수를 추가할지 빠르게 점검</td>
+</tr>
+<tr class="even">
+<td><strong>Wald</strong></td>
+<td><span class="math inline">\((\widehat{\theta} - \theta_0)'J(\widehat{\theta})(\widehat{\theta} - \theta_0) \sim \chi^{2}(q)\)</span></td>
+<td>큰 모형만</td>
+<td>소프트웨어가 출력하는 <span class="math inline">\(z\)</span> 검정. 계수가 매우 크면 검정력이 떨어진다</td>
+</tr>
+<tr class="odd">
+<td><strong>우도비(LR)</strong></td>
+<td><span class="math inline">\(-2\ln\lambda = 2(\ell_1 - \ell_0) \sim \chi^{2}(q)\)</span></td>
+<td>둘 다</td>
+<td>세 검정 중 가장 권장된다</td>
+</tr>
+</tbody>
+</table>
+<p>LR 우도비 검정 <span class="math inline">\(H_{0}:\theta = 0\)</span>에서 우도비는</p>
+<p><span class="math display">\[\lambda = \frac{L(y;\widehat{\theta}\text{ under }H_{0})}{L(y;\widehat{\theta})},\quad -2\ln\lambda \sim \chi^{2}(q)\]</span></p>
+<p>이다. <span class="math inline">\(\lambda \le 1\)</span>이므로 <span class="math inline">\(\ln\lambda\)</span>는 음수이고, 앞에 <span class="math inline">\(-2\)</span>를 곱해야 양수가 된다. 자유도는 <span class="math inline">\(H_0\)</span>에서 0으로 놓은 계수의 개수이다.</p>
+<p><strong>이탈도(deviance)</strong>는 관측치마다 모수를 하나씩 준 포화모형과 우리 모형의 우도비 통계량으로, 선형회귀의 잔차제곱합에 해당한다. 포함관계에 있는 두 모형의 이탈도 차이가 우도비 통계량이다. 조건마다 여러 번 시행한 집계자료에서는 이탈도를 <span class="math inline">\(\chi^2(n - p)\)</span>와 비교해 적합도를 볼 수 있지만, 관측치마다 0 또는 1인 자료에서는 <strong>이탈도의 크기로 적합도를 판단할 수 없다.</strong></p>
 </section>
 </section>
 <section id="이진형-종속변수-로지스틱-회귀" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="이진형-종속변수-로지스틱-회귀"><span class="header-section-number">2</span> 이진형 종속변수: 로지스틱 회귀</h2>
 <section id="개념" class="level3" data-number="2.1">
 <h3 data-number="2.1" class="anchored" data-anchor-id="개념"><span class="header-section-number">2.1</span> 개념</h3>
-<p>로짓변환은 목표변수가 이진형 변수이고 모수 <span class="math inline">\(p\)</span>(성공확률)를 추정하기 위한 연결함수이다. 이진형 변수를 따르는 확률실험의 성공의 회수는 개별 관측치 <span class="math inline">\(z_{i} \sim B(\theta = \pi)\)</span>이므로 <span class="math inline">\(i\)</span>-구간의 성공 회수는 <span class="math inline">\(y_{i} \sim B(n,\pi)\)</span>이므로 <span class="math inline">\(E(Y) = np\)</span>이다.</p>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/로지스틱_이항분포.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:60.0%"></p>
-</figure>
-</div>
-<p>이항분포를 따르는 경우에도 마찬가지로, 개별 관측치 수준에서는 이항 데이터를 0과 1의 이진형 데이터로 변환하여 로지스틱 회귀를 적용할 수 있다. 예를 들어 “10명 중 7명이 성공”이라는 집계 데이터를 7개의 성공(=1)과 3개의 실패(=0)로 풀어쓰면, 베르누이 시행들의 합이 이항분포가 된다는 점을 활용하는 것이다.</p>
+<p>로짓변환은 목표변수가 이진형 변수이고 모수 <span class="math inline">\(\pi\)</span>(성공확률)를 추정하기 위한 연결함수이다. 개별 관측치는 베르누이 시행 <span class="math inline">\(z_{ij} \sim B(1, \pi_i)\)</span>이고, 같은 조건을 가진 집단 <span class="math inline">\(i\)</span>에서 <span class="math inline">\(n_i\)</span>번 시행한 성공 회수는 <span class="math inline">\(y_{i} = \sum_j z_{ij} \sim B(n_i,\pi_i)\)</span>이므로 <span class="math inline">\(E(y_i) = n_i\pi_i\)</span>이다.</p>
+<table class="table-striped caption-top table">
+<caption>집계된 이항 자료의 모습</caption>
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: center;">집단 1</th>
+<th style="text-align: center;">집단 2</th>
+<th style="text-align: center;"><span class="math inline">\(\cdots\)</span></th>
+<th style="text-align: center;">집단 <span class="math inline">\(N\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>성공</td>
+<td style="text-align: center;"><span class="math inline">\(y_1\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(y_2\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(\cdots\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(y_N\)</span></td>
+</tr>
+<tr class="even">
+<td>실패</td>
+<td style="text-align: center;"><span class="math inline">\(n_1 - y_1\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(n_2 - y_2\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(\cdots\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(n_N - y_N\)</span></td>
+</tr>
+<tr class="odd">
+<td>합계</td>
+<td style="text-align: center;"><span class="math inline">\(n_1\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(n_2\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(\cdots\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(n_N\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>이항분포를 따르는 경우에도 마찬가지로, 개별 관측치 수준에서는 이항 데이터를 0과 1의 이진형 데이터로 변환하여 로지스틱 회귀를 적용할 수 있다. 예를 들어 “10명 중 7명이 성공”이라는 집계 데이터를 7개의 성공(=1)과 3개의 실패(=0)로 풀어쓰면, 베르누이 시행들의 합이 이항분포가 된다는 점을 활용하는 것이다. 어느 쪽으로 적합하든 <strong>계수와 표준오차는 똑같다.</strong> 로그우도와 이탈도의 값만 상수만큼 다르다.</p>
 </section>
 <section id="링크함수" class="level3" data-number="2.2">
 <h3 data-number="2.2" class="anchored" data-anchor-id="링크함수"><span class="header-section-number">2.2</span> 링크함수</h3>
-<p>회귀모형 적용을 위해서는 링크함수의 범위는 반드시 <span class="math inline">\((-\infty, \infty)\)</span>이어야 한다.</p>
+<p>회귀모형 적용을 위해서는 링크함수의 값의 범위가 <span class="math inline">\((-\infty, \infty)\)</span>인 것이 바람직하다. 그래야 <span class="math inline">\(\eta\)</span>가 어떤 값이 되어도 확률이 0과 1 사이에 놓인다. 분포함수의 역함수는 모두 이 조건을 만족하므로 후보가 여럿이다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -809,10 +958,10 @@ GLM 목표변수 분포별 연결함수
 <td><span class="math inline">\(g(p) = \ln(-\ln(1-p))\)</span></td>
 </tr>
 <tr class="even">
-<td><strong>분포 가정</strong></td>
+<td><strong>대응하는 분포</strong></td>
 <td>로지스틱 분포</td>
 <td>표준정규분포</td>
-<td>극값분포</td>
+<td>극값(검벨) 분포</td>
 </tr>
 <tr class="odd">
 <td><strong>곡선 모양</strong></td>
@@ -821,67 +970,118 @@ GLM 목표변수 분포별 연결함수
 <td>비대칭 S자</td>
 </tr>
 <tr class="even">
-<td><strong>해석</strong></td>
-<td>오즈비 <span class="math inline">\(e^{\beta_j}\)</span></td>
-<td>z-점수 단위 변화</td>
-<td>위험률 해석</td>
+<td><strong>계수의 해석</strong></td>
+<td>로그 오즈의 변화, 오즈비 <span class="math inline">\(e^{\beta_j}\)</span></td>
+<td>잠재변수의 표준편차 단위 변화</td>
+<td>로그 위험(hazard)의 변화, 위험비 <span class="math inline">\(e^{\beta_j}\)</span></td>
 </tr>
 <tr class="odd">
 <td><strong>주요 사용 분야</strong></td>
 <td>의학·사회과학 (가장 보편적)</td>
-<td>경제학·계량경제</td>
-<td>생존분석·희귀사건</td>
+<td>경제학·심리측정</td>
+<td>구간으로 관측된 생존자료, 용량–반응</td>
 </tr>
 <tr class="even">
 <td><strong>장점</strong></td>
-<td>오즈비 해석 직관적</td>
+<td>오즈비 해석, 정준 연결, 사례–대조 연구에 사용 가능</td>
 <td>잠재변수 모형 연결</td>
-<td>불균형 데이터·희귀사건</td>
+<td>비대칭 표현, 비례위험모형과 연결</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p><strong>로짓(link: logit)</strong>: 이진형 목표변수를 다룰 때 가장 널리 쓰이는 연결함수는 로짓이다. 로짓 함수는 확률 p를 오즈(odds)의 로그로 변환하여 선형예측자와 연결한다. 즉, <span class="math inline">\(g(p) = \log\frac{p}{1 - p}\)</span>의 형태를 가지며, 이를 통해 확률이 0과 1 사이에 있다는 제약을 풀어내고 선형식 <span class="math inline">\(\eta = X\beta\)</span>와 자연스럽게 결합시킨다. 로짓 모형의 큰 장점은 해석이 직관적이라는 점이다. 추정된 회귀계수 <span class="math inline">\(\beta_{j}\)</span>는 해당 설명변수가 1 단위 증가할 때 오즈비가 <span class="math inline">\(e^{\beta_{j}}\)</span>배 커진다는 의미를 갖는다.</p>
-<p><strong>프로빗(link: probit)</strong>: 프로빗 함수는 확률을 표준정규분포의 누적분포함수(CDF)의 역함수를 통해 변환한다. 즉, <span class="math inline">\(g(p) = \Phi^{- 1}(p)\)</span>로 정의된다. 이는 곧 잠재변수 모형과 연결되는데, 보이지 않는 잠재변수 <span class="math inline">\(Y^{*} = X\beta + \varepsilon\)</span>를 가정하고, 오차항 <span class="math inline">\(\varepsilon\)</span>이 표준정규분포를 따른다고 할 때 Y=1일 확률이 <span class="math inline">\(\Phi(X\beta)\)</span>로 표현된다는 아이디어다. 프로빗은 특히 경제학, 계량경제학 분야에서 널리 쓰이며, 효용모형이나 선택모형처럼 정규분포 오차가 자연스럽게 가정되는 상황에서 많이 활용된다.</p>
-<p><strong>콤플리멘터리 로그-로그(link: cloglog)</strong>: 로짓이나 프로빗과 달리 비대칭적인 S자 곡선을 만든다. 정의는 <span class="math inline">\(g(p) = \log(-\log(1 - p))\)</span>이며, 역변환을 하면 <span class="math inline">\(p = 1 - \exp(-\exp(\eta))\)</span>의 형태를 갖는다. 이 함수는 특히 확률이 0에 가까운 영역에서 변화가 천천히 일어나다가 일정 시점 이후 급격히 1에 가까워지는 모양을 보인다. 따라서 희귀사건이나 불균형 데이터에서 사건 발생 확률을 모형화할 때 적합하다.</p>
+<p><strong>로짓(link: logit)</strong>: 이진형 목표변수를 다룰 때 가장 널리 쓰이는 연결함수는 로짓이다. 로짓 함수는 확률 <span class="math inline">\(p\)</span>를 오즈(odds)의 로그로 변환하여 선형예측자와 연결한다. 즉, <span class="math inline">\(g(p) = \log\frac{p}{1 - p}\)</span>의 형태를 가지며, 이를 통해 확률이 0과 1 사이에 있다는 제약을 풀어내고 선형식 <span class="math inline">\(\eta = X\beta\)</span>와 자연스럽게 결합시킨다. 추정된 회귀계수 <span class="math inline">\(\beta_{j}\)</span>는 다른 변수가 고정된 상태에서 해당 설명변수가 1 단위 증가할 때 <strong>오즈가 <span class="math inline">\(e^{\beta_{j}}\)</span>배</strong>가 된다는 의미를 갖는다. 이 배수 <span class="math inline">\(e^{\beta_j}\)</span>가 오즈비이다.</p>
+<p><strong>프로빗(link: probit)</strong>: 프로빗 함수는 확률을 표준정규분포의 누적분포함수(CDF)의 역함수를 통해 변환한다. 즉, <span class="math inline">\(g(p) = \Phi^{- 1}(p)\)</span>로 정의된다. 이는 곧 잠재변수 모형과 연결되는데, 보이지 않는 잠재변수 <span class="math inline">\(Y^{*} = X\beta + \varepsilon\)</span>를 가정하고, <span class="math inline">\(Y^* &gt; 0\)</span>이면 <span class="math inline">\(Y = 1\)</span>이 관측된다고 하자. 오차항 <span class="math inline">\(\varepsilon\)</span>이 표준정규분포를 따르면 <span class="math inline">\(Y=1\)</span>일 확률이 <span class="math inline">\(\Phi(X\beta)\)</span>로 표현된다. <span class="math inline">\(\varepsilon\)</span>이 로지스틱 분포를 따르면 같은 논리로 로짓 모형이 나온다. 프로빗은 특히 경제학, 계량경제학 분야에서 널리 쓰이며, 효용모형이나 선택모형처럼 정규분포 오차가 자연스럽게 가정되는 상황에서 많이 활용된다.</p>
+<p><strong>콤플리멘터리 로그-로그(link: cloglog)</strong>: 로짓이나 프로빗과 달리 비대칭적인 S자 곡선을 만든다. 정의는 <span class="math inline">\(g(p) = \log(-\log(1 - p))\)</span>이며, 역변환을 하면 <span class="math inline">\(p = 1 - \exp(-\exp(\eta))\)</span>의 형태를 갖는다. 이 함수는 확률이 0에 가까운 영역에서 변화가 천천히 일어나다가 일정 시점 이후 급격히 1에 가까워지는 모양을 보인다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_links.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>세 연결함수. p = 0.5에서 값과 기울기를 맞추면 가운데에서는 거의 구별되지 않고 양 끝에서만 갈라진다</figcaption>
+</figure>
+</div>
 <p><strong>3가지 방법의 장점</strong></p>
-<p>로짓 함수는 이진형 목표변수를 다룰 때 가장 널리 사용되는 방법이다. 그 이유는 해석이 매우 직관적이기 때문이다. 회귀계수 <span class="math inline">\(\beta_j\)</span>는 설명변수 <span class="math inline">\(X_j\)</span>가 한 단위 증가할 때 오즈비(odds ratio)가 <span class="math inline">\(e^{\beta_j}\)</span>배 변한다는 의미를 갖는다. 오즈비는 상대위험이나 사건 발생 가능성을 직관적으로 보여주기 때문에 의학, 사회과학, 정책분야 등에서 널리 채택된다. 또한 로짓은 이항분포의 <strong>정준 연결함수(canonical link)</strong>로서 수학적으로도 우수한 성질을 지니며, 최대우도추정(MLE)에서 안정적인 결과를 준다.</p>
-<p>프로빗 함수의 장점은 이론적 기반에 있다. 확률을 표준정규분포의 누적분포함수(CDF)의 역함수로 변환하기 때문에, 잠재변수 모형(latent variable model)과 자연스럽게 연결된다. 경제학의 이산선택모형이나 심리측정 연구에서 주로 사용되는 이유가 여기에 있다.</p>
-<p>cloglog 함수의 장점은 비대칭성을 표현할 수 있다는 점이다. 로짓이나 프로빗은 모두 대칭적인 S자 곡선을 가지지만, cloglog는 낮은 확률 영역에서는 매우 천천히 증가하다가 어느 시점 이후 급격히 1에 가까워진다. 이런 특성은 희귀사건(rare events)이나 불균형 데이터에서 유리하다.</p>
-<p>즉, 세 가지 방법의 선택은 절대적인 우열이 아니라 데이터의 구조와 연구 목적을 기준으로 판단해야 한다.</p>
+<p>로짓 함수는 이진형 목표변수를 다룰 때 가장 널리 사용되는 방법이다. 그 이유는 회귀계수가 오즈비라는 하나의 숫자로 요약되기 때문이다. 이 때문에 의학, 사회과학, 정책분야 등에서 널리 채택된다. 또한 로짓은 이항분포의 <strong>정준 연결함수(canonical link)</strong>로서 로그우도가 오목(concave)하여 최대우도추정이 안정적이다. 실용적으로 더 중요한 성질도 있다. 환자 100명과 건강한 사람 100명처럼 <strong>결과에 따라 표본을 뽑아도</strong> 절편만 달라질 뿐 기울기(오즈비)는 그대로 추정된다. 프로빗이나 cloglog에는 이 성질이 없다.</p>
+<p>프로빗 함수의 장점은 이론적 기반에 있다. 확률을 표준정규분포의 누적분포함수(CDF)의 역함수로 변환하기 때문에, 잠재변수 모형(latent variable model)과 자연스럽게 연결된다. 경제학의 이산선택모형이나 심리측정 연구에서 주로 사용되는 이유가 여기에 있다. 로짓과 프로빗의 예측확률은 거의 같고, 계수는 척도가 달라 로짓이 대략 1.6~1.8배 크다.</p>
+<p>cloglog 함수의 장점은 비대칭성을 표현할 수 있다는 점과, 생존분석의 비례위험모형을 시간 구간으로 나누어 관측했을 때 정확히 이 모형이 된다는 점이다. 이때 <span class="math inline">\(e^{\beta}\)</span>는 위험비(hazard ratio)이다.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: cloglog가 희귀사건의 해결책은 아니다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: cloglog가 희귀사건의 해결책은 아니다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>“희귀사건이나 불균형 자료에는 cloglog”라는 조언을 흔히 보지만 근거가 약하다. <span class="math inline">\(p\)</span>가 작으면 <span class="math inline">\(\ln(-\ln(1 - p)) \approx \ln p \approx \ln\frac{p}{1 - p}\)</span>이므로 <strong>사건이 드물수록 cloglog와 로짓은 오히려 같아진다.</strong> 두 모형이 갈라지는 곳은 <span class="math inline">\(p\)</span>가 1에 가까운 쪽이다. 희귀사건의 진짜 문제는 사건의 <em>수</em>가 적은 것이며, 처방은 사건을 더 모으거나 변수를 줄이거나 Firth 보정 같은 벌점우도를 쓰는 것이다.</p>
+</div>
+</div>
+<p>즉, 세 가지 방법의 선택은 절대적인 우열이 아니라 데이터의 구조와 연구 목적을 기준으로 판단해야 한다. 특별한 이유가 없으면 로짓을 쓴다.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> norm</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>eta <span class="op">=</span> np.linspace(<span class="op">-</span><span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">400</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>logit_p <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>eta))</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>probit_p <span class="op">=</span> norm.cdf(eta)</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>cloglog_p <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> np.exp(<span class="op">-</span>np.exp(eta))</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">8</span>,<span class="dv">5</span>))</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>plt.plot(eta, logit_p, label<span class="op">=</span><span class="st">"Logit"</span>, color<span class="op">=</span><span class="st">"blue"</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>plt.plot(eta, probit_p, label<span class="op">=</span><span class="st">"Probit"</span>, color<span class="op">=</span><span class="st">"green"</span>, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>plt.plot(eta, cloglog_p, label<span class="op">=</span><span class="st">"Cloglog"</span>, color<span class="op">=</span><span class="st">"red"</span>, linestyle<span class="op">=</span><span class="st">"-."</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>plt.axvline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>plt.axhline(<span class="fl">0.5</span>, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"Logit vs Probit vs Cloglog"</span>)</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">"Linear predictor η"</span>)</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>plt.ylabel(<span class="st">"Predicted probability"</span>)</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>plt.legend()</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>plt.grid(<span class="va">True</span>)</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/로짓_프로빗.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
-</figure>
-</div>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>plt.plot(eta, <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>eta)), label<span class="op">=</span><span class="st">"Logit"</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>plt.plot(eta, norm.cdf(eta), <span class="st">"--"</span>, label<span class="op">=</span><span class="st">"Probit"</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>plt.plot(eta, <span class="dv">1</span> <span class="op">-</span> np.exp(<span class="op">-</span>np.exp(eta)), <span class="st">"-."</span>, label<span class="op">=</span><span class="st">"Cloglog"</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>plt.axhline(<span class="fl">0.5</span>, color<span class="op">=</span><span class="st">"gray"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">"Linear predictor"</span>)<span class="op">;</span> plt.ylabel(<span class="st">"Predicted probability"</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>plt.legend()<span class="op">;</span> plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>이 코드는 세 함수를 같은 <span class="math inline">\(\eta\)</span>에 대해 그대로 그린다. <span class="math inline">\(\eta = 0\)</span>에서 cloglog의 확률이 0.5가 아니라 <span class="math inline">\(1 - e^{-1} = 0.632\)</span>인 점과, 프로빗이 더 가팔라 보이는 점을 확인할 수 있다. 가파른 정도의 차이는 척도의 차이일 뿐이다.</p>
 </section>
 <section id="오즈비" class="level3" data-number="2.3">
 <h3 data-number="2.3" class="anchored" data-anchor-id="오즈비"><span class="header-section-number">2.3</span> 오즈비</h3>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="정의: 확률, 오즈, 로짓">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+정의: 확률, 오즈, 로짓
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>오즈(odds)</strong>는 사건이 일어날 확률을 일어나지 않을 확률로 나눈 값 <span class="math inline">\(\frac{p}{1 - p}\)</span>이다. <span class="math inline">\(p = 0.8\)</span>이면 오즈는 4, “4 대 1”이다. <strong>오즈비(odds ratio)</strong>는 두 조건에서의 오즈의 비이다. <span class="math inline">\(\frac{p}{1-p}\)</span>는 오즈이지 오즈비가 아니다.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>확률 <span class="math inline">\(p\)</span></th>
+<th style="text-align: center;">0.01</th>
+<th style="text-align: center;">0.1</th>
+<th style="text-align: center;">0.25</th>
+<th style="text-align: center;">0.5</th>
+<th style="text-align: center;">0.75</th>
+<th style="text-align: center;">0.9</th>
+<th style="text-align: center;">0.99</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>오즈</td>
+<td style="text-align: center;">0.0101</td>
+<td style="text-align: center;">0.111</td>
+<td style="text-align: center;">0.333</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">9</td>
+<td style="text-align: center;">99</td>
+</tr>
+<tr class="even">
+<td>로짓</td>
+<td style="text-align: center;">−4.60</td>
+<td style="text-align: center;">−2.20</td>
+<td style="text-align: center;">−1.10</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">1.10</td>
+<td style="text-align: center;">2.20</td>
+<td style="text-align: center;">4.60</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -902,7 +1102,7 @@ GLM 목표변수 분포별 연결함수
 <tbody>
 <tr class="odd">
 <td style="text-align: center;">OR = 1</td>
-<td>두 집단의 사건 발생 가능성 동일</td>
+<td>두 집단의 사건 발생 오즈(따라서 확률) 동일</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">OR &gt; 1</td>
@@ -917,47 +1117,212 @@ GLM 목표변수 분포별 연결함수
 <p><strong>오즈비</strong> = <span class="math inline">\(\frac{ad}{bc}\)</span>, 여기서 a=노출+사건, b=노출+비사건, c=비노출+사건, d=비노출+비사건</p>
 </div>
 </div>
-<p>오즈비(odds ratio)는 두 가지 사건의 발생 확률을 비교하는 통계적 지표로, 주로 의학 연구나 사회과학 연구에서 두 집단 간의 관계를 평가할 때 사용한다. 오즈비는 특정 사건이 한 집단에서 발생할 오즈(odds)와 다른 집단에서 발생할 오즈의 비율을 의미한다.</p>
+<p>오즈비(odds ratio)는 두 집단에서 사건이 일어날 가능성을 비교하는 통계적 지표로, 주로 의학 연구나 사회과학 연구에서 두 집단 간의 관계를 평가할 때 사용한다. 오즈비는 특정 사건이 한 집단에서 발생할 오즈(odds)와 다른 집단에서 발생할 오즈의 비율을 의미한다.</p>
 <p>예를 들어, 특정 약물이 질병을 예방하는지 평가하는 연구에서 다음과 같은 결과를 얻었다고 가정한다.</p>
-<ul>
-<li><ol type="a">
+<ol type="a">
 <li>약물을 복용한 그룹(노출 있음)에서 질병이 발생한 사람 수: 20명</li>
-</ol></li>
-<li><ol start="2" type="a">
 <li>약물을 복용한 그룹(노출 있음)에서 질병이 발생하지 않은 사람 수: 80명</li>
-</ol></li>
-<li><ol start="3" type="a">
 <li>약물을 복용하지 않은 그룹(노출 없음)에서 질병이 발생한 사람 수: 30명</li>
-</ol></li>
-<li><ol start="4" type="a">
 <li>약물을 복용하지 않은 그룹(노출 없음)에서 질병이 발생하지 않은 사람 수: 70명</li>
-</ol></li>
-</ul>
+</ol>
 <p>오즈비: <span class="math inline">\(\frac{ad}{bc} = \frac{20 \times 70}{80 \times 30} = 0.5833\)</span></p>
-<p>오즈비가 0.5833이므로, 약물을 복용한 그룹이 질병에 걸릴 확률이 약물을 복용하지 않은 그룹보다 낮다고 해석할 수 있다.</p>
+<p>오즈비가 1보다 작으므로, 약물을 복용한 그룹이 질병에 걸릴 확률이 약물을 복용하지 않은 그룹보다 낮다고 해석할 수 있다. 그러나 “질병에 걸릴 <em>확률</em>이 0.58배”는 <strong>틀린 해석</strong>이다. 확률은 0.20과 0.30이므로 그 비는 0.667이다. 0.58배가 된 것은 오즈이다.</p>
+<table class="table-striped caption-top table">
+<caption>같은 자료, 세 가지 요약</caption>
+<colgroup>
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 35%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>지표</th>
+<th>계산</th>
+<th style="text-align: center;">값</th>
+<th>읽는 법</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>오즈비(OR)</strong></td>
+<td><span class="math inline">\(\frac{20/80}{30/70}\)</span></td>
+<td style="text-align: center;">0.583</td>
+<td>오즈가 42% 낮다</td>
+</tr>
+<tr class="even">
+<td><strong>상대위험(RR)</strong></td>
+<td><span class="math inline">\(\frac{0.20}{0.30}\)</span></td>
+<td style="text-align: center;">0.667</td>
+<td>확률이 33% 낮다</td>
+</tr>
+<tr class="odd">
+<td><strong>위험차(RD)</strong></td>
+<td><span class="math inline">\(0.20 - 0.30\)</span></td>
+<td style="text-align: center;">−0.10</td>
+<td>확률이 10%p 낮다. 10명에게 투약하면 1명의 발병을 막는다</td>
+</tr>
+</tbody>
+</table>
+<p>오즈비는 항상 상대위험보다 1에서 더 멀다. 사건이 드물면(대략 10% 미만) 둘이 비슷하지만, 흔한 사건에서는 크게 벌어진다. 아래 그림 (a)는 같은 오즈비라도 <strong>기저확률에 따라 확률의 변화가 전혀 다름</strong>을 보여 준다. OR = 5는 기저확률 1%를 4.8%로 올리고, 50%를 83%로, 95%를 99%로 올린다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_odds.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>오즈비와 확률의 변화. 오즈비가 같아도 확률의 변화는 출발점에 따라 다르다</figcaption>
+</figure>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled" title="핵심: 왜 헷갈리는 오즈비를 쓰는가">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+핵심: 왜 헷갈리는 오즈비를 쓰는가
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>교호작용이 없는 로지스틱 회귀에서 오즈비는 다른 변수의 값에 관계없이 <strong>하나의 숫자</strong>이다. 확률의 차이나 비는 그렇지 않다.</li>
+<li>결과에 따라 표본을 뽑은 사례–대조 연구에서도 추정할 수 있다.</li>
+</ol>
+<p>대신 독자에게는 <strong>조건별 예측확률이나 평균한계효과를 함께</strong> 보여 주어야 한다.</p>
+</div>
+</div>
 </section>
 <section id="추정" class="level3" data-number="2.4">
 <h3 data-number="2.4" class="anchored" data-anchor-id="추정"><span class="header-section-number">2.4</span> 추정</h3>
-<p>앞에서 설명하였듯이 모수 <span class="math inline">\(b\)</span>의 추정량은 MLE 방법, N-R 방법으로 추정한다. 종속변수의 관측치는 (0, 1)의 이진형 값이나 추정 회귀계수에 의해 계산된 적합치는 (0, 1) 사이의 확률 값이다.</p>
+<p>앞에서 설명하였듯이 모수 <span class="math inline">\(\beta\)</span>는 MLE 방법으로, N-R 알고리즘을 써서 추정한다. 종속변수의 관측치는 0 또는 1의 이진형 값이나 추정 회귀계수에 의해 계산된 적합치는 0과 1 사이의 확률 값이다.</p>
+<p>GLM 교과서의 고전적인 예는 Bliss(1935)의 살충제 실험이다. 딱정벌레 481마리를 여덟 농도의 이황화탄소에 다섯 시간 노출시키고 죽은 수를 세었다. 농도가 높아질수록 죽은 비율이 S자를 그리며 올라간다.</p>
+<p><span class="math display">\[\text{logit}(\pi_{i}) = \log\left(\frac{\pi_{i}}{1 - \pi_{i}}\right) = a + b\,\text{Dose}_i, \qquad \pi_{i} = P(\text{Success} \mid \text{Dose} = x_{i})\]</span></p>
+<ul>
+<li>오즈 <span class="math inline">\(\frac{\pi}{1 - \pi}\)</span>: Dose가 1단위 증가하면 오즈가 <span class="math inline">\(e^{b}\)</span><strong>배</strong>가 된다.</li>
+<li>확률로 쓴 모형: <span class="math inline">\(\pi = \frac{1}{1 + \exp(-(a + b\,\text{Dose}))}\)</span>. 회귀계수의 부호가 양수이면 Dose가 커질수록 성공 확률이 높아지고, 음수이면 낮아진다. 절대값이 클수록 곡선이 가파르다.</li>
+<li>확률의 기울기는 <span class="math inline">\(\frac{d\pi}{dx} = b\,\pi(1 - \pi)\)</span>로, <span class="math inline">\(\pi = 0.5\)</span>에서 가장 크며 그 값은 <span class="math inline">\(b/4\)</span>이다. 계수를 4로 나누면 “확률이 최대 얼마나 변하는가”의 어림값이 된다.</li>
+</ul>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># 살충제 자료(Bliss, 1935): 이황화탄소 농도별 딱정벌레 수(n)와 죽은 수(y)</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> pd.DataFrame({<span class="st">"dose"</span>: [<span class="fl">1.6907</span>, <span class="fl">1.7242</span>, <span class="fl">1.7552</span>, <span class="fl">1.7842</span>, <span class="fl">1.8113</span>, <span class="fl">1.8369</span>, <span class="fl">1.8610</span>, <span class="fl">1.8839</span>],</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>                  <span class="st">"n"</span>: [<span class="dv">59</span>, <span class="dv">60</span>, <span class="dv">62</span>, <span class="dv">56</span>, <span class="dv">63</span>, <span class="dv">59</span>, <span class="dv">62</span>, <span class="dv">60</span>], <span class="st">"y"</span>: [<span class="dv">6</span>, <span class="dv">13</span>, <span class="dv">18</span>, <span class="dv">28</span>, <span class="dv">52</span>, <span class="dv">53</span>, <span class="dv">61</span>, <span class="dv">60</span>]})</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>XB <span class="op">=</span> sm.add_constant(b[<span class="st">"dose"</span>])</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>links <span class="op">=</span> {<span class="st">"logit"</span>: sm.families.links.Logit(), <span class="st">"probit"</span>: sm.families.links.Probit(), <span class="st">"cloglog"</span>: sm.families.links.CLogLog()}</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>out <span class="op">=</span> b.copy()</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, l <span class="kw">in</span> links.items():</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> sm.GLM(b[[<span class="st">"y"</span>]].assign(no<span class="op">=</span>b[<span class="st">"n"</span>] <span class="op">-</span> b[<span class="st">"y"</span>]), XB, family<span class="op">=</span>sm.families.Binomial(link<span class="op">=</span>l)).fit()</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    out[k] <span class="op">=</span> b[<span class="st">"n"</span>] <span class="op">*</span> g.fittedvalues</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">:8s}</span><span class="ss"> 절편 </span><span class="sc">{</span>g<span class="sc">.</span>params<span class="sc">.</span>iloc[<span class="dv">0</span>]<span class="sc">:7.2f}</span><span class="ss">, 기울기 </span><span class="sc">{</span>g<span class="sc">.</span>params<span class="sc">.</span>iloc[<span class="dv">1</span>]<span class="sc">:6.2f}</span><span class="ss"> (se </span><span class="sc">{</span>g<span class="sc">.</span>bse<span class="sc">.</span>iloc[<span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss">), 이탈도 </span><span class="sc">{</span>g<span class="sc">.</span>deviance<span class="sc">:5.2f}</span><span class="ss"> (자유도 </span><span class="sc">{</span>g<span class="sc">.</span>df_resid<span class="sc">:.0f}</span><span class="ss">), AIC </span><span class="sc">{</span>g<span class="sc">.</span>aic<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(out.<span class="bu">round</span>({k: <span class="dv">1</span> <span class="cf">for</span> k <span class="kw">in</span> links}).to_string(index<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>logit    절편  -60.72, 기울기  34.27 (se 2.91), 이탈도 11.23 (자유도 6), AIC 41.4
+probit   절편  -34.94, 기울기  19.73 (se 1.49), 이탈도 10.12 (자유도 6), AIC 40.3
+cloglog  절편  -39.57, 기울기  22.04 (se 1.80), 이탈도  3.45 (자유도 6), AIC 33.6
+  dose  n  y  logit  probit  cloglog
+1.6907 59  6    3.5     3.4      5.6
+1.7242 60 13    9.8    10.7     11.3
+1.7552 62 18   22.5    23.5     21.0
+1.7842 56 28   33.9    33.8     30.4
+1.8113 63 52   50.1    49.6     47.8
+1.8369 59 53   53.3    53.3     54.1
+1.8610 62 61   59.2    59.7     61.1
+1.8839 60 60   58.7    59.2     59.9</code></pre>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/로지스틱_이항분포_추정.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:60.0%"></p>
+<p><img src="images/lg_beetle.svg" class="img-fluid figure-img" style="width:62.0%"></p>
+<figcaption>Bliss의 딱정벌레 자료에 맞춘 세 모형. 높은 농도에서 빠르게 1에 이르는 비대칭을 cloglog가 잘 따라간다</figcaption>
 </figure>
 </div>
-<p><span class="math inline">\(logit(\pi_{i}) = \log(\frac{\pi_{i}}{1 - \pi_{i}}) = a + b(Dose) + e\)</span>, <span class="math inline">\(\pi_{i} = P(Success|Dose = x_{i})\)</span></p>
-<ul>
-<li>오즈비 <span class="math inline">\(\frac{\pi}{1 - \pi}\)</span>: Dose=X 1단위 증가하면 오즈비는 <span class="math inline">\(e^{b}\)</span>만큼 증가한다.</li>
-<li>모수 모형: <span class="math inline">\(\pi = \frac{1}{1 - \exp(a + b(Dose))}\)</span>, 회귀계수의 부호가 양수이고 값이 커지면 성공 확률이 높아지고 부호가 음수이고 절대값이 커지면 성공 확률이 낮아진다.</li>
-</ul>
+<p>농도는 상용로그로 잰 값이고 범위가 1.69~1.88에 불과하므로 “1단위 증가”는 비현실적이다. 0.01 증가에 대한 오즈비 <span class="math inline">\(e^{0.343} = 1.41\)</span>이 의미 있는 요약이다. 절반이 죽는 농도(LD50)는 <span class="math inline">\(-a/b = 60.72/34.27 = 1.772\)</span>이다.</p>
+<p>이 자료는 농도마다 약 60마리씩 시험한 집계자료이므로 이탈도를 적합도 검정에 쓸 수 있다. 자유도 6의 5% 임계값은 12.59로 세 모형 모두 기각되지 않지만, cloglog의 이탈도가 3.45로 가장 작다. 비대칭이 실제로 나타난 예이다.</p>
+<p>추정이 어떻게 이루어지는지 직접 구현해 보자.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 뉴턴-랩슨(= 피셔 스코어링 = 반복가중최소제곱)을 직접 구현</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>X1 <span class="op">=</span> np.repeat(XB.values, b[<span class="st">"n"</span>], axis<span class="op">=</span><span class="dv">0</span>)                                    <span class="co"># 집계자료를 0/1 자료로 풀어 쓴다</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>y1 <span class="op">=</span> np.concatenate([np.r_[np.ones(y), np.zeros(n <span class="op">-</span> y)] <span class="cf">for</span> n, y <span class="kw">in</span> <span class="bu">zip</span>(b[<span class="st">"n"</span>], b[<span class="st">"y"</span>])])</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>beta <span class="op">=</span> np.zeros(<span class="dv">2</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> it <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">8</span>):</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>X1 <span class="op">@</span> beta))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    U <span class="op">=</span> X1.T <span class="op">@</span> (y1 <span class="op">-</span> p)                                                      <span class="co"># 스코어</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> (X1 <span class="op">*</span> (p <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> p))[:, <span class="va">None</span>]).T <span class="op">@</span> X1                                 <span class="co"># 정보행렬</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    ll <span class="op">=</span> np.<span class="bu">sum</span>(y1 <span class="op">*</span> np.log(p) <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> y1) <span class="op">*</span> np.log(<span class="dv">1</span> <span class="op">-</span> p))</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>it<span class="sc">}</span><span class="ss">회: 절편 </span><span class="sc">{</span>beta[<span class="dv">0</span>]<span class="sc">:8.3f}</span><span class="ss">, 기울기 </span><span class="sc">{</span>beta[<span class="dv">1</span>]<span class="sc">:7.3f}</span><span class="ss">, 로그우도 </span><span class="sc">{</span>ll<span class="sc">:9.3f}</span><span class="ss">, |U| </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">abs</span>(U)<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.1e}</span><span class="ss">"</span>)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.<span class="bu">abs</span>(U).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-6</span>: <span class="cf">break</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    beta <span class="op">=</span> beta <span class="op">+</span> np.linalg.solve(J, U)</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"표준오차:"</span>, np.sqrt(np.diag(np.linalg.inv(J))).<span class="bu">round</span>(<span class="dv">3</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>0회: 절편    0.000, 기울기   0.000, 로그우도  -333.404, |U| 1.0e+02
+1회: 절편  -37.856, 기울기  21.337, 로그우도  -200.010, |U| 2.5e+01
+2회: 절편  -53.853, 기울기  30.384, 로그우도  -187.274, |U| 6.2e+00
+3회: 절편  -59.965, 기울기  33.844, 로그우도  -186.247, |U| 6.4e-01
+4회: 절편  -60.708, 기울기  34.265, 로그우도  -186.235, |U| 8.4e-03
+5회: 절편  -60.717, 기울기  34.270, 로그우도  -186.235, |U| 1.4e-06
+6회: 절편  -60.717, 기울기  34.270, 로그우도  -186.235, |U| 2.4e-13
+표준오차: [5.181 2.912]</code></pre>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_newton.svg" class="img-fluid figure-img" style="width:62.0%"></p>
+<figcaption>로그우도의 등고선과 뉴턴–랩슨의 경로. 0에서 출발해 몇 걸음 만에 정상에 닿는다</figcaption>
+</figure>
+</div>
+<p>표준오차 2.912는 <code>statsmodels</code>의 결과(2.91)와 같다. 0/1로 풀어 쓴 자료를 사용했는데도 집계자료의 결과와 일치하는 것을 확인할 수 있다. 여섯 번 만에 스코어가 0이 되며, 마지막에는 오차가 매번 제곱으로 줄어든다. 로짓 모형의 로그우도는 오목하므로 정상이 하나뿐이고, 어디서 출발하든 같은 답을 얻는다.</p>
 <p><strong>로지스틱 모형</strong></p>
-<p><span class="math inline">\(logit(\pi) = \ln\frac{\pi}{1 - \pi} = X\underset{¯}{b} + \underset{¯}{e}\)</span>, <span class="math inline">\(\underset{¯}{e} \sim N(\underset{¯}{0},\sigma^{2}I)\)</span>, <span class="math inline">\(\pi = P(Y = 1)\)</span></p>
-<p><span class="math display">\[P(y_{i} = 1) = \pi_{i} = \frac{1}{1 + \exp(-\alpha - \beta_{1}x_{1i} - \ldots - \beta_{p}x_{pi})} + e_{i}\]</span></p>
+<p><span class="math display">\[\text{logit}(\pi_i) = \ln\frac{\pi_i}{1 - \pi_i} = \alpha + \beta_{1}x_{1i} + \cdots + \beta_{p}x_{pi}, \qquad \pi_i = P(y_i = 1)\]</span></p>
+<p><span class="math display">\[\pi_{i} = \frac{1}{1 + \exp(-\alpha - \beta_{1}x_{1i} - \cdots - \beta_{p}x_{pi})}, \qquad y_i \sim \text{Bernoulli}(\pi_i)\]</span></p>
 <ul>
-<li>목표변수: (목표변수=1(관심사건 발생)) 확률이므로 적합값은 사후확률이다.</li>
-<li>오차 가정: <span class="math inline">\(e_{i} \sim N(0,\sigma^{2})\)</span> (정규성, 독립성, 등분산성)</li>
-<li>추정방법은 OLS 방법을 적용한다.</li>
+<li>목표변수: 관심사건이 발생하면 1이다. 적합값은 설명변수가 주어졌을 때 사건이 일어날 <strong>조건부확률</strong>의 추정치이다.</li>
+<li>오차항: 우변에 <span class="math inline">\(e_i \sim N(0, \sigma^2)\)</span>를 더하지 않는다. <span class="math inline">\(y_i\)</span>의 흩어짐은 베르누이분포에서 나오고 분산은 <span class="math inline">\(\pi_i(1 - \pi_i)\)</span>이다. 따라서 <strong>정규성과 등분산성은 가정도 점검 대상도 아니다.</strong></li>
+<li>추정방법: OLS가 아니라 최대우도법(반복가중최소제곱)이다.</li>
 </ul>
-<p><strong>모형평가</strong>: 혼동 행렬(Confusion Matrix)은 분류 모델의 성능을 평가할 때 사용되는 도구이다. 혼동 행렬은 실제 값과 모델의 예측 값 간의 비교를 통해 모델의 예측 성능을 시각적으로 표현한다.</p>
+<table class="table-striped caption-top table">
+<caption>로지스틱 회귀의 가정과 점검</caption>
+<thead>
+<tr class="header">
+<th>로지스틱 회귀가 요구하는 것</th>
+<th>점검 방법</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>관측치의 <strong>독립성</strong></td>
+<td>자료 수집 방식 확인. 군집이면 군집 강건표준오차, GEE, 혼합효과모형</td>
+</tr>
+<tr class="even">
+<td>로짓에 대한 <strong>선형성</strong></td>
+<td>구간별 로짓 그림, 이차항·스플라인 추가 후 우도비 검정</td>
+</tr>
+<tr class="odd">
+<td>심한 <strong>다중공선성</strong>이 없을 것</td>
+<td>VIF (<a href="../../notes/linear_model/lm_multicolin.html">다중공선성</a> 장)</td>
+</tr>
+<tr class="even">
+<td>충분한 <strong>사건 수</strong></td>
+<td>사건과 비사건 중 적은 쪽이 변수 하나당 10~20개라는 경험칙</td>
+</tr>
+<tr class="odd">
+<td><strong>완전분리</strong>가 없을 것</td>
+<td>터무니없이 큰 계수와 표준오차, 수렴 경고</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 완전분리(perfect separation)">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 완전분리(perfect separation)
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>어떤 변수가 0과 1을 빈틈없이 가르면 MLE가 <strong>존재하지 않는다.</strong> 기울기를 키울수록 우도가 계속 커지기 때문이다. 소프트웨어는 수렴 경고를 내거나, 계수 25에 표준오차 10,000 같은 값을 조용히 출력한다. 이때 Wald 검정의 <span class="math inline">\(p\)</span>값이 1에 가깝게 나오므로 “유의하지 않다”며 <strong>가장 강력한 변수를 버리는</strong> 실수를 하기 쉽다.</p>
+<p>처방은 (1) 결과에서 정의된 변수가 섞이지 않았는지 확인하고, (2) 드문 범주를 합치며, (3) Firth 보정이나 L2 벌점(릿지)을 쓰고, (4) 검정은 우도비로 하는 것이다.</p>
+</div>
+</div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_separation.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>완전분리. 기울기가 커질수록 로그우도가 0에 다가갈 뿐 최댓값이 없다. 벌점을 주면 최댓값이 생긴다</figcaption>
+</figure>
+</div>
+<p><strong>모형평가</strong>: 혼동 행렬(Confusion Matrix)은 분류 모델의 성능을 평가할 때 사용되는 도구이다. 로지스틱 회귀는 확률을 내놓으므로 <strong>임계값</strong>을 정해 0과 1로 바꾸어야 혼동 행렬을 만들 수 있다. 혼동 행렬은 실제 값과 모델의 예측 값을 교차시켜 어떤 종류의 오류가 얼마나 나오는지 보여 준다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1021,16 +1386,16 @@ Confusion Matrix
 <td><strong>정확도 (Accuracy)</strong></td>
 <td><span class="math inline">\(\frac{TP+TN}{TP+TN+FP+FN}\)</span></td>
 <td>전체 예측 중 맞은 비율</td>
-<td>균형 데이터</td>
+<td>균형 데이터, 두 오류의 비용이 같을 때</td>
 </tr>
 <tr class="even">
 <td><strong>정밀도 (Precision)</strong></td>
 <td><span class="math inline">\(\frac{TP}{TP+FP}\)</span></td>
 <td>양성 예측 중 실제 양성</td>
-<td>거짓 양성 줄이기</td>
+<td>거짓 양성 줄이기 (스팸 필터)</td>
 </tr>
 <tr class="odd">
-<td><strong>재현율 (Recall)</strong></td>
+<td><strong>재현율 (Recall)</strong> = 민감도</td>
 <td><span class="math inline">\(\frac{TP}{TP+FN}\)</span></td>
 <td>실제 양성 중 양성 예측</td>
 <td>놓치면 안 되는 경우 (의료 진단)</td>
@@ -1045,7 +1410,7 @@ Confusion Matrix
 <td><strong>F1 스코어</strong></td>
 <td><span class="math inline">\(\frac{2 \times Precision \times Recall}{Precision + Recall}\)</span></td>
 <td>정밀도와 재현율의 조화 평균</td>
-<td>불균형 데이터</td>
+<td>불균형 데이터 (TN은 반영하지 않음)</td>
 </tr>
 </tbody>
 </table>
@@ -1053,10 +1418,11 @@ Confusion Matrix
 </div>
 <ul>
 <li><strong>True Positive (TP, 진양성)</strong>: 실제로 성공(양성)인 샘플을 성공으로 정확하게 예측한 경우의 수.</li>
-<li><strong>True Negative (TN, 진음성)</strong>: 실제로 실패(음성)인 샘플을 실패으로 정확하게 예측한 경우의 수.</li>
-<li><strong>False Positive (FP, 위양성)</strong>: 실제로 실패인 샘플을 성공으로 잘못 예측한 경우의 수. 흔히 Type I Error(1형 오류)라고 한다.</li>
-<li><strong>False Negative (FN, 위음성)</strong>: 실제로 성공인 샘플을 실패으로 잘못 예측한 경우의 수. 흔히 Type II Error(2형 오류)라고 한다.</li>
+<li><strong>True Negative (TN, 진음성)</strong>: 실제로 실패(음성)인 샘플을 실패로 정확하게 예측한 경우의 수.</li>
+<li><strong>False Positive (FP, 위양성)</strong>: 실제로 실패인 샘플을 성공으로 잘못 예측한 경우의 수. 가설검정에 빗대어 Type I Error(1종 오류)라고도 한다.</li>
+<li><strong>False Negative (FN, 위음성)</strong>: 실제로 성공인 샘플을 실패로 잘못 예측한 경우의 수. 흔히 Type II Error(2종 오류)라고도 한다.</li>
 </ul>
+<p>정확도는 반드시 <strong>모두 다수 범주로 예측했을 때의 정확도</strong>와 비교해야 한다. 사기 거래가 1%라면 아무것도 하지 않는 모형의 정확도가 99%이다.</p>
 </section>
 </section>
 <section id="로지스틱-회귀-사례분석" class="level2" data-number="3">
@@ -1066,56 +1432,73 @@ Confusion Matrix
 <ul>
 <li>목표변수: survived(생존=1, 사망=0)</li>
 <li>측정형 예측변수: 나이 age, 요금 fare, 동반 탑승한 형제자매·배우자 수 sibsp, 탑승한 부모자녀 수 parch</li>
-<li>범주형 예측변수: 성별 sex(이진형), 출항항구 embarked_town</li>
-<li>(제외) 탑승권 등급 pclass, 객실등급 class는 요금과 상관계수가 높아 제외하였음</li>
+<li>범주형 예측변수: 성별 sex(이진형), 출항항구 embark_town</li>
+<li>탑승권 등급 pclass(객실등급 class와 같은 정보): 첫 모형에서는 요금과의 상관을 이유로 제외하고, 뒤에서 <strong>그 결정이 옳았는지 검증</strong>한다</li>
 </ul>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>titanic <span class="op">=</span> sns.load_dataset(<span class="st">'titanic'</span>)</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>titanic.info()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>pclass: 탑승권 등급, 1(upper), 2(middle), 3(lower)<br>
 survived: 생존여부, 1=생존, 0=사망<br>
 sex: 성별, male/female<br>
 age: 탑승자 나이<br>
 sibsp: 동반 탑승한 형제자매, 배우자 수<br>
 parch: 탑승한 부모자녀 수<br>
-fare: 탑승권 지불요금<br>
-embarked_town: 출항항구, C = Cherbourg, Q=Queenstown, S=Southampton<br>
-class: 객실등급 first, second, third<br>
+fare: 탑승권 지불요금(파운드)<br>
+embark_town: 출항항구, Cherbourg, Queenstown, Southampton (embarked는 머리글자 C, Q, S)<br>
+class: 객실등급 First, Second, Third<br>
 adult_male: 성인남자 여부<br>
-deck: ‘C’, ‘E’, ‘G’, ‘D’, ‘A’, ‘B’, ‘F’<br>
-alive: 생존여부<br>
+deck: 갑판 A~G (대부분 결측)<br>
+alive: 생존여부(yes/no) — survived와 같은 정보이므로 <strong>예측변수로 쓰면 안 된다</strong><br>
 alone: 혼자 탑승여부</p>
 </section>
 <section id="데이터-전처리" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="데이터-전처리"><span class="header-section-number">3.2</span> 데이터 전처리</h3>
-<p>범주형 변수를 이진형(0, 1) 변수로 만들어 측정형으로 만든다. 성별의 수준이 2개이므로 1개 이진형 변수(male 변수, 1=남자, 0=여자), 출발항구는 3곳이므로 2개 이진형 변수(Queenstown=0, Southampton=0이면 Cherbough 출항 승객)를 만들었다.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>titanic[<span class="st">'male'</span>] <span class="op">=</span> pd.get_dummies(titanic[<span class="st">'sex'</span>], drop_first<span class="op">=</span><span class="va">True</span>).astype(<span class="bu">int</span>)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>titanic[[<span class="st">'Queenstown'</span>, <span class="st">'Southampton'</span>]] <span class="op">=</span> pd.get_dummies(</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    titanic[<span class="st">'embark_town'</span>], drop_first<span class="op">=</span><span class="va">True</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>).astype(<span class="bu">int</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>범주형 변수를 이진형(0, 1) 변수로 만들어 측정형으로 만든다. 성별의 수준이 2개이므로 1개 이진형 변수(male 변수, 1=남자, 0=여자)를 만든다. 출발항구는 3곳이므로 2개 이진형 변수가 필요하다. Queenstown=0, Southampton=0이면 Cherbourg 출항 승객이다. 아래에서는 <code>C(embark_town)</code>으로 지정해 가변수를 자동으로 만들게 한다.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> sns.load_dataset(<span class="st">"titanic"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"결측:"</span>, t[[<span class="st">"survived"</span>, <span class="st">"sex"</span>, <span class="st">"age"</span>, <span class="st">"sibsp"</span>, <span class="st">"parch"</span>, <span class="st">"fare"</span>, <span class="st">"embark_town"</span>, <span class="st">"pclass"</span>]].isna().<span class="bu">sum</span>().loc[<span class="kw">lambda</span> s: s <span class="op">&gt;</span> <span class="dv">0</span>].to_dict())</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> t[[<span class="st">"survived"</span>, <span class="st">"sex"</span>, <span class="st">"age"</span>, <span class="st">"sibsp"</span>, <span class="st">"parch"</span>, <span class="st">"fare"</span>, <span class="st">"embark_town"</span>, <span class="st">"pclass"</span>]].dropna().reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>d[<span class="st">"male"</span>] <span class="op">=</span> (d[<span class="st">"sex"</span>] <span class="op">==</span> <span class="st">"male"</span>).astype(<span class="bu">int</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"분석 자료 </span><span class="sc">{</span><span class="bu">len</span>(d)<span class="sc">}</span><span class="ss">명, 생존 </span><span class="sc">{</span>d[<span class="st">'survived'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">명(</span><span class="sc">{</span>d[<span class="st">'survived'</span>]<span class="sc">.</span>mean()<span class="sc">:.1%}</span><span class="ss">)"</span>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(d.groupby([<span class="st">"sex"</span>, <span class="st">"pclass"</span>])[<span class="st">"survived"</span>].agg([<span class="st">"size"</span>, <span class="st">"mean"</span>]).<span class="bu">round</span>(<span class="dv">3</span>).T.to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>결측: {'age': 177, 'embark_town': 2}
+분석 자료 712명, 생존 288명(40.4%)
+sex     female                      male                
+pclass       1       2        3        1       2       3
+size    83.000  74.000  102.000  101.000  99.000  253.00
+mean     0.964   0.919    0.461    0.396   0.152    0.15</code></pre>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 결측값을 먼저 처리하고 가변수를 만든다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 결측값을 먼저 처리하고 가변수를 만든다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><code>pd.get_dummies()</code>는 결측값을 (0, 0)으로 바꾼다. 출항항구가 <strong>비어 있는</strong> 승객 2명이 조용히 Cherbourg 출항으로 둔갑하고, 그 뒤에 <code>dropna()</code>를 해도 걸러지지 않는다. 이렇게 하면 표본이 714명이 되지만 올바른 완전사례는 <strong>712명</strong>이다. 이번에는 결과가 거의 같지만 결측이 많은 자료였다면 기준범주가 엉뚱한 사람들로 채워졌을 것이다.</p>
+<p>나이가 결측인 177명(20%)을 버리는 것도 공짜가 아니다. 결측이 생존이나 등급과 관련이 있으면 결과가 편향될 수 있으므로, 실제 연구라면 다중대체 결과와 비교한다.</p>
+</div>
+</div>
+<p>마지막 표를 먼저 보자. 1등석 여성은 96%, 3등석 남성은 15%가 살았다. 모형을 세우기 전에 이런 교차표를 보는 습관이 뒤에서 큰 실수를 막아 준다.</p>
 </section>
 <section id="모형-추정" class="level3" data-number="3.3">
 <h3 data-number="3.3" class="anchored" data-anchor-id="모형-추정"><span class="header-section-number">3.3</span> 모형 추정</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">vars</span> <span class="op">=</span> [<span class="st">'survived'</span>, <span class="st">'age'</span>, <span class="st">'sibsp'</span>, <span class="st">'parch'</span>, <span class="st">'fare'</span>, <span class="st">'male'</span>, <span class="st">'Queenstown'</span>, <span class="st">'Southampton'</span>]</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>titanic_clean <span class="op">=</span> titanic[<span class="bu">vars</span>].dropna()</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> titanic_clean[<span class="st">'survived'</span>]</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> titanic_clean[[<span class="st">'age'</span>, <span class="st">'sibsp'</span>, <span class="st">'parch'</span>, <span class="st">'fare'</span>, <span class="st">'male'</span>, <span class="st">'Queenstown'</span>, <span class="st">'Southampton'</span>]]</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> sm.add_constant(X)</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>logit_model <span class="op">=</span> sm.Logit(y, X)</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> logit_model.fit()</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.summary2())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/로지스틱_추정결과.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
-</figure>
-</div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>f1 <span class="op">=</span> <span class="st">"survived ~ age + sibsp + parch + fare + male + C(embark_town)"</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>m1 <span class="op">=</span> smf.logit(f1, d).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>tab <span class="op">=</span> pd.DataFrame({<span class="st">"계수"</span>: m1.params, <span class="st">"se"</span>: m1.bse, <span class="st">"z"</span>: m1.tvalues, <span class="st">"p"</span>: m1.pvalues, <span class="st">"OR"</span>: np.exp(m1.params)})</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>tab[[<span class="st">"OR 하한"</span>, <span class="st">"OR 상한"</span>]] <span class="op">=</span> np.exp(m1.conf_int())</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(tab.<span class="bu">round</span>(<span class="dv">4</span>).to_string())</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"로그우도 </span><span class="sc">{</span>m1<span class="sc">.</span>llf<span class="sc">:.1f}</span><span class="ss"> (절편만 </span><span class="sc">{</span>m1<span class="sc">.</span>llnull<span class="sc">:.1f}</span><span class="ss">), LR = </span><span class="sc">{</span>m1<span class="sc">.</span>llr<span class="sc">:.1f}</span><span class="ss">, p = </span><span class="sc">{</span>m1<span class="sc">.</span>llr_pvalue<span class="sc">:.1e}</span><span class="ss">, McFadden R2 = </span><span class="sc">{</span>m1<span class="sc">.</span>prsquared<span class="sc">:.3f}</span><span class="ss">, AIC = </span><span class="sc">{</span>m1<span class="sc">.</span>aic<span class="sc">:.1f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>                                   계수      se        z       p      OR   OR 하한    OR 상한
+Intercept                      2.1239  0.3693   5.7505  0.0000  8.3637  4.0552  17.2498
+C(embark_town)[T.Queenstown]  -1.3741  0.5731  -2.3976  0.0165  0.2531  0.0823   0.7782
+C(embark_town)[T.Southampton] -0.5857  0.2570  -2.2792  0.0227  0.5567  0.3364   0.9212
+age                           -0.0215  0.0073  -2.9605  0.0031  0.9787  0.9649   0.9928
+sibsp                         -0.3899  0.1253  -3.1125  0.0019  0.6771  0.5297   0.8656
+parch                         -0.2148  0.1186  -1.8118  0.0700  0.8067  0.6394   1.0177
+fare                           0.0151  0.0032   4.7608  0.0000  1.0152  1.0089   1.0215
+male                          -2.5558  0.2090 -12.2311  0.0000  0.0776  0.0515   0.1169
+로그우도 -343.3 (절편만 -480.5), LR = 274.3, p = 1.9e-55, McFadden R2 = 0.285, AIC = 702.6</code></pre>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1136,89 +1519,192 @@ alone: 혼자 탑승여부</p>
 <tr class="header">
 <th>변수</th>
 <th style="text-align: center;">계수</th>
-<th>해석</th>
+<th>해석 (다른 변수가 같을 때)</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><strong>모형 적합도</strong></td>
-<td style="text-align: center;">Pseudo R² = 0.288, LLR p ≈ 0</td>
-<td>설명력 양호, 모형 전체 유의</td>
+<td style="text-align: center;">McFadden R² = 0.285, LR 검정 p ≈ 0</td>
+<td>모형 전체 유의</td>
 </tr>
 <tr class="even">
 <td><strong>age</strong></td>
-<td style="text-align: center;">-0.0214 (p&lt;0.01)</td>
+<td style="text-align: center;">−0.0215 (p&lt;0.01)</td>
 <td>나이가 많을수록 생존 오즈 감소</td>
 </tr>
 <tr class="odd">
 <td><strong>sibsp</strong></td>
-<td style="text-align: center;">-0.3911 (p&lt;0.01)</td>
-<td>형제자매·배우자 수 많을수록 생존 확률 낮음</td>
+<td style="text-align: center;">−0.3899 (p&lt;0.01)</td>
+<td>형제자매·배우자 수가 많을수록 생존 오즈 감소</td>
 </tr>
 <tr class="even">
 <td><strong>parch</strong></td>
-<td style="text-align: center;">-0.2167 (p=0.067)</td>
+<td style="text-align: center;">−0.2148 (p=0.070)</td>
 <td>부모·자녀 동반 인원, 5% 수준에서 비유의</td>
 </tr>
 <tr class="odd">
 <td><strong>fare</strong></td>
 <td style="text-align: center;">+0.0151 (p&lt;0.001)</td>
-<td>운임이 비쌀수록 생존 확률 증가</td>
+<td>운임이 비쌀수록 생존 오즈 증가</td>
 </tr>
 <tr class="even">
 <td><strong>male</strong></td>
-<td style="text-align: center;">-2.5626 (p&lt;0.001)</td>
-<td>남성일수록 생존 확률 크게 감소</td>
+<td style="text-align: center;">−2.5558 (p&lt;0.001)</td>
+<td>남성의 생존 오즈가 크게 낮음</td>
 </tr>
 <tr class="odd">
 <td><strong>Queenstown</strong></td>
-<td style="text-align: center;">-1.3843 (p&lt;0.05)</td>
-<td>기준(Cherbourg) 대비 생존 확률 낮음</td>
+<td style="text-align: center;">−1.3741 (p&lt;0.05)</td>
+<td>기준(Cherbourg) 대비 생존 오즈 낮음</td>
 </tr>
 <tr class="even">
 <td><strong>Southampton</strong></td>
-<td style="text-align: center;">-0.5943 (p&lt;0.05)</td>
-<td>Cherbourg 대비 생존 확률 낮음</td>
+<td style="text-align: center;">−0.5857 (p&lt;0.05)</td>
+<td>Cherbourg 대비 생존 오즈 낮음</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
+<p>McFadden의 유사결정계수는 <span class="math inline">\(1 - \ell_1/\ell_0 = 1 - 343.3/480.5 = 0.285\)</span>이다. 선형회귀의 <span class="math inline">\(R^2\)</span>처럼 “변동의 28.5%를 설명한다”고 읽으면 안 된다. 같은 자료라도 훨씬 작게 나오는 값이어서, McFadden 자신은 0.2~0.4이면 매우 좋은 적합이라고 하였다.</p>
+<p><strong>등급을 빼도 되는가?</strong> 요금과 등급의 상관계수가 높아 등급을 제외했다. 상관이 높다는 것은 변수를 빼도 될 이유가 아니다(<a href="../../notes/linear_model/lm_selection.html">변수선택</a>·<a href="../../notes/linear_model/lm_multicolin.html">다중공선성</a> 장). 우도비 검정으로 직접 물어보자.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"corr(fare, pclass) = </span><span class="sc">{</span>d[<span class="st">'fare'</span>]<span class="sc">.</span>corr(d[<span class="st">'pclass'</span>])<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>f2 <span class="op">=</span> <span class="st">"survived ~ age + sibsp + parch + fare + male + C(pclass) + C(embark_town)"</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>f3 <span class="op">=</span> <span class="st">"survived ~ age + sibsp + male * C(pclass)"</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>m2, m3 <span class="op">=</span> smf.logit(f2, d).fit(disp<span class="op">=</span><span class="dv">0</span>), smf.logit(f3, d).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>m2a <span class="op">=</span> smf.logit(<span class="st">"survived ~ age + sibsp + male + C(pclass)"</span>, d).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> stats</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lr(small, big):</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    s, k <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> (big.llf <span class="op">-</span> small.llf), big.df_model <span class="op">-</span> small.df_model</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"LR = </span><span class="sc">{</span>s<span class="sc">:.1f}</span><span class="ss">, 자유도 </span><span class="sc">{</span>k<span class="sc">:.0f}</span><span class="ss">, p = </span><span class="sc">{</span>stats<span class="sc">.</span>chi2<span class="sc">.</span>sf(s, k)<span class="sc">:.1e}</span><span class="ss">"</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"pclass 추가       :"</span>, lr(m1, m2))</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"parch·fare·항구 제거:"</span>, lr(m2a, m2))</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"성별 x 등급 추가    :"</span>, lr(m2a, m3))</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n_, m_ <span class="kw">in</span> [(<span class="st">"m1 원래"</span>, m1), (<span class="st">"m2 등급 추가"</span>, m2), (<span class="st">"m2a 간결"</span>, m2a), (<span class="st">"m3 교호작용"</span>, m3)]:</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>n_<span class="sc">:12s}</span><span class="ss"> AIC </span><span class="sc">{</span>m_<span class="sc">.</span>aic<span class="sc">:.1f}</span><span class="ss">, BIC </span><span class="sc">{</span>m_<span class="sc">.</span>bic<span class="sc">:.1f}</span><span class="ss">, McFadden R2 </span><span class="sc">{</span>m_<span class="sc">.</span>prsquared<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"m1"</span>: m1.params, <span class="st">"m2"</span>: m2.params}).loc[[<span class="st">"fare"</span>, <span class="st">"C(embark_town)[T.Queenstown]"</span>, <span class="st">"C(embark_town)[T.Southampton]"</span>]].<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"계수"</span>: m3.params, <span class="st">"se"</span>: m3.bse, <span class="st">"p"</span>: m3.pvalues, <span class="st">"OR"</span>: np.exp(m3.params)}).<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(d.groupby([<span class="st">"male"</span>, <span class="st">"pclass"</span>]).size().unstack().to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>corr(fare, pclass) = -0.55
+pclass 추가       : LR = 54.3, 자유도 2, p = 1.6e-12
+parch·fare·항구 제거: LR = 3.7, 자유도 4, p = 4.5e-01
+성별 x 등급 추가    : LR = 33.7, 자유도 2, p = 4.8e-08
+m1 원래        AIC 702.6, BIC 739.2, McFadden R2 0.285
+m2 등급 추가     AIC 652.3, BIC 698.0, McFadden R2 0.342
+m2a 간결       AIC 648.0, BIC 675.4, McFadden R2 0.338
+m3 교호작용      AIC 618.3, BIC 654.9, McFadden R2 0.373
+                                  m1     m2
+fare                           0.015  0.001
+C(embark_town)[T.Queenstown]  -1.374 -0.823
+C(embark_town)[T.Southampton] -0.586 -0.403
+                        계수     se      p       OR
+Intercept            5.513  0.728  0.000  247.892
+C(pclass)[T.2]      -1.232  0.739  0.096    0.292
+C(pclass)[T.3]      -4.259  0.658  0.000    0.014
+age                 -0.052  0.009  0.000    0.949
+sibsp               -0.371  0.120  0.002    0.690
+male                -3.713  0.635  0.000    0.024
+male:C(pclass)[T.2] -0.737  0.822  0.370    0.479
+male:C(pclass)[T.3]  2.178  0.691  0.002    8.832
+pclass    1   2    3
+male                
+0        83  74  102
+1       101  99  253</code></pre>
+<p>결과는 분명하다.</p>
+<ol type="1">
+<li>요금과 등급의 상관은 −0.55로, 함께 넣지 못할 만큼 크지 않다. 등급을 추가하면 이탈도가 54.3이나 줄어든다.</li>
+<li>등급을 넣는 순간 <strong>요금의 계수가 0.015에서 0.001로 사라지고</strong>, 출항항구의 효과도 크게 줄어든다. 첫 모형의 “비싼 요금을 낸 사람, Cherbourg에서 탄 사람이 더 살았다”는 결론은 요금과 항구가 <em>등급을 대신한</em> 결과였다. 누락변수 편의의 교과서적인 사례이다.</li>
+<li>등급이 있으면 parch·fare·항구 네 계수는 함께 빼도 된다(p = 0.45).</li>
+<li>성별과 등급의 교호작용이 강하다(p = 5×10⁻⁸). “여성이 더 살았다”는 말은 1·2등석에서 훨씬 크게 성립한다.</li>
+</ol>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_or.svg" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>등급을 넣기 전과 넣은 후의 오즈비. 요금과 항구의 효과는 등급을 넣으면 1에 가까워진다</figcaption>
+</figure>
+</div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_interaction.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>등급별·성별 생존율(원)과 모형의 예측(선). 교호작용이 없으면 3등석 여성의 생존율을 크게 과대평가한다</figcaption>
+</figure>
+</div>
+<p>이후의 설명에서 처음 모형을 m1, 등급을 추가한 모형을 m2, 교호작용 모형을 m3이라 부른다.</p>
 </section>
 <section id="오즈비-1" class="level3" data-number="3.4">
 <h3 data-number="3.4" class="anchored" data-anchor-id="오즈비-1"><span class="header-section-number">3.4</span> 오즈비</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>odds_ratios <span class="op">=</span> np.exp(result.params)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(odds_ratios)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>const 8.432476 <br> age 0.978865 <br> sibsp 0.676346 <br> parch 0.805146 <br> fare 1.015252 <br> male 0.077106 <br> Queenstown 0.250506 <br> Southampton 0.551975</p>
-<p>오즈비는 통제집단 대비 처리집단의 성공 가능성으로 1보다 높으면 처리집단이 높다는 것이다.</p>
+<p><code>np.exp(m1.params)</code>로 계산한 값이 위 출력의 OR 열이다. 오즈비는 다른 변수가 같은 두 사람을 비교할 때 기준 대비 <strong>오즈가 몇 배인가</strong>를 나타내며, 1보다 크면 사건(생존)이 일어나기 쉽다는 뜻이다. m1의 결과를 읽으면 다음과 같다.</p>
 <ul>
-<li><strong>age (0.98)</strong>: 나이가 한 살 많을수록 생존 오즈가 약 2% 감소한다.</li>
+<li><strong>age (0.98)</strong>: 나이가 한 살 많을수록 생존 오즈가 약 2% 감소한다. 열 살 차이면 <span class="math inline">\(0.9787^{10} = 0.81\)</span>배이다.</li>
 <li><strong>sibsp (0.68)</strong>: 동반한 형제·자매·배우자가 1명 늘어나면 생존 오즈가 약 32% 감소한다.</li>
-<li><strong>parch (0.81)</strong>: 부모·자녀 동반 인원이 많을수록 생존 오즈가 감소하지만, 통계적으로는 뚜렷하지 않음.</li>
-<li><strong>fare (1.02)</strong>: 운임이 1 단위(파운드) 증가할 때 생존 오즈가 약 2% 증가한다.</li>
-<li><strong>male (0.08)</strong>: 남성의 생존 오즈는 여성의 약 8%에 불과하다. (즉, 여성의 생존 확률이 훨씬 높음)</li>
+<li><strong>parch (0.81)</strong>: 부모·자녀 동반 인원이 많을수록 생존 오즈가 감소하지만, 95% 신뢰구간 (0.64, 1.02)가 1을 포함한다.</li>
+<li><strong>fare (1.02)</strong>: 운임이 1파운드 증가할 때 생존 오즈가 약 1.5% 증가한다. 단, 등급을 넣으면 사라지는 효과이다.</li>
+<li><strong>male (0.08)</strong>: 남성의 생존 <strong>오즈</strong>는 여성의 약 8%이다. 생존 <em>확률</em>이 8%라는 뜻이 아니다.</li>
 <li><strong>Queenstown (0.25)</strong>: Queenstown에서 탑승한 승객은 Cherbourg 승객에 비해 생존 오즈가 75% 낮다.</li>
-<li><strong>Southampton (0.55)</strong>: Southampton 탑승자는 Cherbourg 대비 생존 오즈가 약 45% 낮다.</li>
+<li><strong>Southampton (0.56)</strong>: Southampton 탑승자는 Cherbourg 대비 생존 오즈가 약 44% 낮다.</li>
 </ul>
+<p><strong>확률로 바꾸어 말하기: 평균한계효과(AME)</strong>. 오즈비 0.08은 독자가 감을 잡기 어렵다. 모든 승객을 남성으로 놓고 예측한 확률의 평균과, 모두 여성으로 놓고 예측한 확률의 평균을 비교하면 확률 단위의 효과를 얻는다.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 평균한계효과: 남성의 효과를 확률로 (모든 승객을 여성으로, 남성으로 바꾸어 예측한 확률의 평균 차이)</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, m_ <span class="kw">in</span> [(<span class="st">"m1"</span>, m1), (<span class="st">"m3"</span>, m3)]:</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> m_.predict(d.assign(male<span class="op">=</span><span class="dv">1</span>)).mean() <span class="op">-</span> m_.predict(d.assign(male<span class="op">=</span><span class="dv">0</span>)).mean()</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: 남성 - 여성의 평균 확률 차이 = </span><span class="sc">{</span>a<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>p1, p0 <span class="op">=</span> d.survived[d.male <span class="op">==</span> <span class="dv">1</span>].mean(), d.survived[d.male <span class="op">==</span> <span class="dv">0</span>].mean()</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"관측 생존율: 남 </span><span class="sc">{</span>p1<span class="sc">:.3f}</span><span class="ss">, 여 </span><span class="sc">{</span>p0<span class="sc">:.3f}</span><span class="ss"> | 확률 차이 </span><span class="sc">{</span>p1 <span class="op">-</span> p0<span class="sc">:.3f}</span><span class="ss">, 확률의 비 </span><span class="sc">{</span>p1 <span class="op">/</span> p0<span class="sc">:.3f}</span><span class="ss">, 오즈비 </span><span class="sc">{</span>(p1 <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> p1)) <span class="op">/</span> (p0 <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> p0))<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(m1.get_margeff(at<span class="op">=</span><span class="st">"overall"</span>, dummy<span class="op">=</span><span class="va">True</span>).summary_frame().<span class="bu">round</span>(<span class="dv">4</span>).iloc[:, [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">3</span>]].to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>m1: 남성 - 여성의 평균 확률 차이 = -0.516
+m3: 남성 - 여성의 평균 확률 차이 = -0.464
+관측 생존율: 남 0.205, 여 0.753 | 확률 차이 -0.548, 확률의 비 0.273, 오즈비 0.085
+                                dy/dx  Std. Err.  Pr(&gt;|z|)
+C(embark_town)[T.Queenstown]  -0.1872     0.0658    0.0044
+C(embark_town)[T.Southampton] -0.0953     0.0432    0.0273
+age                           -0.0033     0.0011    0.0026
+sibsp                         -0.0607     0.0192    0.0015
+parch                         -0.0334     0.0183    0.0681
+fare                           0.0023     0.0005    0.0000
+male                          -0.5160     0.0345    0.0000</code></pre>
+<p>m1에서는 “다른 조건이 같다면 남성의 생존확률이 평균 52%p 낮다”고 말할 수 있다. 관측 생존율은 남 20.5%, 여 75.3%로 확률의 비는 0.27이지만 오즈비는 0.085이다. 생존이 드문 사건이 아니므로 둘의 차이가 크다.</p>
+<div class="callout callout-style-default callout-important no-icon callout-titled" title="핵심: 교호작용이 있으면 계수 하나만 읽지 않는다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+핵심: 교호작용이 있으면 계수 하나만 읽지 않는다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>m3에서 male의 계수 −3.713은 <strong>1등석에서의</strong> 성별 차이이다. 3등석에서는 교호작용을 더해 <span class="math inline">\(-3.713 + 2.178 = -1.535\)</span>이다. 오즈비로는 1등석 0.024, 2등석 0.012, 3등석 0.215이다. 마찬가지로 3등석의 계수 −4.259는 <strong>여성의</strong> 1등석 대비 효과이고, 남성은 <span class="math inline">\(-4.259 + 2.178 = -2.081\)</span>이다. 교호작용이 있는 모형은 위 그림처럼 조건별 확률로 보여 주는 것이 가장 정확하다.</p>
+</div>
+</div>
 </section>
 <section id="모형-정확도-confusion-matrix" class="level3" data-number="3.5">
 <h3 data-number="3.5" class="anchored" data-anchor-id="모형-정확도-confusion-matrix"><span class="header-section-number">3.5</span> 모형 정확도 (Confusion Matrix)</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> confusion_matrix, classification_report</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>y_pred_prob <span class="op">=</span> result.predict(X)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> (y_pred_prob <span class="op">&gt;=</span> <span class="fl">0.5</span>).astype(<span class="bu">int</span>)</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>cm <span class="op">=</span> confusion_matrix(y, y_pred)</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Confusion Matrix:"</span>)</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(cm)</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">Classification Report:"</span>)</span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(classification_report(y, y_pred, digits<span class="op">=</span><span class="dv">3</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Confusion Matrix: <br> [[363 61] <br> [ 93 197]]</p>
-<p>TN (363): 실제 사망(0), 예측도 사망(0) → 맞춘 경우 <br> FP (61): 실제 사망(0), 예측은 생존(1) → 잘못 예측 <br> FN (93): 실제 생존(1), 예측은 사망(0) → 잘못 예측 <br> TP (197): 실제 생존(1), 예측도 생존(1) → 맞춘 경우</p>
-<p>모델은 사망자 424명 중 363명을 맞췄고, 생존자 290명 중 197명을 정분류하였다.</p>
+<p>m1의 예측확률에 임계값 0.5를 적용한 결과와, 다음 절에서 설명할 Youden 임계값을 적용한 결과를 함께 계산한다.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> confusion_matrix, roc_curve, roc_auc_score, brier_score_loss, log_loss</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> d[<span class="st">"survived"</span>].values</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> report(y, p, c):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    tn, fp, fn, tp <span class="op">=</span> confusion_matrix(y, p <span class="op">&gt;=</span> c).ravel()</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    pr, re <span class="op">=</span> tp <span class="op">/</span> (tp <span class="op">+</span> fp), tp <span class="op">/</span> (tp <span class="op">+</span> fn)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">dict</span>(임계값<span class="op">=</span>c, TN<span class="op">=</span>tn, FP<span class="op">=</span>fp, FN<span class="op">=</span>fn, TP<span class="op">=</span>tp, 정확도<span class="op">=</span>(tp <span class="op">+</span> tn) <span class="op">/</span> <span class="bu">len</span>(y), 정밀도<span class="op">=</span>pr, 재현율<span class="op">=</span>re, 특이도<span class="op">=</span>tn <span class="op">/</span> (tn <span class="op">+</span> fp), F1<span class="op">=</span><span class="dv">2</span> <span class="op">*</span> pr <span class="op">*</span> re <span class="op">/</span> (pr <span class="op">+</span> re))</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> m1.predict(d).values</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>fpr, tpr, th <span class="op">=</span> roc_curve(y, p)</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>j <span class="op">=</span> np.argmax(tpr <span class="op">-</span> fpr)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame([report(y, p, <span class="fl">0.5</span>), report(y, p, th[j])]).<span class="bu">round</span>(<span class="dv">3</span>).to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"AUC = </span><span class="sc">{</span>roc_auc_score(y, p)<span class="sc">:.3f}</span><span class="ss">, Youden J = </span><span class="sc">{</span>tpr[j] <span class="op">-</span> fpr[j]<span class="sc">:.3f}</span><span class="ss"> (임계값 </span><span class="sc">{</span>th[j]<span class="sc">:.3f}</span><span class="ss">)"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>  임계값  TN  FP  FN  TP   정확도   정밀도   재현율   특이도    F1
+0.500 363  61  93 195 0.784 0.762 0.677 0.856 0.717
+0.296 334  90  66 222 0.781 0.712 0.771 0.788 0.740
+AUC = 0.834, Youden J = 0.559 (임계값 0.296)</code></pre>
+<p>임계값 0.5의 혼동행렬을 읽으면 다음과 같다.</p>
+<ul>
+<li>TN (363): 실제 사망(0), 예측도 사망(0) → 맞춘 경우</li>
+<li>FP (61): 실제 사망(0), 예측은 생존(1) → 잘못 예측</li>
+<li>FN (93): 실제 생존(1), 예측은 사망(0) → 잘못 예측</li>
+<li>TP (195): 실제 생존(1), 예측도 생존(1) → 맞춘 경우</li>
+</ul>
+<p>모델은 사망자 424명 중 363명을 맞췄고, 생존자 288명 중 195명을 정분류하였다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1242,19 +1728,19 @@ alone: 혼자 탑승여부</p>
 <tr class="odd">
 <td><strong>Precision</strong></td>
 <td style="text-align: center;">0.796</td>
-<td style="text-align: center;">0.764</td>
+<td style="text-align: center;">0.762</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr class="even">
 <td><strong>Recall</strong></td>
 <td style="text-align: center;">0.856</td>
-<td style="text-align: center;">0.679</td>
+<td style="text-align: center;">0.677</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr class="odd">
 <td><strong>F1-score</strong></td>
 <td style="text-align: center;">0.825</td>
-<td style="text-align: center;">0.719</td>
+<td style="text-align: center;">0.717</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr class="even">
@@ -1265,9 +1751,10 @@ alone: 혼자 탑승여부</p>
 </tr>
 </tbody>
 </table>
-<p>모델은 사망자 분류에 더 강하다(recall=0.856). 하지만 생존자 분류는 약하다(recall=0.679). 실제 생존자를 “사망”으로 오판하는 경우(FN=93)가 적지 않다.</p>
+<p>모델은 사망자 분류에 더 강하다(recall=0.856). 하지만 생존자 분류는 약하다(recall=0.677). 실제 생존자를 “사망”으로 오판하는 경우(FN=93)가 적지 않다. 비교 기준이 되는 값은 모두 사망으로 예측했을 때의 정확도 424/712 = 0.596이다.</p>
 </div>
 </div>
+<p>이 수치는 모두 <strong>모형을 적합한 바로 그 자료</strong>에서 계산한 것이므로 낙관적이다. 새로운 자료에서의 성능은 교차검증으로 추정한다(아래).</p>
 </section>
 <section id="roc-커브" class="level3" data-number="3.6">
 <h3 data-number="3.6" class="anchored" data-anchor-id="roc-커브"><span class="header-section-number">3.6</span> ROC 커브</h3>
@@ -1276,6 +1763,12 @@ alone: 혼자 탑승여부</p>
 <li>커브의 좌상단에 가까울수록 좋은 모델: 민감도 높고 (1-특이도) 낮음.</li>
 <li>대각선 (랜덤 분류기): (0, 0)에서 (1, 1)로 가는 대각선은 랜덤 추측을 의미한다.</li>
 </ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_roc.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>m1의 예측확률 분포와 ROC 곡선. 임계값을 왼쪽으로 옮기면 곡선을 따라 오른쪽 위로 이동한다</figcaption>
+</figure>
+</div>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1296,7 +1789,7 @@ AUC 해석 기준
 <tbody>
 <tr class="odd">
 <td style="text-align: center;">AUC = 1.0</td>
-<td>완벽한 분류기</td>
+<td>완벽한 순위 매기기</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">AUC &gt; 0.8</td>
@@ -1316,60 +1809,26 @@ AUC 해석 기준
 </tr>
 </tbody>
 </table>
+<p>AUC에는 분명한 뜻이 있다. <strong>생존자 한 명과 사망자 한 명을 무작위로 뽑았을 때 생존자의 예측확률이 더 높을 확률</strong>이다. 맨–휘트니 <span class="math inline">\(U\)</span> 통계량을 <span class="math inline">\(n_1n_0\)</span>로 나눈 값과 같다. 반면 0.8 같은 경계는 관례일 뿐이며, 분야에 따라 0.65도 유용하고 0.9도 부족할 수 있다.</p>
 </div>
 </div>
-<p><strong>Youden’s J score</strong>: ROC 커브에서 최적의 임계값(threshold)을 결정하는 데 사용하는 지표이다. 분류 모델의 성능을 평가할 때 민감도(sensitivity)와 특이도(specificity)를 동시에 고려한다.</p>
+<p>AUC는 순위만 본다. 예측확률을 모두 절반으로 나누어도 AUC는 변하지 않으므로 <strong>확률의 크기가 맞는지는 알려 주지 않는다.</strong> 사건이 매우 드문 자료에서는 FPR의 분모가 커서 ROC가 지나치게 좋아 보이므로 정밀도–재현율 곡선을 함께 본다.</p>
+<p><strong>Youden’s J score</strong>: ROC 커브에서 임계값(threshold)을 결정하는 데 사용하는 지표 중 하나이다. 분류 모델의 성능을 평가할 때 민감도(sensitivity)와 특이도(specificity)를 동시에 고려한다.</p>
 <p>Youden’s J score = 민감도 + 특이도 - 1</p>
-<p>Youden’s J score는 -1에서 1 사이의 값을 가지며, 1에 가까울수록 모델의 성능이 좋다는 것을 의미한다. 0일 경우에는 무작위 추측(random guessing)과 동일한 성능을 나타낸다.</p>
+<p>Youden’s J score는 -1에서 1 사이의 값을 가지며, 1에 가까울수록 모델의 성능이 좋다는 것을 의미한다. 0일 경우에는 무작위 추측(random guessing)과 동일한 성능을 나타낸다. ROC 곡선에서 대각선까지의 수직 거리에 해당한다.</p>
 <ul>
 <li>J = 1: 완벽한 분류기 (모든 양성 샘플을 정확히 양성으로, 모든 음성 샘플을 정확히 음성으로 분류함)</li>
 <li>J = 0: 모델이 무작위로 추측하는 것과 동일한 성능</li>
 <li>J &lt; 0: 모델이 오히려 반대로 예측하고 있음</li>
 </ul>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> roc_curve, roc_auc_score, confusion_matrix, classification_report</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>y_prob <span class="op">=</span> result.predict(X)</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>y_true <span class="op">=</span> y.values <span class="cf">if</span> <span class="bu">hasattr</span>(y, <span class="st">"values"</span>) <span class="cf">else</span> y</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>fpr, tpr, thresholds <span class="op">=</span> roc_curve(y_true, y_prob)</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>auc <span class="op">=</span> roc_auc_score(y_true, y_prob)</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"AUC = </span><span class="sc">{</span>auc<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">6</span>,<span class="dv">5</span>))</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>plt.plot(fpr, tpr, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="ss">f"ROC (AUC = </span><span class="sc">{</span>auc<span class="sc">:.3f}</span><span class="ss">)"</span>)</span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>plt.plot([<span class="dv">0</span>,<span class="dv">1</span>], [<span class="dv">0</span>,<span class="dv">1</span>], linestyle<span class="op">=</span><span class="st">"--"</span>, color<span class="op">=</span><span class="st">"gray"</span>, label<span class="op">=</span><span class="st">"Random guess"</span>)</span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>plt.xlim(<span class="dv">0</span>,<span class="dv">1</span>)<span class="op">;</span> plt.ylim(<span class="dv">0</span>,<span class="dv">1</span>)</span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">"False Positive Rate (1 - Specificity)"</span>)</span>
-<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>plt.ylabel(<span class="st">"True Positive Rate (Sensitivity / Recall)"</span>)</span>
-<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"ROC Curve"</span>)</span>
-<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>plt.legend(loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
-<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>plt.grid(<span class="va">True</span>)</span>
-<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
-<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>youden_idx <span class="op">=</span> np.argmax(tpr <span class="op">-</span> fpr)</span>
-<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>best_thresh <span class="op">=</span> thresholds[youden_idx]</span>
-<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Best threshold by Youden's J = </span><span class="sc">{</span>best_thresh<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
-<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>y_pred_best <span class="op">=</span> (y_prob <span class="op">&gt;=</span> best_thresh).astype(<span class="bu">int</span>)</span>
-<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>cm <span class="op">=</span> confusion_matrix(y_true, y_pred_best)</span>
-<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Confusion matrix at best threshold:</span><span class="ch">\n</span><span class="st">"</span>, cm)</span>
-<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">Classification report at best threshold:"</span>)</span>
-<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(classification_report(y_true, y_pred_best, digits<span class="op">=</span><span class="dv">3</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/로지스틱_ROC커브.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
-</figure>
-</div>
-<p>Best threshold by Youden’s J = 0.287</p>
+<p>m1에서 J를 최대로 하는 임계값은 0.296이고 J = 0.559이다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-임계값 0.5 vs 0.287 (Youden’s J) 비교
+임계값 0.5 vs 0.296 (Youden’s J) 비교
 </div>
 </div>
 <div class="callout-body-container callout-body">
@@ -1378,7 +1837,7 @@ AUC 해석 기준
 <tr class="header">
 <th>지표</th>
 <th style="text-align: center;">임계값 0.5</th>
-<th style="text-align: center;">임계값 0.287</th>
+<th style="text-align: center;">임계값 0.296</th>
 <th>해석</th>
 </tr>
 </thead>
@@ -1386,34 +1845,112 @@ AUC 해석 기준
 <tr class="odd">
 <td><strong>Accuracy</strong></td>
 <td style="text-align: center;">0.784</td>
-<td style="text-align: center;">0.782</td>
+<td style="text-align: center;">0.781</td>
 <td>거의 동일</td>
 </tr>
 <tr class="even">
 <td><strong>Precision (생존)</strong></td>
-<td style="text-align: center;">0.764</td>
+<td style="text-align: center;">0.762</td>
 <td style="text-align: center;">0.712</td>
 <td>0.5가 더 높음</td>
 </tr>
 <tr class="odd">
 <td><strong>Recall (생존)</strong></td>
-<td style="text-align: center;">0.679</td>
-<td style="text-align: center;"><strong>0.776</strong></td>
-<td>0.287이 크게 향상</td>
+<td style="text-align: center;">0.677</td>
+<td style="text-align: center;"><strong>0.771</strong></td>
+<td>0.296이 크게 향상</td>
 </tr>
 <tr class="even">
 <td><strong>F1 (생존)</strong></td>
-<td style="text-align: center;">0.719</td>
-<td style="text-align: center;"><strong>0.743</strong></td>
-<td>0.287이 더 좋음</td>
+<td style="text-align: center;">0.717</td>
+<td style="text-align: center;"><strong>0.740</strong></td>
+<td>0.296이 더 높음</td>
 </tr>
 </tbody>
 </table>
 <ul>
 <li><strong>임계값 0.5</strong>: 정밀도 중시, 거짓 양성 줄이는 보수적 접근</li>
-<li><strong>임계값 0.287</strong>: 재현율 중시, 놓치는 생존자 줄이는 적극적 접근</li>
+<li><strong>임계값 0.296</strong>: 재현율 중시, 놓치는 생존자 줄이는 적극적 접근</li>
 </ul>
-<p>→ 실제 생존자를 더 많이 잡아내는 것이 중요하다면 Youden’s J 최적 임계값(0.287) 권장</p>
+<p>→ 생존자를 더 많이 잡아내는 것이 중요하다면 0.5보다 낮은 임계값이 낫다. 얼마나 낮출지는 아래처럼 비용으로 정한다.</p>
+</div>
+</div>
+<p><strong>임계값은 비용이 정한다.</strong> Youden의 J는 민감도와 특이도를 똑같이 중요하게 본다. 실제 문제에서 두 오류의 비용이 같은 경우는 드물다. 위음성 한 건의 비용을 <span class="math inline">\(C_{FN}\)</span>, 위양성 한 건의 비용을 <span class="math inline">\(C_{FP}\)</span>라 하자. 사건확률이 <span class="math inline">\(p\)</span>인 사람을 양성으로 판정하면 기대비용은 <span class="math inline">\((1 - p)C_{FP}\)</span>, 음성으로 판정하면 <span class="math inline">\(p\,C_{FN}\)</span>이다. 앞의 것이 더 작을 조건을 정리하면</p>
+<p><span class="math display">\[p &gt; \frac{C_{FP}}{C_{FP} + C_{FN}}\]</span></p>
+<p>이다. 놓치는 비용이 헛경보 비용의 4배이면 임계값은 <span class="math inline">\(1/5 = 0.2\)</span>이다. 이 공식은 <strong>예측확률이 실제 확률과 맞을 때</strong> 성립하므로 뒤의 보정 점검이 전제가 된다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_threshold.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>임계값에 따른 지표의 변화와, 비용비에 따라 달라지는 최적 임계값</figcaption>
+</figure>
+</div>
+<p><strong>교차검증으로 다시 평가하기.</strong> 세 모형을 10겹 교차검증 10회로 비교한다. Youden 임계값도 매번 훈련 자료에서 새로 정한다.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> RepeatedStratifiedKFold</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> []</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> tr, te <span class="kw">in</span> RepeatedStratifiedKFold(n_splits<span class="op">=</span><span class="dv">10</span>, n_repeats<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">1</span>).split(d, y):</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    A, B_ <span class="op">=</span> d.iloc[tr], d.iloc[te]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, f <span class="kw">in</span> [(<span class="st">"m1"</span>, f1), (<span class="st">"m2"</span>, f2), (<span class="st">"m3"</span>, f3)]:</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> smf.logit(f, A).fit(disp<span class="op">=</span><span class="dv">0</span>)<span class="op">;</span> pa, pb <span class="op">=</span> q.predict(A), q.predict(B_)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>        a, b_, c <span class="op">=</span> roc_curve(A[<span class="st">"survived"</span>], pa)<span class="op">;</span> cj <span class="op">=</span> c[np.argmax(b_ <span class="op">-</span> a)]          <span class="co"># 훈련 자료로 정한 임계값</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>        res.append([name, roc_auc_score(B_[<span class="st">"survived"</span>], pb), log_loss(B_[<span class="st">"survived"</span>], pb), brier_score_loss(B_[<span class="st">"survived"</span>], pb),</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>                    ((pb <span class="op">&gt;=</span> <span class="fl">.5</span>) <span class="op">==</span> B_[<span class="st">"survived"</span>]).mean(), ((pb <span class="op">&gt;=</span> cj) <span class="op">==</span> B_[<span class="st">"survived"</span>]).mean(), cj])</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> pd.DataFrame(res, columns<span class="op">=</span>[<span class="st">"모형"</span>, <span class="st">"AUC"</span>, <span class="st">"로그손실"</span>, <span class="st">"Brier"</span>, <span class="st">"정확도(0.5)"</span>, <span class="st">"정확도(Youden)"</span>, <span class="st">"Youden 임계값"</span>])</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(res.groupby(<span class="st">"모형"</span>).mean().<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Youden 임계값의 범위(m1):"</span>, res.loc[res[<span class="st">"모형"</span>] <span class="op">==</span> <span class="st">"m1"</span>, <span class="st">"Youden 임계값"</span>].quantile([<span class="fl">.05</span>, <span class="fl">.95</span>]).<span class="bu">round</span>(<span class="dv">3</span>).tolist())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>      AUC   로그손실  Brier  정확도(0.5)  정확도(Youden)  Youden 임계값
+모형                                                        
+m1  0.827  0.495  0.161     0.778        0.770       0.312
+m2  0.852  0.458  0.146     0.796        0.796       0.524
+m3  0.864  0.435  0.136     0.808        0.791       0.341
+Youden 임계값의 범위(m1): [0.27, 0.513]</code></pre>
+<ul>
+<li>판별력(AUC)과 확률의 정확성(로그손실, Brier 점수) 모두 m1 &lt; m2 &lt; m3의 순서로 좋아진다. 등급과 교호작용은 표본 내에서만 좋아 보이는 장식이 아니다.</li>
+<li>m1의 AUC는 표본 내 0.834에서 0.827로 조금 낮아진다. 712명에 계수가 여덟 개뿐이어서 과적합이 작다.</li>
+<li>Youden 임계값은 훈련 자료에 따라 0.27에서 0.51까지 흔들리고, 정확도를 높이지도 않는다. <strong>소수점 셋째 자리까지 믿을 값이 아니다.</strong></li>
+</ul>
+<p><strong>보정(calibration).</strong> 생존확률 70%로 예측된 사람들 중 실제로 70%가 살았는가? 예측확률을 구간으로 나누어 확인한다.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 보정(calibration): 예측확률 구간별 실제 생존율 (m3)</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>p3 <span class="op">=</span> m3.predict(d)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> pd.qcut(p3, <span class="dv">8</span>, duplicates<span class="op">=</span><span class="st">"drop"</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>cal <span class="op">=</span> pd.DataFrame({<span class="st">"p"</span>: p3, <span class="st">"y"</span>: y}).groupby(g, observed<span class="op">=</span><span class="va">True</span>).agg(인원<span class="op">=</span>(<span class="st">"y"</span>, <span class="st">"size"</span>), 예측확률<span class="op">=</span>(<span class="st">"p"</span>, <span class="st">"mean"</span>), 실제비율<span class="op">=</span>(<span class="st">"y"</span>, <span class="st">"mean"</span>))</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(cal.<span class="bu">round</span>(<span class="dv">3</span>).reset_index(drop<span class="op">=</span><span class="va">True</span>).to_string())</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>hl <span class="op">=</span> ((cal.실제비율 <span class="op">-</span> cal.예측확률) <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> cal.인원 <span class="op">/</span> (cal.예측확률 <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> cal.예측확률))).<span class="bu">sum</span>()</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Hosmer-Lemeshow = </span><span class="sc">{</span>hl<span class="sc">:.2f}</span><span class="ss">, 자유도 </span><span class="sc">{</span><span class="bu">len</span>(cal) <span class="op">-</span> <span class="dv">2</span><span class="sc">}</span><span class="ss">, p = </span><span class="sc">{</span>stats<span class="sc">.</span>chi2<span class="sc">.</span>sf(hl, <span class="bu">len</span>(cal) <span class="op">-</span> <span class="dv">2</span>)<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>   인원   예측확률   실제비율
+0  89  0.068  0.079
+1  89  0.121  0.124
+2  89  0.166  0.180
+3  89  0.213  0.101
+4  90  0.323  0.400
+5  88  0.520  0.545
+6  89  0.855  0.854
+7  89  0.973  0.955
+Hosmer-Lemeshow = 10.73, 자유도 6, p = 0.097</code></pre>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/lg_calibration.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>보정 그림. 점이 대각선 위에 있으면 예측확률을 말 그대로 확률로 믿을 수 있다</figcaption>
+</figure>
+</div>
+<p>m3의 예측은 대체로 대각선에 가깝다. Hosmer–Lemeshow 검정도 기각되지 않지만(<span class="math inline">\(p = 0.097\)</span>), 이 검정은 구간을 몇 개로 나누느냐에 결과가 달라지고 표본이 크면 사소한 차이도 기각하므로 <strong>그림을 먼저</strong> 본다.</p>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="정리: 로지스틱 회귀 모형을 평가하는 네 질문">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+정리: 로지스틱 회귀 모형을 평가하는 네 질문
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><strong>계수는 타당한가</strong>: 우도비 검정, 누락변수, 교호작용, 로짓에 대한 선형성</li>
+<li><strong>순위를 잘 매기는가</strong>(판별): AUC</li>
+<li><strong>확률이 맞는가</strong>(보정): 보정 그림, 로그손실, Brier 점수</li>
+<li><strong>결정에 쓸모가 있는가</strong>: 비용으로 정한 임계값에서의 혼동행렬</li>
+</ol>
+<p>그리고 2~4는 교차검증이나 새 자료에서 계산한다.</p>
 </div>
 </div>
 </section>
@@ -1422,76 +1959,175 @@ AUC 해석 기준
 <h2 data-number="4" class="anchored" data-anchor-id="다중-로짓-회귀"><span class="header-section-number">4</span> 다중 로짓 회귀</h2>
 <section id="개념-1" class="level3" data-number="4.1">
 <h3 data-number="4.1" class="anchored" data-anchor-id="개념-1"><span class="header-section-number">4.1</span> 개념</h3>
-<p>다중 로짓모형은 종속변수가 세 개 이상의 범주(명목형)를 가질 때 사용하는 확장된 로지스틱 회귀모형이다. 이항 로지스틱은 “예/아니오(0/1)” 두 가지 경우만 다루나 다중 로짓은 “A, B, C”처럼 세 가지 이상 범주를 동시에 다룬다. 각 범주에 속할 확률을 추정하며, 특정 범주를 기준(baseline)으로 두고 나머지 범주와의 상대적 오즈를 추정한다.</p>
+<p>다중 로짓모형(multinomial logit, 다항 로짓)은 종속변수가 세 개 이상의 범주(명목형)를 가질 때 사용하는 확장된 로지스틱 회귀모형이다. 이항 로지스틱은 “예/아니오(0/1)” 두 가지 경우만 다루나 다중 로짓은 “A, B, C”처럼 세 가지 이상 범주를 동시에 다룬다. 각 범주에 속할 확률을 추정하며, 특정 범주를 기준(baseline)으로 두고 나머지 범주와의 상대적 오즈를 추정한다.</p>
 </section>
 <section id="모형-구조-및-해석" class="level3" data-number="4.2">
 <h3 data-number="4.2" class="anchored" data-anchor-id="모형-구조-및-해석"><span class="header-section-number">4.2</span> 모형 구조 및 해석</h3>
-<p>예를 들어, 종속변수 Y가 K개의 범주를 가진다고 하자. 범주 k에 속할 확률은</p>
-<p><span class="math display">\[P(Y = k|X) = \frac{\exp(X\beta_{k})}{\sum_{j = 1}^{K}\exp(X\beta_{j})},\quad k = 1,\ldots,K\]</span></p>
-<p>으로 정의된다. 보통 하나의 범주(예: K)를 기준범주로 두고, 해당 범주에 대한 계수는 <span class="math inline">\(\beta_{K} = 0\)</span>으로 고정한다. 따라서 나머지 범주의 계수들은 기준범주 대비 상대적 로그 오즈를 의미한다.</p>
-<p>이항 로짓에서는 계수 <span class="math inline">\(\beta_{j}\)</span>가 “<span class="math inline">\(X_j\)</span>가 1 증가할 때 오즈비가 <span class="math inline">\(e^{\beta_{j}}\)</span>배 변한다”라고 해석된다. 다중 로짓에서도 동일하게, 각 계수는 기준범주에 비해 특정 범주에 속할 상대적 오즈비로 해석된다. 따라서 해석은 “기준범주와의 비교”라는 점을 잊지 말아야 한다.</p>
+<p>예를 들어, 종속변수 <span class="math inline">\(Y\)</span>가 <span class="math inline">\(K\)</span>개의 범주를 가진다고 하자. 범주 <span class="math inline">\(k\)</span>에 속할 확률은</p>
+<p><span class="math display">\[P(Y = k \mid X) = \frac{\exp(X\beta_{k})}{\sum_{j = 1}^{K}\exp(X\beta_{j})},\quad k = 1,\ldots,K\]</span></p>
+<p>으로 정의된다. 모든 <span class="math inline">\(\beta_j\)</span>에 같은 벡터를 더해도 확률이 변하지 않으므로 계수가 하나로 정해지지 않는다. 그래서 보통 하나의 범주(예: <span class="math inline">\(K\)</span>)를 기준범주로 두고, 해당 범주에 대한 계수를 <span class="math inline">\(\beta_{K} = 0\)</span>으로 고정한다. 따라서 나머지 범주의 계수들은 기준범주 대비 상대적 로그 오즈를 의미한다.</p>
+<p><span class="math display">\[\ln\frac{P(Y = k \mid X)}{P(Y = K \mid X)} = X\beta_k, \qquad \ln\frac{P(Y = k \mid X)}{P(Y = l \mid X)} = X(\beta_k - \beta_l)\]</span></p>
+<p>이항 로짓에서는 계수 <span class="math inline">\(\beta_{j}\)</span>가 “<span class="math inline">\(X_j\)</span>가 1 증가할 때 오즈가 <span class="math inline">\(e^{\beta_{j}}\)</span>배가 된다”라고 해석된다. 다중 로짓에서도 동일하게, <span class="math inline">\(e^{\beta_{kj}}\)</span>는 기준범주에 비해 범주 <span class="math inline">\(k\)</span>를 선택할 상대적 오즈의 배수로 해석된다. 따라서 해석은 “기준범주와의 비교”라는 점을 잊지 말아야 한다. 기준범주를 바꾸면 계수와 <span class="math inline">\(p\)</span>값은 모두 달라지지만 <strong>예측확률은 변하지 않는다.</strong></p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 계수가 양수라도 확률은 줄어들 수 있다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 계수가 양수라도 확률은 줄어들 수 있다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(\beta_{kj} &gt; 0\)</span>은 기준범주와 비교해서만 유리해진다는 뜻이다. 다른 범주가 더 크게 유리해지면 범주 <span class="math inline">\(k\)</span>의 확률 자체는 줄어든다. 방향을 말하려면 예측확률 그림이나 한계효과를 보아야 한다.</p>
+</div>
+</div>
 <p><strong>다중 로짓모형과 이항 로지스틱 회귀의 반복</strong>: 명목형 목표변수가 세 개 이상의 범주를 가질 때 가장 정석적인 방법은 다중 로짓모형을 적용하는 것이다. 이 모형은 한 번에 모든 범주를 고려하여 각 선택지에 속할 확률을 추정할 수 있고, 기준범주 대비 상대적 오즈비 해석도 가능하다.</p>
-<p>그러나 실제 연구에서는 다중 로짓모형 대신 이항 로지스틱 회귀를 여러 번 수행하는 방법이 종종 권장되기도 한다. 예를 들어, 목표변수가 세 가지 범주(A, B, C)라면, (A vs 나머지), (B vs 나머지), (C vs 나머지)처럼 이진화(binary coding)해서 각각 로지스틱 회귀를 적합할 수 있다.</p>
-<p>즉, 다중 로짓모형은 이론적으로 가장 일반화된 접근이지만, 연구 목적에 따라 이항 로지스틱을 여러 번 수행하는 방법이 더 권장될 수도 있다. 실제 분석에서는 “모든 범주를 한꺼번에 설명하는 것이 필요한가?” 아니면 “특정 범주 쌍의 비교가 더 의미 있는가?”라는 질문을 먼저 던지고, 그에 따라 적절한 모형을 선택하는 것이 바람직하다.</p>
+<p>그러나 실제 연구에서는 다중 로짓모형 대신 이항 로지스틱 회귀를 여러 번 수행하는 방법도 쓰인다. 두 가지 방식은 성격이 다르다.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>방식</th>
+<th>하는 일</th>
+<th>다중 로짓과의 관계</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>일대기준</strong> (A vs C, B vs C)</td>
+<td>기준범주와 한 범주의 자료만 골라 이항 로짓 반복</td>
+<td>같은 모수를 추정한다. 효율은 조금 낮지만 기준범주의 빈도가 크면 거의 같다</td>
+</tr>
+<tr class="even">
+<td><strong>일대다(one-vs-rest)</strong> (A vs 나머지, …)</td>
+<td>한 범주와 나머지 전체를 비교</td>
+<td><strong>다른 모형</strong>이다. 세 확률의 합이 1이 되지 않아 다시 나누어 맞추어야 하고, “나머지”의 구성에 따라 계수의 뜻이 달라진다</td>
+</tr>
+</tbody>
+</table>
+<p>즉, 다중 로짓모형은 이론적으로 가장 일반화된 접근이지만, 연구 질문이 “A인가 아닌가” 하나라면 이항 로지스틱이 더 간단한 답이다. 실제 분석에서는 “모든 범주를 한꺼번에 설명하는 것이 필요한가?” 아니면 “특정 범주 쌍의 비교가 더 의미 있는가?”라는 질문을 먼저 던지고, 그에 따라 적절한 모형을 선택하는 것이 바람직하다.</p>
 </section>
 <section id="사례-분석" class="level3" data-number="4.3">
 <h3 data-number="4.3" class="anchored" data-anchor-id="사례-분석"><span class="header-section-number">4.3</span> 사례 분석</h3>
-<p>데이터명: Travel Mode Choice (modechoice) <br> 1987년 호주 동부 지역(시드니-캔버라-멜번 구간) <br> 비업무(non-business) 목적의 장거리(intercity) 여행 자료 <br> 표본 수: 210명 응답자 × 4가지 교통수단, 1 = Air (항공기), 2 = Train (기차), 3 = Bus (버스), 4 = Car (자가용)</p>
-<p>대안 특성(alternative-specific variables) <br> ttme: terminal waiting time (분) — car = 0 <br> invc: monetary cost ($, 1987 AUD 기준) <br> invt: in-vehicle travel time (분) <br> gc: generalized cost = invc + (invt × 시간가치)</p>
-<p>개인 특성(individual-specific variables) <br> hinc: household income (in $1,000s 단위) <br> psize: party size (동행 인원 수)</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> sm.datasets.modechoice.load_pandas().data</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>chosen <span class="op">=</span> data.loc[data[<span class="st">'choice'</span>] <span class="op">==</span> <span class="dv">1</span>, [<span class="st">'individual'</span>, <span class="st">'mode'</span>]].copy()</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>mode_map <span class="op">=</span> {<span class="dv">1</span>: <span class="st">'air'</span>, <span class="dv">2</span>: <span class="st">'train'</span>, <span class="dv">3</span>: <span class="st">'bus'</span>, <span class="dv">4</span>: <span class="st">'car'</span>}</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>chosen[<span class="st">'mode'</span>] <span class="op">=</span> chosen[<span class="st">'mode'</span>].<span class="bu">map</span>(mode_map)</span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> chosen.set_index(<span class="st">'individual'</span>)[<span class="st">'mode'</span>]</span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>tmp <span class="op">=</span> data.copy()</span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>tmp[<span class="st">'mode'</span>] <span class="op">=</span> tmp[<span class="st">'mode'</span>].<span class="bu">map</span>(mode_map)</span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>wide_invc <span class="op">=</span> tmp.pivot(index<span class="op">=</span><span class="st">'individual'</span>, columns<span class="op">=</span><span class="st">'mode'</span>, values<span class="op">=</span><span class="st">'invc'</span>).add_prefix(<span class="st">'invc_'</span>)</span>
-<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>wide_invt <span class="op">=</span> tmp.pivot(index<span class="op">=</span><span class="st">'individual'</span>, columns<span class="op">=</span><span class="st">'mode'</span>, values<span class="op">=</span><span class="st">'invt'</span>).add_prefix(<span class="st">'invt_'</span>)</span>
-<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>wide_ttme <span class="op">=</span> tmp.pivot(index<span class="op">=</span><span class="st">'individual'</span>, columns<span class="op">=</span><span class="st">'mode'</span>, values<span class="op">=</span><span class="st">'ttme'</span>).add_prefix(<span class="st">'ttme_'</span>)</span>
-<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>wide_gc   <span class="op">=</span> tmp.pivot(index<span class="op">=</span><span class="st">'individual'</span>, columns<span class="op">=</span><span class="st">'mode'</span>, values<span class="op">=</span><span class="st">'gc'</span>).add_prefix(<span class="st">'gc_'</span>)</span>
-<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>indiv <span class="op">=</span> (tmp.drop_duplicates([<span class="st">'individual'</span>])</span>
-<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>           .set_index(<span class="st">'individual'</span>)[[<span class="st">'hinc'</span>,<span class="st">'psize'</span>]])</span>
-<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> diff_vs_car(df, var):</span>
-<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>    cols <span class="op">=</span> [<span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_air'</span>, <span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_train'</span>, <span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_bus'</span>, <span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_car'</span>]</span>
-<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> df[cols]</span>
-<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> pd.DataFrame(index<span class="op">=</span>w.index)</span>
-<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> a <span class="kw">in</span> [<span class="st">'air'</span>, <span class="st">'train'</span>, <span class="st">'bus'</span>]:</span>
-<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>        out[<span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_</span><span class="sc">{</span>a<span class="sc">}</span><span class="ss">_minus_car'</span>] <span class="op">=</span> w[<span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_</span><span class="sc">{</span>a<span class="sc">}</span><span class="ss">'</span>] <span class="op">-</span> w[<span class="ss">f'</span><span class="sc">{</span>var<span class="sc">}</span><span class="ss">_car'</span>]</span>
-<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span>
-<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>X_gc <span class="op">=</span> diff_vs_car(wide_gc, <span class="st">'gc'</span>)</span>
-<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> pd.concat([X_gc, indiv], axis<span class="op">=</span><span class="dv">1</span>).loc[y.index]</span>
-<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> sm.add_constant(X, has_constant<span class="op">=</span><span class="st">'add'</span>)</span>
-<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> sm.MNLogit(y, X)</span>
-<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> model.fit()</span>
-<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(res.summary())</span>
-<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>odds_ratio <span class="op">=</span> np.exp(res.params)</span>
-<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[Odds Ratios]</span><span class="ch">\n</span><span class="st">"</span>, odds_ratio)</span>
-<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>pred_prob <span class="op">=</span> res.predict(X)</span>
-<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[First 5 predicted probabilities]</span><span class="ch">\n</span><span class="st">"</span>, pred_prob.head())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>데이터명: Travel Mode Choice (modechoice), statsmodels 내장 <br> 1987년 호주 동부 지역(시드니-캔버라-멜번 구간) <br> 비업무(non-business) 목적의 장거리(intercity) 여행 자료 <br> 표본 수: 210명 응답자 × 4가지 교통수단, 1 = Air (항공기), 2 = Train (기차), 3 = Bus (버스), 4 = Car (자가용)</p>
+<p>대안 특성(alternative-specific variables): 같은 사람에게도 교통수단마다 값이 다르다 <br> ttme: terminal waiting time (분) — car = 0 <br> invc: monetary cost ($, 1987 AUD 기준) <br> invt: in-vehicle travel time (분) <br> gc: generalized cost = invc + (invt × 시간가치)</p>
+<p>개인 특성(individual-specific variables): 사람마다 하나의 값이다 <br> hinc: household income (in $1,000s 단위) <br> psize: party size (동행 인원 수)</p>
+<p>이 구분이 모형을 결정한다.</p>
+<table class="table-striped caption-top table">
+<caption>두 모형을 섞어 쓸 수도 있다</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>다항 로짓 (multinomial logit)</th>
+<th>조건부 로짓 (conditional logit)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>설명변수</td>
+<td><strong>개인 특성</strong> (소득, 나이)</td>
+<td><strong>대안 특성</strong> (요금, 시간)</td>
+</tr>
+<tr class="even">
+<td>계수</td>
+<td>범주마다 다른 계수 <span class="math inline">\(\beta_k\)</span></td>
+<td>모든 대안에 공통인 계수 <span class="math inline">\(\gamma\)</span></td>
+</tr>
+<tr class="odd">
+<td>효용</td>
+<td><span class="math inline">\(V_{ik} = x_i'\beta_k\)</span></td>
+<td><span class="math inline">\(V_{ik} = z_{ik}'\gamma\)</span></td>
+</tr>
+<tr class="even">
+<td>답하는 질문</td>
+<td><em>누가</em> 기차를 타는가</td>
+<td>요금을 내리면 <em>얼마나</em> 옮겨 오는가</td>
+</tr>
+</tbody>
+</table>
+<p><strong>(1) 개인 특성: 다항 로짓.</strong></p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>mc <span class="op">=</span> sm.datasets.modechoice.load_pandas().data                    <span class="co"># 210명 x 4개 교통수단</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>mc[<span class="st">"mode"</span>] <span class="op">=</span> mc[<span class="st">"mode"</span>].<span class="bu">map</span>({<span class="dv">1</span>: <span class="st">"air"</span>, <span class="dv">2</span>: <span class="st">"train"</span>, <span class="dv">3</span>: <span class="st">"bus"</span>, <span class="dv">4</span>: <span class="st">"car"</span>})</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>ch <span class="op">=</span> mc[mc[<span class="st">"choice"</span>] <span class="op">==</span> <span class="dv">1</span>].set_index(<span class="st">"individual"</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"선택한 수단:"</span>, ch[<span class="st">"mode"</span>].value_counts().to_dict())</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 개인 특성(소득, 동행 인원)만 쓰는 다항 로짓: 기준범주를 car로 명시한다</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>order <span class="op">=</span> [<span class="st">"car"</span>, <span class="st">"air"</span>, <span class="st">"bus"</span>, <span class="st">"train"</span>]</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>code <span class="op">=</span> ch[<span class="st">"mode"</span>].<span class="bu">map</span>({k: i <span class="cf">for</span> i, k <span class="kw">in</span> <span class="bu">enumerate</span>(order)})</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>mn <span class="op">=</span> sm.MNLogit(code, sm.add_constant(ch[[<span class="st">"hinc"</span>, <span class="st">"psize"</span>]])).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>tb <span class="op">=</span> pd.concat({<span class="st">"계수"</span>: mn.params, <span class="st">"se"</span>: mn.bse, <span class="st">"p"</span>: mn.pvalues, <span class="st">"exp(b)"</span>: np.exp(mn.params)}, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>tb.columns <span class="op">=</span> [<span class="ss">f"</span><span class="sc">{</span>order[<span class="bu">int</span>(c) <span class="op">+</span> <span class="dv">1</span>]<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>s<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> s, c <span class="kw">in</span> tb.columns]</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(tb[[<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>s<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> k <span class="kw">in</span> order[<span class="dv">1</span>:] <span class="cf">for</span> s <span class="kw">in</span> (<span class="st">"계수"</span>, <span class="st">"se"</span>, <span class="st">"p"</span>, <span class="st">"exp(b)"</span>)]].<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"McFadden R2 = </span><span class="sc">{</span>mn<span class="sc">.</span>prsquared<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>선택한 수단: {'train': 63, 'car': 59, 'air': 58, 'bus': 30}
+       air 계수  air se  air p  air exp(b)  bus 계수  bus se  bus p  bus exp(b)  train 계수  train se  train p  train exp(b)
+const   0.943   0.550  0.086       2.569   1.978   0.672  0.003       7.228     2.494     0.536    0.000        12.108
+hinc    0.004   0.010  0.731       1.004  -0.030   0.013  0.022       0.970    -0.057     0.012    0.000         0.944
+psize  -0.601   0.199  0.003       0.549  -0.940   0.324  0.004       0.390    -0.310     0.196    0.113         0.734
+McFadden R2 = 0.107</code></pre>
+<p>소득이 1,000달러 높아질 때 자가용 대비 기차의 오즈는 5.6%, 버스의 오즈는 3.0% 줄어들고, 항공과 자가용 사이에는 뚜렷한 차이가 없다(<span class="math inline">\(p = 0.73\)</span>). 동행 인원이 한 명 늘면 자가용 대비 항공의 오즈는 0.55배, 버스는 0.39배가 된다. 여럿이 갈수록 요금을 한 번만 내는 자가용이 유리해지는 것이다.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 기준범주를 코드로 못 박아 둔다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 기준범주를 코드로 못 박아 둔다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><code>MNLogit</code>에 <code>"air"</code>, <code>"car"</code> 같은 문자열을 그대로 넣으면 <strong>알파벳 순서에서 첫 번째</strong>인 air가 기준범주가 된다. 출력의 세 열은 차례로 bus, car, train이며 모두 <em>항공 대비</em> 계수이다. 이것을 “자가용 대비 항공·버스·기차”로 읽으면 열의 이름과 기준이 모두 어긋나 해석이 통째로 틀린다. 예측확률의 열 순서도 마찬가지이다. 위 코드처럼 순서를 직접 정한 정수로 바꾸어 넣는 것이 안전하다.</p>
+</div>
+</div>
+<p><strong>(2) 대안 특성: 조건부 로짓.</strong> 요금과 시간은 교통수단마다 다르므로 한 사람의 네 대안을 한 묶음으로 놓고 조건부 로짓을 적합한다. 소득처럼 대안에 따라 변하지 않는 변수는 그대로는 넣을 수 없고, 특정 대안의 상수와 곱해서(hinc × air) 넣는다.</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.discrete.conditional_models <span class="im">import</span> ConditionalLogit</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>Z <span class="op">=</span> mc[[<span class="st">"ttme"</span>, <span class="st">"invc"</span>, <span class="st">"invt"</span>]].astype(<span class="bu">float</span>).copy()</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> (<span class="st">"air"</span>, <span class="st">"bus"</span>, <span class="st">"train"</span>):</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    Z[<span class="st">"const_"</span> <span class="op">+</span> k] <span class="op">=</span> (mc[<span class="st">"mode"</span>] <span class="op">==</span> k).astype(<span class="bu">float</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>Z[<span class="st">"hinc_air"</span>] <span class="op">=</span> mc[<span class="st">"hinc"</span>] <span class="op">*</span> (mc[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"air"</span>)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>cl <span class="op">=</span> ConditionalLogit(mc[<span class="st">"choice"</span>], Z, groups<span class="op">=</span>mc[<span class="st">"individual"</span>]).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"계수"</span>: cl.params, <span class="st">"se"</span>: cl.bse, <span class="st">"p"</span>: cl.pvalues, <span class="st">"exp(b)"</span>: np.exp(cl.params)}).<span class="bu">round</span>(<span class="dv">4</span>).to_string())</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>ll0 <span class="op">=</span> <span class="bu">len</span>(ch) <span class="op">*</span> np.log(<span class="dv">1</span> <span class="op">/</span> <span class="dv">4</span>)</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"로그우도 </span><span class="sc">{</span>cl<span class="sc">.</span>llf<span class="sc">:.1f}</span><span class="ss">, 무작위 선택 </span><span class="sc">{</span>ll0<span class="sc">:.1f}</span><span class="ss">, McFadden R2 = </span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> cl<span class="sc">.</span>llf <span class="op">/</span> ll0<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> shares(Z):</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.exp(Z.values <span class="op">@</span> cl.params.values)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.Series(v <span class="op">/</span> pd.Series(v).groupby(mc[<span class="st">"individual"</span>].values).transform(<span class="st">"sum"</span>).values).groupby(mc[<span class="st">"mode"</span>].values).mean()</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>Z2 <span class="op">=</span> Z.copy()<span class="op">;</span> Z2.loc[mc[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"air"</span>, <span class="st">"ttme"</span>] <span class="op">-=</span> <span class="dv">20</span></span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>Z3 <span class="op">=</span> Z.copy()<span class="op">;</span> Z3.loc[mc[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"train"</span>, <span class="st">"invc"</span>] <span class="op">*=</span> <span class="fl">0.7</span></span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"현재"</span>: shares(Z), <span class="st">"공항 대기 20분 단축"</span>: shares(Z2), <span class="st">"기차 요금 30% 인하"</span>: shares(Z3)}).<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>                 계수      se       p   exp(b)
+ttme        -0.0958  0.0103  0.0000   0.9086
+invc        -0.0128  0.0067  0.0555   0.9873
+invt        -0.0041  0.0009  0.0000   0.9959
+const_air    3.9259  1.0049  0.0001  50.6990
+const_bus    3.2444  0.4584  0.0000  25.6474
+const_train  3.8713  0.4690  0.0000  48.0048
+hinc_air     0.0165  0.0107  0.1225   1.0166
+로그우도 -191.7, 무작위 선택 -291.1, McFadden R2 = 0.342
+          현재  공항 대기 20분 단축  기차 요금 30% 인하
+air    0.276         0.544         0.268
+bus    0.143         0.094         0.137
+car    0.281         0.150         0.269
+train  0.300         0.213         0.326</code></pre>
+<p>대기시간, 요금, 이동시간의 계수가 모두 음수이다. 기다림, 비용, 이동이 늘어날수록 그 수단을 덜 선택한다는 상식과 일치한다. 대안 특성의 계수는 공통이므로 해석이 간단하다. 어떤 교통수단이든 대기시간이 10분 늘면 그 수단을 선택할 오즈가 <span class="math inline">\(e^{-0.958} = 0.38\)</span>배가 된다. 두 계수의 비는 <strong>시간의 가치</strong>이다. 이동시간 1분의 가치는 <span class="math inline">\(0.0041/0.0128 \approx 0.32\)</span>달러, 시간당 약 19달러로 추정된다. 다만 요금 계수의 <span class="math inline">\(p\)</span>값이 0.056이므로 정밀한 값은 아니다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/다중로짓_추정결과.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/lg_mode.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>소득에 따른 선택확률(다항 로짓)과 정책 시나리오별 점유율(조건부 로짓)</figcaption>
 </figure>
 </div>
-<p>[Odds Ratios] <br> const 2.191713 / 0.895179 / 13.068463 <br> gc_air_minus_car 0.992664 / 0.961226 / 0.947739 <br> gc_train_minus_car 1.025245 / 0.980246 / 0.907682 <br> gc_bus_minus_car 0.946977 / 1.091743 / 1.133681 <br> hinc 0.952935 / 0.989719 / 0.960261 <br> psize 0.909128 / 0.842491 / 0.773353</p>
-<p>[First 5 predicted probabilities] <br> individual 1.0: 0.286019(air) 0.024696(train) 0.456432(bus) 0.232852(car) <br> individual 2.0: 0.159306 / 0.020636 / 0.399126 / 0.420931 <br> individual 3.0: 0.343931 / 0.061799 / 0.587268 / 0.007002</p>
+<p>조건부 로짓의 힘은 <strong>“만약에”를 계산할 수 있다</strong>는 데 있다. 공항 대기시간을 20분 줄이면 항공의 점유율이 28%에서 54%로 오르고, 기차 요금을 30% 내리면 기차의 점유율이 30%에서 33%로 오른다고 예측한다. 이 자료에서는 요금보다 대기시간이 훨씬 강한 지렛대이다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1516,39 +2152,630 @@ AUC 해석 기준
 <tbody>
 <tr class="odd">
 <td><strong>모형 적합도</strong></td>
-<td>Pseudo R² = 0.3437, LLR p &lt; 0.001 → 모형 전체 유의</td>
+<td>다항 로짓(소득·동행) McFadden R² = 0.107, 조건부 로짓 0.342(무작위 선택 기준). 기준 모형이 달라 두 값을 직접 비교할 수 없다</td>
 </tr>
 <tr class="even">
-<td><strong>비용 차이 효과</strong></td>
-<td>gc가 커질수록 해당 교통수단 선택 확률 감소 → 경제학적 직관 일치</td>
+<td><strong>비용·시간 효과</strong></td>
+<td>대기시간과 이동시간은 뚜렷한 음(−), 요금은 음이지만 경계적(<span class="math inline">\(p = 0.056\)</span>)</td>
 </tr>
 <tr class="odd">
 <td><strong>소득 효과 (hinc)</strong></td>
-<td>소득 높을수록 car·bus·train 대비 항공 선호 (오즈비 &lt; 1)</td>
+<td>소득이 높을수록 자가용 대비 기차·버스의 오즈 감소. 항공과 자가용은 차이가 뚜렷하지 않음</td>
 </tr>
 <tr class="even">
 <td><strong>동승자 수 (psize)</strong></td>
-<td>모든 방정식에서 음수이나 통계적으로 비유의</td>
-</tr>
-<tr class="odd">
-<td><strong>gc_train (train eq.)</strong></td>
-<td>오즈비 ≈ 0.91: 기차 비용 1단위 증가 시 car 대비 기차 선택 오즈 9% 감소</td>
-</tr>
-<tr class="even">
-<td><strong>gc_bus (bus eq.)</strong></td>
-<td>오즈비 ≈ 0.95: 버스 비용 1단위 증가 시 car 대비 버스 선택 오즈 5% 감소</td>
+<td>인원이 많을수록 자가용 대비 항공·버스의 오즈 감소(유의), 기차는 비유의(<span class="math inline">\(p = 0.11\)</span>)</td>
 </tr>
 <tr class="odd">
 <td><strong>전체 시사점</strong></td>
-<td>교통수단 선택은 비용/시간 같은 대안특성이 주요 결정요인; 소득이 높을수록 빠른 교통수단(항공) 선호</td>
+<td>교통수단 선택은 시간과 비용 같은 대안특성이 주요 결정요인. 특히 <strong>대기시간</strong>의 영향이 크다</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-
-
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="한계: IIA 가정과 표본추출 방식">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+한계: IIA 가정과 표본추출 방식
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>두 모형은 <strong>무관한 대안으로부터의 독립성(IIA)</strong>을 가정한다. 두 대안의 선택확률의 비가 다른 대안의 존재에 영향을 받지 않는다는 뜻이다. 유명한 반례가 빨간 버스–파란 버스 문제이다. 자가용과 빨간 버스가 반반이던 도시에 색만 다른 파란 버스를 추가하면, 모형은 1/3씩 나뉜다고 예측하지만 실제로는 자가용 1/2, 버스 1/4씩에 가까울 것이다. 비슷한 대안이 있으면 중첩 로짓(nested logit)이나 혼합 로짓(mixed logit)을 쓴다.</p>
+<p>또한 이 자료는 덜 선택되는 교통수단의 이용자를 일부러 많이 뽑은 <strong>선택기반 표본</strong>으로 알려져 있다. 기울기 계수는 큰 영향을 받지 않지만 대안별 상수와 점유율은 실제 시장의 값이 아니다.</p>
+</div>
+</div>
 </section>
+</section>
+<section id="실습문제" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="실습문제">실습문제</h2>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 1. 선형확률모형의 한계
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>공부 시간 <span class="math inline">\(x\)</span>(시간)로 합격 여부를 회귀하여 <span class="math inline">\(\widehat{p} = -0.40 + 0.016x\)</span>를 얻었다.</p>
+<ol type="1">
+<li><span class="math inline">\(x = 20, 50, 90\)</span>에서의 예측값을 구하고 문제점을 지적하라.</li>
+<li>실제 합격확률이 0.1, 0.5인 두 학생의 <span class="math inline">\(Var(Y \mid x)\)</span>를 구하라. 통상적인 OLS 표준오차는 왜 믿을 수 없는가?</li>
+<li>그런데도 이 모형을 쓸 수 있는 상황은 언제인가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-28-contents" aria-controls="callout-28" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-28" class="callout-28-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(-0.08\)</span>, <span class="math inline">\(0.40\)</span>, <span class="math inline">\(1.04\)</span>. 첫 번째와 세 번째는 확률이 될 수 없다.</p></li>
+<li><p><span class="math inline">\(0.1 \times 0.9 = 0.09\)</span>, <span class="math inline">\(0.5 \times 0.5 = 0.25\)</span>. 분산이 <span class="math inline">\(x\)</span>에 따라 거의 세 배 차이가 나므로 등분산을 가정한 표준오차 공식이 맞지 않는다.</p></li>
+<li><p>확률이 대략 0.2~0.8 안에서 움직이고 관심이 개인별 예측이 아니라 평균적인 효과의 크기일 때이다. 강건표준오차를 함께 쓴다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 2. 확률, 오즈, 로짓 사이를 오가기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><span class="math inline">\(p = 0.8\)</span>의 오즈와 로짓을 구하라.</li>
+<li>로짓이 <span class="math inline">\(-1\)</span>일 때의 확률을 구하라.</li>
+<li>기저확률이 0.02, 0.5일 때 오즈비 3이 적용되면 확률은 각각 얼마가 되는가? 상대위험도 구하라.</li>
+<li>(3)의 결과는 무엇을 말해 주는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-30-contents" aria-controls="callout-30" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-30" class="callout-30-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>오즈 <span class="math inline">\(0.8/0.2 = 4\)</span>, 로짓 <span class="math inline">\(\ln 4 = 1.386\)</span>.</p></li>
+<li><p><span class="math inline">\(1/(1 + e^{1}) = 0.269\)</span>.</p></li>
+<li><p>0.02: 오즈 0.0204 → 0.0612, 확률 0.0577, 상대위험 2.88. 0.5: 오즈 1 → 3, 확률 0.75, 상대위험 1.5.</p></li>
+<li><p>사건이 드물면 오즈비가 상대위험과 비슷하지만, 흔하면 오즈비가 효과를 훨씬 크게 보이게 한다. “3배 위험하다”는 말은 두 번째 경우에 명백히 틀렸다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 3. 2×2 표와 로지스틱 회귀
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>본문의 약물 자료(복용군 20/100명, 비복용군 30/100명 발병)를 사용한다.</p>
+<ol type="1">
+<li>로그 오즈비의 표준오차 <span class="math inline">\(\sqrt{1/a + 1/b + 1/c + 1/d}\)</span>를 구하고 오즈비의 95% 신뢰구간을 계산하라.</li>
+<li>약물 복용(1/0)만 넣은 로지스틱 회귀의 절편과 기울기를 계산 없이 구하라.</li>
+<li>약이 효과가 있다고 결론지을 수 있는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-32-contents" aria-controls="callout-32" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-32" class="callout-32-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\ln 0.5833 = -0.539\)</span>, 표준오차 <span class="math inline">\(\sqrt{0.05 + 0.0125 + 0.0333 + 0.0143} = 0.332\)</span>. 로그 척도의 구간 <span class="math inline">\(-0.539 \pm 0.650 = (-1.189, 0.111)\)</span>을 지수로 바꾸면 <strong>(0.30, 1.12)</strong>이다.</p></li>
+<li><p>절편은 비복용군의 로그 오즈 <span class="math inline">\(\ln(30/70) = -0.847\)</span>, 기울기는 로그 오즈비 <span class="math inline">\(-0.539\)</span>이다. 모수가 두 개이고 집단도 두 개이므로 모형이 관측 비율을 그대로 재현한다.</p></li>
+<li><p>신뢰구간이 1을 포함한다(<span class="math inline">\(z = -1.62\)</span>, <span class="math inline">\(p = 0.10\)</span>). 효과가 있을 가능성을 보여 주지만 이 자료만으로는 우연을 배제할 수 없다. “효과가 없다”고 결론지을 수도 없다. 구간은 70% 감소까지 포함한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 4. 지수족과 정준 연결함수
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>포아송분포 <span class="math inline">\(f(y) = e^{-\lambda}\lambda^y/y!\)</span>를 지수족 형태로 쓰고 정준 연결함수를 구하라.</li>
+<li>자연모수 <span class="math inline">\(\theta\)</span>로 쓴 지수족 <span class="math inline">\(\exp(y\theta - b(\theta) + c(y))\)</span>에서 <span class="math inline">\(E(Y) = b'(\theta)\)</span>, <span class="math inline">\(Var(Y) = b''(\theta)\)</span>이다. 포아송과 베르누이에서 확인하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-34-contents" aria-controls="callout-34" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-34" class="callout-34-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\exp(y\ln\lambda - \lambda - \ln y!)\)</span>. 자연모수가 <span class="math inline">\(\theta = \ln\lambda\)</span>이므로 정준 연결은 <strong>로그</strong>이다.</p></li>
+<li><p>포아송: <span class="math inline">\(b(\theta) = e^\theta\)</span>이므로 <span class="math inline">\(b' = b'' = e^\theta = \lambda\)</span>. 평균과 분산이 같다. 베르누이: <span class="math inline">\(\theta = \ln\frac{\pi}{1 - \pi}\)</span>, <span class="math inline">\(b(\theta) = \ln(1 + e^\theta)\)</span>이므로 <span class="math inline">\(b' = \frac{e^\theta}{1 + e^\theta} = \pi\)</span>, <span class="math inline">\(b'' = \pi(1 - \pi)\)</span>. 평균함수와 분산이 <span class="math inline">\(b\)</span> 하나에서 모두 나온다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 5. 세 가지 검정을 손으로
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>10번 시행에서 7번 성공하였다. 절편만 있는 로지스틱 모형 <span class="math inline">\(\text{logit}(\pi) = \beta\)</span>에서 <span class="math inline">\(H_0: \beta = 0\)</span> (즉 <span class="math inline">\(\pi = 0.5\)</span>)을 검정한다.</p>
+<ol type="1">
+<li><span class="math inline">\(\widehat\beta\)</span>와 표준오차 <span class="math inline">\(1/\sqrt{n\widehat\pi(1 - \widehat\pi)}\)</span>를 구하라.</li>
+<li>Wald, 스코어, 우도비 통계량을 구하라.</li>
+<li><span class="math inline">\(\pi\)</span>의 95% 신뢰구간을 로짓 척도에서 만들어 변환하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-36-contents" aria-controls="callout-36" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-36" class="callout-36-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\widehat\beta = \ln(7/3) = 0.847\)</span>, 표준오차 <span class="math inline">\(1/\sqrt{2.1} = 0.690\)</span>.</p></li>
+<li><p>Wald: <span class="math inline">\((0.847/0.690)^2 = 1.51\)</span>. 스코어: <span class="math inline">\(U = 7 - 5 = 2\)</span>, <span class="math inline">\(J = 10 \times 0.25 = 2.5\)</span>이므로 <span class="math inline">\(4/2.5 = 1.60\)</span>. 우도비: <span class="math inline">\(2[7\ln(0.7/0.5) + 3\ln(0.3/0.5)] = 1.65\)</span>. 세 값이 조금씩 다르지만 모두 3.84보다 작아 기각하지 못한다. 표본이 커지면 세 통계량은 같아진다.</p></li>
+<li><p><span class="math inline">\(0.847 \pm 1.353 = (-0.505, 2.199)\)</span> → <strong>(0.38, 0.90)</strong>. 로짓 척도에서 만들었으므로 구간이 0과 1을 벗어날 수 없고, 추정치 0.7에 대해 비대칭이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 6. 교호작용이 있는 모형 읽기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>본문의 m3 계수(절편 5.513, 2등석 −1.232, 3등석 −4.259, age −0.052, sibsp −0.371, male −3.713, male×2등석 −0.737, male×3등석 2.178)를 사용한다.</p>
+<ol type="1">
+<li>동행이 없는 30세 승객의 생존확률을 1등석 여성, 3등석 여성, 1등석 남성, 3등석 남성에 대해 구하라.</li>
+<li>“남성의 오즈비는 0.024”라는 보고의 문제점은?</li>
+<li>3등석에서 남성의 오즈비를 구하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-38-contents" aria-controls="callout-38" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-38" class="callout-38-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>공통 부분은 <span class="math inline">\(5.513 - 0.052 \times 30 = 3.953\)</span>이다.</li>
+</ol>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>승객</th>
+<th style="text-align: center;"><span class="math inline">\(\eta\)</span></th>
+<th style="text-align: center;">확률</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1등석 여성</td>
+<td style="text-align: center;">3.953</td>
+<td style="text-align: center;">0.981</td>
+</tr>
+<tr class="even">
+<td>3등석 여성</td>
+<td style="text-align: center;"><span class="math inline">\(3.953 - 4.259 = -0.306\)</span></td>
+<td style="text-align: center;">0.424</td>
+</tr>
+<tr class="odd">
+<td>1등석 남성</td>
+<td style="text-align: center;"><span class="math inline">\(3.953 - 3.713 = 0.240\)</span></td>
+<td style="text-align: center;">0.560</td>
+</tr>
+<tr class="even">
+<td>3등석 남성</td>
+<td style="text-align: center;"><span class="math inline">\(3.953 - 4.259 - 3.713 + 2.178 = -1.841\)</span></td>
+<td style="text-align: center;">0.137</td>
+</tr>
+</tbody>
+</table>
+<ol start="2" type="1">
+<li><p>0.024는 기준범주인 <strong>1등석에서만</strong> 성립한다. 교호작용이 있으면 성별의 효과를 하나의 숫자로 말할 수 없다.</p></li>
+<li><p><span class="math inline">\(e^{-3.713 + 2.178} = e^{-1.535} = 0.215\)</span>. 1등석의 약 9배로, 성별 격차가 훨씬 작다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 7. 우도비 검정, AIC, BIC
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(n = 500\)</span>인 자료에서 계수 5개인 모형 A의 로그우도는 −350.0, A에 변수 3개를 추가한 모형 B의 로그우도는 −344.2이다.</p>
+<ol type="1">
+<li>우도비 검정을 하라. (<span class="math inline">\(\chi^2_{0.05}(3) = 7.81\)</span>)</li>
+<li>AIC와 BIC를 계산하라. <span class="math inline">\(\ln 500 = 6.215\)</span>.</li>
+<li>결론이 엇갈리면 어떻게 할 것인가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-40-contents" aria-controls="callout-40" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-40" class="callout-40-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(2(350.0 - 344.2) = 11.6 &gt; 7.81\)</span>, <span class="math inline">\(p = 0.009\)</span>. 기각한다.</p></li>
+<li><p>AIC: A <span class="math inline">\(700 + 10 = 710.0\)</span>, B <span class="math inline">\(688.4 + 16 = 704.4\)</span> → B. BIC: A <span class="math inline">\(700 + 31.1 = 731.1\)</span>, B <span class="math inline">\(688.4 + 49.7 = 738.1\)</span> → A.</p></li>
+<li><p>기준의 목적이 다르기 때문에 생기는 일이다. AIC는 예측, BIC는 간결한 참 모형을 지향한다. 예측이 목적이면 B를 택하되 교차검증으로 확인하고, 설명이 목적이면 추가된 변수가 이론적으로 필요한지 따진다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 8. 희귀질환의 혼동행렬
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>유병률 1%인 질환을 10,000명에게 검사한다. 민감도는 0.90, 특이도는 0.95이다.</p>
+<ol type="1">
+<li>혼동행렬을 만들고 정확도와 정밀도를 구하라.</li>
+<li>모두 음성으로 판정할 때의 정확도와 비교하라.</li>
+<li>양성 판정을 받은 사람에게 무엇이라고 설명해야 하는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-42-contents" aria-controls="callout-42" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-42" class="callout-42-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>환자 100명 중 TP 90, FN 10. 건강한 9,900명 중 FP 495, TN 9,405. 정확도 <span class="math inline">\(9495/10000 = 0.950\)</span>, 정밀도 <span class="math inline">\(90/585 = 0.154\)</span>.</p></li>
+<li><p>모두 음성이면 0.990으로 더 높다. 환자를 한 명도 찾지 못하는 방법이 정확도에서는 이긴다. 정확도가 불균형 자료에서 쓸모없음을 보여 준다.</p></li>
+<li><p>실제로 환자일 확률은 약 15%이므로 정밀검사가 필요하다고 설명한다. 유병률 1%에 비하면 15배 높아진 값이므로 검사가 무의미한 것은 아니다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 9. 임계값과 표본 비율의 보정
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>어떤 사기 탐지 모형을 사기 50%, 정상 50%로 맞춘 표본에서 적합하였다. 실제 사기 비율은 2%이다.</p>
+<ol type="1">
+<li>사기를 놓치는 비용이 헛경보 비용의 4배일 때, 올바른 확률에 적용할 임계값은?</li>
+<li>결과에 따라 표본을 뽑으면 기울기는 그대로이고 절편만 <span class="math inline">\(\ln\left(\frac{0.5}{0.5} \cdot \frac{0.98}{0.02}\right)\)</span>만큼 커진다. 모형이 0.9로 예측한 거래의 실제 사기 확률은?</li>
+<li>(1)의 임계값은 보정 전 예측값으로는 얼마에 해당하는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-44-contents" aria-controls="callout-44" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-44" class="callout-44-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(1/(1 + 4) = 0.20\)</span>.</p></li>
+<li><p><span class="math inline">\(\ln 49 = 3.892\)</span>. <span class="math inline">\(\text{logit}(0.9) = 2.197\)</span>에서 빼면 <span class="math inline">\(-1.695\)</span>이고 확률은 <strong>0.155</strong>이다. “90% 사기”로 보이던 거래가 실제로는 15.5%이다.</p></li>
+<li><p><span class="math inline">\(\text{logit}(0.2) + 3.892 = -1.386 + 3.892 = 2.506\)</span> → <strong>0.925</strong>. 보정하지 않은 확률에 0.2를 적용하면 정상 거래 대부분에 경보가 울린다. 균형을 맞춘 표본(오버샘플링, 언더샘플링)으로 학습했다면 확률을 반드시 되돌려야 한다. AUC는 이 보정에 영향을 받지 않는다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 10. 이상한 출력
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>환자 60명의 자료로 로지스틱 회귀를 적합했더니 변수 “중환자실 입실”의 계수가 24.7, 표준오차가 9,842, <span class="math inline">\(p = 0.998\)</span>이었다. 연구자는 유의하지 않다며 변수를 제거하였다.</p>
+<ol type="1">
+<li>무슨 일이 일어난 것인가? 어떤 표를 보면 확인되는가?</li>
+<li>우도비 검정은 어떤 결과를 줄 것으로 예상되는가?</li>
+<li>올바른 대처는?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-46-contents" aria-controls="callout-46" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-46" class="callout-46-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><strong>(준)완전분리</strong>이다. 중환자실에 입실한 환자가 모두 사망(또는 생존)했을 것이다. 입실 여부와 결과의 2×2 교차표에서 0인 칸이 있는지 본다.</p></li>
+<li><p>매우 유의할 것이다. 변수를 빼면 로그우도가 크게 떨어지기 때문이다. Wald 검정은 추정치가 무한대로 갈 때 표준오차가 더 빨리 커져 작동하지 않는다.</p></li>
+<li><p>먼저 변수가 결과를 이미 담고 있지 않은지 확인한다. 그렇지 않다면 Firth 보정이나 벌점 로지스틱 회귀로 유한한 추정치를 얻고, 검정은 우도비로 한다. 변수를 제거하는 것은 가장 강한 신호를 버리는 일이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 11. 다항 로짓의 확률과 기준범주
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>본문의 다항 로짓 결과(기준 car)를 사용한다. 소득 40(천 달러), 동행 인원 2명인 사람을 생각하자.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: center;">air</th>
+<th style="text-align: center;">bus</th>
+<th style="text-align: center;">train</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>절편</td>
+<td style="text-align: center;">0.943</td>
+<td style="text-align: center;">1.978</td>
+<td style="text-align: center;">2.494</td>
+</tr>
+<tr class="even">
+<td>hinc</td>
+<td style="text-align: center;">0.004</td>
+<td style="text-align: center;">−0.030</td>
+<td style="text-align: center;">−0.057</td>
+</tr>
+<tr class="odd">
+<td>psize</td>
+<td style="text-align: center;">−0.601</td>
+<td style="text-align: center;">−0.940</td>
+<td style="text-align: center;">−0.310</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>네 교통수단의 선택확률을 구하라.</li>
+<li>기준범주를 train으로 바꾸면 air의 소득 계수는 얼마인가? 해석하라.</li>
+<li>파란 버스 문제를 이용하여 IIA 가정을 설명하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-48-contents" aria-controls="callout-48" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-48" class="callout-48-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\eta\)</span>: air <span class="math inline">\(0.943 + 0.16 - 1.202 = -0.099\)</span>, bus <span class="math inline">\(1.978 - 1.2 - 1.88 = -1.102\)</span>, train <span class="math inline">\(2.494 - 2.28 - 0.62 = -0.406\)</span>, car 0. 지수는 0.906, 0.332, 0.666, 1이고 합은 2.904이다. 확률은 <strong>air 0.31, bus 0.11, train 0.23, car 0.34</strong>.</p></li>
+<li><p><span class="math inline">\(0.004 - (-0.057) = 0.061\)</span>. 소득이 10(1만 달러) 높아지면 기차 대비 항공의 오즈가 <span class="math inline">\(e^{0.61} = 1.84\)</span>배이다. 자가용과 비교할 때는 거의 0이던 소득 효과가 기차와 비교하면 뚜렷하다. 예측확률은 기준을 바꾸어도 그대로이다.</p></li>
+<li><p>IIA는 자가용과 빨간 버스의 선택 비가 파란 버스의 등장과 무관하다는 가정이다. 1:1이던 비를 유지하려면 1/3씩 나뉘어야 하지만, 실제로는 버스 이용자끼리만 나뉜다. 비슷한 대안이 있으면 모형이 새 대안의 몫을 과대평가한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 12. (Python) 새 교수법은 효과가 있었는가: spector 자료
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>statsmodels에 들어 있는 spector 자료(Spector와 Mazzeo, 1980)는 경제학 수강생 32명의 기록이다. 개인화 교수법(PSI) 참여 여부, 이전 평점(GPA), 사전시험 점수(TUCE)로 A학점 여부(GRADE)를 설명한다.</p>
+<ol type="1">
+<li>PSI와 GRADE의 교차표에서 오즈비, 확률의 비, 확률 차이를 구하라.</li>
+<li>로지스틱 회귀를 적합하고 Wald 검정과 우도비 검정을 비교하라.</li>
+<li>PSI의 평균한계효과와 GPA별 예측확률을 구하라.</li>
+<li>표본 내 정확도·AUC를 한 개씩 빼기 교차검증과 비교하라.</li>
+<li>프로빗과 비교하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-50-contents" aria-controls="callout-50" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-50" class="callout-50-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd, statsmodels.api <span class="im">as</span> sm</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> stats</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> roc_auc_score</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> sm.datasets.spector.load_pandas().data           <span class="co"># GRADE: A학점 여부, PSI: 새 교수법 참여 여부</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(d.groupby(<span class="st">"PSI"</span>)[<span class="st">"GRADE"</span>].agg([<span class="st">"size"</span>, <span class="st">"sum"</span>, <span class="st">"mean"</span>]).<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="co"># (1) 교차표의 오즈비와 상대위험</span></span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>a, b <span class="op">=</span> d[d.PSI <span class="op">==</span> <span class="dv">1</span>][<span class="st">"GRADE"</span>], d[d.PSI <span class="op">==</span> <span class="dv">0</span>][<span class="st">"GRADE"</span>]</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>p1, p0 <span class="op">=</span> a.mean(), b.mean()</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"오즈비 </span><span class="sc">%.2f</span><span class="st">, 확률의 비 </span><span class="sc">%.2f</span><span class="st">, 확률 차이 </span><span class="sc">%.3f</span><span class="st">"</span> <span class="op">%</span> (p1 <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> p1) <span class="op">/</span> (p0 <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> p0)), p1 <span class="op">/</span> p0, p1 <span class="op">-</span> p0))</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a><span class="co"># (2) 로지스틱 회귀</span></span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>X, y <span class="op">=</span> sm.add_constant(d[[<span class="st">"GPA"</span>, <span class="st">"TUCE"</span>, <span class="st">"PSI"</span>]]), d[<span class="st">"GRADE"</span>]</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> sm.Logit(y, X).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> pd.DataFrame({<span class="st">"계수"</span>: m.params, <span class="st">"se"</span>: m.bse, <span class="st">"Wald p"</span>: m.pvalues, <span class="st">"OR"</span>: np.exp(m.params)})</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>t[[<span class="st">"하한"</span>, <span class="st">"상한"</span>]] <span class="op">=</span> np.exp(m.conf_int())</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> v <span class="kw">in</span> [<span class="st">"GPA"</span>, <span class="st">"TUCE"</span>, <span class="st">"PSI"</span>]:                     <span class="co"># 우도비 검정</span></span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>    t.loc[v, <span class="st">"LR p"</span>] <span class="op">=</span> stats.chi2.sf(<span class="dv">2</span> <span class="op">*</span> (m.llf <span class="op">-</span> sm.Logit(y, X.drop(columns<span class="op">=</span>v)).fit(disp<span class="op">=</span><span class="dv">0</span>).llf), <span class="dv">1</span>)</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(t.<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"McFadden R2 = </span><span class="sc">%.3f</span><span class="st">, 사건 수 </span><span class="sc">%d</span><span class="st">, 예측변수 3개"</span> <span class="op">%</span> (m.prsquared, y.<span class="bu">sum</span>()))</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a><span class="co"># (3) PSI의 평균한계효과와 조건별 확률</span></span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>ame <span class="op">=</span> m.predict(X.assign(PSI<span class="op">=</span><span class="dv">1</span>)).mean() <span class="op">-</span> m.predict(X.assign(PSI<span class="op">=</span><span class="dv">0</span>)).mean()</span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"PSI 평균한계효과 = </span><span class="sc">%.3f</span><span class="st">"</span> <span class="op">%</span> ame)</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> pd.DataFrame({<span class="st">"const"</span>: <span class="fl">1.</span>, <span class="st">"GPA"</span>: [<span class="fl">2.5</span>, <span class="fl">2.5</span>, <span class="fl">3.0</span>, <span class="fl">3.0</span>, <span class="fl">3.5</span>, <span class="fl">3.5</span>], <span class="st">"TUCE"</span>: <span class="fl">22.</span>, <span class="st">"PSI"</span>: [<span class="dv">0</span>, <span class="dv">1</span>] <span class="op">*</span> <span class="dv">3</span>})</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(g.assign(확률<span class="op">=</span>m.predict(g).<span class="bu">round</span>(<span class="dv">3</span>))[[<span class="st">"GPA"</span>, <span class="st">"PSI"</span>, <span class="st">"확률"</span>]].T.to_string())</span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a><span class="co"># (4) 표본 내 평가와 한 개씩 빼기 교차검증</span></span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>p_in <span class="op">=</span> m.predict(X)</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>p_cv <span class="op">=</span> np.array([sm.Logit(y.drop(i), X.drop(i)).fit(disp<span class="op">=</span><span class="dv">0</span>).predict(X.loc[[i]]).iloc[<span class="dv">0</span>] <span class="cf">for</span> i <span class="kw">in</span> y.index])</span>
+<span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, p <span class="kw">in</span> ((<span class="st">"표본 내"</span>, p_in), (<span class="st">"LOO"</span>, p_cv)):</span>
+<span id="cb25-33"><a href="#cb25-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"</span><span class="sc">%s</span><span class="st">: 정확도 </span><span class="sc">%.3f</span><span class="st">, AUC </span><span class="sc">%.3f</span><span class="st">"</span> <span class="op">%</span> (k, ((p <span class="op">&gt;=</span> <span class="fl">.5</span>) <span class="op">==</span> y).mean(), roc_auc_score(y, p)))</span>
+<span id="cb25-34"><a href="#cb25-34" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"모두 0으로 예측할 때의 정확도 </span><span class="sc">%.3f</span><span class="st">"</span> <span class="op">%</span> (<span class="dv">1</span> <span class="op">-</span> y.mean()))</span>
+<span id="cb25-35"><a href="#cb25-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-36"><a href="#cb25-36" aria-hidden="true" tabindex="-1"></a><span class="co"># (5) 프로빗</span></span>
+<span id="cb25-37"><a href="#cb25-37" aria-hidden="true" tabindex="-1"></a>pb <span class="op">=</span> sm.Probit(y, X).fit(disp<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb25-38"><a href="#cb25-38" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"프로빗 계수"</span>, pb.params.<span class="bu">round</span>(<span class="dv">3</span>).to_dict(), <span class="st">"| 로짓/프로빗 비"</span>, (m.params <span class="op">/</span> pb.params).<span class="bu">round</span>(<span class="dv">2</span>).tolist())</span>
+<span id="cb25-39"><a href="#cb25-39" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"두 모형 예측확률의 최대 차이 </span><span class="sc">%.3f</span><span class="st">"</span> <span class="op">%</span> (p_in <span class="op">-</span> pb.predict(X)).<span class="bu">abs</span>().<span class="bu">max</span>())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>     size  sum   mean
+PSI                  
+0.0    18  3.0  0.167
+1.0    14  8.0  0.571
+오즈비 6.67, 확률의 비 3.43, 확률 차이 0.405
+           계수     se  Wald p      OR     하한       상한   LR p
+const -13.021  4.931   0.008   0.000  0.000    0.035    NaN
+GPA     2.826  1.263   0.025  16.880  1.420  200.624  0.009
+TUCE    0.095  0.142   0.501   1.100  0.833    1.452  0.491
+PSI     2.379  1.065   0.025  10.791  1.339   86.938  0.013
+McFadden R2 = 0.374, 사건 수 11, 예측변수 3개
+PSI 평균한계효과 = 0.358
+         0      1      2      3      4      5
+GPA  2.500  2.500  3.000  3.000  3.500  3.500
+PSI  0.000  1.000  0.000  1.000  0.000  1.000
+확률   0.021  0.185  0.079  0.482  0.262  0.793
+표본 내: 정확도 0.812, AUC 0.883
+LOO: 정확도 0.750, AUC 0.753
+모두 0으로 예측할 때의 정확도 0.656
+프로빗 계수 {'const': -7.452, 'GPA': 1.626, 'TUCE': 0.052, 'PSI': 1.426} | 로짓/프로빗 비 [1.75, 1.74, 1.84, 1.67]
+두 모형 예측확률의 최대 차이 0.031</code></pre>
+<ol type="1">
+<li><p>참여자 14명 중 8명, 비참여자 18명 중 3명이 A를 받았다. 오즈비는 6.67이지만 확률의 비는 3.43이다. “A를 받을 확률이 6.7배”라고 쓰면 틀린다.</p></li>
+<li><p>PSI의 오즈비는 10.8이고 두 검정 모두 5%에서 유의하다(Wald 0.025, 우도비 0.013). 그러나 95% 신뢰구간이 <strong>(1.3, 86.9)</strong>로 매우 넓다. A학점이 11명뿐인데 변수를 3개 넣었으므로 변수당 사건 수가 4개도 되지 않는다. 효과의 방향은 말할 수 있어도 크기는 말할 수 없다. 이런 작은 표본에서는 오즈비가 과대추정되는 경향도 있다.</p></li>
+<li><p>평균적으로 A를 받을 확률이 36%p 높다. 효과는 출발점에 따라 다르다. GPA 2.5에서는 2%에서 19%로, 3.0에서는 8%에서 48%로, 3.5에서는 26%에서 79%로 오른다. 오즈비는 어디서나 10.8로 같다.</p></li>
+<li><p>정확도는 0.812에서 0.750으로, AUC는 0.883에서 <strong>0.753</strong>으로 떨어진다. 모두 0으로 예측할 때의 정확도가 0.656이므로 실제 예측력은 표본 내 수치가 주는 인상보다 훨씬 약하다.</p></li>
+<li><p>계수의 비는 1.7~1.8로 척도만 다르다. 예측확률의 차이는 가장 큰 학생도 0.031이다. 어느 쪽을 써도 결론은 같다.</p></li>
+</ol>
+<p>학생을 무작위로 배정하지 않았다면 이 결과를 교수법의 <em>인과효과</em>라고 할 수 없다. 의욕 있는 학생이 새 교수법을 택했을 수 있기 때문이다.</p>
+</div>
+</div>
+</div>
+
+
 </section>
 
 </main> <!-- /main -->
