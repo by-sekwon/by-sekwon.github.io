@@ -970,7 +970,7 @@ window.Quarto = {
 </section>
 <section id="년간의-수익률을-나란히-보면" class="level2">
 <h2 class="anchored" data-anchor-id="년간의-수익률을-나란히-보면">15년간의 수익률을 나란히 보면</h2>
-<div id="7071b0f9" class="cell" data-execution_count="1">
+<div id="64874ea4" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -985,7 +985,7 @@ window.Quarto = {
 <section id="같은-평균인데-결과는-왜-달라질까-복리의-배신" class="level2">
 <h2 class="anchored" data-anchor-id="같은-평균인데-결과는-왜-달라질까-복리의-배신">같은 평균인데 결과는 왜 달라질까 — 복리의 배신</h2>
 <p>여기서 끝이 아니다. “평균이 같으니 15년 뒤 자산도 비슷하겠지”라고 생각하면 오산이다.</p>
-<div id="267c9228" class="cell" data-execution_count="3">
+<div id="5af61623" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1129,7 +1129,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1141,7 +1148,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

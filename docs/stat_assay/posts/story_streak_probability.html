@@ -955,7 +955,7 @@ window.Quarto = {
 <section id="만약-그-시즌-sk가-그냥-5할-팀이었다면" class="level2">
 <h2 class="anchored" data-anchor-id="만약-그-시즌-sk가-그냥-5할-팀이었다면">만약 그 시즌 SK가 그냥 5할 팀이었다면</h2>
 <p>이 질문에 답하는 첫 번째 방법은, 매 경기 승리 확률이 정확히 50%이고 경기 결과가 서로 독립적인 가상의 팀을 만들어 133경기 시즌을 시뮬레이션해보는 것이다.</p>
-<div id="f0535b24" class="cell" data-execution_count="1">
+<div id="61a5363d" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -970,7 +970,7 @@ window.Quarto = {
 <section id="그렇다면-얼마나-강한-팀이어야-이-기록이-흔한-일이-될까" class="level2">
 <h2 class="anchored" data-anchor-id="그렇다면-얼마나-강한-팀이어야-이-기록이-흔한-일이-될까">그렇다면 얼마나 강한 팀이어야 이 기록이 “흔한 일”이 될까</h2>
 <p>5할 팀은 사실상 불가능하다는 게 확인됐으니, 질문을 뒤집어보자. <strong>승률이 몇 퍼센트인 팀이어야, 133경기 시즌 어딘가에서 19연승이 나오는 일이 동전 던지기(반반 확률)만큼 흔해질까?</strong></p>
-<div id="c67d445b" class="cell" data-execution_count="2">
+<div id="e839e3c9" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1110,7 +1110,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1122,7 +1129,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

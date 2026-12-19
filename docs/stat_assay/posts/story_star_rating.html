@@ -972,7 +972,7 @@ window.Quarto = {
 <p>통계학에서 표본평균의 불확실성, 즉 표준오차(Standard Error)는 다음과 같이 표본 크기의 제곱근에 반비례해서 줄어든다.</p>
 <p><span class="math display">\[\text{SE} = \frac{\sigma}{\sqrt{n}}\]</span></p>
 <p>리뷰 개수 <span class="math inline">\(n\)</span>이 4배로 늘어나야 표준오차는 절반으로 줄어든다. 리뷰가 몇 개 안 되는 식당은 진짜 실력과 동떨어진 평균이 우연히 찍혀 있을 가능성이 훨씬 크다.</p>
-<div id="e271c4af" class="cell" data-execution_count="1">
+<div id="fa00ef28" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1038,7 +1038,7 @@ IMDb 공식
 </tr>
 </tbody>
 </table>
-<div id="ef2b93e9" class="cell" data-execution_count="2">
+<div id="f2dbaa90" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1163,7 +1163,14 @@ IMDb 공식
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1175,7 +1182,8 @@ IMDb 공식
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

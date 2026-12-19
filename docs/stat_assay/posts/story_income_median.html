@@ -989,7 +989,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <blockquote class="blockquote">
 <p>아래 분포는 통계청 실제 자료가 아니라, 왜도가 큰 소득 데이터에서 평균이 어떻게 왜곡되는지 보여주기 위해 만든 <strong>가상의 예시</strong>다. 개인별 근로소득처럼 일부 초고소득자가 존재하는 데이터를 가정해 시뮬레이션했다.</p>
 </blockquote>
-<div id="5b79fd52" class="cell" data-execution_count="1">
+<div id="05430f3f" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1003,7 +1003,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 </section>
 <section id="평균-이하인-사람이-다수가-되는-이유" class="level2">
 <h2 class="anchored" data-anchor-id="평균-이하인-사람이-다수가-되는-이유">“평균 이하”인 사람이 다수가 되는 이유</h2>
-<div id="621a654f" class="cell" data-execution_count="2">
+<div id="21f597da" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1169,7 +1169,14 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1181,7 +1188,8 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

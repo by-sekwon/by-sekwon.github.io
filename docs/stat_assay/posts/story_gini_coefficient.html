@@ -952,7 +952,7 @@ window.Quarto = {
 <section id="로렌츠-곡선-불평등을-그림으로-그리면" class="level2">
 <h2 class="anchored" data-anchor-id="로렌츠-곡선-불평등을-그림으로-그리면">로렌츠 곡선: 불평등을 그림으로 그리면</h2>
 <p>지니계수의 뿌리는 <strong>로렌츠 곡선(Lorenz curve)</strong>이다. 그리는 방법은 이렇다. 사람들을 소득이 낮은 순서부터 줄 세운 뒤, 가로축에 “하위 몇 %의 인구”를, 세로축에 “그들이 가져간 소득이 전체의 몇 %인가”를 누적으로 표시한다. 모두가 정확히 똑같이 번다면, 하위 10%는 전체 소득의 10%를, 하위 50%는 50%를 가져가므로 이 곡선은 대각선이 된다. 반대로 불평등이 심할수록, 하위 몇 %는 소득의 아주 작은 몫만 가져가므로 곡선이 대각선 아래로 축 처진다.</p>
-<div id="00db48bf" class="cell" data-execution_count="1">
+<div id="3c781cf4" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -967,7 +967,7 @@ window.Quarto = {
 <section id="세금과-복지는-불평등을-얼마나-줄이는가" class="level2">
 <h2 class="anchored" data-anchor-id="세금과-복지는-불평등을-얼마나-줄이는가">세금과 복지는 불평등을 얼마나 줄이는가</h2>
 <p>이제 실제 세 가지 지니계수를 로렌츠 곡선으로 나란히 그려보자.</p>
-<div id="946ef01a" class="cell" data-execution_count="2">
+<div id="7327671e" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1100,7 +1100,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1112,7 +1119,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

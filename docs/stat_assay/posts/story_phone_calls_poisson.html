@@ -956,7 +956,7 @@ window.Quarto = {
 <p>포아송분포는 정해진 시간이나 공간 안에서 드물게 일어나는 사건의 횟수를 센다. 평균 발생 횟수를 <span class="math inline">\(\lambda\)</span>라고 하면, <span class="math inline">\(k\)</span>번 일어날 확률은</p>
 <p><span class="math display">\[P(X=k)=\frac{e^{-\lambda}\lambda^{k}}{k!}\]</span></p>
 <p>이다. 이 분포의 가장 중요한 특징은 <strong>평균과 분산이 모두 <span class="math inline">\(\lambda\)</span></strong>라는 점이다. 평균이 12이면 분산도 12, 표준편차는 약 3.5다. 그래서 평균 12통인 날의 “보통” 변동은 대략 8통에서 16통 사이에 있다.</p>
-<div id="bdb736a0" class="cell" data-execution_count="1">
+<div id="dafb09cd" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -970,7 +970,7 @@ window.Quarto = {
 <section id="년-365일-시뮬레이션으로-확인하기" class="level2">
 <h2 class="anchored" data-anchor-id="년-365일-시뮬레이션으로-확인하기">1년 365일 시뮬레이션으로 확인하기</h2>
 <p>이론이 실제 하루하루에 맞는지 확인해 보자. 평균 12통의 포아송 과정을 365일 동안 시뮬레이션하고, 날마다 걸려 온 전화 수의 히스토그램을 이론값과 겹쳐 본다.</p>
-<div id="9c63668c" class="cell" data-execution_count="2">
+<div id="4ff9070c" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1111,7 +1111,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1123,7 +1130,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

@@ -964,7 +964,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <p>→ 예상 대기 시간 = 평균 간격보다 항상 길게 느껴진다.</p>
 </div>
 </div>
-<div id="54103329" class="cell" data-execution_count="1">
+<div id="1ed56f6a" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1055,7 +1055,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <p>내가 중간 층보다 위에 있을수록, 올라오는 엘리베이터를 만날 확률이 낮아진다. <strong>꼭대기 층에 가까울수록 내려오는 엘리베이터만 보이는 것은 구조적 필연이다.</strong></p>
 </div>
 </div>
-<div id="1ade7616" class="cell" data-execution_count="2">
+<div id="1b7b5287" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1204,7 +1204,14 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1216,7 +1223,8 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

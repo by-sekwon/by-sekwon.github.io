@@ -994,7 +994,7 @@ window.Quarto = {
 <p>증가율은 A가 40배 높지만, 실제로 더 많이 번 쪽은 B다. B의 증가액은 A의 2,500배다.</p>
 </div>
 </div>
-<div id="95fed1eb" class="cell" data-execution_count="1">
+<div id="bc6ea8b7" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1039,7 +1039,7 @@ window.Quarto = {
 <p>떨어질 때의 기준값은 100이었지만, 오를 때의 기준값은 이미 50으로 줄어 있다. 그래서 “50% 떨어지고 50% 올랐다”고 해도 원금 100은 돌아오지 않고 75에 머문다. <strong>손실의 기준값은 크고, 회복의 기준값은 작다.</strong></p>
 </div>
 </div>
-<div id="1556a4ba" class="cell" data-execution_count="2">
+<div id="7d7c2be3" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1151,7 +1151,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1163,7 +1170,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

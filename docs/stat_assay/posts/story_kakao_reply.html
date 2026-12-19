@@ -971,7 +971,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 </div>
 </div>
 <p>앞서 본 스캐터랩의 집계치(9분/10분 vs 33분/44분)는 <strong>평균끼리의 비교</strong>다. 평균은 이렇게 뚜렷한 차이를 보여주지만, 개개인의 실제 답장 시간과 호감도를 흩뿌림 그림으로 그려보면 이야기가 조금 달라진다. 아래 그래프는 그 개인차를 보여주기 위해 만든 가상의 예시다.</p>
-<div id="bdbef9d8" class="cell" data-execution_count="1">
+<div id="5117beb8" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1002,7 +1002,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <p>아이스크림 판매량과 익사 사고는 강한 양의 상관을 보인다. 하지만 아이스크림이 익사를 일으키는 것이 아니라, <strong>여름(교란변수)</strong> 이 두 변수 모두에 영향을 미치는 것이다.</p>
 </div>
 </div>
-<div id="1900de7d" class="cell" data-execution_count="2">
+<div id="a1bc1933" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1203,7 +1203,14 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1215,7 +1222,8 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

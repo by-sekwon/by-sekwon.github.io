@@ -955,7 +955,7 @@ window.Quarto = {
 <p>두 사건 <span class="math inline">\(A\)</span>, <span class="math inline">\(B\)</span>에 대해 <span class="math inline">\(B\)</span>가 일어났다는 조건에서 <span class="math inline">\(A\)</span>가 일어날 확률은</p>
 <p><span class="math display">\[P(A\mid B)=\frac{P(A\cap B)}{P(B)}\]</span></p>
 <p>이다. 분모는 조건이 되는 사건의 확률이다. 따라서 <span class="math inline">\(P(A\mid B)\)</span>와 <span class="math inline">\(P(B\mid A)\)</span>는 분모가 다르기 때문에 일반적으로 같지 않다. 이 식을 한 번 더 쓰면 <span class="math inline">\(P(A\mid B)P(B)=P(A\cap B)=P(B\mid A)P(A)\)</span>라는 관계가 나온다. 이것이 바로 다음 주 베이즈 정리의 뿌리다.</p>
-<div id="53e4d15f" class="cell" data-execution_count="1">
+<div id="43b7d23e" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1096,7 +1096,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1108,7 +1115,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

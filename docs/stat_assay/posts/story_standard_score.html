@@ -974,7 +974,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<div id="13762132" class="cell" data-execution_count="1">
+<div id="a7163664" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -992,7 +992,7 @@ window.Quarto = {
 <p><span class="math display">\[\text{표준점수} = 20 \times \frac{\text{원점수} - \text{평균}}{\text{표준편차}} + 100\]</span></p>
 <p>가운데 분수 부분, <span class="math inline">\((\text{원점수} - \text{평균})/\text{표준편차}\)</span>가 바로 <strong>표준화 점수(z-점수)</strong>다 — 내 점수가 평균에서 표준편차 몇 개만큼 떨어져 있는지를 나타내는 수치다. 여기에 20을 곱하고 100을 더하는 건, 마이너스 부호나 소수점이 섞인 z-점수를 “평균 100, 어느 정도 퍼져 있는 점수”라는 익숙한 모양으로 보기 좋게 늘어놓은 것뿐이다.</p>
 <p>같은 원점수 88점을 받은 두 학생을 비교해보자. 한 명은 평균 75점, 표준편차 10점인 “쉬운 해”에 시험을 봤고, 다른 한 명은 평균 55점, 표준편차 18점인 “어려운 해”에 시험을 봤다.</p>
-<div id="009b023d" class="cell" data-execution_count="2">
+<div id="cf17036e" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1142,7 +1142,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1154,7 +1161,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

@@ -924,7 +924,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="한-번의-양성-두-번의-양성" class="level2">
 <h2 class="anchored" data-anchor-id="한-번의-양성-두-번의-양성">한 번의 양성, 두 번의 양성</h2>
 <p>처음 믿음이 1%인 사람이 양성 판정을 한 번 받으면 믿음은 50%로 오른다. 그 상태에서 같은 검사를 한 번 더 받아 양성이 나오면, 이제 50%가 새로운 출발점이 되어 99%로 뛴다. 세 번째 양성에서는 99.99%에 이른다. 증거가 쌓일수록 믿음은 확신에 가까워진다.</p>
-<div id="3253bfb1" class="cell" data-execution_count="1">
+<div id="ba3b288d" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1064,7 +1064,14 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1076,7 +1083,8 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }

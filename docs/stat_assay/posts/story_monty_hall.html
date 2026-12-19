@@ -954,7 +954,7 @@ window.Quarto = {
 <section id="세-문을-모두-펼쳐-보면-보인다" class="level2">
 <h2 class="anchored" data-anchor-id="세-문을-모두-펼쳐-보면-보인다">세 문을 모두 펼쳐 보면 보인다</h2>
 <p>문 뒤에 자동차가 A, B, C 중 어느 문에 있든, 내가 처음에 A를 고른다고 하자. 진행자는 자동차가 없는 문을 반드시 하나 열어 보여준다(진행자는 답을 알고 있다는 것이 핵심 규칙이다).</p>
-<div id="9126d8d9" class="cell" data-execution_count="1">
+<div id="7d85ac45" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -968,7 +968,7 @@ window.Quarto = {
 </section>
 <section id="만-번-시뮬레이션으로-확인하기" class="level2">
 <h2 class="anchored" data-anchor-id="만-번-시뮬레이션으로-확인하기">10만 번 시뮬레이션으로 확인하기</h2>
-<div id="c79479cc" class="cell" data-execution_count="2">
+<div id="509d8853" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1109,7 +1109,14 @@ window.Quarto = {
 <script>
 (function () {
   var p = location.pathname;
-  if (p.indexOf("/notes/") === -1 || /\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
+  if (p.indexOf("/notes/") === -1) return;
+  // 인쇄(PDF) 머리말은 문서 제목을 쓴다: 인쇄하는 동안만 사이트 이름을 강의노트 표기로 바꾼다
+  var webTitle = document.title;
+  var printTitle = webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "") + " – 한남대 권세혁교수 강의노트";
+  function usePrintTitle() { document.title = printTitle; }
+  window.addEventListener("beforeprint", usePrintTitle);
+  window.addEventListener("afterprint", function () { document.title = webTitle; });
+  if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
   var hasSolution = !!document.querySelector(".solution");
@@ -1121,7 +1128,8 @@ window.Quarto = {
     b.textContent = label;
     b.onclick = function () {
       document.body.classList.toggle("print-no-solution", !withSolution);
-      window.print();
+      usePrintTitle();
+      setTimeout(function () { window.print(); }, 100);   // 바뀐 제목이 브라우저에 반영된 뒤 인쇄
     };
     return b;
   }
