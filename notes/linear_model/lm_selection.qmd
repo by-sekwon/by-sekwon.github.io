@@ -4,16 +4,38 @@ author: "권세혁"
 number-sections: true
 ---
 
+::: {.callout-note icon=false title="이 장에서 배우는 것"}
+- 변수선택이 왜 필요한가, **설명**이 목적일 때와 **예측**이 목적일 때 무엇이 달라지는가
+- 모형을 비교하는 척도: 결정계수, 수정결정계수, Mallows $C_p$, PRESS, AIC, BIC, 부분결정계수
+- 고전적 방법: 후진제거, 전진삽입, 단계삽입, 모든 가능한 회귀
+- 자동 변수선택의 함정: **고른 뒤의 $p$값은 믿을 수 없다**
+- 과적합과 편향–분산 균형, 자료 분할과 교차검증, Lasso와 Ridge
+- RFE, 트리, 랜덤 포레스트, 부스팅의 변수 중요도와 그 한계
+:::
+
 ## 변수선택 개념
 
 ::: {.callout-note icon=false}
 ## 정의
-**변수선택(Variable Selection)**은 회귀분석에서 목표변수 $Y$에 영향을 줄 것으로 예상되는 예측변수를 이론적 근거와 사전 지식에 바탕을 두고 선택하는 과정이다.
+**변수선택(Variable Selection)**은 회귀분석에서 목표변수 $Y$를 설명하거나 예측하는 데 필요한 예측변수의 집합을, 이론적 근거와 자료의 증거를 함께 사용하여 정하는 과정이다.
 :::
 
 회귀분석에서 첫 단계는 어떤 예측변수를 모형에 포함할 것인가를 결정하는 것이다. 이는 단순히 통계적 절차로만 이루어지는 것이 아니라, 연구자의 이론적 근거와 사전 지식에 바탕을 두고 목표변수 Y에 영향을 줄 것으로 예상되는 변수를 선택하는 과정이다.
 
 이렇게 선정한 예측변수를 이용해 선형 회귀모형을 설정하고, 데이터를 수집하여 회귀계수를 최소자승법(OLS)으로 추정한다. 추정된 모형이 실제로 목표변수의 변동을 설명할 수 있는지를 판단하기 위해서는 검정 절차가 필요하다.
+
+변수를 잘못 고르면 두 방향의 대가를 치른다.
+
+| | 필요한 변수를 뺐을 때 | 불필요한 변수를 넣었을 때 |
+|------|------|------|
+| 계수의 편의 | 생략변수편의 발생 (뺀 변수가 남은 변수와 상관될 때) | 없음 (여전히 불편) |
+| 계수의 분산 | 작아짐 | **커짐** (특히 공선성이 있을 때) |
+| $MSE$ | $\sigma^2$을 과대추정 | 불편이지만 자유도를 잃음 |
+| 예측 | 체계적으로 빗나감 (과소적합) | 불안정해짐 (과적합) |
+
+: 변수를 빼는 잘못과 넣는 잘못 {.striped}
+
+또한 **목적에 따라 답이 달라진다**. 어떤 변수의 효과를 *설명*하려면, 교락변수는 유의하지 않더라도 남겨야 하고 매개변수나 콜라이더는 유의하더라도 빼야 한다([개념·추정](lm_concept.qmd) 장 참고). 이 판단은 자동 절차가 대신해 줄 수 없다. 새 자료의 *예측*이 목적이라면 인과적 역할은 덜 중요하고, 새 자료에서의 오차가 가장 작은 집합이 좋은 집합이다. 이 장의 자동 방법들은 주로 예측을 위한 도구이다.
 
 ::: {.callout-note icon=false}
 ## 변수선택 절차
@@ -23,8 +45,8 @@ number-sections: true
 | **① 완전모형 적합** | 모든 후보 예측변수를 포함한 완전모형(full model) 적합 |
 | **② 전체 유의성 검정** | 분산분석 F-검정으로 전체 회귀모형의 유의성 확인 |
 | **③ 개별 유의성 검정** | t-검정으로 개별 예측변수의 유의성 확인 |
-| **④ 유의하지 않은 변수 제거** | t-통계량이 가장 작은 변수(p-value 가장 큰 변수)를 우선 제거 |
-| **⑤ 반복** | 모든 남아 있는 변수가 유의해질 때까지 반복 |
+| **④ 유의하지 않은 변수 제거** | $\lvert t \rvert$-통계량이 가장 작은 변수(p-value 가장 큰 변수)를 **하나만** 제거 |
+| **⑤ 반복** | 모형을 다시 적합하고, 모든 남아 있는 변수가 유의해질 때까지 반복 |
 :::
 
 먼저, 분산분석(ANOVA)의 F-검정을 통해 전체 회귀모형의 유의성을 검정한다.
@@ -32,13 +54,13 @@ number-sections: true
 - 귀무가설: 모든 회귀계수는 0이다. $\beta_{1} = \beta_{2} = \cdots = \beta_{k} = 0$
 - 대립가설: 적어도 하나의 회귀계수는 0이 아니다.
 
-만약 F-검정에서 귀무가설이 기각되지 않으면, 선택한 예측변수들이 목표변수를 설명하지 못한다는 의미가 된다. 반대로 귀무가설이 기각되면, 모형 전체가 유의하다고 판단할 수 있으며, 이때 개별 예측변수가 유의한지도 살펴보아야 한다.
+만약 F-검정에서 귀무가설이 기각되지 않으면, 선택한 예측변수들이 목표변수를 설명한다는 증거가 없다는 의미가 된다. 반대로 귀무가설이 기각되면, 모형 전체가 유의하다고 판단할 수 있으며, 이때 개별 예측변수가 유의한지도 살펴보아야 한다.
 
 개별 예측변수의 효과는 t-검정을 통해 확인한다.
 
 - 귀무가설: $\beta_{j} = 0$, 대립가설: $\beta_{j} \neq 0$
 
-t-검정에서 유의하다면 해당 예측변수는 목표변수에 선형적으로 의미 있는 영향을 준다고 해석할 수 있다.
+t-검정에서 유의하다면 해당 예측변수는 **다른 예측변수들이 모형에 있는 상태에서** 목표변수와 선형적인 관련이 있다고 해석할 수 있다. 한 번에 하나만 제거하는 이유도 여기에 있다. 변수 하나를 빼면 나머지 변수의 $t$값이 모두 달라지므로, 유의하지 않던 변수가 유의해질 수 있다.
 
 ::: {.callout-tip icon=false}
 ## 오컴의 면도날 (Occam's Razor)
@@ -52,102 +74,143 @@ t-검정에서 유의하다면 해당 예측변수는 목표변수에 선형적�
 | **변수 선택의 근거** | 통계적 유의성 + 이론적 타당성 동시 고려 |
 :::
 
-**오컴의 면도날(Occam's Razor)**: 회귀분석에서 모형을 설정할 때, 가능한 한 단순하면서도 충분히 설명력이 있는 모형을 추구하는 것이 원칙이다. 통계학에서는 이를 경제성의 원리(principle of economy) 또는 절약성의 원리(principle of parsimony)라고 부른다.
+**오컴의 면도날(Occam's Razor)**: 회귀분석에서 모형을 설정할 때, 가능한 한 단순하면서도 충분히 설명력이 있는 모형을 추구하는 것이 원칙이다. 통계학에서는 이를 경제성의 원리(principle of economy) 또는 절약성의 원리(principle of parsimony)라고 부른다. 간결함이 미덕인 것은 단지 보기 좋아서가 아니다. 뒤에서 보듯 추정할 모수가 많을수록 예측의 분산이 커지기 때문이다.
 
-**다중공선성 분석과 순서 문제**: 대부분의 교과서에서는 다중공선성 진단을 먼저 설명하고 있으나 어느 단계를 먼저해도 동일 결과를 얻는 경우가 대부분이므로 간편 작업(변수선택 과정을 먼저 거치면 다중공선성 진단 시 변수의 수가 줄어듬)을 위하여 변수선택을 먼저하는 것이 적절하다.
+**변수선택 반드시 필요한가?**: 항상 그런 것은 아니다. 변수가 몇 개 되지 않고 모두 이론에 근거해 정한 것이라면, 유의하지 않은 변수가 있더라도 미리 정한 모형을 그대로 보고하는 것이 가장 정직한 분석이다. 변수선택이 필요한 것은 후보가 많고 이론이 뚜렷하지 않을 때, 측정 비용을 줄여야 할 때, 변수의 수가 표본 크기에 비해 많을 때이다.
 
-**변수선택 반드시 필요한가?**: 회귀분석 과정에서 변수 선택과 다중공선성 진단은 모두 필수적인 절차이다. 실제 분석 실무에서는 이 순서를 반드시 고정할 필요는 없다. 특히, 먼저 변수 선택 과정을 거쳐 유의하지 않은 예측변수를 제거하고 난 뒤 다중공선성을 진단하면, 분석해야 할 변수가 줄어들어 작업이 간편해진다.
+**다중공선성 분석과 순서 문제**: 교과서에 따라 다중공선성 진단을 먼저 설명하기도 하고 변수선택을 먼저 설명하기도 한다. 실제 분석 실무에서 이 순서를 반드시 고정할 필요는 없다. 먼저 변수 선택 과정을 거쳐 유의하지 않은 예측변수를 제거하고 난 뒤 다중공선성을 진단하면, 분석해야 할 변수가 줄어들어 작업이 간편해진다.
 
 ::: {.callout-warning icon=false}
 ## 다중공선성과 변수선택 주의사항
-강한 공선성이 있으면 t-검정 값이 작게 나와 유의하지 않은 것처럼 보일 수 있다. 즉, 공선성 때문에 유효한 변수가 제거될 위험이 있다.
+강한 공선성이 있으면 표준오차가 커져 t-검정 값이 작게 나와 유의하지 않은 것처럼 보일 수 있다. 즉, 공선성 때문에 유효한 변수가 제거될 위험이 있다.
 
-→ **이를 방지하기 위해** 목표변수와 상관계수가 일정 값 이상인 예측변수는 변수선택 과정에서 우선 선택한다.
+→ **이를 방지하기 위해** 이론적으로 중요한 변수는 미리 정해 자동 선택의 대상에서 제외하고(강제 포함), 공선성이 심한 변수들은 묶음으로 부분 $F$-검정을 하거나 대표 변수를 정한다. 목표변수와의 상관계수가 큰 변수를 우선 고려하는 방법도 쓰이지만, 단순 상관은 다른 변수의 영향이 섞인 값이므로 참고 자료로만 쓴다.
 :::
 
-따라서 실무적으로는 **변수 선택 → 다중공선성 진단** 순서로 접근하는 것이 적절하다.
+따라서 실무적으로는 **변수 선택 → 다중공선성 진단** 순서로 접근하되, 공선성이 심하다고 예상되면 VIF를 먼저 확인하고 두 단계를 오가는 것이 적절하다.
 
 ## 변수선택 고전적 방법
 
+이 절에서 $p$는 모형에 들어간 예측변수의 개수이고, 절편을 포함한 회귀계수의 개수는 $p + 1$이다. $SSE_p$는 그 모형의 오차제곱합이다.
+
 ### 모형 설명력 척도
 
-**결정계수 $R_{p}^{2} = \frac{SSR_{p}}{SST_{p}}$**: 회귀분석에서 결정계수는 모형 내의 예측변수들이 목표변수의 총변동을 얼마나 잘 설명하는지를 나타내는 수치이다. 결정계수는 총변동 중 회귀모형이 설명하는 부분의 비율로 정의되며, 단순회귀의 경우에는 상관계수의 제곱과 동일하다.
+**결정계수 $R_{p}^{2} = \frac{SSR_{p}}{SST} = 1 - \frac{SSE_p}{SST}$**: 회귀분석에서 결정계수는 모형 내의 예측변수들이 목표변수의 총변동을 얼마나 잘 설명하는지를 나타내는 수치이다. 결정계수는 총변동 중 회귀모형이 설명하는 부분의 비율로 정의되며, 단순회귀의 경우에는 상관계수의 제곱과 동일하다.
 
 ::: {.callout-note icon=false}
 ## 결정계수 $R^2$ 해석 기준
 
-| $R^2$ 범위 | 해석 |
+| $R^2$ 범위 | 흔히 쓰는 표현 |
 |:----------:|------|
-| 90% 이상 | 거의 완전한 설명력 |
+| 90% 이상 | 거의 완전한 설명력 (물리·공학 실험) |
 | 80% 이상 | 매우 충분한 설명력 |
 | 70% 이상 | 충분한 설명력 |
 | 30~50% | 사회과학·의학에서는 상당히 높은 수준 |
 
-**⚠️ 주의:** 예측변수 개수가 증가할수록 $R^2$는 항상 증가 → 변수 개수가 다른 모형 비교에는 **수정결정계수** 사용 필수
+이 구분은 관행일 뿐 통계적 근거가 있는 기준이 아니다. 같은 값도 분야와 목적에 따라 뜻이 다르다.
+
+**⚠️ 주의:** 예측변수 개수가 증가하면 $R^2$는 절대 감소하지 않음 → 변수 개수가 다른 모형 비교에는 **수정결정계수** 등 벌점이 있는 척도 사용
 :::
 
-또한 예측변수의 개수가 증가할수록 결정계수는 항상 커지므로, 단순 결정계수를 변수 개수가 다른 모형을 비교하는 데 사용하는 것은 적절하지 않다. 이러한 한계를 보완하기 위해서는 수정결정계수를 사용하는 것이 바람직하다.
+예측변수를 추가하면 아무 관련이 없는 변수라도 결정계수가 (거의 항상) 커지므로, 단순 결정계수를 변수 개수가 다른 모형을 비교하는 데 사용하는 것은 적절하지 않다. 이러한 한계를 보완하기 위해서는 수정결정계수를 사용하는 것이 바람직하다.
 
-**수정결정계수 $R_{adj}^{2} = 1 - \frac{(1 - R^{2})/(n - 1)}{(n - p - 1)}$**: 수정결정계수는 결정계수의 문제점, 즉 유의하지 않은 예측변수가 삽입되어도 $R^{2}$ 값이 항상 증가한다는 한계를 보완하기 위해 고안된 척도이다. 예측변수의 수가 늘어날 때 감소할 수도 있기 때문에, 불필요한 변수를 넣었을 때 자동적으로 설명력이 과대평가되는 문제를 줄여준다.
+**수정결정계수 $R_{adj}^{2} = 1 - \frac{SSE_p/(n - p - 1)}{SST/(n - 1)} = 1 - (1 - R^{2})\frac{n - 1}{n - p - 1}$**: 수정결정계수는 결정계수의 문제점, 즉 유의하지 않은 예측변수가 삽입되어도 $R^{2}$ 값이 증가한다는 한계를 보완하기 위해 고안된 척도이다. 예측변수의 수가 늘어날 때 감소할 수도 있기 때문에, 불필요한 변수를 넣었을 때 자동적으로 설명력이 과대평가되는 문제를 줄여준다. 정의에서 보듯 수정결정계수가 최대인 모형은 $MSE$가 최소인 모형이다.
 
-**Mallow $C_{p} = \frac{SSE_{p}}{{\widehat{\sigma}}^{2}} - (n - 2p)$**: $C_{p}$ 값은 회귀모형 선택 기준 가운데 하나로, 예측변수 개수(절편 포함 $p + 1$)와 $C_{p}$ 값이 근사할 경우 좋은 회귀모형으로 판단한다.
+다만 벌점이 약하다. 변수 하나를 추가할 때 $|t| > 1$이기만 하면 수정결정계수가 커진다. 유의하지 않은 변수($|t| < 2$)도 들어올 수 있다는 뜻이다.
+
+![(a) 진짜 예측변수 3개에 잡음 변수를 추가하면 훈련 자료의 $R^2$는 계속 오르지만 새 자료에서의 $R^2$는 급격히 떨어진다. 수정결정계수는 제자리를 지킨다. (b) 목표변수와 아무 관련이 없는 변수 50개에 전진삽입을 적용하면 92%의 경우 "유의한" 변수가 하나 이상 선택된다. (모의실험)](images/ls_noise.svg){fig-align="center" width="100%"}
+
+**Mallows $C_{p} = \frac{SSE_{p}}{{\widehat{\sigma}}^{2}} - \{n - 2(p + 1)\}$**: $\widehat\sigma^2$은 모든 후보를 넣은 완전모형의 $MSE$이다. $C_{p}$는 모형의 총 예측오차 $\sum E(\widehat y_i - E(y_i))^2/\sigma^2$, 즉 편향²과 분산의 합을 추정한 값이다. 편향이 없는 모형에서는 $E(C_p) \approx p + 1$이 되므로, $C_{p}$ 값이 작으면서 회귀계수의 개수(절편 포함 $p + 1$)에 가까우면 좋은 회귀모형으로 판단한다.
 
 ::: {.callout-note icon=false}
 ## Mallow $C_p$ 해석 기준
 
 | $C_p$ 값 | 해석 |
 |:--------:|------|
-| $C_p \approx p + 1$ | 적절한 모형 → 편향과 분산의 균형이 잘 맞음 |
-| $C_p \gg p + 1$ | 불필요한 변수가 많아 오차항이 큰 모형 |
-| $C_p < p + 1$ | 과소적합 가능성 (중요 변수를 놓쳤을 수 있음) |
+| $C_p \approx p + 1$ | 편향이 거의 없는 모형. 이런 모형 중 $C_p$가 작은 것을 선택 |
+| $C_p \gg p + 1$ | **중요한 변수가 빠져** 편향이 큰 모형 (과소적합) |
+| $C_p < p + 1$ | 편향의 증거가 없음. 작아진 것은 표본 변동 때문이며 문제가 아님 |
+
+완전모형의 $C_p$는 항상 정확히 (회귀계수의 개수)이므로, 완전모형이 이 기준으로 좋다고 말할 수는 없다.
 :::
 
-**예측잔차자승합(PRESS) $= \sum(y_{i} - \widehat{y_{(i)}})^{2}$**: $\widehat{y_{(i)}}$는 $i$-번째 관측치를 제외한 후 모형을 추정한 후 구한 목표변수 $y_{i}$의 적합값이다. 각 관측치에 대해 "나를 빼고 학습했을 때 나를 얼마나 잘 맞추는가?"를 재는 LOOCV(Leave-One-Out Cross-Validation) 오차의 합으로, 값이 작을수록 일반화 예측력이 좋다.
+**예측잔차자승합(PRESS) $= \sum(y_{i} - \widehat{y_{(i)}})^{2}$**: $\widehat{y_{(i)}}$는 $i$-번째 관측치를 제외한 후 모형을 추정하여 구한 목표변수 $y_{i}$의 예측값이다. 각 관측치에 대해 "나를 빼고 학습했을 때 나를 얼마나 잘 맞추는가?"를 재는 LOOCV(Leave-One-Out Cross-Validation) 오차의 합으로, 값이 작을수록 일반화 예측력이 좋다.
 
-**AIC와 BIC**: 모두 작을수록 적합도가 높다.
+모형을 $n$번 다시 적합할 필요는 없다. OLS에서는 한 번의 적합에서 얻은 잔차 $r_i$와 지렛값 $h_{ii}$로 정확히 계산된다.
 
-$AIC = 2p - 2\ln(\widehat{L})$, $\widehat{L}$ : 회귀모델의 최대우도함수
+$$PRESS = \sum_{i=1}^{n}\left(\frac{r_i}{1 - h_{ii}}\right)^2, \qquad R^2_{pred} = 1 - \frac{PRESS}{SST}$$
 
-$$BIC = p \cdot \ln(n) - 2\ln(\widehat{L})$$
+지렛값이 큰 관측치일수록 자신이 빠졌을 때의 오차가 크게 부풀려진다. $R^2$와 예측 결정계수 $R^2_{pred}$의 차이가 크면 과적합을 의심한다.
+
+**AIC와 BIC**: 모두 **작을수록** 좋은 모형이다.
+
+$AIC = 2k - 2\ln(\widehat{L})$, $\widehat{L}$ : 최대우도 값, $k$ : 추정한 모수의 개수
+
+$$BIC = k \cdot \ln(n) - 2\ln(\widehat{L})$$
+
+첫 항은 복잡한 모형에 주는 벌점이고 둘째 항은 적합이 나쁠수록 커진다. 정규 오차의 회귀모형에서는 상수를 빼면 다음과 같다.
+
+$$AIC = n\ln(SSE_p/n) + 2(p + 1), \qquad BIC = n\ln(SSE_p/n) + (p + 1)\ln(n)$$
+
+($\sigma^2$까지 모수로 세면 $p + 2$이지만, 모든 모형에 같은 상수가 더해지므로 비교 결과는 같다.)
+
+| | AIC | BIC |
+|------|------|------|
+| 모수당 벌점 | 2 | $\ln n$ ($n \ge 8$이면 2보다 큼) |
+| 목표 | 새 자료에 대한 **예측**이 좋은 모형 | 후보 중 **참모형**을 찾을 확률 |
+| 표본이 커지면 | 필요한 것보다 큰 모형을 고를 확률이 남음 | 참모형이 후보에 있으면 그것을 고름 (일치성) |
+| 변수 하나를 추가하는 기준 | $\chi^2_1 > 2$, 즉 $p$값 < 0.157 | $\chi^2_1 > \ln n$. $n = 506$이면 $p$값 < 0.013 |
+
+: AIC와 BIC의 비교 {.striped}
+
+- 값 자체에는 의미가 없고 **차이**만 의미가 있다. 차이가 2 미만이면 사실상 우열을 가리기 어렵고, 10을 넘으면 값이 큰 모형은 거의 지지받지 못한다.
+- 같은 자료, 같은 목표변수에 적합한 모형끼리만 비교할 수 있다. $Y$와 $\ln Y$의 AIC를 그대로 비교하면 안 되고, 결측치 때문에 $n$이 다른 모형끼리 비교해도 안 된다.
+- 표본이 작으면($n/k < 40$) 보정된 $AIC_c = AIC + \frac{2k(k+1)}{n-k-1}$을 쓴다.
 
 ::: {.callout-tip icon=false}
 ## 모형 선택 기준 종합 비교
 
 | 기준 | 특징 | 유의성 검정 | 주요 활용 |
 |------|------|:---------:|---------|
-| **$R^2$** | 변수 증가 시 항상 상승 | ✗ | 변수 수 동일한 모형 비교 |
-| **수정 $R^2$** | 불필요한 변수 포함 시 감소 | ✗ | 변수 수 다른 모형 비교 필수 |
-| **Mallow $C_p$** | $C_p \approx p+1$이 최적 | ✗ | 편향·분산 균형 모형 탐색 |
+| **$R^2$** | 변수 증가 시 감소하지 않음 | ✗ | 변수 수 동일한 모형 비교 |
+| **수정 $R^2$** | $\lvert t \rvert < 1$인 변수 추가 시 감소 (약한 벌점) | ✗ | 변수 수 다른 모형의 기본 비교 |
+| **Mallow $C_p$** | $C_p \approx p+1$이면서 작은 값 | ✗ | 편향·분산 균형 모형 탐색 |
 | **PRESS** | LOOCV 기반 예측력 | ✗ | 일반화 성능 평가 |
-| **AIC** | 복잡도 패널티 (작은 n에 유리) | ✗ | 모형 간 상대 비교 |
-| **BIC** | 변수 수에 더 큰 패널티 | ✗ | 빅데이터 과적합 방지 |
+| **AIC** | 모수당 벌점 2 | ✗ | 예측이 목적인 모형 비교 |
+| **BIC** | 모수당 벌점 $\ln n$ (더 큰 벌점) | ✗ | 간결한 모형, 표본이 클 때 |
 
 모든 지표는 **"모형 수준의 비교"**를 위한 것이며, 개별 변수의 유의성 판단은 별도 t·F 검정이 필요하다.
 :::
 
-**부분 결정계수 Coefficient of Partial Determination**: "기존 모형에 새로운 변수를 넣었을 때 설명력이 얼마나 더 증가했는가"를 나타낸다.
+**부분 결정계수 Coefficient of Partial Determination**: "기존 모형이 설명하지 못한 변동 중에서 새로운 변수가 설명하는 비율"을 나타낸다. $X_1$이 있는 모형에 $X_2, X_3$를 추가하면
 
-![](images/부분결정계수.png){fig-align="center" width="80%"}
+$$R^2_{Y,23|1} = \frac{SSR(X_2, X_3 \mid X_1)}{SSE(X_1)} = \frac{SSE(X_1) - SSE(X_1, X_2, X_3)}{SSE(X_1)}$$
 
 - 분자: $X_{2},X_{3}$가 $X_{1}$이 설명하지 못한 부분에서 추가적으로 설명한 변동
 - 분모: $X_{1}$만 썼을 때 남아 있던 오차 변동
 - 값이 0에 가까우면 새로운 변수는 기존 변수가 설명하지 못한 변동을 거의 설명하지 못함
 - 값이 1에 가까우면 새로운 변수가 기존 모형에 비해 상당한 설명력을 추가함
 
+![보스턴 자료의 부분결정계수. LSTAT이 설명하지 못한 변동 19,472 중 RM이 4,033을 설명하므로 부분결정계수는 0.207이다.](images/ls_partial_r2.svg){fig-align="center" width="90%"}
+
+변수 하나의 부분결정계수의 제곱근은 (부호를 붙이면) 편상관계수이고, 그 변수의 $t$값으로 바로 구할 수 있다: $R^2_{partial} = t^2/(t^2 + n - p - 1)$. RM의 경우 $t^2 = 131.4$, 자유도 503이므로 $131.4/634.4 = 0.207$이다.
+
 부분결정계수는 단계적 회귀에서 변수 추가 여부 판단, 변수 공헌도 평가, 다중공선성 관련 해석에 활용된다.
 
 ### 최종 회귀모형 선택: 모형비교
 
-서로 예측변수가 고려된 모형 중 최적 모형을 선택하고자 할 때는 MAE, MSE, RMSE나 수정결정계수 값을 비교한다.
+서로 다른 예측변수가 고려된 모형 중 최적 모형을 선택하고자 할 때는 MAE, MSE, RMSE나 수정결정계수 값을 비교한다.
 
 표본데이터 크기 $n$이고 OLS 목표변수 적합치(추정치) ${\widehat{y}}_{i}$인 경우
 
 - $MAE = \frac{1}{n}\sum|Y_{i} - {\widehat{Y}}_{i}|$
-- $MSE = \frac{1}{n}\sum(Y_{i} - {\widehat{Y}}_{i})^{2}$, $RMSE = \sqrt{MSE}$
+- $MSE = \frac{1}{n}\sum(Y_{i} - {\widehat{Y}}_{i})^{2}$, $RMSE = \sqrt{MSE}$ (예측 평가에서는 $n$으로 나눈다. 앞 장의 분산 추정량 $MSE = SSE/(n-p-1)$과 다름에 주의)
 
-**평균자승합예측오차 Mean Square Prediction Error**: $MSPE = \frac{1}{n^{*}}\sum^{n^{*}}(y_{i} - {\widehat{y}}_{i})^{2}$으로, 새로운 자료로 회귀 모형을 추정하였을 때 이전 자료에서 추정된 회귀 모형과 유사하면 추정된 회귀 모형은 좋다고 판단할 수 있다. 새로운 자료 수집이 불가능한 경우에는 데이터를 splitting하여 모형추정 데이터와 예측 데이터로 나누어 분석한다.
+이 값들을 **모형을 추정한 바로 그 자료**로 계산하면 $R^2$와 똑같은 문제가 생긴다. 변수를 늘릴수록 무조건 좋아 보인다. 새 자료에서 계산해야 공정한 비교가 된다.
 
-수정결정계수나 PRESS, AIC, BIC에 의한 최적 회귀모형 선택은 예측변수가 서로 다른 그룹을 비교할 때 사용되는 통계량이다.
+**평균자승합예측오차 Mean Square Prediction Error**: $MSPE = \frac{1}{n^{*}}\sum^{n^{*}}(y_{i} - {\widehat{y}}_{i})^{2}$으로, 이미 추정된 회귀모형을 새로운 자료 $n^*$개에 적용하여 구한 예측오차이다. $MSPE$가 원래 자료의 $MSE$와 비슷하면 모형이 새로운 자료에도 통한다고 판단할 수 있고, 훨씬 크면 과적합이다. 새로운 자료 수집이 불가능한 경우에는 데이터를 분할(splitting)하여 모형추정 데이터와 예측 데이터로 나누어 분석한다.
+
+수정결정계수나 PRESS, AIC, BIC는 예측변수의 개수와 구성이 서로 다른 모형을 비교할 때 사용되는 통계량이다. 새 자료 없이 예측오차를 어림한다는 점에서 MSPE의 대용품이라 할 수 있다.
 
 ### 고전적 변수선택 방법
 
@@ -156,17 +219,39 @@ $$BIC = p \cdot \ln(n) - 2\ln(\widehat{L})$$
 
 | 방법 | 출발점 | 방향 | 특징 | 장점 | 단점 |
 |------|--------|------|------|------|------|
-| **후진제거** | 완전모형 | 제거 | 유의하지 않은 변수 순차 제거 | 중요 변수 누락 위험 낮음 | 표본 작으면 불안정 |
-| **전진삽입** | 빈 모형 | 추가 | 설명력 높은 변수 순차 추가 | 간결 모형 우선 | 초기 선택 오류 시 왜곡 |
-| **단계삽입** | 빈 모형 | 추가+제거 | 추가 후 기존 변수 재검정 | 전진+후진 단점 보완 | 공선성에 민감 |
+| **후진제거** | 완전모형 | 제거 | 유의하지 않은 변수 순차 제거 | 변수들이 함께 있어야 드러나는 효과를 놓치지 않음 | $n \le p + 1$이면 사용 불가, 표본 작으면 불안정 |
+| **전진삽입** | 빈 모형 | 추가 | 설명력 높은 변수 순차 추가 | $p$가 $n$보다 커도 시작 가능, 간결 모형 우선 | 한 번 들어온 변수는 나가지 않음 |
+| **단계삽입** | 빈 모형 | 추가+제거 | 추가 후 기존 변수 재검정 | 전진삽입의 단점 보완 | 전진처럼 시작하므로 조합 효과를 놓칠 수 있음 |
 :::
+
+세 방법은 모두 한 번에 한 걸음씩 움직이는 **탐욕적(greedy) 탐색**이다. 가능한 모든 모형을 보지 않으므로 최적 모형을 찾는다는 보장이 없고, 서로 다른 결과를 낼 수 있다. 후보가 $m$개이면 가능한 모형은 $2^m$개이다. $m = 13$이면 8,192개로 모두 비교할 수 있지만, $m = 40$이면 1조 개가 넘는다.
+
+이 장의 코드는 다음 준비 코드를 먼저 실행했다고 가정하고 이어진다.
+
+```python
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import matplotlib.pyplot as plt
+from sklearn.datasets import fetch_openml
+
+# Boston Housing: 이 장의 모든 코드가 함께 쓰는 자료
+df = fetch_openml(name="boston", version=1, as_frame=True).frame.astype(float)
+y = df["MEDV"]
+X = df.drop(columns=["MEDV"])
+print(X.shape, "결측치:", int(df.isna().sum().sum()))
+
+def ols(cols):
+    """주어진 변수로 절편이 있는 OLS 적합"""
+    return sm.OLS(y, sm.add_constant(X[list(cols)], has_constant="add")).fit()
+```
 
 #### 후진제거 Backward
 
 후진제거법은 완전모형에서 시작하여, 가장 유의하지 않은 변수를 하나씩 제거하면서 최종적으로 모든 변수가 유의한 상태의 모형을 선택하는 방법이다.
 
 1. 고려된 모든 예측변수를 모형에 포함하여 회귀모형을 적합한다.
-2. 추정된 회귀계수들에 대해 유의성 검정을 실시하고, 가장 유의하지 않은 변수(p-value가 가장 크거나 F값이 가장 작은 변수)를 제외한다.
+2. 추정된 회귀계수들에 대해 유의성 검정을 실시하고, 가장 유의하지 않은 변수(p-value가 가장 크거나 부분 F값이 가장 작은 변수)를 제외한다.
 3. 변수를 제거한 새로운 모형을 다시 적합한 뒤, 동일한 절차를 반복한다.
 4. 최종적으로 모형에 남은 모든 예측변수가 통계적으로 유의할 때 과정이 종료된다.
 
@@ -179,74 +264,35 @@ $$BIC = p \cdot \ln(n) - 2\ln(\widehat{L})$$
 
 - 표본 크기가 작거나 예측변수 간 다중공선성이 심할 경우, 변수 제거 과정이 불안정할 수 있다.
 - p-value 기준으로만 판단하기 때문에, 실제로는 설명력이 있는 변수가 제외될 가능성이 있다.
-- 변수 제거 순서에 따라 결과 모형이 달라질 수 있다.
+- 한 번 제거된 변수는 다시 들어오지 못하므로, 앞 단계의 사소한 차이가 최종 모형을 바꿀 수 있다.
 
 ```python
-# ==============================================
 # Boston Housing: 후진제거 변수선택
-# ==============================================
-
-import pandas as pd
-import numpy as np
-import statsmodels.api as sm
-from sklearn.datasets import fetch_openml
-
-# --- 0) 데이터 로드 ---
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
-
-# 종속변수 / 설명변수
-y = pd.to_numeric(df["MEDV"], errors="coerce")
-X = df.drop(columns=["MEDV"]).copy()
-
-# 숫자형으로 변환
-for c in X.columns:
-    if X[c].dtype.name in ["object", "category"]:
-        X[c] = X[c].astype(str).str.strip()
-        X[c] = pd.to_numeric(X[c], errors="coerce")
-    else:
-        X[c] = X[c].astype(float)
-
-# 결측 제거
-mask = y.notna() & X.notna().all(axis=1)
-y = y[mask].reset_index(drop=True)
-X = X.loc[mask].reset_index(drop=True)
-
-# --- 1) 후진제거 함수 ---
-def backward_elimination(X, y, alpha=0.05, verbose=True):
+def backward_elimination(X, alpha=0.05):
     selected = list(X.columns)
-    changed = True
-
-    while changed and len(selected) > 0:
-        changed = False
-        X_try = sm.add_constant(X[selected], has_constant='add')
-        model = sm.OLS(y, X_try).fit()
-
-        pvals = model.pvalues.drop("const")
-        worst_feature = pvals.idxmax()
-        worst_pval = pvals.max()
-
-        if worst_pval > alpha:
-            selected.remove(worst_feature)
-            changed = True
-            if verbose:
-                print(f"[REMOVE] {worst_feature} (p={worst_pval:.4g})")
-
+    while selected:
+        pvals = ols(selected).pvalues.drop("const")
+        worst = pvals.idxmax()
+        if pvals[worst] <= alpha:          # 모두 유의하면 종료
+            break
+        selected.remove(worst)
+        print(f"[REMOVE] {worst} (p={pvals[worst]:.4g})")
     return selected
 
-# --- 2) 실행 ---
-selected_features = backward_elimination(X, y, alpha=0.05, verbose=True)
-print("\n최종 선택 변수:", selected_features)
-
-# --- 3) 최종 모형 적합 ---
-X_final = sm.add_constant(X[selected_features], has_constant='add')
-final_model = sm.OLS(y, X_final).fit()
-print(final_model.summary())
+sel_back = backward_elimination(X)
+print("최종 선택 변수:", sel_back)
+m = ols(sel_back)
+print(f"R2={m.rsquared:.4f}  adj R2={m.rsquared_adj:.4f}  AIC={m.aic:.1f}  BIC={m.bic:.1f}")
 ```
 
+```
 [REMOVE] AGE (p=0.9582)
-<br>
 [REMOVE] INDUS (p=0.738)
+최종 선택 변수: ['CRIM', 'ZN', 'CHAS', 'NOX', 'RM', 'DIS', 'RAD', 'TAX', 'PTRATIO', 'B', 'LSTAT']
+R2=0.7406  adj R2=0.7348  AIC=3021.7  BIC=3072.4
+```
+
+AGE와 INDUS 두 변수만 제거되고 11개가 남는다.
 
 #### 전진삽입 Forward
 
@@ -264,108 +310,42 @@ print(final_model.summary())
 **단점**
 
 - 초기에 잘못 선택된 변수가 있으면, 이후 절차에 큰 영향을 미쳐 전체 모형이 왜곡될 수 있다.
-- 일단 포함된 변수는 나중에 제거되지 않기 때문에, 후진제거법보다 유연성이 떨어진다.
-- 다중공선성이 강한 경우에는 유의성 판단이 불안정할 수 있다.
+- 일단 포함된 변수는 나중에 제거되지 않기 때문에 유연성이 떨어진다.
+- 둘이 함께 있어야 설명력이 나타나는 변수들은 하나씩 시험하면 유의하지 않아 놓칠 수 있다(실습문제 4).
 
 ```python
-# ==============================================
 # Boston Housing: 전진삽입 변수선택
-# ==============================================
-
-import numpy as np
-import statsmodels.api as sm
-from sklearn.datasets import fetch_openml
-
-# --- 0) 데이터 로드 ---
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
-
-# 종속변수
-y = pd.to_numeric(df["MEDV"], errors="coerce")
-X = df.drop(columns=["MEDV"]).copy()
-
-for c in X.columns:
-    if X[c].dtype.name in ["object", "category"]:
-        X[c] = X[c].astype(str).str.strip()
-        X[c] = pd.to_numeric(X[c], errors="coerce")
-    else:
-        X[c] = X[c].astype(float)
-
-mask = y.notna() & X.notna().all(axis=1)
-y = y[mask]
-X = X.loc[mask].reset_index(drop=True)
-y = y.reset_index(drop=True)
-
-# --- 2) 전진삽입 함수 ---
-def forward_selection(X, y, alpha=0.05, verbose=True):
-    selected = []
-    remaining = list(X.columns)
-    best_changed = True
-
-    while best_changed and len(remaining) > 0:
-        best_changed = False
-        pvals = []
-
-        for feat in remaining:
-            try:
-                X_try = sm.add_constant(X[selected + [feat]], has_constant='add')
-                model = sm.OLS(y, X_try).fit()
-                pv = model.pvalues.get(feat, np.nan)
-                pvals.append((feat, pv))
-            except Exception as e:
-                if verbose:
-                    print(f"[skip] {feat}: {e}")
-                continue
-
-        if not pvals:
+def forward_selection(X, alpha=0.05):
+    selected, remaining = [], list(X.columns)
+    while remaining:
+        pvals = pd.Series({v: ols(selected + [v]).pvalues[v] for v in remaining})
+        best = pvals.idxmin()
+        if pvals[best] >= alpha:           # 더 추가할 유의한 변수가 없으면 종료
             break
-
-        feat_best, pv_best = sorted(pvals, key=lambda x: (np.isnan(x[1]), x[1]))[0]
-
-        if (not np.isnan(pv_best)) and (pv_best < alpha):
-            selected.append(feat_best)
-            remaining.remove(feat_best)
-            best_changed = True
-            if verbose:
-                print(f"[ADD] {feat_best} (p={pv_best:.4g})")
-        else:
-            break
-
+        selected.append(best); remaining.remove(best)
+        print(f"[ADD] {best} (p={pvals[best]:.4g})")
     return selected
 
-# --- 3) 실행 ---
-selected_features = forward_selection(X, y, alpha=0.05, verbose=True)
-print("\n최종 선택 변수:", selected_features)
-
-# --- 4) 최종 모형 적합 ---
-X_final = sm.add_constant(X[selected_features], has_constant='add')
-final_model = sm.OLS(y, X_final).fit()
-print(final_model.summary())
+sel_fwd = forward_selection(X)
+print("최종 선택 변수:", sel_fwd)
 ```
 
+```
 [ADD] LSTAT (p=5.081e-88)
-<br>
 [ADD] RM (p=3.472e-27)
-<br>
 [ADD] PTRATIO (p=1.645e-14)
-<br>
 [ADD] DIS (p=1.668e-05)
-<br>
 [ADD] NOX (p=5.488e-08)
-<br>
 [ADD] CHAS (p=0.0002655)
-<br>
 [ADD] B (p=0.0007719)
-<br>
 [ADD] ZN (p=0.004652)
-<br>
 [ADD] CRIM (p=0.04457)
-<br>
 [ADD] RAD (p=0.001692)
-<br>
 [ADD] TAX (p=0.0005214)
-<br>
 최종 선택 변수: ['LSTAT', 'RM', 'PTRATIO', 'DIS', 'NOX', 'CHAS', 'B', 'ZN', 'CRIM', 'RAD', 'TAX']
+```
+
+CRIM을 보자. 아홉 번째로 들어올 때는 $p = 0.045$로 간신히 통과했지만, RAD와 TAX가 들어온 최종 모형에서는 훨씬 강하게 유의하다($p = 0.001$). 변수의 유의성은 함께 있는 변수에 따라 달라진다.
 
 #### 단계삽입 Stepwise
 
@@ -378,7 +358,7 @@ print(final_model.summary())
 
 **장점**
 
-- 불필요한 변수를 자연스럽게 걸러낼 수 있고, 전진/후진 방식의 단점을 보완한다.
+- 불필요한 변수를 자연스럽게 걸러낼 수 있고, 전진 방식의 단점을 보완한다.
 - 자동화된 변수 선택 절차로 계산이 간편하다.
 
 **단점**
@@ -393,157 +373,123 @@ stepwise 결과를 그대로 "최종 모형"으로 사용하는 것은 위험하
 :::
 
 ```python
-# ==============================================
-# Boston Housing: 단계삽입 변수선택
-# ==============================================
-
-import pandas as pd
-import numpy as np
-import statsmodels.api as sm
-from sklearn.datasets import fetch_openml
-
-# --- 0) 데이터 로드 ---
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
-
-y = pd.to_numeric(df["MEDV"], errors="coerce")
-X = df.drop(columns=["MEDV"]).copy()
-
-for c in X.columns:
-    if X[c].dtype.name in ["object", "category"]:
-        X[c] = X[c].astype(str).str.strip()
-        X[c] = pd.to_numeric(X[c], errors="coerce")
-    else:
-        X[c] = X[c].astype(float)
-
-mask = y.notna() & X.notna().all(axis=1)
-y = y[mask].reset_index(drop=True)
-X = X.loc[mask].reset_index(drop=True)
-
-# --- 1) 단계적 회귀 함수 ---
-def stepwise_selection(X, y, alpha_in=0.05, alpha_out=0.10, verbose=True):
+# Boston Housing: 단계삽입 변수선택 (alpha_in < alpha_out 이어야 무한 반복을 막는다)
+def stepwise_selection(X, alpha_in=0.05, alpha_out=0.10):
     included = []
     while True:
         changed = False
-
-        # Forward Step
-        excluded = list(set(X.columns) - set(included))
-        new_pvals = pd.Series(index=excluded, dtype=float)
-        for new_col in excluded:
-            model = sm.OLS(y, sm.add_constant(X[included + [new_col]], has_constant='add')).fit()
-            new_pvals[new_col] = model.pvalues[new_col]
-        if not new_pvals.empty:
-            best_pval = new_pvals.min()
-            if best_pval < alpha_in:
-                best_feature = new_pvals.idxmin()
-                included.append(best_feature)
-                changed = True
-                if verbose:
-                    print(f"[ADD] {best_feature} (p={best_pval:.4g})")
-
-        # Backward Step
-        model = sm.OLS(y, sm.add_constant(X[included], has_constant='add')).fit()
-        pvals = model.pvalues.drop("const")
-        worst_pval = pvals.max()
-        if worst_pval > alpha_out:
-            worst_feature = pvals.idxmax()
-            included.remove(worst_feature)
-            changed = True
-            if verbose:
-                print(f"[REMOVE] {worst_feature} (p={worst_pval:.4g})")
-
+        # 전진 단계
+        excluded = [v for v in X.columns if v not in included]
+        if excluded:
+            pvals = pd.Series({v: ols(included + [v]).pvalues[v] for v in excluded})
+            if pvals.min() < alpha_in:
+                included.append(pvals.idxmin()); changed = True
+                print(f"[ADD] {pvals.idxmin()} (p={pvals.min():.4g})")
+        # 후진 단계: 들어와 있는 변수를 다시 검정
+        if included:
+            pvals = ols(included).pvalues.drop("const")
+            if pvals.max() > alpha_out:
+                included.remove(pvals.idxmax()); changed = True
+                print(f"[REMOVE] {pvals.idxmax()} (p={pvals.max():.4g})")
         if not changed:
-            break
-    return included
+            return included
 
-# --- 2) 실행 ---
-selected_features = stepwise_selection(X, y, alpha_in=0.05, alpha_out=0.10, verbose=True)
-print("\n최종 선택 변수:", selected_features)
-
-# --- 3) 최종 모형 적합 ---
-X_final = sm.add_constant(X[selected_features], has_constant='add')
-final_model = sm.OLS(y, X_final).fit()
-print(final_model.summary())
+sel_step = stepwise_selection(X)
+print("전진삽입 결과와 같은가?", set(sel_step) == set(sel_fwd))
 ```
 
-[ADD] LSTAT (p=5.081e-88) → ... → [ADD] TAX (p=0.0005214)
-<br>
-최종 선택 변수: ['LSTAT', 'RM', 'PTRATIO', 'DIS', 'NOX', 'CHAS', 'B', 'ZN', 'CRIM', 'RAD', 'TAX']
+```
+[ADD] LSTAT (p=5.081e-88)
+[ADD] RM (p=3.472e-27)
+[ADD] PTRATIO (p=1.645e-14)
+[ADD] DIS (p=1.668e-05)
+[ADD] NOX (p=5.488e-08)
+[ADD] CHAS (p=0.0002655)
+[ADD] B (p=0.0007719)
+[ADD] ZN (p=0.004652)
+[ADD] CRIM (p=0.04457)
+[ADD] RAD (p=0.001692)
+[ADD] TAX (p=0.0005214)
+전진삽입 결과와 같은가? True
+```
+
+이 자료에서는 추가된 변수가 나중에 제거되는 일이 없어 전진삽입과 같은 결과가 되었다. 후진제거까지 세 방법이 모두 같은 11개 변수를 골랐다. 자료가 506개로 넉넉하고 신호가 뚜렷하기 때문이며, 늘 이렇게 일치하는 것은 아니다.
+
+::: {.callout-important icon=false title="핵심: 고른 뒤의 $p$값은 실제보다 작다"}
+$t$-검정의 이론은 **자료를 보기 전에** 모형을 정했다는 전제에서 성립한다. 같은 자료로 가장 유의한 변수를 골라 놓고 그 자료로 다시 $p$값을 계산하면, 시험 문제를 미리 보고 시험을 치르는 것과 같다.
+
+앞의 그림 (b)가 이를 보여 준다. 목표변수와 **전혀 관련이 없는** 변수 50개와 $n = 100$인 자료에 전진삽입을 500번 반복했더니
+
+- 92%의 경우 "유의한" 변수가 하나 이상 선택되었다(평균 2.7개).
+- 선택된 모형의 전체 $F$-검정은 그때마다 예외 없이 5%에서 유의했다.
+- $R^2$는 평균 0.14였다. 실제 설명력은 0이다.
+
+변수선택 후의 $p$값, 신뢰구간, $R^2$는 모두 낙관적이다. 계수의 절댓값도 과대추정된다. 대책은 ① 변수를 미리 정하기, ② 자료를 나누어 한쪽으로 고르고 **다른 쪽으로** 추정·검정하기, ③ 변수선택 과정 전체를 반복 검증하기, ④ 어떤 절차로 골랐는지 논문에 밝히기이다.
+:::
+
+선택이 얼마나 안정적인지는 붓스트랩으로 확인할 수 있다. 원자료에서 506개를 복원추출해 단계삽입을 다시 실행하는 일을 1,000번 반복했다.
+
+![붓스트랩 표본 1,000개에서 단계삽입이 각 변수를 선택한 비율. LSTAT, PTRATIO, DIS, RM, NOX는 거의 항상 선택되지만 TAX, CRIM, RAD는 넷 중 한 번은 빠진다.](images/ls_stability.svg){fig-align="center" width="75%"}
+
+서로 다른 변수 집합이 71가지나 나왔고, 원자료와 똑같은 11개 집합이 선택된 것은 41%뿐이다. "최적 모형"이라는 이름으로 하나만 보고하면 이 불확실성이 가려진다. (붓스트랩 표본에는 같은 관측치가 여러 번 들어가 약한 변수의 선택률이 조금 높게 나오는 경향이 있으므로, 비율은 대략적인 지표로 본다.)
 
 #### 최적모형 (Adjusted R² 기준)
 
+모든 가능한 회귀(all possible regressions, best subset)는 예측변수의 모든 조합을 적합하여 비교한다. 후보가 13개이면 8,191개(절편만 있는 모형 제외)이므로 몇 초에서 몇십 초면 끝난다.
+
 ```python
-# ==============================================
-# Boston Housing: 최적모형: 수정 결정계수 기준
-# ==============================================
+# Boston Housing: 가능한 모든 모형(2^13 = 8,192개) 비교
+from itertools import combinations
 
-import itertools
-import pandas as pd
-import numpy as np
-import statsmodels.api as sm
-from sklearn.datasets import fetch_openml
+n, s2 = len(y), ols(X.columns).mse_resid          # s2: 완전모형의 MSE
+rows = []
+for k in range(1, X.shape[1] + 1):
+    for c in combinations(X.columns, k):
+        r = ols(c)
+        rows.append((k, r.rsquared_adj, r.ssr / s2 - (n - 2 * (k + 1)), r.aic, r.bic, c))
+res = pd.DataFrame(rows, columns=["p", "adjR2", "Cp", "AIC", "BIC", "vars"])
 
-# 1. 데이터 불러오기
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
-
-y = pd.to_numeric(df["MEDV"], errors="coerce")
-X = df.drop(columns=["MEDV"]).copy()
-
-for c in X.columns:
-    if X[c].dtype.name in ["object", "category"]:
-        X[c] = X[c].astype(str).str.strip()
-        X[c] = pd.to_numeric(X[c], errors="coerce")
-    else:
-        X[c] = X[c].astype(float)
-
-mask = y.notna() & X.notna().all(axis=1)
-y = y[mask].reset_index(drop=True)
-X = X.loc[mask].reset_index(drop=True)
-
-# 2. Best Subset 함수
-def best_subset(X, y, max_features=5, criterion="adj_r2"):
-    results = []
-    n = len(y)
-
-    for k in range(1, max_features+1):
-        for combo in itertools.combinations(X.columns, k):
-            X_combo = sm.add_constant(X[list(combo)], has_constant="add")
-            model = sm.OLS(y, X_combo).fit()
-
-            if criterion == "adj_r2":
-                score = model.rsquared_adj
-            elif criterion == "aic":
-                score = -model.aic
-            elif criterion == "bic":
-                score = -model.bic
-            else:
-                raise ValueError("criterion은 'adj_r2', 'aic', 'bic' 중 선택")
-
-            results.append({
-                "num_features": k,
-                "features": combo,
-                "criterion": score
-            })
-
-    best_model = max(results, key=lambda x: x["criterion"])
-    return pd.DataFrame(results), best_model
-
-# 3. 실행 (최대 7개 변수, Adjusted R² 기준)
-all_results, best = best_subset(X, y, max_features=7, criterion="adj_r2")
-
-print("Best Model (Adjusted R² 기준):")
-print("변수:", best["features"])
-print("Adj R²:", best["criterion"])
+# 크기별 최적 모형과 기준별 최적 모형
+print(res.loc[res.groupby("p")["adjR2"].idxmax()].round(4).drop(columns="vars").to_string(index=False))
+for crit, pick in [("adjR2", "idxmax"), ("Cp", "idxmin"), ("AIC", "idxmin"), ("BIC", "idxmin")]:
+    b = res.loc[getattr(res[crit], pick)()]
+    print(f"{crit:6s} 최적: p={b.p}, 제외된 변수 = {sorted(set(X.columns) - set(b.vars))}")
 ```
+
+```
+ p  adjR2       Cp       AIC       BIC
+ 1 0.5432 362.7530 3286.9750 3295.4280
+ 2 0.6371 185.6474 3171.5423 3184.2219
+ 3 0.6767 111.6489 3114.0973 3131.0034
+ 4 0.6878  91.4853 3097.3590 3118.4917
+ 5 0.7052  59.7536 3069.4386 3094.7979
+ 6 0.7124  47.1754 3057.9390 3087.5248
+ 7 0.7183  37.0589 3048.4384 3082.2507
+ 8 0.7222  30.6240 3042.2750 3080.3138
+ 9 0.7253  25.8659 3037.6381 3079.9035
+10 0.7299  18.2049 3029.9965 3076.4884
+11 0.7348  10.1145 3021.7264 3072.4448
+12 0.7343  12.0027 3023.6114 3078.5564
+13 0.7338  14.0000 3025.6086 3084.7801
+adjR2  최적: p=11, 제외된 변수 = ['AGE', 'INDUS']
+Cp     최적: p=11, 제외된 변수 = ['AGE', 'INDUS']
+AIC    최적: p=11, 제외된 변수 = ['AGE', 'INDUS']
+BIC    최적: p=11, 제외된 변수 = ['AGE', 'INDUS']
+```
+
+![가능한 모든 모형의 비교. (a) 크기별 $R^2$와 수정 $R^2$, (b) Mallows $C_p$, (c) AIC와 BIC. 별표는 최적값이다.](images/ls_criteria.svg){fig-align="center" width="100%"}
 
 ::: {.callout-note icon=false}
 ## Best Subset 결과 (Adjusted R² 기준)
 
-**선택 변수**: CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT
+**선택 변수** (11개): CRIM, ZN, CHAS, NOX, RM, DIS, RAD, TAX, PTRATIO, B, LSTAT (AGE와 INDUS만 제외)
 
-**Adj R²**: 0.7183
+**Adj R²**: 0.7348, $C_p = 10.1$, AIC = 3021.7, BIC = 3072.4 → 네 기준이 모두 같은 모형을 선택
+
+**크기를 7개 이하로 제한하면**: CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT (Adj R² = 0.7183)
 :::
+
+탐색 범위를 7개로 제한하면 정확히 7개짜리 모형이 "최적"으로 나온다. 최적값이 탐색 범위의 **경계**에 있다면 범위를 넓혀야 한다는 신호이다. 실제로 변수를 11개까지 늘리면 AIC가 27 더 작아진다. 다만 간결함이 중요하다면 7개 모형도 나쁘지 않은 선택이다. 수정결정계수의 손실은 0.017이고, 10겹 교차검증의 예측오차(RMSE)는 4.87에서 4.99로 2.5% 커질 뿐이다.
 
 ## 변수선택 빅데이터 방법
 
@@ -551,7 +497,7 @@ print("Adj R²:", best["criterion"])
 
 #### 과적합·과소적합 개념
 
-![](images/과적합개념.png){fig-align="center" width="80%"}
+![같은 자료 20개에 1차, 3차, 14차 다항식을 적합한 결과. 14차 다항식은 훈련 자료의 오차가 가장 작지만(0.10) 새 자료에서는 가장 나쁘다(0.96).](images/ls_overfit.svg){fig-align="center" width="100%"}
 
 ::: {.callout-tip icon=false}
 ## 과적합 vs. 과소적합 비교
@@ -561,16 +507,18 @@ print("Adj R²:", best["criterion"])
 | **원인** | 변수가 너무 많음, 모형이 과도하게 복잡 | 변수가 너무 적음, 모형이 지나치게 단순 |
 | **훈련 성능** | 매우 높음 | 낮음 |
 | **검증 성능** | 낮음 (일반화 실패) | 낮음 |
-| **해결책** | 변수 선택, 정규화(L1/L2), 교차검증 | 변수 추가, 복잡한 모형 사용 |
+| **해결책** | 변수 선택, 정규화(L1/L2), 자료 추가 | 변수 추가, 복잡한 모형 사용 |
 :::
 
-**과적합 overfitting**: 추정 모형이 훈련 데이터 세트를 가장 잘 설명하고 있으나, 새로운 데이터에는 적용 불가능한 현상이다. 관측치 수에 비해 너무 많은 특징(변수)이 존재하는 경우 발생하며, 모델은 데이터의 변수 간 실제 관계 대신 학습 데이터의 "노이즈"를 학습하게 된다.
+**과적합 overfitting**: 추정 모형이 훈련 데이터 세트는 잘 설명하지만, 새로운 데이터에는 잘 맞지 않는 현상이다. 관측치 수에 비해 너무 많은 특징(변수)이 존재하는 경우 발생하기 쉬우며, 모델은 데이터의 변수 간 실제 관계 대신 학습 데이터의 "노이즈"를 학습하게 된다.
 
-**과소적합 underfitting**: 모델이 훈련 데이터에도 적합하지 않으므로 데이터의 추세를 놓치게 되며, 추정 모형을 새 데이터로 일반화할 수 없다. 매우 간단한 모형(충분한 예측 변수가 아님)의 결과로 발생한다.
+**과소적합 underfitting**: 모델이 훈련 데이터에도 적합하지 않으므로 데이터의 추세를 놓치게 되며, 새 데이터에도 잘 맞지 않는다. 지나치게 간단한 모형(충분하지 않은 예측 변수)의 결과로 발생한다.
+
+둘을 구별하려면 **훈련 오차와 검증 오차를 나란히** 보아야 한다. 둘 다 크면 과소적합, 훈련 오차만 작으면 과적합이다. 교차검증은 과적합을 없애는 방법이 아니라 과적합을 **발견하는** 방법이다.
 
 #### 과적합과 변수선택
 
-과적합(overfitting)이란 모형이 훈련 데이터의 노이즈까지 학습하여, 새로운 데이터 예측력이 떨어지는 현상으로 주된 원인 중 하나가 불필요한 변수가 너무 많이 포함된 경우이다. 특히 빅데이터(p ≫ n)에서는, 변수가 많아질수록 OLS 회귀는 데이터를 지나치게 잘 맞추고, 일반화는 망가진다.
+과적합(overfitting)의 주된 원인 중 하나는 불필요한 변수가 너무 많이 포함된 경우이다. 특히 변수의 수가 관측치 수에 가까워질수록 OLS 회귀는 훈련 데이터를 지나치게 잘 맞추고, 일반화는 망가진다. $p + 1 \ge n$이면 OLS는 훈련 자료를 완벽하게 맞추고($R^2 = 1$), 유전체 자료처럼 $p \gg n$인 경우에는 $X'X$의 역행렬이 없어 해가 유일하지 않다. 이때는 정규화가 선택이 아니라 필수이다.
 
 ::: {.callout-note icon=false}
 ## 편향-분산 트레이드오프 (Bias-Variance Tradeoff)
@@ -584,57 +532,79 @@ print("Adj R²:", best["criterion"])
 변수 선택 = "조금의 편향을 감수하고, 분산을 크게 줄여 과적합을 방지"하는 절차
 :::
 
-![](images/과적합개념2.png){fig-align="center" width="30%"}
+새 관측치 $Y = f(x) + e$에 대한 평균제곱 예측오차는 세 부분으로 나뉜다.
+
+$$E\{(Y - \widehat f(x))^2\} = \underbrace{\{E\widehat f(x) - f(x)\}^2}_{\text{편향}^2} + \underbrace{V\{\widehat f(x)\}}_{\text{분산}} + \underbrace{\sigma^2}_{\text{줄일 수 없는 오차}}$$
+
+선형회귀에서 분산의 평균은 정확히 $\sigma^2(p + 1)/n$이다. 변수를 하나 추가할 때마다 예측의 분산이 $\sigma^2/n$씩 늘어난다. 추가한 변수가 편향을 그보다 많이 줄일 때만 넣을 가치가 있다. $C_p$와 AIC의 벌점이 바로 이 비용이다.
+
+![모의실험으로 계산한 편향²과 분산. 복잡도가 커지면 편향은 줄고 분산은 늘어, 합이 최소가 되는 지점(4차)이 생긴다. 점선은 어떤 모형으로도 줄일 수 없는 오차이다.](images/ls_bias_variance.svg){fig-align="center" width="70%"}
 
 ### L1·L2 정규화 (Lasso·Ridge)
 
-과적합 문제를 해결하기 위한 전처리 작업에 해당된다.
+정규화(regularization)는 변수를 넣고 빼는 대신 **계수의 크기에 벌점을 주어** 과적합을 억제하는 추정 방법이다. 변수선택이 켜고 끄는 스위치라면 정규화는 밝기를 조절하는 손잡이에 해당한다.
 
 ::: {.callout-tip icon=false}
 ## L1 vs. L2 정규화 비교
 
 | 구분 | L1 정규화 (Lasso) | L2 정규화 (Ridge) |
 |------|----------------|----------------|
-| **손실함수 패널티** | $\lambda \sum \|\beta_j\|$ | $\lambda \sum \beta_j^2$ |
-| **거리 개념** | 맨하턴(Manhattan) 거리 | 유클리디안(Euclidean) 거리 |
+| **손실함수 패널티** | $\lambda \sum \lvert\beta_j\rvert$ | $\lambda \sum \beta_j^2$ |
+| **거리 개념** | 맨하턴(Manhattan) 거리 | 유클리디안(Euclidean) 거리의 제곱 |
 | **계수 처리** | 일부 계수를 정확히 0으로 | 계수를 0에 가깝게 축소 |
 | **변수 선택** | ✓ 자동 변수 선택 효과 | ✗ 변수 선택 없음 |
-| **다중공선성** | 관련 변수 중 하나만 선택 | 관련 변수 모두 소폭 축소 |
+| **다중공선성** | 관련 변수 중 일부만 선택 (불안정) | 관련 변수의 계수를 비슷하게 축소 |
 | **주요 용도** | Feature selection | 다중공선성 완화, 안정성 |
 | **$\lambda = 0$** | OLS와 동일 | OLS와 동일 |
-| **$\lambda \to \infty$** | 모든 계수 → 0 | 모든 계수 → 0 |
+| **$\lambda \to \infty$** | 모든 계수 = 0 ($\lambda$가 어느 값을 넘으면 정확히 0) | 모든 계수 → 0 (0에 가까워질 뿐) |
 :::
 
-**Norm $\|X_{p}\| = (\sum|x_{i}|^{p})^{\frac{1}{p}}$**: 벡터의 크기 혹은 두 벡터의 거리를 측정하는 함수이다. p=1이면 $L_{1}$ 놈, p=2이면 $L_{2}$ 놈이라 한다.
+**Norm $\|x\|_{p} = (\sum|x_{i}|^{p})^{\frac{1}{p}}$**: 벡터의 크기를 측정하는 함수이다(두 벡터의 차에 적용하면 거리가 된다). p=1이면 $L_{1}$ 놈, p=2이면 $L_{2}$ 놈이라 한다. $x = (3, -4)$이면 $L_1$ 놈은 7, $L_2$ 놈은 5이다.
 
 - **$L_{1}$ 놈**: 맨하턴(Manhattan) 거리. 좌표축을 따라 이동하는 거리로, 회귀에서 L1 규제(Lasso)는 이 L1 놈을 이용해 계수들의 크기를 제약 → 많은 계수가 정확히 0이 되어 변수 선택 효과 발생.
 - **$L_{2}$ 놈**: 유클리디안(Euclidean) 거리. 피타고라스의 정리로 계산되는 직선 거리. 회귀에서 L2 규제(Ridge)는 계수들을 0에 가깝게 줄이되, 정확히 0으로 만들지는 않는다.
 
-![](images/LASSO개념.png){fig-align="center" width="60%"}
+![왜 Lasso만 계수를 0으로 만드는가. 빨간 타원은 SSE의 등고선, 파란 영역은 제약이다. 마름모는 축 위에 꼭짓점이 있어 접점이 축에 놓이기 쉽고($\beta_1 = 0$), 원은 모서리가 없어 두 계수가 모두 0이 아니다.](images/ls_lasso_geometry.svg){fig-align="center" width="85%"}
 
-**L1 Regularization: Lasso Regression (Least Absolute Shrinkage and Selection Operator)**
+**L1 Regularization: Lasso Regression (Least Absolute Shrinkage and Selection Operator)** (Tibshirani, 1996)
 
-손실함수: $OLS(L(y_i, \hat y_i)) + \lambda \sum |\beta_j|$
+손실함수: $\sum(y_i - \hat y_i)^2 + \lambda \sum |\beta_j|$
 
-- $\lambda = 0$이면 OLS 추정과 동일하고 $\lambda$가 커지면 회귀계수 영향이 작아져 과소적합이 된다.
-- 목표변수에 영향도가 적은 예측변수의 회귀계수 크기를 최소화하고 영향도가 큰 예측변수의 회귀계수 크기를 상대적으로 크게 하여 주요 예측변수 feature selection에 사용된다.
+- $\lambda = 0$이면 OLS 추정과 동일하고 $\lambda$가 커지면 회귀계수들이 작아져 과소적합이 된다.
+- 목표변수와 관련이 약한 예측변수의 회귀계수부터 0이 되어 주요 예측변수 feature selection에 사용된다. 살아남은 계수도 함께 축소되므로, OLS 계수보다 절댓값이 작다.
 
-**L2 Regularization: Ridge Regression 능형 회귀분석**
+**L2 Regularization: Ridge Regression 능형 회귀분석** (Hoerl & Kennard, 1970)
 
-손실함수: $OLS(L(y_i, \hat y_i)) + \lambda \sum \beta_j^2$
+손실함수: $\sum(y_i - \hat y_i)^2 + \lambda \sum \beta_j^2$, $\quad \widehat\beta_{ridge} = (X'X + \lambda I)^{-1}X'y$
 
-- $\lambda = 0$이면 OLS 추정과 동일하고 $\lambda$가 커지면 불편성이 발생하고 MSE를 최소화 한다.
-- 다중공선성 문제를 해결하는 정규화 방법이다.
+- $\lambda = 0$이면 OLS 추정과 동일하고, $\lambda$가 커지면 **편의**가 생기는 대신 분산이 줄어든다. 적절한 $\lambda > 0$에서는 OLS보다 평균제곱오차가 작다는 것이 증명되어 있다.
+- 다중공선성 문제를 완화하는 정규화 방법이다. [다중공선성](lm_multicolin.qmd) 장에서 자세히 다룬다.
 
-**Elastic Net**: L1 + L2 혼합으로 변수 선택 + 안정성을 동시에 확보한다.
+예측변수들이 서로 직교하고 길이가 1이면 두 방법의 해를 간단한 식으로 쓸 수 있다. 여기서 $\widehat b_j$는 OLS 추정치이다.
+
+$$\widehat\beta_j^{lasso} = sign(\widehat b_j)\left(|\widehat b_j| - \frac{\lambda}{2}\right)_+, \qquad \widehat\beta_j^{ridge} = \frac{\widehat b_j}{1 + \lambda}$$
+
+Lasso는 모든 계수를 같은 **양**만큼 끌어당겨 작은 계수를 0으로 만들고, Ridge는 같은 **비율**로 줄인다.
+
+**Elastic Net**: $\lambda_1\sum|\beta_j| + \lambda_2\sum\beta_j^2$, L1 + L2 혼합으로 변수 선택 + 안정성을 동시에 확보한다. 상관이 높은 변수들을 묶음으로 함께 넣거나 빼는 성질이 있다.
+
+::: {.callout-warning icon=false title="주의: 정규화 전에 반드시 표준화한다"}
+벌점은 계수의 크기에 매겨지고, 계수의 크기는 변수의 단위에 달려 있다. 같은 길이를 미터로 재면 계수가 크고 밀리미터로 재면 작다. 표준화하지 않으면 단위를 어떻게 정했는지에 따라 선택되는 변수가 달라진다. 절편에는 벌점을 주지 않는다.
+:::
 
 ### 특성 공학 Feature Engineering
 
-**Feature 선택**: Feature 순위 또는 Feature 중요도를 부여하는 과정으로 중요 변수(주요 신호)의 부분집합을 선택하거나, 불필요한(중요하지 않은) 변수들을 제거하여 변수의 차원(개수)을 줄이는데 그 목적이 있다. 분류모델 중 Decision Tree 같은 경우는 트리의 상단에 있을수록 중요도가 높으므로 이를 반영하여 특징 별로 중요도를 매길 수 있다.
+**Feature 선택**: Feature 순위 또는 Feature 중요도를 부여하는 과정으로 중요 변수(주요 신호)의 부분집합을 선택하거나, 불필요한(중요하지 않은) 변수들을 제거하여 변수의 차원(개수)을 줄이는데 그 목적이 있다. 원래 변수를 그대로 남기므로 결과를 해석하기 쉽다.
 
-Feature 선택기법에는 상관분석과 모델기반 방법인 Lasso Regression, Recursive Feature Elimination, Tree-based Model, (Logistics) Discriminant Analysis 등이 있다.
+| 유형 | 원리 | 예 | 특징 |
+|------|------|------|------|
+| **필터(filter)** | 모형 없이 변수마다 통계량으로 순위를 매김 | 상관계수, $F$-검정, 카이제곱 | 빠르지만 변수 간 관계를 무시 |
+| **래퍼(wrapper)** | 변수 집합을 바꿔 가며 모형을 반복 적합 | 전진·후진·단계, RFE, 최적 부분집합 | 조합을 고려하지만 계산량이 많음 |
+| **임베디드(embedded)** | 모형 추정 과정에 선택이 포함됨 | Lasso, Elastic Net, 트리 기반 모형 | 효율적이지만 모형에 의존 |
 
-**Feature 추출**: 원데이터 변수들의 구조적 관계를 활용하여 새로운 변수를 생성하거나(고차원의 공간을 저차원의 새로운 공간으로 차원축소) 변수들 간의 상관계수를 변수 유사성 척도로 하여 Feature를 탐색한다. PCA, SVD 차원축소 방법도 여기에 해당하며, Canonical Correlation Analysis(CCA) 등이 Feature 추출 과정의 방법론이다.
+: Feature 선택 기법의 세 유형 {.striped}
+
+**Feature 추출**: 원데이터 변수들의 구조적 관계를 활용하여 새로운 변수를 생성한다(고차원의 공간을 저차원의 새로운 공간으로 차원축소). PCA, SVD 차원축소 방법이 여기에 해당하며, 목표변수까지 고려하는 부분최소제곱(PLS), 두 변수 집합의 관계를 이용하는 정준상관분석(Canonical Correlation Analysis, CCA) 등도 있다. 새 변수는 원래 변수들의 결합이므로 해석이 어려워지는 대신 공선성이 사라진다.
 
 ### 데이터 분할 Data Split
 
@@ -645,76 +615,63 @@ Feature 선택기법에는 상관분석과 모델기반 방법인 Lasso Regressi
 |------|---------|------|---------|
 | **Train/Test Split** | 8:2 또는 7:3 | 단순, 계산 빠름 | 대용량 데이터 |
 | **Train/Val/Test** | 6:2:2 또는 7:1.5:1.5 | 하이퍼파라미터 튜닝 가능 | 딥러닝, ML |
-| **K-Fold CV** | k번 교차 반복 | 왜곡 최소화, 안정적 추정 | 일반 통계 모형 |
-| **LOOCV** | n번 반복 (n=표본 크기) | 편향 최소, 계산 느림 | 소표본 |
+| **K-Fold CV** | k번 교차 반복 (보통 5 또는 10) | 모든 자료를 검증에 사용, 안정적 추정 | 중소 규모 자료 |
+| **LOOCV** | n번 반복 (n=표본 크기) | 편향 최소, 일반 모형은 계산 느림 (OLS는 PRESS 공식으로 즉시) | 소표본 |
 :::
 
-**train and test data**: 대용량 빅데이터의 경우에는 데이터 세트를 2분화 하여 모형을 추정하는 데이터(훈련 데이터 train dataset), 추정 모형을 이용하여 예측 정확도를 판단하는 데이터(검증 test dataset)로 활용한다. 일반적으로 8:2 혹은 7:3으로 나눈다.
+**train and test data**: 대용량 빅데이터의 경우에는 데이터 세트를 2분화 하여 모형을 추정하는 데이터(훈련 데이터 train dataset)와, 추정 모형을 이용하여 예측 정확도를 판단하는 데이터(시험 데이터 test dataset)로 활용한다. 일반적으로 8:2 혹은 7:3으로 나눈다. $\lambda$나 트리의 크기처럼 분석자가 정해야 하는 값이 있으면 **검증 데이터(validation dataset)**가 하나 더 필요하다. 시험 데이터를 보면서 $\lambda$를 고르면 그 순간 시험 데이터는 훈련 데이터의 일부가 되어 버린다.
 
-![](images/데이터분할.png){fig-align="center" width="60%"}
+![자료 분할과 5겹 교차검증. 훈련 자료 안에서 다섯 번 번갈아 검증해 변수와 조절모수를 정하고, 시험 자료는 모든 결정이 끝난 뒤 한 번만 쓴다.](images/ls_split.svg){fig-align="center" width="85%"}
 
-**cross validation 필요 이유**: 훈련 데이터와 검증 데이터의 스플릿이 무작위가 아닌 경우 문제가 발생한다. 훈련 데이터가 특정 변인에 의해 왜곡되어 있다면 과적합 문제가 발생한다.
+**cross validation 필요 이유**: 자료를 한 번만 나누면 결과가 우연히 어떻게 나뉘었는지에 좌우된다. 쉬운 관측치가 검증 쪽에 몰리면 성능이 좋아 보이고, 그 반대도 있다. 특히 자료가 적을수록 흔들림이 크다. 여러 번 나누어 평균하면 이 우연을 줄이고, 모든 관측치를 훈련과 검증에 모두 쓸 수 있다.
 
-**K-Folds Cross Validation**: 훈련 데이터를 k개의 다른 부분 집합으로 나눈다. k-1 부분 집합을 사용하여 데이터를 훈련시키고 마지막 부분 집합을 테스트 데이터로 하여 검증하게 된다. 이런 과정을 k번 거쳐 계산된 정확도 평균을 훈련 데이터 정확도로 하게 되며 그런 다음 검증 데이터 세트에 대해 검증한다.
+**K-Folds Cross Validation**: 훈련 데이터를 k개의 부분 집합(fold)으로 나눈다. k-1개 부분 집합으로 모형을 훈련시키고, 남은 하나로 예측오차를 계산한다. 검증에 쓰는 부분 집합을 바꿔 가며 k번 반복하고 그 평균을 교차검증 오차로 한다. 이 값이 가장 작은 모형(변수 집합, $\lambda$ 등)을 고른 뒤 훈련 데이터 전체로 다시 추정하고, 마지막에 시험 데이터로 성능을 확인한다.
 
-![](images/크로스벨리데이션.png){fig-align="center" width="70%"}
+::: {.callout-warning icon=false title="주의: 변수선택도 교차검증 안에서 해야 한다"}
+흔한 실수는 **전체 자료로 먼저 변수를 고르고**, 고른 변수로 교차검증을 하는 것이다. 검증에 쓸 관측치가 이미 변수선택에 쓰였으므로 정보가 새어 나간다(data leakage). 목표변수와 무관한 잡음 변수 수천 개에서 상관이 높은 몇 개를 고르면, 이 방식의 교차검증 오차는 훌륭하게 나오지만 실제 예측력은 0이다. 표준화, 결측치 대체, 변수선택은 모두 각 폴드의 **훈련 부분에서만** 해야 한다. scikit-learn에서는 `Pipeline`으로 묶어 교차검증에 넣으면 된다.
+
+또 무작위 분할은 관측치가 독립일 때만 옳다. 시계열은 과거로 훈련하고 미래로 검증해야 하며, 같은 환자의 반복 측정처럼 묶음이 있는 자료는 묶음 단위로 나눈다(`TimeSeriesSplit`, `GroupKFold`).
+:::
 
 ### 사례분석
 
-#### Univariate Selection: 전진삽입방법과 동일
+앞에서 만든 `X`, `y`, `ols()`를 이어서 사용한다.
+
+#### Univariate Selection: 전진삽입방법의 첫 단계와 동일
+
+예측변수마다 **따로** 단순회귀를 하여 $F$값(상관계수의 크기와 같은 정보)으로 순위를 매기는 필터 방법이다. 전진삽입의 첫 단계와 같지만, 그 다음 단계부터 이미 들어간 변수를 고려하는 전진삽입과는 다르다.
 
 ```python
-# ==============================================
 # Boston Housing: Univariate Selection
-# ==============================================
-
-import pandas as pd
-import statsmodels.api as sm
-from sklearn.datasets import fetch_openml
-
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame
-
-import numpy as np
-from sklearn.feature_selection import SelectKBest
 from sklearn.feature_selection import f_regression
-y=df['MEDV']
-X=df.iloc[:,0:13]
-bestfeatures = SelectKBest(score_func=f_regression, k=10)
-fit=bestfeatures.fit(X,y)
-dfpvalues = pd.DataFrame(fit.pvalues_)
-dfscores = pd.DataFrame(fit.scores_)
-dfcolumns = pd.DataFrame(X.columns)
-featureScores = pd.concat([dfcolumns,dfscores,dfpvalues],axis=1)
-featureScores.columns = ['features','score','pvalues']
-print(featureScores.nlargest(7,'score'))
+
+F, p = f_regression(X, y)                 # 변수 하나씩 단순회귀한 F값과 p값
+uni = pd.DataFrame({"F": F, "p": p}, index=X.columns).sort_values("F", ascending=False)
+print(uni.to_string(formatters={"F": "{:.1f}".format, "p": "{:.2e}".format}))
+print("5% 유의:", (uni["p"] < 0.05).sum(), "개 / Bonferroni:", (uni["p"] < 0.05 / 13).sum(), "개")
 ```
 
-features score pvalues
-<br>
-12 LSTAT 601.617871 5.081103e-88
-<br>
-5 RM 471.846740 2.487229e-74
-<br>
-10 PTRATIO 175.105543 1.609509e-34
-<br>
-2 INDUS 153.954883 4.900260e-31
-<br>
-9 TAX 141.761357 5.637734e-29
-<br>
-4 NOX 112.591480 7.065042e-24
-<br>
-0 CRIM 89.486115 1.173987e-19
-
-```python
-#유의수준 5% 유의한 변수 선택
-select_vars=featureScores.loc[featureScores['pvalues']<0.05,:]['features']
-print(select_vars)
+```
+            F        p
+LSTAT   601.6 5.08e-88
+RM      471.8 2.49e-74
+PTRATIO 175.1 1.61e-34
+INDUS   154.0 4.90e-31
+TAX     141.8 5.64e-29
+NOX     112.6 7.07e-24
+CRIM     89.5 1.17e-19
+RAD      85.9 5.47e-19
+AGE      83.5 1.57e-18
+ZN       75.3 5.71e-17
+B        63.1 1.32e-14
+DIS      33.6 1.21e-08
+CHAS     16.0 7.39e-05
+5% 유의: 13 개 / Bonferroni: 13 개
 ```
 
-0 CRIM  1 ZN  2 INDUS  3 CHAS  4 NOX  5 RM  6 AGE
-<br>
-7 DIS  8 RAD  9 TAX  10 PTRATIO  11 B  12 LSTAT
+13개 변수가 모두 유의하고, 여러 번 검정한 것을 보정해도(Bonferroni) 그대로이다. 표본이 506개이면 $|r| > 0.09$만 되어도 유의하므로, 유의성만으로는 변수를 거의 걸러내지 못한다.
+
+전진삽입과 비교하면 이 방법의 한계가 드러난다. INDUS는 여기서 4위이지만 다른 변수가 있으면 필요 없어 제거되었고, DIS는 12위이지만 전진삽입에서는 네 번째로 들어왔다. 단순 상관은 **다른 변수의 영향이 섞인** 관계이기 때문이다.
 
 #### 재귀적 변수제거 Recursive Feature Elimination (RFE)
 
@@ -723,60 +680,54 @@ print(select_vars)
 
 | 단계 | 내용 |
 |------|------|
-| **① 전체 변수로 모형 적합** | 선형회귀, SVM 등 예측력 있는 알고리즘 사용 |
-| **② 변수 중요도 평가** | feature importance 또는 회귀계수 크기 기준 |
+| **① 전체 변수로 모형 적합** | 선형회귀, SVM 등 계수나 중요도를 주는 알고리즘 사용 |
+| **② 변수 중요도 평가** | feature importance 또는 (표준화한) 회귀계수 크기 기준 |
 | **③ 최하위 변수 제거** | 중요도 가장 낮은 변수 제거 후 재적합 |
 | **④ 성능 기록** | 단계별 CV 정확도, RMSE, AUC 기록 |
 | **⑤ 최적 집합 선택** | 성능이 가장 우수한 시점의 변수 집합 최종 선택 |
 :::
 
-RFE는 모형 적합 → 중요도 평가 → 가장 덜 중요한 변수 제거 → 반복이라는 순환 절차를 통해 최적 변수 집합을 찾는 방법이다.
+RFE는 모형 적합 → 중요도 평가 → 가장 덜 중요한 변수 제거 → 반복이라는 순환 절차를 통해 최적 변수 집합을 찾는 방법이다. 후진제거와 구조가 같고, $p$값 대신 계수의 크기나 중요도를 기준으로 쓴다. ④와 ⑤까지 수행하는 것이 RFECV이며, 단순한 RFE는 남길 변수의 개수를 분석자가 정해 주어야 한다.
 
 **장점**
 
 - 변수 선택 과정을 체계적이고 자동화할 수 있다.
-- 단순히 p-value 기준으로 변수 제거하는 방법보다, 예측 성능을 직접 기준으로 삼기 때문에 실무 데이터 분석에서 신뢰성이 높다.
-- 특정 변수들의 상호작용이나 중요도의 상대적 크기를 평가할 수 있다.
+- $p$값이 없는 알고리즘(SVM, 트리 등)에도 쓸 수 있다.
+- RFECV를 쓰면 예측 성능을 직접 기준으로 변수의 개수를 정할 수 있다.
 
 **단점**
 
-- 변수 개수가 많으면 모든 반복 단계에서 모형을 다시 학습해야 하므로 계산량이 매우 크다.
+- 변수 개수가 많으면 모든 반복 단계에서 모형을 다시 학습해야 하므로 계산량이 크다.
 - 변수 간 다중공선성이 심할 경우, 중요도 평가가 왜곡될 수 있다.
 - "어떤 변수가 반드시 포함되어야 한다"는 이론적 근거를 반영하지 못하고, 순전히 데이터 기반으로 선택한다는 한계가 있다.
 
 ```python
-# ==============================================
-# Boston Housing: RFE 방법
-# ==============================================
-
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame
-
-y=df['MEDV']
-X=df.iloc[:,0:13]
-from sklearn.feature_selection import RFE
+# Boston Housing: RFE 방법 (표준화 필수)
+from sklearn.feature_selection import RFE, RFECV
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold
+from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
-estimator = SVR(kernel="linear")
-selector = RFE(estimator,n_features_to_select=7)
-selector = selector.fit(X, y)
-print(X.columns,'\n', selector.support_,'\n',selector.ranking_)
+
+Xs = pd.DataFrame(StandardScaler().fit_transform(X), columns=X.columns)
+raw = RFE(SVR(kernel="linear"), n_features_to_select=7).fit(X, y)
+std = RFE(SVR(kernel="linear"), n_features_to_select=7).fit(Xs, y)
+print("표준화 안 함:", list(X.columns[raw.support_]))
+print("표준화     :", list(X.columns[std.support_]))
+
+# 변수의 개수까지 교차검증으로 결정
+cv10 = KFold(10, shuffle=True, random_state=42)
+rfecv = RFECV(LinearRegression(), cv=cv10, scoring="neg_mean_squared_error").fit(Xs, y)
+print("RFECV:", rfecv.n_features_, "개, 제외 =", list(X.columns[~rfecv.support_]))
 ```
 
-Index(['CRIM', 'ZN', 'INDUS', 'CHAS', 'NOX', 'RM', 'AGE', 'DIS', 'RAD', 'TAX', 'PTRATIO', 'B', 'LSTAT'],
-
-[True False False True True True False True False False True False True]
-
-[1 3 2 1 1 1 4 1 6 7 1 5 1]
-
-```python
-#유의한 예측변수
-import numpy as np
-var_select=pd.DataFrame(np.transpose([np.array(X.columns),selector.ranking_]))
-var_select.columns=['var_name','rank']
-print(var_select.loc[var_select['rank']==1,"var_name"])
+```
+표준화 안 함: ['CRIM', 'CHAS', 'NOX', 'RM', 'DIS', 'PTRATIO', 'LSTAT']
+표준화     : ['NOX', 'RM', 'DIS', 'RAD', 'TAX', 'PTRATIO', 'LSTAT']
+RFECV: 11 개, 제외 = ['INDUS', 'AGE']
 ```
 
-0 CRIM  3 CHAS  4 NOX  5 RM  7 DIS  10 PTRATIO  12 LSTAT
+표준화 여부에 따라 선택되는 변수가 달라진다. 표준화하지 않으면 값의 범위가 좁은 CHAS(0 또는 1)나 NOX(0.4~0.9)는 계수가 크게 나와 유리하고, 범위가 넓은 TAX(187~711)는 계수가 작아 먼저 제거된다(실제로 원자료 순위에서 TAX가 꼴찌였다). **계수의 크기로 변수를 비교하는 방법은 모두 표준화가 먼저이다.** 7개라는 숫자도 임의로 정한 것이다. 교차검증으로 개수까지 정하면 11개이고, 제외된 변수는 역시 INDUS와 AGE이다.
 
 #### LASSO
 
@@ -788,116 +739,104 @@ print(var_select.loc[var_select['rank']==1,"var_name"])
 | $\lambda = 0$ | OLS 추정과 동일, 모든 예측변수가 추정됨 |
 | $\lambda$ 증가 | 추정 편의 증가, 제거되는 예측변수 수 증가 |
 | $\lambda = \infty$ | 모든 예측변수의 회귀계수가 0 → 전부 제거 |
-| **최적 λ** | AIC, BIC를 최소화하는 λ 선택 |
+| **최적 λ** | 교차검증 오차(또는 AIC, BIC)를 최소화하는 λ 선택 |
 :::
 
-데이터 값을 축소(shrinkage) - 중심점 평균으로 중심화하여(L1 정규화) 목표변수에 영향을 많이 미치는 예측변수를 선택하거나 다중공선성 문제 진단에도 사용된다.
+계수를 0 쪽으로 축소(shrinkage)하여 목표변수에 영향을 많이 미치는 예측변수를 선택한다.
 
-손실함수 $OLS(L(y_i, \hat y_i)) + \lambda \sum |\beta_j|$를 최소화하는 것은 $\sum |\beta_j| \le s$ 제약 조건 하에서 OLS의 SSE를 최소화하는 추정치를 구하는 것과 동일하다.
+손실함수 $\sum(y_i - \hat y_i)^2 + \lambda \sum |\beta_j|$를 최소화하는 것은 $\sum |\beta_j| \le s$ 제약 조건 하에서 OLS의 SSE를 최소화하는 추정치를 구하는 것과 동일하다. (scikit-learn은 $\frac{1}{2n}\sum(y_i - \hat y_i)^2 + \alpha\sum|\beta_j|$를 최소화하므로 $\alpha = \lambda/(2n)$이다. 아래의 λ는 이 $\alpha$ 값이다.)
 
-```python
-# ==============================================
-# Boston Housing: LASSO 방법
-# ==============================================
+$\lambda$를 정하는 규칙은 두 가지가 널리 쓰인다.
 
-from sklearn import linear_model
-import matplotlib.pyplot as plt
-from sklearn.preprocessing import StandardScaler
-
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame
-
-y=df['MEDV']
-X=df.iloc[:,0:13]
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
-lassoReg = linear_model.Lasso(alpha=0.1, fit_intercept=True)
-fit = lassoReg.fit(X_scaled, y)
-plt.title('Reg. Coefficients')
-plt.plot(fit.coef_)
-plt.show()
-```
-
-![](images/LASSO결과.png){fig-align="center" width="60%"}
+- **최소 오차 규칙**: 교차검증 오차가 최소인 $\lambda$. 예측이 목적일 때 쓴다.
+- **1-표준오차 규칙**: 최소 오차에서 표준오차 하나 이내인 것 중 가장 큰 $\lambda$. 예측력이 사실상 같다면 더 간결한 모형을 고른다.
 
 ```python
-#모든 예측변수 출력
-var_nm=pd.Series(X.columns,name='Var')
-coeff=pd.Series(fit.coef_,name='Coeff')
-LASSO=pd.concat([var_nm,coeff],axis=1)
-print(LASSO[abs(LASSO['Coeff'])>0.8])
+# Boston Housing: LASSO 방법, 교차검증으로 λ 결정
+from sklearn.linear_model import Lasso, LassoCV
+
+lasso = LassoCV(cv=cv10, alphas=np.logspace(-3, 1, 100)).fit(Xs, y)
+mse = lasso.mse_path_.mean(axis=1)                          # λ별 평균 CV 오차
+se = lasso.mse_path_.std(axis=1, ddof=1) / np.sqrt(10)      # 그 표준오차
+i = mse.argmin()
+lam_min = lasso.alphas_[i]
+lam_1se = lasso.alphas_[mse <= mse[i] + se[i]].max()        # 1-표준오차 규칙
+
+coef = pd.DataFrame({f"λ={lam:.3f}": Lasso(alpha=lam).fit(Xs, y).coef_
+                     for lam in (lam_min, 0.1, lam_1se)}, index=X.columns)
+print(coef.round(2).to_string())
+print("선택된 변수의 수:", (coef != 0).sum().to_dict())
 ```
 
-Var Coeff
-<br>
-4 NOX -1.574193
-<br>
-5 RM 2.826269
-<br>
-7 DIS -2.422079
-<br>
-8 RAD 1.195937
-<br>
-9 TAX -0.846468
-<br>
-10 PTRATIO -1.922493
-<br>
-12 LSTAT -3.726184
+```
+         λ=0.024  λ=0.100  λ=0.266
+CRIM       -0.86    -0.63    -0.27
+ZN          0.98     0.71     0.18
+INDUS       0.00    -0.00    -0.00
+CHAS        0.68     0.66     0.57
+NOX        -1.91    -1.57    -0.83
+RM          2.71     2.83     2.98
+AGE        -0.00    -0.00    -0.00
+DIS        -2.97    -2.42    -1.30
+RAD         2.27     1.20     0.00
+TAX        -1.71    -0.85    -0.00
+PTRATIO    -2.02    -1.92    -1.76
+B           0.83     0.76     0.64
+LSTAT      -3.73    -3.73    -3.71
+선택된 변수의 수: {'λ=0.024': 11, 'λ=0.100': 11, 'λ=0.266': 9}
+```
+
+![(a) λ가 커질수록 계수가 하나씩 0이 된다. RM과 LSTAT이 가장 늦게까지 남는다. (b) 10겹 교차검증 오차. 초록은 오차가 최소인 λ, 빨강은 1-표준오차 규칙의 λ이다.](images/ls_lasso_path.svg){fig-align="center" width="100%"}
+
+- 최소 오차 규칙은 INDUS와 AGE를 정확히 0으로 만들어, 후진제거나 AIC와 같은 11개를 선택한다.
+- 1-표준오차 규칙은 RAD와 TAX까지 제외한다. 두 변수의 상관이 0.91이어서 벌점이 커지면 둘 다 빨리 사라진다.
+
+::: {.callout-warning icon=false title="주의: LASSO의 선택 기준은 '계수 = 0'이다"}
+"계수의 절댓값이 1보다 큰 변수만 고른다"처럼 임의의 기준으로 자르는 것은 LASSO의 변수선택이 아니다. $\lambda = 0.1$에서 이렇게 자르면 NOX, RM, DIS, RAD, PTRATIO, LSTAT 6개가 남지만, 기준을 0.8로 바꾸면 TAX가 추가되는 등 결과가 자의적이다. 변수를 줄이고 싶으면 $\lambda$를 키워야 한다.
+:::
+
+비교를 위해 이 6개 변수를 OLS로 다시 추정하면 다음과 같다.
 
 ```python
-# ==============================================
-# Boston Housing: LASSO 방법 최종 회귀모형
-# ==============================================
-
-import pandas as pd
-import statsmodels.api as sm
-
-# LASSO에서 선택된 변수명 목록 (계수 절댓값 > 1인 변수)
-selected_vars = LASSO.loc[LASSO['Coeff'].abs() > 1, 'Var'].tolist()
-
-y = pd.to_numeric(df['MEDV'], errors='coerce')
-X = df[selected_vars].copy()
-
-for c in X.columns:
-    if X[c].dtype.name in ['object', 'category']:
-        X[c] = pd.to_numeric(X[c], errors='coerce')
-
-mask = y.notna() & X.notna().all(axis=1)
-y = y[mask]
-X = X.loc[mask]
-
-X = sm.add_constant(X, has_constant='add')
-fit = sm.OLS(y, X).fit()
-
-print(selected_vars)
-print(fit.summary())
+m6 = ols(["NOX", "RM", "DIS", "RAD", "PTRATIO", "LSTAT"])
+print(m6.summary().tables[1])
 ```
 
-['NOX', 'RM', 'DIS', 'RAD', 'PTRATIO', 'LSTAT']
+```
+==============================================================================
+                 coef    std err          t      P>|t|      [0.025      0.975]
+------------------------------------------------------------------------------
+const         40.6172      5.075      8.004      0.000      30.647      50.588
+NOX          -20.1643      3.577     -5.637      0.000     -27.192     -13.136
+RM             4.0451      0.419      9.645      0.000       3.221       4.869
+DIS           -1.1958      0.168     -7.101      0.000      -1.527      -0.865
+RAD            0.0540      0.037      1.466      0.143      -0.018       0.126
+PTRATIO       -1.1275      0.126     -8.924      0.000      -1.376      -0.879
+LSTAT         -0.5920      0.048    -12.217      0.000      -0.687      -0.497
+==============================================================================
+```
 
 ::: {.callout-note icon=false}
 ## LASSO 최종 모형 결과
 
 | 항목 | 결과 |
 |------|------|
-| **선택 변수 (6개)** | NOX, RM, DIS, RAD, PTRATIO, LSTAT |
-| **결정계수 ($R^2$)** | 70.9% (양호) |
-| **다중공선성 경고** | 없음 |
-| **주의** | RAD의 상관계수 부호와 회귀계수 부호 불일치 → 다중공선성 가능성 (다음 장에서 상세 논의) |
+| **교차검증 최소 λ = 0.024** | 11개 선택 (INDUS, AGE 제외) |
+| **1-표준오차 규칙 λ = 0.266** | 9개 선택 (INDUS, AGE, RAD, TAX 제외) |
+| **임의 기준 6개 모형** (NOX, RM, DIS, RAD, PTRATIO, LSTAT) | $R^2$ = 70.9%, 수정 70.6% |
+| **주의** | 6개 모형에서 **RAD는 유의하지 않다** ($p = 0.143$). TAX가 빠지자 RAD의 설명력이 사라졌다. 상관계수(−0.38)와 부호도 다르다 → 다중공선성 (다음 장에서 상세 논의) |
 :::
-
-![](images/LASSO보스톤예제.png){fig-align="center" width="80%"}
 
 #### 트리 기반 모형 Tree-based Model
 
-트리 기반 모형은 데이터를 조건에 따라 여러 번 분할하여 나무(tree) 구조 형태로 의사결정을 만들어내는 예측 기법이다. 각 분할은 특정 변수의 값을 기준으로 이루어지며, 최종적으로 분할이 끝난 말단 노드(leaf node)는 예측값이나 분류 집단을 의미한다.
+트리 기반 모형은 데이터를 조건에 따라 여러 번 분할하여 나무(tree) 구조 형태로 의사결정을 만들어내는 예측 기법이다. 각 분할은 특정 변수의 값을 기준으로 이루어지며, 최종적으로 분할이 끝난 말단 노드(leaf node)는 예측값이나 분류 집단을 의미한다. 선형성을 가정하지 않으므로 곡선 관계와 상호작용을 자동으로 포착한다.
 
 ::: {.callout-tip icon=false}
 ## 트리 기반 모형 3가지 비교
 
 | 방법 | 원리 | 장점 | 단점 |
 |------|------|------|------|
-| **의사결정나무** | 단일 트리 분할 | 해석 직관적, 규칙 제시 | 과적합 쉬움 |
+| **의사결정나무** | 단일 트리 분할 | 해석 직관적, 규칙 제시 | 과적합 쉬움, 자료가 조금 바뀌면 트리가 크게 달라짐 |
 | **랜덤 포레스트** | 배깅 + 무작위 변수 선택 | 분산 감소, 안정적 | 해석 어려움 |
 | **부스팅(GBM/XGBoost)** | 순차적 약한 학습기 결합 | 높은 예측력 | 매개변수 조정 복잡, 계산 많음 |
 :::
@@ -910,193 +849,99 @@ print(fit.summary())
 **트리 모형의 분할 원리**
 
 - 트리는 데이터를 잘게 나누면서 "비슷한 값끼리 모으는" 것을 목표로 한다.
-- 분류 문제에서는 지니지수(Gini Index), 엔트로피(Entropy) 같은 불순도(impurity) 기준을 사용한다.
-- 회귀 문제에서는 잔차제곱합(SSE)을 최소화하는 방향으로 분할한다.
-- 이렇게 반복적으로 최적의 분할을 찾아 내려가면서 트리 모형이 완성된다.
+- 분류 문제에서는 지니지수(Gini Index) $1 - \sum_k p_k^2$, 엔트로피(Entropy) $-\sum_k p_k\log_2 p_k$ 같은 불순도(impurity) 기준을 사용한다. 한 노드에 한 집단만 있으면 둘 다 0이다.
+- 회귀 문제에서는 두 자식 노드의 잔차제곱합(SSE)의 합을 최소화하는 변수와 분할점을 찾는다.
+- 이렇게 반복적으로 최적의 분할을 찾아 내려가면서 트리 모형이 완성된다. 매번 그 자리에서의 최선만 찾으므로 이것도 탐욕적 탐색이다.
 
-**의사결정나무(Decision Tree)**: 하나의 트리를 완성하여 예측에 활용한다. 해석이 직관적이고 "규칙(rule)"을 제시할 수 있다는 장점이 있다. 그러나 트리를 깊게 성장시키면 과적합(overfitting)이 발생하기 쉽다.
+**의사결정나무(Decision Tree)**: 하나의 트리를 완성하여 예측에 활용한다. 해석이 직관적이고 "규칙(rule)"을 제시할 수 있다는 장점이 있다. 그러나 트리를 깊게 성장시키면 과적합(overfitting)이 발생하기 쉽다. 그래서 크게 키운 뒤 가지를 쳐낸다(pruning). 비용–복잡도 가지치기는 $SSE + \alpha \times (\text{잎의 수})$를 최소로 하는 트리를 고르며, $\alpha$는 Lasso의 $\lambda$와 같은 역할을 한다.
 
-【변수선택】 변수를 하나씩 분할 기준으로 사용 → 분할에 자주 등장하는 변수가 중요한 변수이다. 각 노드에서 "얼마나 불순도를 줄였는가(분산 감소, 지니 감소, 정보이득)"를 통해 변수의 기여도를 평가한다.
+【변수선택】 각 노드에서 "얼마나 불순도를 줄였는가(분산 감소, 지니 감소, 정보이득)"를 변수별로 합한 값이 변수의 중요도이다. 자주 등장하더라도 불순도를 조금밖에 줄이지 못하면 중요도는 낮다.
 
 ```python
-# ==============================================
 # Boston Housing - 의사결정나무 (회귀 / 분류)
-# ==============================================
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
+from sklearn.metrics import accuracy_score, r2_score, roc_auc_score, root_mean_squared_error
+from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor, plot_tree
 
-from sklearn.datasets import fetch_openml
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_squared_error, r2_score, accuracy_score, roc_auc_score
-from sklearn.tree import DecisionTreeRegressor, DecisionTreeClassifier, plot_tree, export_text
-from sklearn.preprocessing import StandardScaler
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=42)
+cv5 = KFold(5, shuffle=True, random_state=42)
 
-# 0) 데이터 로드 & 전처리
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
+# 1) 회귀 트리: 가지치기 전
+full = DecisionTreeRegressor(random_state=42).fit(Xtr, ytr)
+print(f"가지치기 전: 잎 {full.get_n_leaves()}개, 훈련 R2={full.score(Xtr, ytr):.3f}, 시험 R2={full.score(Xte, yte):.3f}")
+print(pd.Series(full.feature_importances_, X.columns).nlargest(7).round(3).to_dict())
 
-for c in df.columns:
-    if df[c].dtype.name in ["object", "category"]:
-        df[c] = pd.to_numeric(df[c].astype(str).str.strip(), errors="coerce")
-df = df.dropna().reset_index(drop=True)
+# 2) 가지치기 강도(ccp_alpha)를 훈련 자료의 교차검증으로 결정
+alphas = np.unique(full.cost_complexity_pruning_path(Xtr, ytr).ccp_alphas.clip(0))
+gs = GridSearchCV(DecisionTreeRegressor(random_state=42), {"ccp_alpha": alphas},
+                  cv=cv5, scoring="neg_mean_squared_error").fit(Xtr, ytr)
+tree = gs.best_estimator_
+print(f"가지치기 후: 잎 {tree.get_n_leaves()}개, 시험 RMSE={root_mean_squared_error(yte, tree.predict(Xte)):.3f}, 시험 R2={tree.score(Xte, yte):.3f}")
+plot_tree(tree, feature_names=list(X.columns), filled=True); plt.show()
 
-# 1) 회귀 트리 (y = MEDV)
-y_reg = df["MEDV"].astype(float)
-X_reg = df.drop(columns=["MEDV"]).astype(float)
-
-Xtr, Xte, ytr, yte = train_test_split(X_reg, y_reg, test_size=0.2, random_state=42)
-
-dt_reg = DecisionTreeRegressor(random_state=42)
-dt_reg.fit(Xtr, ytr)
-pred = dt_reg.predict(Xte)
-rmse = np.sqrt(mean_squared_error(yte, pred))
-r2 = r2_score(yte, pred)
-print("=== 회귀 트리 ===")
-print(f"RMSE={rmse:.3f}  R^2={r2:.3f}")
-
-imp_reg = pd.Series(dt_reg.feature_importances_, index=X_reg.columns).sort_values(ascending=False)
-print("\n[회귀 트리 변수 중요도 Top 7]")
-print(imp_reg.head(7))
-
-# 가지치기
-path = dt_reg.cost_complexity_pruning_path(Xtr, ytr)
-ccp_alphas = path.ccp_alphas
-
-best_score = -np.inf
-best_alpha = None
-for alpha in ccp_alphas:
-    m = DecisionTreeRegressor(random_state=42, ccp_alpha=alpha)
-    m.fit(Xtr, ytr)
-    s = r2_score(yte, m.predict(Xte))
-    if s > best_score:
-        best_score, best_alpha = s, alpha
-
-dt_reg_pruned = DecisionTreeRegressor(random_state=42, ccp_alpha=best_alpha)
-dt_reg_pruned.fit(Xtr, ytr)
-pred_p = dt_reg_pruned.predict(Xte)
-rmse_p = np.sqrt(mean_squared_error(yte, pred_p))
-r2_p = r2_score(yte, pred_p)
-print(f"\n[Pruning] best ccp_alpha={best_alpha:.4g}  ->  RMSE={rmse_p:.3f}  R^2={r2_p:.3f}")
-
-plt.figure(figsize=(12, 6))
-plot_tree(dt_reg_pruned, feature_names=X_reg.columns, filled=True, max_depth=3, fontsize=8)
-plt.title("Decision Tree Regressor (pruned, depth<=3 view)")
-plt.show()
-
-print("\n[회귀 트리 규칙 일부]")
-print(export_text(dt_reg_pruned, feature_names=list(X_reg.columns), max_depth=3))
-
-# 2) 분류 트리 (MEDV 고가/저가)
-median_price = df["MEDV"].median()
-y_clf = (df["MEDV"] >= median_price).astype(int)
-X_clf = df.drop(columns=["MEDV"]).astype(float)
-
-Xtr, Xte, ytr, yte = train_test_split(X_clf, y_clf, test_size=0.2, random_state=42, stratify=y_clf)
-
-dt_clf = DecisionTreeClassifier(random_state=42)
-dt_clf.fit(Xtr, ytr)
-proba = dt_clf.predict_proba(Xte)[:, 1]
-predc = (proba >= 0.5).astype(int)
-
-acc = accuracy_score(yte, predc)
-try:
-    auc = roc_auc_score(yte, proba)
-except Exception:
-    auc = np.nan
-
-print("\n=== 분류 트리 ===")
-print(f"ACC={acc:.3f}  AUC={auc:.3f}")
-
-imp_clf = pd.Series(dt_clf.feature_importances_, index=X_clf.columns).sort_values(ascending=False)
-print("\n[분류 트리 변수 중요도 Top 7]")
-print(imp_clf.head(7))
-
-path_c = dt_clf.cost_complexity_pruning_path(Xtr, ytr)
-best_alpha_c, best_acc = None, -np.inf
-for alpha in path_c.ccp_alphas:
-    m = DecisionTreeClassifier(random_state=42, ccp_alpha=alpha)
-    m.fit(Xtr, ytr)
-    acc_tmp = accuracy_score(yte, m.predict(Xte))
-    if acc_tmp > best_acc:
-        best_acc, best_alpha_c = acc_tmp, alpha
-
-dt_clf_pruned = DecisionTreeClassifier(random_state=42, ccp_alpha=best_alpha_c)
-dt_clf_pruned.fit(Xtr, ytr)
-
-plt.figure(figsize=(12, 6))
-plot_tree(dt_clf_pruned, feature_names=X_clf.columns, class_names=["low","high"],
-          filled=True, max_depth=3, fontsize=8)
-plt.title("Decision Tree Classifier (pruned, depth<=3 view)")
-plt.show()
-
-print("\n[분류 트리 규칙 일부]")
-print(export_text(dt_clf_pruned, feature_names=list(X_clf.columns), max_depth=3))
+# 3) 분류 트리: 중앙값 이상이면 1(고가)
+yc = (y >= y.median()).astype(int)
+Ctr, Cte, ctr, cte = train_test_split(X, yc, test_size=0.2, random_state=42, stratify=yc)
+clf = DecisionTreeClassifier(random_state=42).fit(Ctr, ctr)
+prob = clf.predict_proba(Cte)[:, 1]
+print(f"분류 트리: 정확도={accuracy_score(cte, prob >= 0.5):.3f}, AUC={roc_auc_score(cte, prob):.3f}")
+print(pd.Series(clf.feature_importances_, X.columns).nlargest(7).round(3).to_dict())
 ```
 
-[회귀 트리 변수 중요도 Top 7]
-<br>
-RM 0.600326 / LSTAT 0.193328 / DIS 0.070688 / CRIM 0.051296 / NOX 0.027148 / AGE 0.013617 / TAX 0.012464
+```
+가지치기 전: 잎 382개, 훈련 R2=1.000, 시험 R2=0.851
+{'RM': 0.605, 'LSTAT': 0.191, 'CRIM': 0.072, 'DIS': 0.065, 'AGE': 0.015, 'B': 0.013, 'TAX': 0.012}
+가지치기 후: 잎 8개, 시험 RMSE=3.307, 시험 R2=0.851
+분류 트리: 정확도=0.765, AUC=0.765
+{'LSTAT': 0.55, 'RM': 0.131, 'CRIM': 0.096, 'AGE': 0.074, 'B': 0.053, 'DIS': 0.035, 'PTRATIO': 0.022}
+```
 
-![](images/회귀트리분류.png){fig-align="center" width="80%"}
+![5겹 교차검증으로 가지치기한 회귀 트리. 잎이 8개이다. 방 수(RM)가 6.94개를 넘는지가 첫 번째 기준이다.](images/ls_tree.svg){fig-align="center" width="100%"}
 
-=== 분류 트리 ===
+**읽는 법**: 왼쪽은 조건이 참, 오른쪽은 거짓이다. 방이 7.44개보다 많은 지역의 평균 집값은 44,650달러, 방이 6.94개 이하이고 LSTAT이 14.4%보다 크며 범죄율이 높은 지역은 11,900달러로 예측된다. 관측치가 2개나 4개뿐인 잎은 신뢰하기 어렵다.
 
-ACC=0.765 AUC=0.765
-<br>
-[분류 트리 변수 중요도 Top 7]
-<br>
-LSTAT 0.550320 / RM 0.130962 / CRIM 0.096375 / AGE 0.073649 / B 0.052958 / DIS 0.035318 / PTRATIO 0.022226
+가지치기 전의 트리는 훈련 자료를 완벽하게 외웠다(잎 382개, $R^2 = 1$). 잎을 8개로 줄여도 시험 자료의 성능은 같다. 374개의 잎이 잡음이었던 셈이다.
 
-![](images/분류트리분류.png){fig-align="center" width="80%"}
+::: {.callout-warning icon=false title="주의: 시험 자료로 가지치기 강도를 고르면 성능이 부풀려진다"}
+가지치기 강도를 **시험 자료의 성능이 최대가 되도록** 고르면 시험 $R^2$가 0.894로 나온다. 교차검증으로 올바르게 고르면 0.851이다. 0.04의 차이는 실력이 아니라 시험 문제를 미리 본 대가이다. 조절모수는 훈련 자료 안에서 정하고, 시험 자료는 마지막에 한 번만 쓴다.
+:::
 
-**랜덤 포레스트(Random Forest)**: 여러 개의 결정나무(weak learners)를 무작위성(randomness)과 배깅(bagging)으로 결합해 강한 예측기(strong learner)를 만드는 앙상블 기법이다. 각 트리는 서로 다른 부트스트랩 표본(행 무작위 추출)과 분할 시 무작위로 선택된 일부 특성(열 무작위 추출)만을 사용하여 학습한다.
+분류 트리는 고가·저가의 구분이므로 중요도 순위(LSTAT, RM, CRIM, …)가 회귀 트리와 다르다. 중요도는 변수의 고유한 성질이 아니라 **목표변수와 모형, 자료 분할에 따라 달라지는 값**이다.
 
-【변수선택】 여러 개의 트리에서 평균적으로 분할에 가장 많이 기여한 변수 → 중요 변수로 간주. 변수 중요도(feature importance) 값을 계산할 수 있다.
+**랜덤 포레스트(Random Forest)**: 여러 개의 결정나무를 무작위성(randomness)과 배깅(bagging)으로 결합하는 앙상블 기법이다. 각 트리는 서로 다른 부트스트랩 표본(행 무작위 추출)과 분할 시 무작위로 선택된 일부 특성(열 무작위 추출)만을 사용하여 학습한다. 트리 하나하나는 불안정하지만, 서로 다르게 틀리는 트리들을 평균하면 분산이 줄어든다. 각 트리의 부트스트랩 표본에 뽑히지 않은 관측치(약 37%)로 계산한 성능을 OOB(out-of-bag) 성능이라 하며, 별도의 검증 자료 없이 예측력을 추정한다.
+
+【변수선택】 여러 개의 트리에서 평균적으로 불순도를 가장 많이 줄인 변수 → 중요 변수로 간주. 변수 중요도(feature importance) 값을 계산할 수 있다.
 
 ```python
-# ==============================================
 # Boston Housing: Random Forest 중요도 비교
-# ==============================================
-import numpy as np
-import pandas as pd
-from sklearn.datasets import fetch_openml
-from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.inspection import permutation_importance
 
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
-for c in df.columns:
-    if df[c].dtype.name in ["object", "category"]:
-        df[c] = pd.to_numeric(df[c].astype(str).str.strip(), errors="coerce")
-df = df.dropna().reset_index(drop=True)
-
-X = df.drop(columns=["MEDV"]).astype(float)
-y = df["MEDV"].astype(float)
-Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=42)
-
-rf = RandomForestRegressor(
-    n_estimators=500, random_state=42, n_jobs=-1,
-    max_features="sqrt", min_samples_leaf=2,
-    oob_score=True, bootstrap=True
-)
-rf.fit(Xtr, ytr)
-
-pred = rf.predict(Xte)
-rmse = np.sqrt(mean_squared_error(yte, pred))
-r2   = r2_score(yte, pred)
-print(f"RMSE={rmse:.3f}  R^2={r2:.3f}  OOB R^2={rf.oob_score_:.3f}")
-
-imp = pd.Series(rf.feature_importances_, index=X.columns).sort_values(ascending=False)
-print("\n[Feature Importance Top 7]")
-print(imp.head(7))
+rf = RandomForestRegressor(n_estimators=500, max_features="sqrt", min_samples_leaf=2,
+                           oob_score=True, random_state=42, n_jobs=-1).fit(Xtr, ytr)
+print(f"RMSE={root_mean_squared_error(yte, rf.predict(Xte)):.3f}  R2={rf.score(Xte, yte):.3f}  OOB R2={rf.oob_score_:.3f}")
 
 pi = permutation_importance(rf, Xte, yte, n_repeats=10, random_state=42, n_jobs=-1)
-perm_imp = pd.Series(pi.importances_mean, index=X.columns).sort_values(ascending=False)
-print("\n[Permutation Importance Top 7]")
-print(perm_imp.head(7))
+imp = pd.DataFrame({"impurity": rf.feature_importances_, "permutation": pi.importances_mean}, index=X.columns)
+print(imp.sort_values("impurity", ascending=False).round(3).to_string())
+```
+
+```
+RMSE=3.251  R2=0.856  OOB R2=0.852
+         impurity  permutation
+RM          0.296        0.247
+LSTAT       0.240        0.315
+NOX         0.076        0.065
+PTRATIO     0.070        0.047
+INDUS       0.069        0.018
+CRIM        0.068        0.032
+DIS         0.054        0.046
+TAX         0.037        0.021
+AGE         0.030        0.011
+B           0.026        0.005
+RAD         0.015        0.006
+CHAS        0.011        0.000
+ZN          0.009       -0.000
 ```
 
 ::: {.callout-note icon=false}
@@ -1104,180 +949,420 @@ print(perm_imp.head(7))
 
 | 방법 | 원리 | 특징 |
 |------|------|------|
-| **기본 중요도** (feature_importances_) | 트리 분할에서 불순도를 많이 줄인 변수에 집중 | 계산 빠름, 편향 가능 |
-| **Permutation Importance** | 변수를 섞었을 때 예측 성능 저하 정도 측정 | 실제 예측 기여도 더 잘 반영 |
+| **기본 중요도** (feature_importances_) | 트리 분할에서 줄인 불순도의 합 (훈련 자료) | 계산 빠름, 값의 종류가 많은 변수에 유리하게 편향, 합이 1 |
+| **Permutation Importance** | 변수를 섞었을 때 예측 성능($R^2$) 저하 정도 측정 | 시험 자료로 계산 가능, 상관이 높은 변수끼리는 서로의 중요도를 낮춤 |
 
 두 방법을 나란히 보면 상위 주요 변수(LSTAT, RM 등)는 공통적으로 높게 나오고, 일부 변수는 기본 중요도에서는 높지만 Permutation에서는 낮을 수 있다.
 :::
 
-RMSE=3.255  R^2=0.856  OOB R^2=0.852
+![랜덤 포레스트의 두 가지 중요도. INDUS는 불순도 기준으로 5위이지만 값을 섞어도 예측이 거의 나빠지지 않는다. 막대의 선은 10번 반복의 표준편차이다.](images/ls_importance.svg){fig-align="center" width="90%"}
 
-[Feature Importance Top 7]
-<br>
-RM 0.296902 / LSTAT 0.240556 / NOX 0.075812 / PTRATIO 0.069155 / INDUS 0.068880 / CRIM 0.068249 / DIS 0.054796
+**부스팅(Boosting, Gradient Boosting, XGBoost 등)**: 약한 모형(얕은 트리)을 순차적으로 연결하면서 이전 단계의 오차를 보완해 나가는 방법. 높은 예측력을 가지지만, 매개변수 조정이 복잡하고 계산량이 많다는 단점이 있다. 랜덤 포레스트가 깊은 트리들을 평균해 **분산**을 줄인다면, 부스팅은 얕은 트리를 차례로 더해 **편향**을 줄인다.
 
-[Permutation Importance Top 7]
-<br>
-LSTAT 0.313767 / RM 0.246843 / NOX 0.064840 / PTRATIO 0.046634 / DIS 0.045469 / CRIM 0.031338 / TAX 0.020284
-
-**부스팅(Boosting, Gradient Boosting, XGBoost 등)**: 약한 모형(얕은 트리)을 순차적으로 연결하면서 이전 단계의 오차를 보완해 나가는 방법. 높은 예측력을 가지지만, 매개변수 조정이 복잡하고 계산량이 많다는 단점이 있다.
-
-【변수선택】 순차적 학습 과정에서 반복적으로 선택되는 변수일수록 중요한 변수이다.
+【변수선택】 순차적 학습 과정에서 불순도를 많이 줄인 변수일수록 중요한 변수이다.
 
 ```python
-# ==============================================
 # Boston Housing: Gradient Boosting 기반 변수선택 (회귀)
-# ==============================================
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-from sklearn.datasets import fetch_openml
-from sklearn.model_selection import train_test_split, KFold, cross_val_score
-from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.ensemble import GradientBoostingRegressor
-from sklearn.feature_selection import SelectFromModel
+from sklearn.model_selection import cross_val_score
 
-boston = fetch_openml(name="boston", version=1, as_frame=True)
-df = boston.frame.copy()
+gbr = GradientBoostingRegressor(n_estimators=500, learning_rate=0.05, max_depth=3, random_state=42)
+gbr.fit(Xtr, ytr)
+rank = pd.Series(gbr.feature_importances_, X.columns).sort_values(ascending=False)
+print(f"모든 변수: 시험 RMSE={root_mean_squared_error(yte, gbr.predict(Xte)):.3f}, R2={gbr.score(Xte, yte):.3f}")
+print(rank.head(7).round(3).to_dict())
 
-for c in df.columns:
-    if df[c].dtype.name in ["object", "category"]:
-        df[c] = pd.to_numeric(df[c].astype(str).str.strip(), errors="coerce")
-
-df = df.dropna().reset_index(drop=True)
-
-y = df["MEDV"].astype(float)
-X = df.drop(columns=["MEDV"]).astype(float)
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42
-)
-
-# 기준 성능 (모든 변수)
-base_gbr = GradientBoostingRegressor(
-    random_state=42, n_estimators=500, learning_rate=0.05,
-    max_depth=3, subsample=1.0
-)
-base_gbr.fit(X_train, y_train)
-
-pred_base = base_gbr.predict(X_test)
-rmse_base = np.sqrt(mean_squared_error(y_test, pred_base))
-r2_base   = r2_score(y_test, pred_base)
-
-print("=== 기준(모든 변수, GradientBoosting) ===")
-print(f"RMSE: {rmse_base:.3f}   R^2: {r2_base:.3f}")
-
-imp = pd.Series(base_gbr.feature_importances_, index=X.columns).sort_values(ascending=False)
-print("\n[변수 중요도 Top 7]")
-print(imp.head(7))
-
-# 방식 A: SelectFromModel
-sfm = SelectFromModel(
-    estimator=GradientBoostingRegressor(
-        random_state=42, n_estimators=500, learning_rate=0.05, max_depth=3
-    ),
-    threshold="median"
-)
-sfm.fit(X_train, y_train)
-
-mask = sfm.get_support()
-selected_A = X.columns[mask].tolist()
-
-Xtr_A = sfm.transform(X_train)
-Xte_A = sfm.transform(X_test)
-
-gbr_A = GradientBoostingRegressor(
-    random_state=42, n_estimators=500, learning_rate=0.05, max_depth=3
-)
-gbr_A.fit(Xtr_A, y_train)
-pred_A = gbr_A.predict(Xte_A)
-rmse_A = np.sqrt(mean_squared_error(y_test, pred_A))
-r2_A   = r2_score(y_test, pred_A)
-
-print("\n=== 방식 A: SelectFromModel (GBR) ===")
-print(f"선택 변수({len(selected_A)}개): {selected_A}")
-print(f"RMSE: {rmse_A:.3f}   R^2: {r2_A:.3f}")
-
-# 방식 B: Top-k CV
-ranked_features = imp.index.tolist()
-
-def cv_rmse_for_k(k):
-    feats = ranked_features[:k]
-    gbr = GradientBoostingRegressor(
-        random_state=42, n_estimators=400, learning_rate=0.06, max_depth=3
-    )
-    cv = KFold(n_splits=5, shuffle=True, random_state=42)
-    neg_mse = cross_val_score(
-        gbr, X_train[feats], y_train,
-        scoring="neg_mean_squared_error",
-        cv=cv, n_jobs=-1
-    )
-    rmse = np.sqrt(-neg_mse.mean())
-    return rmse, feats
-
-results = []
-for k in range(1, X_train.shape[1] + 1):
-    rmse_k, feats_k = cv_rmse_for_k(k)
-    results.append((k, rmse_k, feats_k))
-
-best_k, best_cv_rmse, best_feats = min(results, key=lambda x: x[1])
-
-gbr_B = GradientBoostingRegressor(
-    random_state=42, n_estimators=500, learning_rate=0.05, max_depth=3
-)
-gbr_B.fit(X_train[best_feats], y_train)
-pred_B = gbr_B.predict(X_test[best_feats])
-rmse_B = np.sqrt(mean_squared_error(y_test, pred_B))
-r2_B   = r2_score(y_test, pred_B)
-
-print("\n=== 방식 B: Top-k (CV로 k 선택, GBR) ===")
-print(f"최적 k: {best_k}  | CV RMSE: {best_cv_rmse:.3f}")
-print(f"선택 변수({len(best_feats)}개): {best_feats}")
-print(f"Test RMSE: {rmse_B:.3f}   R^2: {r2_B:.3f}")
+# 중요도 상위 k개만 쓴 모형의 교차검증 오차
+cvr = []
+for k in range(1, 14):
+    s = np.sqrt(-cross_val_score(gbr, Xtr[rank.index[:k]], ytr, cv=cv5, scoring="neg_mean_squared_error", n_jobs=-1))
+    cvr.append((k, s.mean(), s.std(ddof=1) / np.sqrt(5)))
+cvr = pd.DataFrame(cvr, columns=["k", "rmse", "se"]).set_index("k")
+print(cvr.round(2).T.to_string())
+k_min = cvr["rmse"].idxmin()
+k_1se = cvr.index[cvr["rmse"] <= cvr["rmse"].min() + cvr.loc[k_min, "se"]].min()
+for k in (k_min, k_1se):
+    f = list(rank.index[:k]); g = gbr.fit(Xtr[f], ytr)
+    print(f"k={k}: 시험 RMSE={root_mean_squared_error(yte, g.predict(Xte[f])):.3f}, 변수={f if k < 13 else '전부'}")
 ```
 
-=== 기준(모든 변수, GradientBoosting) ===
+```
+모든 변수: 시험 RMSE=2.526, R2=0.913
+{'RM': 0.407, 'LSTAT': 0.377, 'DIS': 0.073, 'NOX': 0.034, 'PTRATIO': 0.031, 'CRIM': 0.028, 'AGE': 0.021}
+k       1     2     3     4     5     6     7     8     9     10    11    12    13
+rmse  6.84  4.85  4.29  3.72  3.60  3.63  3.57  3.49  3.50  3.50  3.41  3.50  3.47
+se    0.45  0.42  0.29  0.27  0.28  0.28  0.32  0.26  0.32  0.32  0.29  0.32  0.32
+k=11: 시험 RMSE=2.645, 변수=['RM', 'LSTAT', 'DIS', 'NOX', 'PTRATIO', 'CRIM', 'AGE', 'TAX', 'B', 'RAD', 'INDUS']
+k=5: 시험 RMSE=2.658, 변수=['RM', 'LSTAT', 'DIS', 'NOX', 'PTRATIO']
+```
 
-RMSE: 2.515  R^2: 0.914
+교차검증 오차는 변수 4~5개까지 급격히 줄어든 뒤 거의 평평해진다. 최솟값은 11개에서 나오지만 1-표준오차 규칙으로는 RM, LSTAT, DIS, NOX, PTRATIO **5개면 충분**하다. 시험 자료의 RMSE도 2.645와 2.658로 거의 같다. 평평한 구간의 정확한 최솟값 위치(11개인지 13개인지)는 조절모수나 소프트웨어 버전에 따라 쉽게 바뀌므로 의미를 두지 않는다.
 
-[변수 중요도 Top 7]: RM 0.406 / LSTAT 0.374 / DIS 0.072 / NOX 0.035 / PTRATIO 0.032 / CRIM 0.027 / AGE 0.021
-
-=== 방식 A: SelectFromModel (GBR) ===
-
-선택 변수(7개): ['CRIM', 'NOX', 'RM', 'AGE', 'DIS', 'PTRATIO', 'LSTAT']
-
-RMSE: 2.474  R^2: 0.917
-
-=== 방식 B: Top-k (CV로 k 선택, GBR) ===
-
-최적 k: 11 | CV RMSE: 3.476
-
-선택 변수(11개): ['RM', 'LSTAT', 'DIS', 'NOX', 'PTRATIO', 'CRIM', 'AGE', 'B', 'TAX', 'RAD', 'INDUS']
-
-Test RMSE: 2.648  R^2: 0.904
+시험 자료에서 선형회귀(13개 변수)의 RMSE는 4.93, 랜덤 포레스트는 3.25, 부스팅은 2.53이다. 이 차이는 집값과 예측변수의 관계에 선형모형이 담지 못한 곡선과 상호작용이 있다는 뜻이다. 그렇다고 선형모형이 쓸모없는 것은 아니다. 트리 모형은 "방이 하나 많으면 집값이 얼마나 높은가"에 대한 신뢰구간을 주지 않는다.
 
 #### 최종 임시 모형
 
 다중 공선성 진단 및 최종 회귀진단 전에 잠정적으로 유의한 예측변수들을 선택할 필요가 있다. 유의한 혹은 주요한 변수를 선택하는 방법의 기준은 다음과 같다.
 
-- 예측변수의 목표변수의 변동을 가장 잘 설명하는가? ↔ 결정계수 (SSR Best Model)
-- 예측변수는 유의한가? 개별 유의성 (상관계수, Univariate Selection), 공동 유의성(후진제거), RFE 방법
-- 영향력 높은 변수 선택 (LASSO)
+- 예측변수가 목표변수의 변동을 가장 잘 설명하는가? ↔ 수정결정계수, $C_p$, AIC, BIC (Best Subset)
+- 예측변수는 유의한가? 개별 유의성 (상관계수, Univariate Selection), 다른 변수를 고려한 유의성(후진제거, 단계삽입)
+- 새 자료에서 예측력이 좋은가? ↔ 교차검증 (LASSO, RFECV, 트리 기반 모형)
+- 이론과 선행연구에 비추어 꼭 필요한 변수인가?
 
 ::: {.callout-note icon=false}
 ## 변수선택 방법별 결과 비교 (Boston Housing)
 
 | 방법 | 선택 변수 |
 |------|---------|
-| **Best Subset (Adj R²)** | CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT |
-| **RFE** | CRIM, CHAS, NOX, RM, DIS, PTRATIO, LSTAT |
-| **LASSO** | NOX, RM, DIS, RAD, TAX, PTRATIO, LSTAT |
-| **회귀 트리** | RM, LSTAT, DIS, CRIM, NOX, AGE, TAX |
-| **분류 트리** | LSTAT, RM, CRIM, AGE, B, DIS, PTRATIO |
+| **후진제거·전진삽입·단계삽입** | CRIM, ZN, CHAS, NOX, RM, DIS, RAD, TAX, PTRATIO, B, LSTAT (11개) |
+| **Best Subset (Adj R², $C_p$, AIC, BIC)** | 위와 같음 |
+| **Best Subset (7개 이하)** | CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT |
+| **LASSO (최소 오차)** | 위의 11개와 같음 |
+| **LASSO (1-표준오차)** | CRIM, ZN, CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT |
+| **RFE (표준화, 7개)** | NOX, RM, DIS, RAD, TAX, PTRATIO, LSTAT |
+| **회귀 트리 (상위 7)** | RM, LSTAT, CRIM, DIS, AGE, B, TAX |
+| **분류 트리 (상위 7)** | LSTAT, RM, CRIM, AGE, B, DIS, PTRATIO |
 | **Random Forest (Feature Importance)** | RM, LSTAT, NOX, PTRATIO, INDUS, CRIM, DIS |
 | **Random Forest (Permutation)** | LSTAT, RM, NOX, PTRATIO, DIS, CRIM, TAX |
-| **Boosting** | RM, LSTAT, DIS, NOX, PTRATIO, CRIM, AGE |
+| **Boosting (상위 7)** | RM, LSTAT, DIS, NOX, PTRATIO, CRIM, AGE |
 
-**공통으로 자주 선택되는 변수**: LSTAT, RM, NOX, PTRATIO, DIS, CRIM → 잠정 핵심 예측변수
+**공통으로 자주 선택되는 변수**: LSTAT, RM, DIS, NOX, PTRATIO → 어떤 방법으로도 살아남는 핵심 예측변수. CRIM이 그 다음이다.
+:::
+
+![방법별로 선택된 변수(색칠한 점). 파랑은 선형 방법, 주황은 트리 기반 방법, 변수 이름 아래의 숫자는 10가지 방법 중 선택된 횟수이다.](images/ls_methods.svg){fig-align="center" width="95%"}
+
+방법이 달라도 다섯 변수는 거의 항상 선택되고, 붓스트랩에서도 거의 100% 선택되었다. 반대로 RAD와 TAX는 선형 방법에서는 자주, 트리에서는 드물게 선택된다. 서로 다른 방법의 결과가 겹치는 부분은 믿을 만하고, 갈리는 부분은 공선성이나 비선형성을 의심해 볼 곳이다.
+
+**잠정 모형**: 예측을 위해서는 11개 변수 모형을, 간결한 설명을 위해서는 7개 변수 모형(CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT)을 출발점으로 삼는다. [다중공선성](lm_multicolin.qmd) 장에서 RAD와 TAX의 문제를 진단하고, [회귀진단](lm_diagnosis.qmd) 장에서 선형성과 등분산성을 점검한 뒤 최종 모형을 정한다.
+
+::: {.callout-tip icon=false title="정리: 실무에서의 변수선택"}
+1. 목적(설명인지 예측인지)을 먼저 정한다.
+2. 이론적으로 꼭 필요한 변수는 자동 선택에서 제외하고 강제로 포함한다. X보다 나중에 결정되는 변수는 후보에서 뺀다.
+3. 시험 자료를 떼어 두고 훈련 자료로만 탐색한다.
+4. 두세 가지 방법을 쓰고, 결과가 겹치는지와 붓스트랩 안정성을 확인한다.
+5. 예측력이 비슷하면 간결한 모형을 고른다.
+6. 선택 절차를 밝히고, 선택 후의 $p$값은 탐색적 결과로 해석한다.
+:::
+
+## 실습문제 {.unnumbered}
+
+::: {.callout-note icon=false}
+## 문제 1. 모형 선택 기준 계산
+$n = 50$, $SST = 1000$이고 후보 예측변수는 5개이다. 세 모형의 $SSE$가 다음과 같다.
+
+| 모형 | 변수의 수 $p$ | $SSE$ |
+|:---:|:---:|:---:|
+| A | 2 | 300 |
+| B | 3 | 240 |
+| C (완전모형) | 5 | 220 |
+
+(1) 수정결정계수와 $C_p$를 구하라.
+(2) AIC와 BIC를 구하라. ($n\ln(SSE/n) + $ 벌점, $\ln 50 = 3.912$)
+(3) 각 기준은 어떤 모형을 고르는가? B가 C에 내포되어 있을 때 부분 $F$-검정의 결론은? ($F_{0.05}(2, 44) = 3.21$)
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $SST/(n-1) = 1000/49 = 20.408$, $\widehat\sigma^2 = 220/44 = 5$.
+
+| 모형 | $R^2_{adj}$ | $C_p = SSE/5 - \{50 - 2(p+1)\}$ | $p + 1$ |
+|:---:|:---:|:---:|:---:|
+| A | $1 - (300/47)/20.408 = 0.687$ | $60 - 44 = 16$ | 3 |
+| B | $1 - (240/46)/20.408 = 0.744$ | $48 - 42 = 6$ | 4 |
+| C | $1 - (220/44)/20.408 = 0.755$ | $44 - 38 = 6$ | 6 |
+
+(2)
+
+| 모형 | $50\ln(SSE/50)$ | AIC | BIC |
+|:---:|:---:|:---:|:---:|
+| A | 89.59 | 95.59 | 101.32 |
+| B | 78.43 | 86.43 | **94.08** |
+| C | 74.08 | **86.08** | 97.55 |
+
+(3) 수정결정계수와 AIC는 C, BIC는 B를 고른다. $C_p$는 B와 C가 같으며, 완전모형의 $C_p$는 항상 $p + 1$이므로 근거가 되지 못한다. A는 $C_p = 16 \gg 3$으로 중요한 변수가 빠져 있다. 부분 $F = \{(240 - 220)/2\}/5 = 2.0 < 3.21$이므로 두 변수를 추가할 근거가 부족하다. AIC의 차이도 0.35에 불과하므로 간결한 B가 합리적이다. 벌점이 큰 순서(BIC > $F$-검정(5%) > AIC > 수정 $R^2$)로 모형이 작아진다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. PRESS 계산
+$x = 1, 2, 3, 4, 5$, $y = 2, 4, 5, 4, 5$에 적합한 직선은 $\widehat y = 2.2 + 0.6x$이고, 지렛값은 $h_{ii} = 0.6, 0.3, 0.2, 0.3, 0.6$이다.
+
+(1) $SSE$와 $PRESS$를 구하라.
+(2) $R^2$와 예측 결정계수 $R^2_{pred}$를 구하고 비교하라.
+(3) 첫 번째 관측치를 실제로 빼고 직선을 적합해 $\widehat y_{(1)}$을 구하고, 공식과 일치하는지 확인하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 잔차 $-0.8, 0.6, 1.0, -0.6, -0.2$. $SSE = 2.4$. 삭제잔차 $r_i/(1 - h_{ii})$: $-2.0, 0.857, 1.25, -0.857, -0.5$.
+
+$PRESS = 4 + 0.735 + 1.5625 + 0.735 + 0.25 = 7.28$
+
+(2) $SST = 6$이므로 $R^2 = 0.60$, $R^2_{pred} = 1 - 7.28/6 = -0.21$. 음수는 새 관측치를 예측할 때 이 직선이 단순히 평균을 쓰는 것보다 못하다는 뜻이다. 관측치 5개로 얻은 $R^2 = 0.6$은 믿을 만하지 않다.
+
+(3) 나머지 네 점의 평균은 $\overline x = 3.5$, $\overline y = 4.5$. $S_{xx} = 5$, $S_{xy} = (-1.5)(-0.5) + (-0.5)(0.5) + (0.5)(-0.5) + (1.5)(0.5) = 1.0$. 기울기 0.2, $\widehat y_{(1)} = 4.5 + 0.2(1 - 3.5) = 4.0$. 예측오차 $2 - 4 = -2.0$으로 공식과 정확히 같다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3. 부분결정계수
+보스턴 자료에서 $SST = 42716$, $SSE(\text{LSTAT}) = 19472$, $SSE(\text{LSTAT, RM}) = 15439$, $SSE(\text{LSTAT, RM, PTRATIO}) = 13728$이다.
+
+(1) $R^2_{RM|LSTAT}$와 $R^2_{PTRATIO|LSTAT,RM}$을 구하고 해석하라.
+(2) RM과 PTRATIO를 함께 추가한 부분결정계수를 구하라. (1)의 두 값의 합과 같은가?
+(3) RM을 추가할 때 $R^2$의 증가량과 부분결정계수는 왜 다른가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $R^2_{RM|LSTAT} = (19472 - 15439)/19472 = 0.207$. LSTAT이 설명하지 못한 변동의 20.7%를 RM이 설명한다. $R^2_{PTRATIO|LSTAT,RM} = (15439 - 13728)/15439 = 0.111$.
+
+(2) $(19472 - 13728)/19472 = 0.295$. 합 0.318과 다르다. 두 값의 분모가 다르기 때문이다. 남은 비율끼리 곱하면 맞는다: $1 - (1 - 0.207)(1 - 0.111) = 0.295$.
+
+(3) $R^2$의 증가량은 $(19472 - 15439)/42716 = 0.094$이다. 분모가 총변동 $SST$이다. 부분결정계수의 분모는 **아직 설명되지 않은** 변동이므로, 앞의 변수들이 이미 많이 설명했을수록 둘의 차이가 커진다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. 전진삽입과 후진제거가 다른 결과를 내는 경우
+$n = 24$이고 후보 변수 3개의 모든 조합에 대한 $SSE$가 다음과 같다($SST = 100$).
+
+| 변수 | $X_1$ | $X_2$ | $X_3$ | $X_1X_2$ | $X_1X_3$ | $X_2X_3$ | $X_1X_2X_3$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $SSE$ | 40 | 50 | 55 | 38 | 37 | 15 | 14 |
+
+부분 $F$-검정의 임계값은 4.3으로 한다.
+
+(1) 전진삽입의 결과를 단계별로 구하라.
+(2) 후진제거의 결과를 단계별로 구하라.
+(3) 두 결과를 비교하고 차이가 생긴 이유를 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 1단계: $SSE$가 가장 작은 $X_1$. $F = (100 - 40)/(40/22) = 33.0$ → 추가. 2단계: $X_3$을 추가하면 $SSE = 37$로 가장 작지만 $F = (40 - 37)/(37/21) = 1.70 < 4.3$ → 종료. 최종 모형 $\{X_1\}$, $R^2 = 0.60$.
+
+(2) 1단계: 완전모형 $MSE = 14/20 = 0.7$. $X_1$ 제거 $F = (15 - 14)/0.7 = 1.43$, $X_2$ 제거 $F = (37 - 14)/0.7 = 32.9$, $X_3$ 제거 $F = (38 - 14)/0.7 = 34.3$ → $X_1$ 제거. 2단계: $\{X_2, X_3\}$에서 $MSE = 15/21 = 0.714$. $X_2$ 제거 $F = (55 - 15)/0.714 = 56.0$, $X_3$ 제거 $F = (50 - 15)/0.714 = 49.0$ → 종료. 최종 모형 $\{X_2, X_3\}$, $R^2 = 0.85$.
+
+(3) 후진제거가 훨씬 좋은 모형을 찾았다. $X_2$와 $X_3$는 **함께 있을 때** 설명력이 크지만 하나씩은 $X_1$보다 못하다. 전진삽입은 $X_1$을 먼저 고른 뒤, $X_2$나 $X_3$ 하나만 추가해서는 나아지지 않으므로 멈춘다. 단계삽입도 같은 자리에서 멈춘다. 후보가 이 정도로 적다면 모든 조합을 비교하는 것이 안전하다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. 잡음에서 유의한 변수가 나올 확률
+목표변수와 아무 관련이 없고 서로 독립인 예측변수가 50개 있다.
+
+(1) 각각을 5% 수준에서 따로 검정할 때, 유의한 변수가 하나라도 나올 확률과 유의한 변수의 기대 개수는?
+(2) Bonferroni 방법을 쓰면 (1)의 확률은 얼마로 줄어드는가?
+(3) 연구자가 "50개 중 3개가 유의했고, 이 3개로 다시 회귀하니 모두 $p < 0.05$이고 전체 $F$-검정도 유의했다"고 보고했다. 무엇이 문제이며 어떻게 확인해야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $1 - 0.95^{50} = 0.923$, 기대 개수 $50 \times 0.05 = 2.5$개. 본문의 모의실험 결과(92%, 평균 2.7개)와 거의 같다.
+
+(2) 각 검정의 유의수준을 $0.05/50 = 0.001$로 하면 $1 - 0.999^{50} = 0.049$이다.
+
+(3) 잡음만 있어도 2~3개가 유의한 것은 예상되는 결과이다. 유의한 것을 골라 같은 자료로 다시 검정하면 당연히 유의하게 나온다. 전체 $F$-검정도 3개를 **미리** 정했을 때의 기준이므로 소용이 없다. 새 자료(또는 처음에 떼어 둔 자료)에서 이 3개 변수를 검정해야 한다. 몇 개의 변수를 검토했는지도 반드시 밝혀야 한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. 편의를 감수할 가치
+OLS 추정량 $\widehat b$가 불편이고 분산이 $v$라 하자. 축소추정량 $c\widehat b$ ($0 \le c \le 1$)를 생각한다. 참값은 $\beta$이다.
+
+(1) $c\widehat b$의 편의, 분산, 평균제곱오차(MSE)를 구하라.
+(2) MSE를 최소로 하는 $c$를 구하라.
+(3) $\beta = 2$, $v = 4$일 때 OLS($c = 1$), 변수 제거($c = 0$), 최적 축소의 MSE를 비교하라.
+(4) 변수를 제거하는 것이 OLS로 추정하는 것보다 나은 조건은?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 편의 $(c - 1)\beta$, 분산 $c^2v$, $MSE = (1 - c)^2\beta^2 + c^2v$.
+
+(2) 미분하면 $-2(1 - c)\beta^2 + 2cv = 0$ → $c^* = \dfrac{\beta^2}{\beta^2 + v}$. 항상 1보다 작다. 즉 **적당한 축소는 언제나 OLS보다 좋다**. 다만 $c^*$는 모르는 $\beta$에 의존하므로 실제로는 교차검증으로 축소의 정도를 정한다.
+
+(3) OLS: 4. 제거: $\beta^2 = 4$. 최적 축소 $c^* = 0.5$: $0.25 \times 4 + 0.25 \times 4 = 2$. 절반으로 줄어든다.
+
+(4) $\beta^2 < v$, 즉 $|\beta|/\sqrt v < 1$. 참 효과가 그 추정량의 표준오차보다 작으면, 실제로 효과가 있는 변수라도 빼는 편이 낫다. 수정결정계수의 "$|t| > 1$이면 추가" 규칙과 연결된다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. Lasso와 Ridge 손계산
+예측변수가 서로 직교하고 길이가 1이며 OLS 추정치가 $\widehat b = (3, -0.8, 0.3)$이다.
+
+(1) $\lambda = 2$일 때 Lasso 추정치를 구하라.
+(2) $\lambda = 1$일 때 Ridge 추정치를 구하라.
+(3) Lasso가 변수를 하나만 남기는 $\lambda$의 범위와 모두 제거하는 $\lambda$의 범위는?
+(4) 표준화하지 않고 키를 cm 대신 m로 바꿔 넣으면 Lasso의 결과가 어떻게 달라질 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 문턱 $\lambda/2 = 1$: $(3 - 1,\ 0,\ 0) = (2, 0, 0)$. 작은 두 계수는 정확히 0이 되고, 큰 계수도 1만큼 줄어든다.
+
+(2) $\widehat b/(1 + 1) = (1.5, -0.4, 0.15)$. 모두 절반이 되고 0은 없다.
+
+(3) 하나만 남으려면 $0.8 \le \lambda/2 < 3$, 즉 $1.6 \le \lambda < 6$. $\lambda \ge 6$이면 모두 0이다.
+
+(4) 단위를 cm에서 m로 바꾸면 값이 1/100이 되어 같은 효과를 내는 계수가 100배로 커진다. 벌점도 100배가 되므로 키가 먼저 제거되기 쉽다. 단위라는 임의의 선택이 결과를 바꾸지 않도록 표준화해야 한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. 교차검증의 올바른 사용
+환자 60명의 유전자 5,000개로 치료 반응을 예측하려 한다. 다음 절차의 문제점을 지적하고 고쳐라.
+
+(1) 전체 60명으로 반응과 상관이 높은 유전자 20개를 고른 뒤, 이 20개로 10겹 교차검증을 하여 정확도 90%를 얻었다.
+(2) Lasso의 $\lambda$를 시험 자료의 오차가 최소가 되도록 정하고, 그 오차를 최종 성능으로 보고하였다.
+(3) 환자마다 조직 표본이 3개씩 있어 180개 표본을 무작위로 10겹으로 나누었다.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 검증에 쓰일 환자의 정보가 이미 유전자 선택에 쓰였다. 5,000개가 모두 잡음이어도 60명에서 우연히 상관이 높은 20개는 반드시 존재하고, 같은 환자들에서는 잘 맞는다. 각 폴드에서 **훈련용 54명만으로** 유전자를 다시 고르고 모형을 적합한 뒤 나머지 6명을 예측해야 한다. 유전자 선택과 적합을 `Pipeline`으로 묶는다.
+
+(2) 여러 $\lambda$ 중 시험 자료에서 가장 좋은 것을 골랐으므로 최솟값은 우연히 낮은 쪽으로 치우친다. $\lambda$는 훈련 자료 안의 교차검증으로 정하고, 시험 자료는 마지막에 한 번만 쓴다. 자료가 적으면 안쪽에서 $\lambda$를 고르고 바깥쪽에서 성능을 평가하는 **중첩 교차검증**(nested CV)을 쓴다.
+
+(3) 같은 환자의 표본이 훈련과 검증에 나뉘어 들어간다. 모형이 질병이 아니라 환자를 알아보아도 잘 맞는다. 환자 단위로 나누어야 한다(`GroupKFold`).
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. AIC와 BIC의 해석
+보스턴 자료의 상위 세 모형의 AIC가 다음과 같다.
+
+| 모형 | 변수 | AIC |
+|:---:|------|:---:|
+| M1 | 11개 (INDUS, AGE 제외) | 3021.73 |
+| M2 | M1 + INDUS | 3023.61 |
+| M3 | M1 + AGE | 3023.72 |
+
+(1) $\Delta_i = AIC_i - AIC_{min}$과 Akaike 가중치 $w_i = e^{-\Delta_i/2}/\sum e^{-\Delta_j/2}$를 구하고 해석하라.
+(2) 쓸모없는 변수 하나를 추가하면 AIC는 대략 얼마나 커지는가? M2, M3의 값과 비교하라.
+(3) 변수 하나를 추가할 때 AIC와 BIC가 요구하는 우도비 통계량의 최솟값은? $n = 506$에서 어느 쪽이 더 엄격한가?
+(4) 목표변수를 $\ln(\text{MEDV})$로 바꾼 모형의 AIC가 훨씬 작게 나왔다. 로그 모형이 더 좋은가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\Delta = 0, 1.88, 1.99$ (반올림 전 값으로는 1.89, 2.00). $e^{-\Delta/2} = 1, 0.39, 0.37$, 합 1.76. 가중치 약 $0.57, 0.22, 0.21$. 세 모형만 놓고 보면 M1이 가장 지지받지만 압도적이지는 않다. M1이 "참모형"이라고 말할 수는 없다.
+
+(2) 쓸모없는 변수는 $-2\ln\widehat L$을 거의 줄이지 못하므로(평균 1) 벌점 2에서 조금 줄어든 만큼 커진다. M2와 M3의 증가량이 1.9와 2.0이라는 것은 INDUS와 AGE가 우도를 거의 높이지 못했다는 뜻이다. 즉 AIC가 M1의 2 이내라고 해서 M2가 쓸 만한 모형인 것이 아니다.
+
+(3) AIC: 2 ($p$값 0.157에 해당). BIC: $\ln 506 = 6.23$ ($p$값 0.013). BIC가 더 엄격하다.
+
+(4) 그대로 비교할 수 없다. 목표변수의 척도가 다르면 우도의 단위도 다르다. 로그 모형의 AIC에 변환의 야코비안 항 $2\sum\ln y_i$를 더해 원래 척도로 맞추거나, 두 모형의 예측을 원래 척도로 되돌려 교차검증 오차를 비교한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. 회귀 트리의 분할
+$x = 1, 2, 3, 4, 5, 6$, $y = 5, 6, 7, 15, 16, 17$이다.
+
+(1) 분할 전 $SSE$를 구하라.
+(2) $x \le 2.5$와 $x \le 3.5$로 나눌 때 두 노드의 $SSE$ 합을 구하고 어느 분할을 선택할지 정하라.
+(3) 선택한 분할 뒤의 예측값은? $x = 10$의 예측값은?
+(4) 한 번 더 나누어 잎이 3개가 되면 $SSE$가 최소 얼마가 되는가? 비용–복잡도 기준 $SSE + \alpha(\text{잎의 수})$에서 $\alpha = 2$라면 나누어야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 평균 11, $SSE = 36 + 25 + 16 + 16 + 25 + 36 = 154$.
+
+(2) $x \le 2.5$: 왼쪽 $(5, 6)$ 평균 5.5, $SSE = 0.5$. 오른쪽 $(7, 15, 16, 17)$ 평균 13.75, $SSE = 45.56 + 1.56 + 5.06 + 10.56 = 62.75$. 합 63.25. $x \le 3.5$: $(5, 6, 7)$과 $(15, 16, 17)$의 $SSE$가 각각 2, 합 4. $x \le 3.5$를 선택한다(감소량 150).
+
+(3) $x \le 3.5$이면 6, 아니면 16. $x = 10$의 예측값도 16이다. 트리는 훈련 자료의 범위 밖에서 마지막 잎의 값을 그대로 쓰므로 추세를 연장하지 못한다.
+
+(4) $(5, 6, 7)$을 $(5)$와 $(6, 7)$로 나누면 $SSE = 0.5$, 전체 $0.5 + 2 = 2.5$. 잎 2개: $4 + 2 \times 2 = 8$. 잎 3개: $2.5 + 2 \times 3 = 8.5$. 기준값이 커지므로 나누지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. 목적에 맞는 변수선택
+한 연구자가 주당 근무시간(X)이 우울 점수(Y)에 미치는 영향을 알아보려 한다. 나이, 성별, 소득, 직종, 수면시간, 병원 방문 횟수를 후보로 단계삽입을 했더니 수면시간, 병원 방문 횟수, 소득이 선택되고 근무시간과 나이는 제외되었다. 연구자는 "근무시간은 우울과 관련이 없다"고 결론 내렸다.
+
+(1) 이 결론의 문제점을 세 가지 이상 지적하라.
+(2) 올바른 분석 계획을 제시하라.
+(3) 같은 자료로 "우울 고위험군을 미리 찾아내는 것"이 목적이라면 무엇이 달라지는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) ① 관심 변수인 근무시간을 자동 선택에 맡겼다. ② 수면시간은 근무시간이 우울에 영향을 주는 경로(매개변수)일 수 있다. 이를 통제하면 근무시간의 효과가 사라져 보인다. ③ 병원 방문은 우울의 결과일 수 있다(X보다 나중에 결정되는 변수). ④ 나이는 유의하지 않아도 교락변수로서 남겨야 한다. ⑤ "유의하지 않음"은 "관련이 없음"의 증거가 아니다. 신뢰구간을 보아야 한다. ⑥ 선택 후의 $p$값은 왜곡되어 있다.
+
+(2) 인과 그림을 그려 교락변수(나이, 성별, 소득, 직종)를 **미리** 정하고, 근무시간과 함께 모두 넣은 모형 하나를 추정하여 근무시간의 계수와 신뢰구간을 보고한다. 수면시간을 추가한 모형은 매개 분석으로 따로 제시한다. 소득은 근무시간의 결과이기도 하므로 포함 여부에 따른 민감도 분석을 한다.
+
+(3) 예측이 목적이면 인과적 역할은 중요하지 않다. 수면시간과 병원 방문 횟수도 **예측 시점에 알 수 있다면** 좋은 변수이다. 교차검증으로 변수와 모형을 고르고 시험 자료에서 성능을 평가한다. 계수를 원인으로 해석하지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12. (Python) 잡음 변수를 가려내는 기준은?
+seaborn의 `mpg` 자료에서 연료 소비량($100/\text{mpg}$, 100마일당 갤런)을 실제 변수 6개와 **난수로 만든 잡음 변수 5개**로 설명한다.
+
+(1) 11개 변수의 모든 조합 2,047개 모형을 적합하고 $R^2$, 수정 $R^2$, AIC, BIC가 고르는 모형을 구하라.
+(2) 각 기준이 잡음 변수를 몇 개나 포함하는지 비교하라.
+(3) LASSO를 최소 오차 규칙과 1-표준오차 규칙으로 적합하여 비교하라.
+(4) BIC가 고른 모형을 해석하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+import numpy as np, pandas as pd, statsmodels.api as sm
+from itertools import combinations
+from sklearn.linear_model import LassoCV
+from sklearn.model_selection import KFold
+from sklearn.preprocessing import StandardScaler
+
+url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/mpg.csv"
+df = pd.read_csv(url).dropna(subset=["horsepower"]).reset_index(drop=True)
+y = 100 / df["mpg"]                                  # 연료 소비량(100마일당 갤런)
+real = ["cylinders", "displacement", "horsepower", "weight", "acceleration", "model_year"]
+rng = np.random.default_rng(2026)
+noise = [f"noise{i}" for i in range(1, 6)]
+X = pd.concat([df[real], pd.DataFrame(rng.normal(size=(len(df), 5)), columns=noise)], axis=1)
+
+# (1)(2) 2^11 - 1 = 2,047개 모형을 모두 적합
+rows = []
+for k in range(1, 12):
+    for c in combinations(X.columns, k):
+        r = sm.OLS(y, sm.add_constant(X[list(c)])).fit()
+        rows.append((k, r.rsquared, r.rsquared_adj, r.aic, r.bic, c))
+res = pd.DataFrame(rows, columns=["p", "R2", "adjR2", "AIC", "BIC", "vars"])
+for crit, pick in [("R2", "idxmax"), ("adjR2", "idxmax"), ("AIC", "idxmin"), ("BIC", "idxmin")]:
+    b = res.loc[getattr(res[crit], pick)()]
+    print(f"{crit:5s} p={b.p:2d}  잡음 {sum(v in noise for v in b.vars)}개  실제 변수: {[v for v in b.vars if v in real]}")
+
+# (3) LASSO: 최소 오차 규칙과 1-표준오차 규칙
+Xs = StandardScaler().fit_transform(X)
+L = LassoCV(cv=KFold(10, shuffle=True, random_state=0), alphas=np.logspace(-3, 0, 100)).fit(Xs, y)
+m, se = L.mse_path_.mean(1), L.mse_path_.std(1, ddof=1) / np.sqrt(10)
+lam1 = L.alphas_[m <= m.min() + se[m.argmin()]].max()
+from sklearn.linear_model import Lasso
+for name, lam in [("min", L.alpha_), ("1-SE", lam1)]:
+    b = Lasso(alpha=lam).fit(Xs, y).coef_
+    print(f"LASSO {name:4s} λ={lam:.4f}:", [v for v, c in zip(X.columns, b) if c != 0])
+
+# (4) BIC 최적 모형의 계수
+best = list(res.loc[res["BIC"].idxmin(), "vars"])
+print(sm.OLS(y, sm.add_constant(X[best])).fit().summary().tables[1])
+```
+
+```
+R2    p=11  잡음 5개  실제 변수: ['cylinders', 'displacement', 'horsepower', 'weight', 'acceleration', 'model_year']
+adjR2 p= 7  잡음 1개  실제 변수: ['cylinders', 'displacement', 'horsepower', 'weight', 'acceleration', 'model_year']
+AIC   p= 5  잡음 0개  실제 변수: ['cylinders', 'horsepower', 'weight', 'acceleration', 'model_year']
+BIC   p= 3  잡음 0개  실제 변수: ['horsepower', 'weight', 'model_year']
+LASSO min  λ=0.0327: ['cylinders', 'horsepower', 'weight', 'model_year', 'noise1', 'noise5']
+LASSO 1-SE λ=0.1233: ['cylinders', 'horsepower', 'weight', 'model_year']
+==============================================================================
+                 coef    std err          t      P>|t|      [0.025      0.975]
+------------------------------------------------------------------------------
+const          9.9721      0.703     14.192      0.000       8.591      11.354
+horsepower     0.0081      0.002      5.106      0.000       0.005       0.011
+weight         0.0012   6.87e-05     18.113      0.000       0.001       0.001
+model_year    -0.1282      0.009    -14.640      0.000      -0.145      -0.111
+==============================================================================
+```
+
+**해석**
+
+(1)(2) 벌점이 없는 $R^2$는 11개를 전부, 즉 잡음 5개까지 모두 고른다. 벌점이 약한 수정 $R^2$는 잡음 1개를 포함한다. 이번 자료에서 AIC와 BIC는 잡음을 모두 걸러냈다. AIC는 실제 변수 5개, BIC는 3개를 고른다. 벌점의 크기 순서대로 모형이 작아진다. AIC가 언제나 잡음을 걸러내는 것은 아니다. 잡음 변수 하나가 AIC 기준을 통과할 확률은 약 16%이므로 난수를 바꾸면 포함될 수 있다.
+
+(3) 최소 오차 규칙의 LASSO는 잡음 2개를 포함하지만, 1-표준오차 규칙은 모두 제거한다. 최소 오차의 $\lambda$는 예측을 위한 값이어서 변수를 필요보다 많이 남기는 경향이 있다. 변수를 **찾는** 것이 목적이면 1-표준오차 규칙이나 안정성 선택이 낫다.
+
+(4) 연료 소비량 $= 9.97 + 0.0081\,\text{마력} + 0.0012\,\text{무게} - 0.128\,\text{연식}$. 같은 마력과 연식에서 1,000파운드 무거우면 100마일당 1.2갤런을 더 쓰고, 연식이 1년 새로워질 때마다 0.13갤런을 덜 쓴다. 실린더 수와 배기량은 무게·마력과 상관이 높아 추가로 설명하는 것이 거의 없다. 빠졌다고 해서 연비와 무관하다는 뜻은 아니다. 또 이 $p$값들은 2,047개 모형 중에서 고른 뒤의 값이므로 탐색적으로만 해석한다.
 :::
