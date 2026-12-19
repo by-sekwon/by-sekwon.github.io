@@ -153,17 +153,13 @@ window.Quarto = {
 <link rel="stylesheet" href="../../styles.css">
 <meta property="og:title" content="기초통계 | 6. 정규변환 – 권세혁HOME">
 <meta property="og:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta property="og:image" content="https://by-sekwon.github.io/notes/intro_stat/images/확률분포함수.png">
+<meta property="og:image" content="https://by-sekwon.github.io/notes/intro_stat/images/nm_pdf_area.svg">
 <meta property="og:site_name" content="권세혁HOME">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image:height" content="196">
-<meta property="og:image:width" content="394">
 <meta name="twitter:title" content="기초통계 | 6. 정규변환 – 권세혁HOME">
 <meta name="twitter:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta name="twitter:image" content="https://by-sekwon.github.io/notes/intro_stat/images/확률분포함수.png">
+<meta name="twitter:image" content="https://by-sekwon.github.io/notes/intro_stat/images/nm_pdf_area.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image-height" content="196">
-<meta name="twitter:image-width" content="394">
 </head>
 
 <body class="nav-sidebar docked nav-fixed quarto-light">
@@ -447,6 +443,7 @@ window.Quarto = {
   <li><a href="#정규변환-방법" id="toc-정규변환-방법" class="nav-link" data-scroll-target="#정규변환-방법"><span class="header-section-number">3.2</span> 정규변환 방법</a></li>
   <li><a href="#box-cox-정규변환-사례" id="toc-box-cox-정규변환-사례" class="nav-link" data-scroll-target="#box-cox-정규변환-사례"><span class="header-section-number">3.3</span> BOX-COX 정규변환 사례</a></li>
   </ul></li>
+  <li><a href="#실습문제" id="toc-실습문제" class="nav-link" data-scroll-target="#실습문제">실습문제</a></li>
   </ul>
 </nav>
     </div>
@@ -478,6 +475,27 @@ window.Quarto = {
 </header>
 
 
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장에서 배우는 것">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장에서 배우는 것
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>앞 장에서는 자료가 어떤 분포를 따르는지 검정하는 일반적인 방법을 배웠다. 이 장은 그중 가장 자주 마주치는 질문인 <strong>“정규분포를 따르는가?”</strong>에 집중하고, 따르지 않을 때 무엇을 할 수 있는지까지 다룬다. 정규분포에서 벗어나는 가장 흔한 형태는 한쪽 꼬리가 긴 <strong>치우침</strong>이므로, 치우침을 재는 방법에서 출발해 정규성을 검정하는 방법, 그리고 자료를 정규분포에 가깝게 바꾸는 <strong>정규변환</strong>의 순서로 나아간다.</p>
+<ul>
+<li><strong>치우침</strong>: 확률분포함수가 담고 있는 정보, 좌·우 치우침과 평균·중앙값·최빈값의 관계, 적률 왜도와 순서통계량 기반 왜도(Pearson, Bowley, Groeneveld–Meeden)</li>
+<li><strong>치우침과 추론</strong>: 중심극한정리가 치우침을 얼마나 빨리 지워 주는가, 회귀모형에서 정규성 가정이 실제로 요구하는 것</li>
+<li><strong>정규성 검정</strong>: Shapiro–Wilk, K-S와 Lilliefors, Anderson–Darling, P-P·Q-Q 그림 읽기</li>
+<li><strong>정규변환</strong>: 제곱근·로그·역수, Tukey의 멱 사다리, Box–Cox 변환과 <span class="math inline">\(\lambda\)</span>의 최대우도추정, Yeo–Johnson 변환</li>
+<li><strong>실수 바로잡기</strong>: 정규성을 “채택”하는 표현, 모수를 추정한 K-S 검정, 변환 후 해석의 문제</li>
+</ul>
+</div>
+</div>
+<p><br></p>
 <section id="치우침" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="치우침"><span class="header-section-number">1</span> 치우침</h2>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
@@ -493,25 +511,27 @@ window.Quarto = {
 <p><strong>치우침(Skewness)</strong>은 통계학에서 데이터 분포의 비대칭성을 나타내는 개념으로, 관측값들이 평균을 중심으로 얼마나 균형 있게 분포되어 있는지를 설명한다. 치우침 값이 양수이면 오른쪽으로 긴 꼬리를, 음수이면 왼쪽으로 긴 꼬리를 가진다.</p>
 </div>
 </div>
-<p>치우침 개념은 통계학적으로 매우 중요한 의미를 가진다. 첫째, 치우침은 평균과 중앙값의 위치 차이를 설명하며, 대표값 선택이나 데이터 해석의 기준을 제공한다. 둘째, 치우침은 정규성 가정의 검토에 핵심적인 역할을 한다. 셋째, 치우침은 이상치나 극단값의 존재 가능성을 시사한다.</p>
+<p>치우침 개념은 통계학적으로 매우 중요한 의미를 가진다. 첫째, 치우침은 평균과 중앙값의 위치 차이를 설명하며, 대표값 선택이나 데이터 해석의 기준을 제공한다. 소득처럼 크게 치우친 자료에서 평균만 보고하면 “보통 사람”의 모습을 왜곡하게 된다. 둘째, 치우침은 정규성 가정의 검토에 핵심적인 역할을 한다. 정규분포는 좌우 대칭이므로, 치우침은 정규분포에서 벗어나는 가장 흔하고 눈에 띄는 형태이다. 셋째, 치우침은 이상치나 극단값의 존재 가능성을 시사한다. 다만 치우친 분포에서 꼬리 쪽의 큰 값은 오류가 아니라 분포의 자연스러운 일부일 수 있으므로, 이상치로 단정해 제거하기 전에 분포의 형태를 먼저 이해해야 한다.</p>
 <section id="치우침-개념" class="level3" data-number="1.1">
 <h3 data-number="1.1" class="anchored" data-anchor-id="치우침-개념"><span class="header-section-number">1.1</span> 치우침 개념</h3>
 <section id="확률분포함수" class="level4" data-number="1.1.1">
 <h4 data-number="1.1.1" class="anchored" data-anchor-id="확률분포함수"><span class="header-section-number">1.1.1</span> 확률분포함수</h4>
-<p>확률분포함수는 데이터(확률변수)에 대한 모든 정보를 가지고 있다. 확률변수 관심 구간 <span class="math inline">\((a,b)\)</span>에 데이터가 발생할 가능성(확률)을 알 수 있다. 최대값, 최소값, 데이터의 기대값(중앙 위치), 흩어짐 정도 등을 알 수 있다.</p>
+<p>확률분포함수는 데이터(확률변수)에 대한 모든 정보를 가지고 있다. 연속형 확률변수라면 밀도함수 <span class="math inline">\(f_X(x)\)</span> 아래의 넓이로 관심 구간 <span class="math inline">\((a,b)\)</span>에 데이터가 발생할 가능성(확률) <span class="math inline">\(P(a \le X \le b) = \int_a^b f_X(x)\,dx\)</span>를 알 수 있다. 값이 가질 수 있는 범위(최댓값, 최솟값), 데이터의 기댓값(중심 위치), 흩어짐 정도 등도 모두 분포함수로부터 계산된다. 표본평균이나 분산 같은 요약통계량은 이 정보의 일부만을 숫자 하나로 압축한 것이다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/확률분포함수.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:50.0%"></p>
+<p><img src="images/nm_pdf_area.svg" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>확률밀도함수는 구간의 확률(넓이), 중심, 퍼짐, 봉우리의 수를 모두 보여 준다. 이 그림처럼 봉우리가 둘이면 서로 다른 두 집단이 섞여 있을 가능성을 의심해야 한다.</figcaption>
 </figure>
 </div>
-<p>서로 상이한 집단이 혼재되어 있는지를 보여주는 최빈값(봉우리)의 개수도 나타내고 봉우리 중심으로 데이터의 흩어진 형태도 보여준다. 봉우리를 중심으로 데이터가 벨모양인지 아니면 꼬리가 서로 다른 형태인지 보여준다.</p>
+<p>밀도함수는 서로 상이한 집단이 혼재되어 있는지를 보여주는 최빈값(봉우리)의 개수도 나타내고, 봉우리를 중심으로 데이터가 흩어진 형태도 보여준다. 봉우리를 중심으로 데이터가 대칭인 종 모양인지, 아니면 양쪽 꼬리의 길이가 서로 다른 형태인지 보여준다. 봉우리가 둘인 분포(예: 남녀를 합친 키)에서는 평균이 두 봉우리 사이의 골짜기에 놓여 어느 집단도 대표하지 못한다. 이런 자료에는 뒤에서 배울 변환이 소용없고, 집단을 나누어 분석해야 한다.</p>
 </section>
 <section id="치우침-종류" class="level4" data-number="1.1.2">
 <h4 data-number="1.1.2" class="anchored" data-anchor-id="치우침-종류"><span class="header-section-number">1.1.2</span> 치우침 종류</h4>
-<p>종모양의 좌우 대칭인 분포와 달리 한 쪽 꼬리가 긴 형태를 갖는 분포는 치우침(skewed)이 있다고 한다. 오른쪽 꼬리가 긴 형태를 우로(right) 치우침 혹은 양의(positive) 치우침이라 하고 왼쪽 꼬리가 긴 형태를 좌로(left) 치우침 혹은 음의(negative) 치우침이라 한다.</p>
+<p>종모양의 좌우 대칭인 분포와 달리 한 쪽 꼬리가 긴 형태를 갖는 분포는 치우침(skewed)이 있다고 한다. 오른쪽 꼬리가 긴 형태를 우로(right) 치우침 혹은 양의(positive) 치우침이라 하고 왼쪽 꼬리가 긴 형태를 좌로(left) 치우침 혹은 음의(negative) 치우침이라 한다. 이름은 봉우리가 아니라 <strong>꼬리</strong>의 방향을 따른다는 점에 주의하자. 우로 치우친 분포는 봉우리가 왼쪽에 있고 꼬리가 오른쪽으로 길다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/치우침좌우.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/nm_skew_shapes.svg" class="img-fluid figure-img" style="width:90.0%"></p>
+<figcaption>베타분포로 그린 좌로 치우친 분포(왼쪽)와 우로 치우친 분포(오른쪽). 단봉이고 치우침이 적당한 분포에서는 꼬리 쪽으로 갈수록 최빈값 → 중앙값 → 평균의 순서로 놓인다.</figcaption>
 </figure>
 </div>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
@@ -525,6 +545,11 @@ window.Quarto = {
 </div>
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
+<colgroup>
+<col style="width: 13%">
+<col style="width: 42%">
+<col style="width: 44%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>구분</th>
@@ -540,8 +565,8 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td><strong>평균 vs 중앙값</strong></td>
-<td>평균 &lt; 중앙값</td>
-<td>평균 &gt; 중앙값</td>
+<td>대개 평균 &lt; 중앙값</td>
+<td>대개 평균 &gt; 중앙값</td>
 </tr>
 <tr class="odd">
 <td><strong>왜도 값</strong></td>
@@ -550,29 +575,37 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td><strong>대표 예시</strong></td>
-<td>높은 점수 시험 (소수 낙제)</td>
-<td>소득 분포, 주가</td>
+<td>쉬운 시험의 점수, 사망 연령</td>
+<td>소득·자산, 주택 가격, 입원 기간</td>
 </tr>
 <tr class="odd">
 <td><strong>권장 변환</strong></td>
-<td>반전 후 제곱근·로그</td>
-<td>로그, 제곱근, 역수</td>
+<td>반전 후 제곱근·로그, 또는 제곱</td>
+<td>제곱근, 로그, 역수</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p><strong>좌로 치우침</strong>: 좌로 치우침(left-skewed distribution)은 분포의 왼쪽 꼬리가 길게 늘어진 형태로, 상대적으로 작은 값들이 많거나 극단적으로 작은 값이 일부 존재하기 때문에 평균이 중앙값보다 더 작게 계산되는 경향이 있다. 예를 들어, 대부분의 학생이 높은 점수를 받은 시험에서 소수의 낙제자가 존재할 경우, 평균 점수는 낮아질 수 있지만 중앙값은 여전히 높은 수준에 머무르게 된다.</p>
-<p><strong>우로 치우침</strong>: 우로 치우침(right-skewed distribution)은 분포의 오른쪽 꼬리가 길게 늘어진 형태로, 일부 큰 값들이 평균을 끌어올리는 특징을 가진다. 대표적인 예로는 소득 분포가 있으며, 대부분의 사람들은 중간 이하의 소득을 가지지만 소수의 고소득자가 평균을 크게 끌어올려 평균 &gt; 중앙값이 되는 현상이 나타난다.</p>
+<p><strong>좌로 치우침</strong>: 좌로 치우침(left-skewed distribution)은 분포의 왼쪽 꼬리가 길게 늘어진 형태로, 대부분의 값이 큰 쪽에 몰려 있고 극단적으로 작은 값이 일부 존재하기 때문에 평균이 중앙값보다 더 작게 계산되는 경향이 있다. 예를 들어, 대부분의 학생이 높은 점수를 받은 쉬운 시험에서 소수의 낙제자가 존재할 경우, 평균 점수는 낮아질 수 있지만 중앙값은 여전히 높은 수준에 머무르게 된다. 사망 연령도 대표적인 예로, 대부분 70~90세에 몰려 있고 젊은 나이의 사망이 왼쪽 꼬리를 이룬다. 시험 점수처럼 상한(100점)이 있는 변수에서 자주 나타난다.</p>
+<p><strong>우로 치우침</strong>: 우로 치우침(right-skewed distribution)은 분포의 오른쪽 꼬리가 길게 늘어진 형태로, 일부 큰 값들이 평균을 끌어올리는 특징을 가진다. 대표적인 예로는 소득 분포가 있으며, 대부분의 사람들은 중간 이하의 소득을 가지지만 소수의 고소득자가 평균을 크게 끌어올려 평균 &gt; 중앙값이 되는 현상이 나타난다. 통계청 가계금융복지조사에서 가구 소득의 평균이 중앙값보다 크게 높게 나타나는 것이 이 때문이며, 자산은 소득보다 훨씬 더 심하게 치우쳐 있다. 0이라는 하한은 있지만 상한이 없는 양의 변수(금액, 시간, 개수)는 대부분 우로 치우친다.</p>
+<p>“평균과 중앙값의 위치로 치우침 방향을 알 수 있다”는 규칙은 단봉이고 치우침이 뚜렷한 분포에서는 잘 맞지만 수학적으로 항상 성립하지는 않는다. 이산형 분포나 봉우리가 여럿인 분포에서는 왜도가 양수인데도 평균이 중앙값보다 작은 반례가 있다(von Hippel, 2005). 표에 “대개”라고 쓴 이유이다.</p>
 </section>
 </section>
 <section id="치우침과-통계적-추론" class="level3" data-number="1.2">
 <h3 data-number="1.2" class="anchored" data-anchor-id="치우침과-통계적-추론"><span class="header-section-number">1.2</span> 치우침과 통계적 추론</h3>
-<p><strong>치우침 문제와 통계적 추론의 관계</strong>: 치우침은 단일 변수의 분포 형태를 이해하는 데 중요한 개념으로, 통계 분석 초기 단계에서 데이터를 시각화하고 분포의 대칭성 여부를 점검하는 데 사용된다. 특히 확률표본을 전제로 할 때, 표본의 확률분포 함수는 모집단 확률변수의 분포와 동일하다고 간주할 수 있으므로, 히스토그램 등을 통해 데이터의 분포 형태를 살펴보는 것이 바람직하다.</p>
-<p>그러나 통계학의 모수 추론에서는 실제로 모집단의 확률분포 형태보다 추정량의 샘플링 분포가 더 중요한 역할을 한다. 평균이나 비율과 같은 추정량은 중심극한정리에 의해, 모집단이 비정규분포일지라도 표본 크기가 충분히 크다면 그 샘플링 분포는 정규분포에 근사하게 된다. 일반적으로 표본 크기가 20~30 이상일 경우 이러한 근사 정규성이 성립한다고 본다.</p>
-<p>반면 표본의 크기가 작거나, 평균이 아닌 분산과 같은 다른 모수에 대해 추론하고자 할 때는 모집단이 정규분포를 따른다는 전제가 필요해진다.</p>
-<p><strong>통계 모형 (변수 관계)</strong>: 통계 모형은 변수들 간의 관계를 수량적으로 설명하고 예측하는 도구이며, 이때 변수들은 크게 두 가지로 구분된다. 결과에 해당하는 변수는 목표변수라 하며, 이는 확률변수로 간주되어 확률분포함수를 가진다. 반면, 목표변수에 영향을 주는 변수들은 예측변수라고 하며, 이는 일반적으로 수집된 값으로 주어진 결정변수로 취급되어 확률분포함수를 갖지 않는다.</p>
-<p>통계 모형, 특히 회귀분석과 같은 예측 모형에서는 오차항의 분포가 정규분포를 따른다는 가정이 매우 중요하다. 이러한 이유로 통계 모형에서는 예측변수와 목표변수 모두가 정규분포에 근사할수록 분석의 안정성과 해석 가능성이 높아진다.</p>
+<p><strong>치우침 문제와 통계적 추론의 관계</strong>: 치우침은 단일 변수의 분포 형태를 이해하는 데 중요한 개념으로, 통계 분석 초기 단계에서 데이터를 시각화하고 분포의 대칭성 여부를 점검하는 데 사용된다. 확률표본이라면 표본의 경험분포는 모집단 분포의 좋은 추정이 된다(앞 장의 Glivenko–Cantelli 정리). 따라서 히스토그램 등을 통해 데이터의 분포 형태를 살펴보는 것은 모집단의 모양을 엿보는 일이다.</p>
+<p>그러나 통계학의 모수 추론에서는 실제로 모집단의 확률분포 형태보다 <strong>추정량의 표본분포</strong>가 더 중요한 역할을 한다. 평균이나 비율과 같은 추정량은 중심극한정리에 의해, 모집단이 비정규분포일지라도 표본 크기가 충분히 크다면 그 표본분포는 정규분포에 근사하게 된다. 흔히 표본 크기가 30 이상이면 이 근사가 성립한다고 말하지만, 이 기준은 모집단의 치우침에 따라 크게 달라진다. 표본평균의 왜도는 모집단 왜도 <span class="math inline">\(\gamma\)</span>를 <span class="math inline">\(\sqrt{n}\)</span>으로 나눈 <span class="math inline">\(\gamma/\sqrt{n}\)</span>이므로, 치우침이 심한 모집단일수록 더 큰 표본이 필요하다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/nm_clt_exp.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>왜도가 2인 지수분포에서 뽑은 표본평균의 분포(20,000번 반복). <span class="math inline">\(n = 5\)</span>에서는 여전히 오른쪽으로 치우쳐 있고(왜도 0.89), <span class="math inline">\(n = 30\)</span>이 되어야 정규근사(빨간 선)와 거의 겹친다(왜도 0.37).</figcaption>
+</figure>
+</div>
+<p>왜도 2인 지수분포는 <span class="math inline">\(n = 30\)</span>이면 충분하지만, 소득처럼 왜도가 5를 넘는 자료라면 <span class="math inline">\(n = 30\)</span>에서도 표본평균의 왜도가 0.9가 넘는다. “30이면 된다”는 규칙을 기계적으로 적용하지 말고, 자료의 치우침을 먼저 확인하는 습관이 필요하다.</p>
+<p>반면 표본의 크기가 작거나, 평균이 아닌 분산과 같은 다른 모수에 대해 추론하고자 할 때는 모집단이 정규분포를 따른다는 전제가 필요해진다. 일변량 분석 장에서 본 것처럼 분산에 대한 카이제곱 검정과 F검정은 표본이 커져도 정규성 위반의 영향이 사라지지 않는다. 표본분산의 분산이 모집단의 첨도에 의존하기 때문이다.</p>
+<p><strong>통계 모형 (변수 관계)</strong>: 통계 모형은 변수들 간의 관계를 수량적으로 설명하고 예측하는 도구이며, 이때 변수들은 크게 두 가지로 구분된다. 결과에 해당하는 변수는 목표변수라 하며, 이는 확률변수로 간주되어 확률분포함수를 가진다. 반면, 목표변수에 영향을 주는 변수들은 예측변수라고 하며, 고전적인 회귀모형에서는 관측된 값이 주어진 것으로 보고(조건부로 다루어) 그 분포를 모형화하지 않는다.</p>
+<p>회귀분석과 같은 모형에서 정규성 가정은 <strong>오차항</strong> <span class="math inline">\(\varepsilon\)</span>에 대한 것이다. 즉 <span class="math inline">\(Y = \beta_0 + \beta_1 X + \varepsilon\)</span>, <span class="math inline">\(\varepsilon \sim N(0, \sigma^2)\)</span>에서 정규성은 “<span class="math inline">\(X\)</span>가 주어졌을 때 <span class="math inline">\(Y\)</span>의 조건부분포”가 정규라는 뜻이며, 예측변수 <span class="math inline">\(X\)</span>의 분포나 목표변수 <span class="math inline">\(Y\)</span>의 주변분포가 정규일 필요는 없다. 예컨대 <span class="math inline">\(X\)</span>가 두 집단을 나타내는 0/1 변수이면 <span class="math inline">\(Y\)</span>의 주변분포는 봉우리가 둘인 분포가 되지만 회귀모형의 가정은 완벽하게 성립할 수 있다. 따라서 회귀분석에서는 <span class="math inline">\(Y\)</span> 자체가 아니라 <strong>잔차</strong>의 정규성을 점검해야 한다. 다만 예측변수가 심하게 치우쳐 있으면 소수의 극단값이 회귀선을 좌우하는 영향점이 되기 쉬우므로, 실무에서는 예측변수의 변환도 자주 고려한다.</p>
 </section>
 <section id="치우침-진단-통계량" class="level3" data-number="1.3">
 <h3 data-number="1.3" class="anchored" data-anchor-id="치우침-진단-통계량"><span class="header-section-number">1.3</span> 치우침 진단 통계량</h3>
@@ -588,60 +621,73 @@ window.Quarto = {
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
 <colgroup>
-<col style="width: 30%">
-<col style="width: 23%">
-<col style="width: 46%">
+<col style="width: 25%">
+<col style="width: 19%">
+<col style="width: 38%">
+<col style="width: 16%">
 </colgroup>
 <thead>
 <tr class="header">
 <th>통계량</th>
 <th>공식</th>
 <th style="text-align: center;">정규분포 값</th>
+<th style="text-align: center;">범위</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>크기 왜도 (Pearson moment)</strong></td>
+<td><strong>적률 왜도 (Pearson moment)</strong></td>
 <td><span class="math inline">\(\dfrac{\sum(x_i-\bar x)^3/n}{(\sum(x_i-\bar x)^2/n)^{3/2}}\)</span></td>
 <td style="text-align: center;">0</td>
+<td style="text-align: center;">제한 없음</td>
 </tr>
 <tr class="even">
 <td><strong>최빈값 기반 (mode skewness)</strong></td>
 <td><span class="math inline">\(\dfrac{mean - mode}{std}\)</span></td>
 <td style="text-align: center;">0</td>
+<td style="text-align: center;">제한 없음</td>
 </tr>
 <tr class="odd">
 <td><strong>중앙값 기반 (median skewness)</strong></td>
 <td><span class="math inline">\(\dfrac{3(mean - median)}{std}\)</span></td>
 <td style="text-align: center;">0</td>
+<td style="text-align: center;"><span class="math inline">\([-3, 3]\)</span></td>
 </tr>
 <tr class="even">
-<td><strong>사분위 기반</strong></td>
+<td><strong>사분위 기반 (Bowley)</strong></td>
 <td><span class="math inline">\(\dfrac{Q_3+Q_1-2Q_2}{IQR}\)</span></td>
 <td style="text-align: center;">0</td>
+<td style="text-align: center;"><span class="math inline">\([-1, 1]\)</span></td>
 </tr>
 <tr class="odd">
 <td><strong>Groeneveld &amp; Meeden</strong></td>
 <td><span class="math inline">\(\dfrac{mean - median}{E(\|X - median\|)}\)</span></td>
 <td style="text-align: center;">0</td>
+<td style="text-align: center;"><span class="math inline">\([-1, 1]\)</span></td>
 </tr>
 </tbody>
 </table>
-<p>양수 → 우로 치우침, 음수 → 좌로 치우침, 0 → 좌우 대칭</p>
+<p>양수 → 우로 치우침, 음수 → 좌로 치우침, 0 → 좌우 대칭 (단, 0이라고 반드시 대칭인 것은 아니다)</p>
 </div>
 </div>
-<p><strong>크기 왜도 Pearson moment skewness</strong></p>
-<p><span class="math display">\[skew = \frac{\sum(x_{i} - \overline{x})^{3}/n}{(\sum(x_{i} - \overline{x})^{2}/n)^{\frac{3}{2}}}\]</span></p>
-<p>좌우대칭인 정규분포, <span class="math inline">\(t\)</span>-분포 등의 왜도는 0이고 우로 치우친 분포 평균이 1인 지수분포는 2이다.</p>
-<p><strong>순서 왜도</strong>: 정규분포=0, 우로 치우침 +, 좌로 치우침을 나타내지만 각 통계량의 분포를 모르므로 정규분포 가설을 검정할 수 없다.</p>
+<p><strong>적률 왜도 Pearson moment skewness</strong></p>
+<p><span class="math display">\[g_1 = \frac{\sum(x_{i} - \overline{x})^{3}/n}{(\sum(x_{i} - \overline{x})^{2}/n)^{\frac{3}{2}}}\]</span></p>
+<p>모집단 왜도 <span class="math inline">\(\gamma_1 = E[(X-\mu)^3]/\sigma^3\)</span>의 표본 버전이다. 편차를 세제곱하므로 부호가 보존되어, 오른쪽의 큰 편차가 많으면 양수, 왼쪽의 큰 편차가 많으면 음수가 된다. 표준편차의 세제곱으로 나누므로 단위와 척도에 영향을 받지 않는다. 좌우대칭인 정규분포, <span class="math inline">\(t\)</span>-분포 등의 왜도는 0이고(단 <span class="math inline">\(t\)</span>분포는 자유도가 3보다 커야 왜도가 정의된다), 우로 치우친 지수분포의 왜도는 모수와 관계없이 2이다. SAS·SPSS·엑셀 등은 소표본 편향을 보정한 <span class="math inline">\(G_1 = g_1\sqrt{n(n-1)}/(n-2)\)</span>를 출력하므로, <code>scipy.stats.skew</code>의 기본값(<span class="math inline">\(g_1\)</span>)과 조금 다를 수 있다(<code>bias=False</code>로 <span class="math inline">\(G_1\)</span>을 얻는다). 정규분포에서 <span class="math inline">\(g_1\)</span>의 표준오차는 대략 <span class="math inline">\(\sqrt{6/n}\)</span>이다.</p>
+<p>적률 왜도는 편차의 세제곱을 쓰므로 극단값 하나에 크게 흔들린다. 이를 보완하기 위해 순서통계량(중앙값, 사분위수)에 기초한 왜도가 여럿 제안되었다.</p>
+<p><strong>순서 왜도</strong>: 정규분포에서 0, 우로 치우치면 +, 좌로 치우치면 −의 값을 갖는다는 점은 적률 왜도와 같다. 극단값에 강건하고 범위가 정해져 있어 해석이 쉽지만, 표본분포가 간단한 형태로 알려져 있지 않아 정규성 검정에 직접 쓰기는 어렵다(필요하면 부트스트랩으로 표준오차를 구한다). 주로 치우침의 방향과 정도를 기술하는 데 쓴다.</p>
 <p><strong>Pearson first skewness (mode skewness)</strong></p>
 <p><span class="math display">\[skew = \frac{mean - mode}{std}\]</span></p>
+<p>연속형 자료에서는 최빈값을 정확히 정하기 어렵고 구간 나누기에 따라 달라지므로 실무에서는 잘 쓰지 않는다.</p>
 <p><strong>Pearson’s second skewness coefficient (median skewness)</strong></p>
 <p><span class="math display">\[skew = \frac{3(mean - median)}{std}\]</span></p>
+<p>적당히 치우친 단봉 분포에서는 경험적으로 <span class="math inline">\(mean - mode \approx 3(mean - median)\)</span>이 성립한다는 데서 나온 공식이다. <span class="math inline">\(|mean - median| \le std\)</span>이므로 값의 범위는 <span class="math inline">\([-3, 3]\)</span>이다.</p>
 <p><strong>사분위 기반 왜도</strong></p>
-<p><span class="math display">\[skew = \frac{(Q_{3} + Q_{1} - 2Q_{2})}{IQR}\]</span></p>
+<p><span class="math display">\[skew = \frac{(Q_{3} - Q_{2}) - (Q_{2} - Q_{1})}{Q_3 - Q_1} = \frac{Q_{3} + Q_{1} - 2Q_{2}}{IQR}\]</span></p>
+<p>Bowley 왜도라고도 한다. 상자그림에서 중앙값 선이 상자의 어느 쪽에 치우쳐 있는지를 숫자로 나타낸 것으로, 위 사분 범위(<span class="math inline">\(Q_3 - Q_2\)</span>)가 아래 사분 범위(<span class="math inline">\(Q_2 - Q_1\)</span>)보다 길면 양수이다. 가운데 50%만 보므로 꼬리의 치우침은 반영하지 못한다.</p>
 <p><strong>Groeneveld &amp; Meeden’s coefficient</strong></p>
 <p><span class="math display">\[skew = \frac{mean - median}{E(|X - median|)}\]</span></p>
+<p>분모의 <span class="math inline">\(E|X - median|\)</span>은 중앙값으로부터의 평균절대편차로, 중앙값이 이 값을 최소화한다는 성질이 있다. 값의 범위는 <span class="math inline">\([-1, 1]\)</span>이다.</p>
+<p>뒤에서 사용할 지수분포 표본(평균 0.5, <span class="math inline">\(n = 100\)</span>)으로 계산하면 적률 왜도 1.70, Pearson 중앙값 왜도 0.78, Bowley 왜도 0.10, Groeneveld–Meeden 계수 0.37로 모두 양수이다. 그러나 크기는 서로 많이 다르다. 각 통계량은 척도와 분포의 다른 부분을 재므로 <strong>서로 다른 통계량의 값을 직접 비교해서는 안 된다</strong>. Bowley 왜도가 0.10으로 작은 것은 이 자료의 가운데 50%는 비교적 대칭이고 치우침이 주로 꼬리에서 생긴다는 뜻이다.</p>
 </section>
 </section>
 <section id="정규성-검정" class="level2" data-number="2">
@@ -681,7 +727,7 @@ window.Quarto = {
 </tr>
 <tr class="odd">
 <td><strong>모형 진단과 적합성 평가</strong></td>
-<td>오차항의 정규성이 깨지면 t·F-검정의 신뢰성이 저하됨</td>
+<td>오차항의 정규성이 깨지면 소표본에서 t·F-검정의 신뢰성이 저하됨</td>
 </tr>
 <tr class="even">
 <td><strong>변환 또는 분석 전략 결정</strong></td>
@@ -691,7 +737,8 @@ window.Quarto = {
 </table>
 </div>
 </div>
-<p>정규성 검정은 크게 두 가지 방법으로 수행된다. 시각적 방법으로는 히스토그램, Q-Q 그래프, P-P 그래프 등이 있으며, 정량적 방법으로는 Shapiro-Wilk 검정, Kolmogorov-Smirnov 검정, Anderson-Darling 검정, Jarque-Bera 검정 등이 사용된다.</p>
+<p>정규성 검정은 크게 두 가지 방법으로 수행된다. 시각적 방법으로는 히스토그램, Q-Q 그래프, P-P 그래프 등이 있으며, 정량적 방법으로는 Shapiro-Wilk 검정, Kolmogorov-Smirnov(Lilliefors) 검정, Anderson-Darling 검정, Jarque-Bera 검정 등이 사용된다. 두 방법은 서로 보완적이다. 검정은 판단을 객관적인 숫자로 만들어 주지만 “어떻게” 벗어났는지 알려 주지 않고 표본 크기에 크게 좌우된다. 그림은 벗어남의 형태를 보여 주지만 판단이 주관적이다. 그래서 실무에서는 Q-Q 그림을 먼저 보고 검정으로 확인하는 순서가 권장된다.</p>
+<p>정규성 검정을 해석할 때 꼭 기억할 점이 하나 있다. 정규성 가정이 가장 중요한 소표본에서는 검정력이 낮아 웬만한 비정규성도 기각하지 못하고, 정규성 가정이 덜 중요한 대표본에서는 사소한 이탈도 모두 기각한다. 따라서 “Shapiro 검정의 p값이 0.05보다 크면 t검정, 작으면 비모수 검정”처럼 기계적으로 분석 방법을 고르는 것은 바람직하지 않다. 검정 결과는 Q-Q 그림, 표본 크기, 사용할 방법의 강건성과 함께 판단해야 한다.</p>
 </section>
 <section id="정규성-검정방법" class="level3" data-number="2.2">
 <h3 data-number="2.2" class="anchored" data-anchor-id="정규성-검정방법"><span class="header-section-number">2.2</span> 정규성 검정방법</h3>
@@ -725,31 +772,31 @@ window.Quarto = {
 <td><strong>히스토그램·Q-Q·P-P 그래프</strong></td>
 <td>시각적</td>
 <td>직관적 판단, 꼬리 형태 확인</td>
-<td>탐색적 분석</td>
+<td>항상 먼저 (탐색적 분석)</td>
 </tr>
 <tr class="even">
 <td><strong>Shapiro-Wilk</strong></td>
 <td>W (0~1)</td>
-<td>소표본에서 강력</td>
-<td><span class="math inline">\(n \leq 50\)</span> (1000까지 사용)</td>
+<td>대부분의 대립가설에서 검정력 최상위</td>
+<td>기본 선택 (<span class="math inline">\(3 \le n \le 5000\)</span>)</td>
 </tr>
 <tr class="odd">
 <td><strong>Kolmogorov-Smirnov</strong></td>
 <td>D (최대 거리)</td>
-<td>모수 지정 필요</td>
-<td>모수 사전 알고 있을 때</td>
+<td>모수가 완전히 지정되어야 정확</td>
+<td>모수를 사전에 알고 있을 때 (모르면 Lilliefors)</td>
 </tr>
 <tr class="even">
 <td><strong>Anderson-Darling</strong></td>
 <td><span class="math inline">\(A^2\)</span></td>
-<td>꼬리 부분 더 민감</td>
-<td>정규성 검정 특화</td>
+<td>꼬리 부분 더 민감, 여러 분포에 적용</td>
+<td>꼬리가 중요할 때, 정규 외 분포 검정</td>
 </tr>
 <tr class="odd">
 <td><strong>Jarque-Bera</strong></td>
 <td>JB (왜도·첨도)</td>
-<td>모멘트 기반</td>
-<td>회귀 잔차 정규성</td>
+<td>적률 기반, 대표본 근사</td>
+<td>대표본 회귀 잔차 정규성</td>
 </tr>
 </tbody>
 </table>
@@ -760,72 +807,81 @@ window.Quarto = {
 <li>귀무가설: 데이터 모집단 분포는 정규분포이다.</li>
 <li>대립가설: 정규분포를 따르지는 않는다.</li>
 </ul>
+<p>평균과 분산은 지정하지 않는다. 즉 귀무가설은 “어떤 <span class="math inline">\(\mu, \sigma^2\)</span>에 대해 <span class="math inline">\(N(\mu, \sigma^2)\)</span>이다”라는 <strong>복합 가설</strong>이며, 검정은 분포의 <strong>형태</strong>만을 묻는다.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">#데이터 생성하기</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>data<span class="op">=</span>np.random.exponential(<span class="fl">0.5</span>,<span class="dv">100</span>)</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>data.mean()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>0.455767</p>
-<p>평균이 0.5인 지수분포를 따르는 난수 데이터 100개를 표본추출하여 변수명 X로 한 data를 만들었다. 평균이 0.5인 모집단에서 생성했지만 실제 평균은 0.456이었다. 랜덤 생성이므로 실행할 때마다 결과는 다르다.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">#그래프 요약, 히스토그램, 상자수염그림</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>sns.<span class="bu">set</span>(style<span class="op">=</span><span class="st">"ticks"</span>)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>f, (ax_box, ax_hist) <span class="op">=</span> plt.subplots(<span class="dv">2</span>,sharex<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>sns.boxplot(X, ax<span class="op">=</span>ax_box)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>sns.distplot(X, ax<span class="op">=</span>ax_hist)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>지수분포로 우로 치우친 형태를 가지고 있다. 극단치(outliers) 여러 개가 존재한다.</p>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">7</span>)          <span class="co"># 재현을 위해 난수 시드 고정</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> rng.exponential(<span class="fl">0.5</span>, <span class="dv">100</span>)        <span class="co"># 척도(=평균) 0.5인 지수분포에서 100개</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>data.mean()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>0.5050</code></pre>
+<p>평균이 0.5인 지수분포를 따르는 난수 데이터 100개를 표본추출하여 <code>data</code>를 만들었다. 지수분포의 밀도함수는 <span class="math inline">\(f(x) = \frac{1}{\theta}e^{-x/\theta}\)</span> <span class="math inline">\((x &gt; 0)\)</span>이고, <code>numpy</code>의 첫 번째 인자는 척도모수 <span class="math inline">\(\theta\)</span>(= 평균)이다. 모집단 평균은 0.5이지만 표본평균은 0.505로 조금 다르다. 시드를 고정하지 않으면 실행할 때마다 결과가 달라진다. 지수분포의 이론적 왜도는 2, 초과첨도는 6으로 정규분포와 뚜렷이 다르므로, 정규성 검정이 이를 잘 잡아내는지 확인하기 좋은 예이다.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">#그래프 요약, 히스토그램, 상자수염그림</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>sns.<span class="bu">set</span>(style<span class="op">=</span><span class="st">"ticks"</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>f, (ax_box, ax_hist) <span class="op">=</span> plt.subplots(<span class="dv">2</span>, sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>sns.boxplot(x<span class="op">=</span>data, ax<span class="op">=</span>ax_box)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>sns.histplot(data, kde<span class="op">=</span><span class="va">True</span>, stat<span class="op">=</span><span class="st">"density"</span>, ax<span class="op">=</span>ax_hist)   <span class="co"># distplot은 폐지 예정(deprecated)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/상자그림_히스토그램.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/nm_exp_hist_box.svg" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>지수분포 표본의 상자그림과 히스토그램. 오른쪽으로 긴 꼬리가 뚜렷하고, 상자그림의 기준(Q3 + 1.5·IQR = 1.41)을 넘는 값이 6개 있다. 이 값들은 오류가 아니라 지수분포의 꼬리에서 자연스럽게 나온 값이다.</figcaption>
 </figure>
 </div>
+<p>지수분포로 우로 치우친 형태를 가지고 있다. 평균(0.505)이 중앙값(0.379)보다 크고 표본 왜도는 1.70이다. 상자그림의 기준으로 극단치(outliers)가 6개 표시되지만, 이 값들은 측정 오류가 아니라 치우친 분포의 꼬리이다. 상자그림의 1.5·IQR 규칙은 정규분포를 기준으로 만든 것이어서(정규분포에서는 약 0.7%만 이 기준을 넘는다) 치우친 분포에서는 정상적인 값도 이상치로 표시한다. (원래 코드의 <code>sns.distplot</code>은 seaborn 0.11부터 폐지 예정(deprecated) 함수이므로 <code>histplot</code>을 쓴다.)</p>
 <p><strong>Shapiro-Wilk W-통계량</strong>: W값은 0과 1 사이의 값을 가지며, 1에 가까울수록 데이터가 정규분포에 가깝다.</p>
 <p><span class="math display">\[W = \frac{\left( \sum_{i = 1}^{n}a_{i}x_{(i)} \right)^{2}}{\sum_{i = 1}^{n}(x_{i} - \overline{x})^{2}}\]</span></p>
-<p>여기서 <span class="math inline">\(x_{(i)}\)</span>는 정렬된 표본 데이터 (오름차순 순위), <span class="math inline">\(\overline{x}\)</span>은 표본 평균, <span class="math inline">\(a_{i}\)</span>는 기대값과 분산공분산 행렬을 기반으로 계산된 상수이다.</p>
-<p>다음은 정규성 검정 통계량 변환 (Z-값으로 표준화)이다. <span class="math inline">\(W_{n}\)</span>는 Shapiro-Wilk 검정 통계량이고 <span class="math inline">\(\mu,\sigma,\gamma\)</span>은 표본크기 n에 따라 정해지는 보정 계수이다.</p>
+<p>여기서 <span class="math inline">\(x_{(i)}\)</span>는 정렬된 표본 데이터 (오름차순 순위), <span class="math inline">\(\overline{x}\)</span>은 표본 평균, <span class="math inline">\(a_{i}\)</span>는 표준정규분포 순서통계량의 기댓값 벡터 <span class="math inline">\(m\)</span>과 분산공분산 행렬 <span class="math inline">\(V\)</span>로부터 <span class="math inline">\(a = \frac{m^\top V^{-1}}{\sqrt{m^\top V^{-1}V^{-1}m}}\)</span>로 계산된 상수이다. 분자는 Q-Q 그림의 기울기로 구한 <span class="math inline">\(\sigma^2\)</span>의 추정에 해당하고, 분모는 보통의 제곱합이다. 자료가 정규분포를 따르면 Q-Q 그림이 직선이 되어 두 추정이 일치하므로 <span class="math inline">\(W\)</span>가 1에 가까워진다. <span class="math inline">\(a_i\)</span>는 대칭이어서(<span class="math inline">\(a_i = -a_{n+1-i}\)</span>) 분자는 양 끝의 순서통계량 차이에 큰 가중치를 준다.</p>
+<p>W의 분포는 정규분포가 아니고 1 근처에 몰려 있으므로, p값을 구하기 위해 Royston(1992, 1995)은 다음과 같이 W를 근사적인 표준정규 변수 <span class="math inline">\(Z_n\)</span>으로 바꾸는 변환을 제안했다. <span class="math inline">\(W_{n}\)</span>은 Shapiro-Wilk 검정 통계량이고 <span class="math inline">\(\mu,\sigma,\gamma\)</span>는 표본크기 <span class="math inline">\(n\)</span>에 따라 정해지는 보정 계수이다. 큰 <span class="math inline">\(Z_n\)</span>이 정규성 기각의 방향이다.</p>
 <p><span class="math display">\[Z_{n} = \begin{cases}
 \frac{- \log(\gamma - \log(1 - W_{n})) - \mu}{\sigma}, &amp; \text{if } 4 \leq n \leq 11 \\
-\frac{\log(1 - W_{n}) - \mu}{\sigma}, &amp; \text{if } 12 \leq n \leq 2000
+\frac{\log(1 - W_{n}) - \mu}{\sigma}, &amp; \text{if } 12 \leq n \leq 5000
 \end{cases}\]</span></p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">#샤피로윌크 정규성검정</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>chisq,p_value<span class="op">=</span>stats.shapiro(data)</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"검정통계량="</span>,chisq,<span class="st">"유의확률"</span>,p_value)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>검정통계량= 0.84497141 유의확률 7.765954990190949e-09</p>
-<p>유의확률이 &lt;0.001이므로 귀무가설(정규분포를 따른다)이 기각되어 데이터는 정규분포를 따르지 않는다.</p>
+<p><code>scipy.stats.shapiro</code>는 이 Royston 알고리즘(AS R94)을 사용하며, <span class="math inline">\(n &gt; 5000\)</span>이면 p값이 부정확할 수 있다는 경고를 낸다.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">#샤피로윌크 정규성검정</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>w_stat, p_value <span class="op">=</span> stats.shapiro(data)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"검정통계량 W ="</span>, <span class="bu">round</span>(w_stat, <span class="dv">4</span>), <span class="st">" 유의확률 ="</span>, p_value)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>검정통계량 W = 0.8379  유의확률 = 4.327e-09</code></pre>
+<p>유의확률이 0.001보다 작으므로 귀무가설(정규분포를 따른다)이 기각되어 데이터는 정규분포를 따르지 않는다. (원래 코드는 W 통계량을 <code>chisq</code>라는 이름의 변수에 담았는데, 카이제곱 통계량과 혼동되므로 이름을 바꾸었다.)</p>
 <p><strong>Kolmogorov D-통계량</strong>: 관측된 누적분포함수와 이론 누적분포함수 간의 최대 거리를 검정한다.</p>
-<p><span class="math display">\[D = \max_{x}\left| F_{n}(x) - \Phi(x) \right|\]</span></p>
-<p>여기서 <span class="math inline">\(\Phi(x)\)</span>는 이론적 분포함수, <span class="math inline">\(F_{n}(x)\)</span>는 데이터 분포함수이다.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>stats.kstest(data,<span class="st">'norm'</span>,args<span class="op">=</span>(data.mean(),data.std()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>KstestResult(statistic=np.float64(0.1484722011700535), pvalue=np.float64(0.02177174264952343) 유의확률이 0.05보다 작으므로 귀무가설이 기각되어 정규분포를 따르지 않는다.</p>
-<p>적합성 검정 가능한 분포: <code>dist{'norm', 'expon', 'logistic', 'gumbel', 'gumbel_l', 'gumbel_r', 'extreme1'}</code></p>
-<ul>
-<li>귀무가설: 데이터는 지수분포를 따른다.</li>
-<li>대립가설: 데이터는 지수분포를 따르지 않는다.</li>
-</ul>
-<p>유의확률이 0.629로 귀무가설을 기각하지 못하므로 지수분포를 따른다.</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>stats.kstest(data,<span class="st">'expon'</span>,args<span class="op">=</span>(<span class="dv">0</span>,data.mean()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>KstestResult(statistic=np.float64(0.047886640415504195), pvalue=np.float64(0.9675172438463417), 유의확률이 0.96이므로 귀무가설이 채택되어 데이터는 지수분포를 따른다.</p>
-<p><strong>Anderson-Darling AD 통계량</strong>: K-S 검정보다 꼬리 부분에 더 민감한 가중 적분 기반 검정이다.</p>
-<p><span class="math display">\[A^{2} = n\int_{- \infty}^{\infty}\frac{\lbrack F_{n}(x) - \Phi(x)\rbrack^{2}}{\Phi(x)(1 - \Phi(x))}d\Phi(x)\]</span></p>
-<p>여기서 <span class="math inline">\(\Phi(x)\)</span>는 이론적 분포함수, <span class="math inline">\(F_{n}(x)\)</span>는 데이터 분포함수이다.</p>
-<p>통계량 값이 6.69로 가장 큰 기각역 값 1.053 (여기에 해당하는 유의수준은 0.01)보다 크므로 귀무가설이 기각되어 정규분포를 따르지 않는다.</p>
+<p><span class="math display">\[D = \sup_{x}\left| F_{n}(x) - F_0(x) \right|\]</span></p>
+<p>여기서 <span class="math inline">\(F_0(x)\)</span>는 귀무가설의 이론적 분포함수(정규성 검정에서는 <span class="math inline">\(\Phi\left(\frac{x - \mu}{\sigma}\right)\)</span>), <span class="math inline">\(F_{n}(x)\)</span>는 데이터의 경험분포함수이다.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>stats.anderson(data,dist<span class="op">=</span><span class="st">'norm'</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>AndersonResult(statistic=np.float64(4.621782528955748), critical_values=array([0.555, 0.632, 0.759, 0.885, 1.053]), significance_level=array([15. , 10. , 5. , 2.5, 1. ]), fit_result= params: FitParams(loc=np.float64(0.46777570761475146), scale=np.float64(0.4466578954689332))</p>
-<p>통계량 4.621782528955748이 유의수준 1% 기각역 1.053보다 매우 크므로 귀무가설이 기각되어 정규분포를 따르지 않는다.</p>
-<p>대부분의 분포에 대한 적합성 검정은 가능하다.</p>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>stats.kstest(data, <span class="st">'norm'</span>, args<span class="op">=</span>(data.mean(), data.std()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>KstestResult(statistic=0.1692, pvalue=0.0057)</code></pre>
+<p>유의확률이 0.05보다 작으므로 귀무가설이 기각되어 정규분포를 따르지 않는다. 그런데 앞 장에서 강조했듯 이 코드는 평균과 표준편차를 <strong>같은 자료에서 추정한 뒤</strong> 미리 알던 값처럼 넣었으므로, 표준 K-S 분포로 구한 p값 0.0057은 실제보다 크다(보수적이다). 모수를 추정한 경우의 올바른 검정은 Lilliefors 검정이다.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.stats.diagnostic <span class="im">import</span> lilliefors</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>lilliefors(data, dist<span class="op">=</span><span class="st">'norm'</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>(0.1694, 0.0010)</code></pre>
+<p>통계량은 거의 같지만 p값은 표의 하한인 0.001 이하로 훨씬 작다.</p>
+<p>K-S 검정은 정규분포 외의 연속분포에도 쓸 수 있다. 이 자료가 실제로 따르는 지수분포를 검정해 보자.</p>
 <ul>
 <li>귀무가설: 데이터는 지수분포를 따른다.</li>
 <li>대립가설: 데이터는 지수분포를 따르지 않는다.</li>
 </ul>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>stats.anderson(data,dist<span class="op">=</span><span class="st">'expon'</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>AndersonResult(statistic=np.float64(0.2290116329263725), critical_values=array([0.917, 1.072, 1.333, 1.596, 1.945]), significance_level=array([15. , 10. , 5. , 2.5, 1. ])</p>
-<p>유의수준 15% 기각값보다 작으므로 귀무가설을 기각하지 못하므로 지수분포를 따른다.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>stats.kstest(data, <span class="st">'expon'</span>, args<span class="op">=</span>(<span class="dv">0</span>, data.mean()))     <span class="co"># 위치 0, 척도 = 표본평균</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>KstestResult(statistic=0.0565, pvalue=0.8883)</code></pre>
+<p>유의확률이 0.888이므로 귀무가설을 기각하지 못한다. 이번에도 척도모수를 표본평균으로 추정했으므로 엄밀하게는 지수분포용 Lilliefors 검정(<code>lilliefors(data, dist='exp')</code>, p = 0.771)을 쓰는 것이 맞다. 어느 쪽이든 “자료는 지수분포와 모순되지 않는다”가 올바른 결론이다. 자료를 지수분포에서 생성했으므로 당연한 결과이다.</p>
+<p><strong>Anderson-Darling AD 통계량</strong>: K-S 검정보다 꼬리 부분에 더 민감한 가중 적분 기반 검정이다.</p>
+<p><span class="math display">\[A^{2} = n\int_{- \infty}^{\infty}\frac{\lbrack F_{n}(x) - F_0(x)\rbrack^{2}}{F_0(x)(1 - F_0(x))}dF_0(x)\]</span></p>
+<p>여기서 <span class="math inline">\(F_0(x)\)</span>는 이론적 분포함수, <span class="math inline">\(F_{n}(x)\)</span>는 데이터 분포함수이다. 가중치 <span class="math inline">\(1/\{F_0(1-F_0)\}\)</span>이 꼬리에서 커지므로 꼬리의 어긋남을 크게 반영한다. <code>scipy.stats.anderson</code>은 정규(<code>'norm'</code>), 지수(<code>'expon'</code>), 로지스틱(<code>'logistic'</code>), 검벨(<code>'gumbel'</code>, <code>'gumbel_l'</code>, <code>'gumbel_r'</code>, <code>'extreme1'</code>), 와이블(<code>'weibull_min'</code>) 분포에 대해 모수를 추정한 경우의 임계값을 제공한다.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>stats.anderson(data, dist<span class="op">=</span><span class="st">'norm'</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>AndersonResult(statistic=4.488, critical_values=array([0.557, 0.626, 0.746, 0.866, 1.027]),
+               significance_level=array([15. , 10. ,  5. ,  2.5,  1. ]))</code></pre>
+<p>통계량 4.488이 유의수준 1%의 임계값 1.027보다 매우 크므로 귀무가설이 기각되어 정규분포를 따르지 않는다.</p>
+<ul>
+<li>귀무가설: 데이터는 지수분포를 따른다.</li>
+<li>대립가설: 데이터는 지수분포를 따르지 않는다.</li>
+</ul>
+<div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>stats.anderson(data, dist<span class="op">=</span><span class="st">'expon'</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>AndersonResult(statistic=0.419, critical_values=array([0.911, 1.056, 1.313, 1.582, 1.947]),
+               significance_level=array([15. , 10. ,  5. ,  2.5,  1. ]))</code></pre>
+<p>통계량 0.419가 유의수준 15%의 임계값 0.911보다도 작으므로 귀무가설을 기각하지 못한다(p &gt; 0.15). 자료는 지수분포와 모순되지 않는다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -856,37 +912,37 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><strong>Shapiro-Wilk</strong></td>
-<td>W = 0.845</td>
+<td>W = 0.838</td>
 <td>p &lt; 0.001</td>
 <td style="text-align: center;">기각 ⚠</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr class="even">
-<td><strong>K-S</strong></td>
-<td>D = 0.148</td>
-<td>p = 0.022</td>
+<td><strong>K-S (Lilliefors)</strong></td>
+<td>D = 0.169</td>
+<td>p ≤ 0.001</td>
 <td style="text-align: center;">기각 ⚠</td>
-<td style="text-align: center;">채택 ✓ (p=0.968)</td>
+<td style="text-align: center;">기각 못함 ✓ (D = 0.057, p = 0.77)</td>
 </tr>
 <tr class="odd">
 <td><strong>Anderson-Darling</strong></td>
-<td>A² = 4.622</td>
-<td>(1% 임계값 초과)</td>
+<td>A² = 4.488</td>
+<td>(1% 임계값 1.027 초과)</td>
 <td style="text-align: center;">기각 ⚠</td>
-<td style="text-align: center;">채택 ✓ (15% 미만)</td>
+<td style="text-align: center;">기각 못함 ✓ (A² = 0.419 &lt; 15% 임계값)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>결론</strong>: 세 가지 검정 모두 정규분포 가정을 기각. K-S 및 AD 검정에서 지수분포 적합성은 채택되어, 데이터는 지수분포를 따른다.</p>
+<p><strong>결론</strong>: 세 가지 검정 모두 정규분포 가정을 기각한다. 반면 K-S 및 AD 검정에서 지수분포 가정은 기각되지 않으므로, 이 자료는 지수분포와 잘 부합한다. 다만 “지수분포를 따른다고 증명되었다”가 아니라 “지수분포와 모순되는 증거가 없다”는 뜻이다.</p>
 </div>
 </div>
 </section>
 <section id="시각적-방법" class="level3" data-number="2.3">
 <h3 data-number="2.3" class="anchored" data-anchor-id="시각적-방법"><span class="header-section-number">2.3</span> 시각적 방법</h3>
-<p>Probability Plot은 정규성 검정 또는 두 분포의 유사성을 시각적으로 평가하기 위한 방법으로, 이론적 분포함수와 데이터의 분포함수가 얼마나 유사한지를 그래프를 통해 보여준다.</p>
+<p>Probability Plot은 정규성 검정 또는 두 분포의 유사성을 시각적으로 평가하기 위한 방법으로, 이론적 분포함수와 데이터의 분포함수가 얼마나 유사한지를 그래프를 통해 보여준다. 두 가지 질문에 쓸 수 있다.</p>
 <ul>
-<li>두 데이터의 실증적(empirical) 분포함수는 동일한가?</li>
-<li>이론적 분포함수와 데이터의 분포함수는 동일한가?</li>
+<li>두 데이터의 실증적(empirical) 분포함수는 동일한가? (두 표본 비교: 한 표본의 분위수를 다른 표본의 분위수에 대해 그린다)</li>
+<li>이론적 분포함수와 데이터의 분포함수는 동일한가? (적합성: 표본 분위수를 이론 분위수에 대해 그린다)</li>
 </ul>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -919,42 +975,46 @@ P-P 그래프 vs.&nbsp;Q-Q 그래프
 </tr>
 <tr class="even">
 <td><strong>X축</strong></td>
-<td>이론 누적확률 <span class="math inline">\(\Phi(z)\)</span></td>
+<td>이론 누적확률 <span class="math inline">\(\Phi\left((x_{(i)} - \bar x)/s\right)\)</span></td>
 <td>이론 분위수 <span class="math inline">\(\Phi^{-1}(p_i)\)</span></td>
 </tr>
 <tr class="odd">
 <td><strong>Y축</strong></td>
-<td>데이터 누적확률 <span class="math inline">\(F(x)\)</span></td>
-<td>데이터 순서통계량 <span class="math inline">\(y_{(i)}\)</span></td>
+<td>데이터 누적확률 <span class="math inline">\(\hat F(x_{(i)}) = i/(n+1)\)</span></td>
+<td>데이터 순서통계량 <span class="math inline">\(x_{(i)}\)</span></td>
 </tr>
 <tr class="even">
-<td><strong>장점</strong></td>
-<td>분포 전 구간 균형 있게 평가</td>
-<td>꼬리 부분 적합성 차이에 민감</td>
+<td><strong>민감한 부분</strong></td>
+<td>분포의 중앙부</td>
+<td>분포의 꼬리</td>
 </tr>
 <tr class="odd">
 <td><strong>판단 기준</strong></td>
 <td>45도 대각선 근접 여부</td>
-<td>45도 직선 근접 여부</td>
+<td>직선 근접 여부 (기울기 ≈ <span class="math inline">\(\sigma\)</span>, 절편 ≈ <span class="math inline">\(\mu\)</span>)</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
 <p><strong>Probability-Probability plot</strong>: 두 분포의 누적분포함수(CDF) 값을 비교하는 그래프이다. X축에는 이론 분포(예: 정규분포)의 누적확률 값을, Y축에는 표본 데이터의 누적확률 값을 대응시켜 그린다. 만약 두 분포가 유사하다면, 모든 점이 대각선 직선 위에 놓이게 된다.</p>
-<p>두 데이터의 누적분포함수를 2차원 그래프에 표현: X-축에는 정규분포의 누적분포함수 <span class="math inline">\(\phi(z)\)</span>, Y-축에는 데이터 누적분포함수 <span class="math inline">\(F(x)\)</span></p>
+<p>두 데이터의 누적분포함수를 2차원 그래프에 표현한다: X-축에는 정규분포의 누적분포함수 <span class="math inline">\(\Phi(z_{(i)})\)</span>, Y-축에는 데이터 누적분포함수 <span class="math inline">\(\hat F(x_{(i)})\)</span>. P-P 그림의 두 축은 모두 0과 1 사이의 확률이므로, 꼬리에서는 두 분포가 크게 달라도 점들이 (0,0)과 (1,1) 근처에 몰려 차이가 잘 드러나지 않는다.</p>
 <p><strong>Quantile-Quantile plot</strong>: 두 분포의 분위(quantile) 값을 비교하는 그래프이다. X축에는 이론 분포의 p-백분위 값, Y축에는 표본 데이터의 p-백분위 값을 대응시킨다. 특히 Q-Q Plot은 분포의 꼬리 부분 적합도를 확인하는 데 유용하다.</p>
-<p>두 데이터의 누적분포함수를 2차원 그래프에 표현: X-축에는 임의의 한 데이터의 백분위 값 <span class="math inline">\(x_{i} = F^{- 1}\left( \frac{i - 0.5}{n} \right)\)</span> 혹은 이론 정규분포의 백분위 값 <span class="math inline">\(x_{i} = \Phi^{- 1}\left( \frac{i - 0.5}{n} \right)\)</span>, Y-축은 데이터의 순서통계량 <span class="math inline">\(y_{(i)}\)</span>이다.</p>
+<p>두 데이터의 분위수를 2차원 그래프에 표현한다: X-축에는 임의의 한 데이터의 백분위 값 <span class="math inline">\(x_{i} = F^{- 1}\left( \frac{i - 0.5}{n} \right)\)</span> 혹은 이론 정규분포의 백분위 값 <span class="math inline">\(x_{i} = \Phi^{- 1}\left( \frac{i - 0.5}{n} \right)\)</span>, Y-축은 데이터의 순서통계량 <span class="math inline">\(y_{(i)}\)</span>이다. 표준정규 분위수를 쓰면 평균과 표준편차를 몰라도 된다. 자료가 <span class="math inline">\(N(\mu, \sigma^2)\)</span>을 따르면 <span class="math inline">\(y_{(i)} \approx \mu + \sigma\,\Phi^{-1}(p_i)\)</span>이므로 점들이 절편 <span class="math inline">\(\mu\)</span>, 기울기 <span class="math inline">\(\sigma\)</span>인 직선 위에 놓이기 때문이다. 따라서 Q-Q 그림에서는 45도선이 아니라 <strong>어떤 직선이든</strong> 직선에 가까운지를 본다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/PPQQ플롯02.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/nm_ppqq_exp.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>지수분포 표본의 정규 P-P 그림(왼쪽)과 Q-Q 그림(오른쪽). P-P 그림은 중앙부에서 대각선 위로 부풀어 오른 모양이다. Q-Q 그림은 아래로 볼록한 곡선이 되어, 왼쪽 끝은 0에서 막혀 평평하고 오른쪽 끝은 직선 위로 크게 솟는다. 오른쪽으로 치우친 분포의 전형적인 모습이다.</figcaption>
 </figure>
 </div>
+<p>Q-Q 그림에서 꼬리의 형태를 읽는 요령은 다음 그림과 같다. 오른쪽 위 끝의 점들이 직선보다 <strong>위</strong>에 있으면 큰 값들이 정규분포의 기대보다 더 크다는 뜻이므로 오른쪽 꼬리가 두껍다(길다). 직선보다 <strong>아래</strong>에 있으면 오른쪽 꼬리가 얇다. 왼쪽 아래 끝은 반대로, 점들이 직선보다 아래에 있으면 작은 값들이 기대보다 더 작으므로 왼쪽 꼬리가 두껍고, 위에 있으면 얇다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/QQ플롯해석.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:60.0%"></p>
+<p><img src="images/nm_qq_tail_guide.svg" class="img-fluid figure-img" style="width:65.0%"></p>
+<figcaption>정규 Q-Q 그림에서 꼬리 읽기. 빨간 점은 두꺼운(긴) 꼬리, 파란 점은 얇은(짧은) 꼬리이다. 양쪽 꼬리가 모두 두꺼우면 S자, 오른쪽 꼬리는 두껍고 왼쪽 꼬리는 얇으면 아래로 볼록한 곡선(우로 치우침)이 된다.</figcaption>
 </figure>
 </div>
+<p>이 규칙을 앞의 지수분포 Q-Q 그림에 적용하면 “오른쪽 꼬리는 두껍고(점이 직선 위) 왼쪽 꼬리는 얇다(점이 직선 위에서 평평)”가 되므로 우로 치우친 분포라는 진단이 나온다. 이처럼 Q-Q 그림은 정규성 검정이 말해 주지 않는 <strong>벗어남의 종류</strong>를 알려 주고, 이는 다음 절에서 어떤 변환을 쓸지 정하는 근거가 된다.</p>
 </section>
 </section>
 <section id="정규변환" class="level2" data-number="3">
@@ -962,7 +1022,9 @@ P-P 그래프 vs.&nbsp;Q-Q 그래프
 <section id="정규변환-개념" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="정규변환-개념"><span class="header-section-number">3.1</span> 정규변환 개념</h3>
 <p>통계학에서 많은 추론 방법은 정규분포를 전제로 한다. 예를 들어, t-검정, 분산분석, 선형회귀, 신뢰구간 추정 등의 고전적 통계기법들은 대부분 변수 또는 오차항이 정규분포를 따른다는 가정 하에 수행된다. 그러나 실제 자료는 이상치, 왜도, 첨도 등의 특성으로 인해 이러한 정규성 가정을 만족하지 않는 경우가 많다. 이러한 상황에서 데이터를 통계 분석이 가능한 형태로 전처리하기 위한 기법 중 하나가 바로 정규변환이다.</p>
-<p>정규변환이란, 정규분포를 따르지 않는 자료를 가능한 한 정규분포에 가깝게 변환하는 방법을 의미한다. 즉, 변수 <span class="math inline">\(X\)</span>를 어떤 함수 <span class="math inline">\(g( \cdot )\)</span>를 통해 <span class="math inline">\(Y = g(X)\)</span>로 변환함으로써 <span class="math inline">\(Y \sim N(\mu,\sigma^{2})\)</span>에 근접하도록 만드는 것이 목표이다.</p>
+<p>정규변환이란, 정규분포를 따르지 않는 자료를 가능한 한 정규분포에 가깝게 변환하는 방법을 의미한다. 즉, 변수 <span class="math inline">\(X\)</span>를 어떤 함수 <span class="math inline">\(g( \cdot )\)</span>를 통해 <span class="math inline">\(Y = g(X)\)</span>로 변환함으로써 <span class="math inline">\(Y \sim N(\mu,\sigma^{2})\)</span>에 근접하도록 만드는 것이 목표이다. 이때 <span class="math inline">\(g\)</span>는 순서를 보존하는 <strong>단조증가 함수</strong>를 쓴다. 그래야 변환 후에도 “더 큰 값”의 의미가 유지되고, 중앙값이나 분위수 같은 순서 정보가 그대로 옮겨 간다.</p>
+<p>변환에는 정규성 외에 두 가지 이점이 더 있다. 첫째, <strong>분산 안정화</strong>이다. 금액이나 개수처럼 평균이 클수록 분산도 커지는 자료에 로그나 제곱근을 취하면 집단 간 분산이 비슷해져 등분산 가정이 개선된다(포아송 자료의 제곱근 변환이 대표적이다). 둘째, <strong>관계의 선형화</strong>이다. 지수적으로 증가하는 관계 <span class="math inline">\(y = ae^{bx}\)</span>는 로그를 취하면 <span class="math inline">\(\ln y = \ln a + bx\)</span>로 직선이 된다. 실제로는 이 세 가지 이점이 함께 나타나는 경우가 많다.</p>
+<p>대신 대가가 있다. 변환한 척도에서의 결론은 원래 척도로 그대로 옮겨지지 않는다. 예컨대 로그 척도의 평균을 다시 지수변환하면 원래 척도의 <strong>산술평균이 아니라 기하평균</strong>(대칭 분포라면 중앙값)이 된다. 변환은 분석의 도구이지 목적이 아니므로, 결과를 보고할 때는 어떤 척도에서의 결론인지 분명히 밝혀야 한다.</p>
 </section>
 <section id="정규변환-방법" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="정규변환-방법"><span class="header-section-number">3.2</span> 정규변환 방법</h3>
@@ -997,8 +1059,8 @@ P-P 그래프 vs.&nbsp;Q-Q 그래프
 </tr>
 <tr class="even">
 <td><strong>좌측 치우침</strong> (-)</td>
-<td><span class="math inline">\(\sqrt{X_{max}-X}\)</span> → <span class="math inline">\(\ln(X_{max}-X)\)</span> → <span class="math inline">\(1/(X_{max}-X)\)</span></td>
-<td>반전 후 우측 변환 적용</td>
+<td><span class="math inline">\(\sqrt{c-X}\)</span> → <span class="math inline">\(\ln(c-X)\)</span> → <span class="math inline">\(1/(c-X)\)</span>, <span class="math inline">\(c = X_{max}+1\)</span></td>
+<td>반전 후 우측 변환 적용 (또는 <span class="math inline">\(X^2\)</span>, <span class="math inline">\(X^3\)</span>)</td>
 </tr>
 <tr class="odd">
 <td><strong>범용 (양수)</strong></td>
@@ -1015,22 +1077,24 @@ P-P 그래프 vs.&nbsp;Q-Q 그래프
 </div>
 </div>
 <p><strong>1. 간단한 정규변환 방식</strong></p>
-<p><strong>우측 치우침 (Positive Skewness)</strong>: 데이터가 오른쪽 꼬리를 길게 갖고 있음 → 많은 소수 값 + 일부 극단적으로 큰 값이 존재한다.</p>
+<p><strong>우측 치우침 (Positive Skewness)</strong>: 데이터가 오른쪽 꼬리를 길게 갖고 있음 → 작은 값이 많고 일부 극단적으로 큰 값이 존재한다.</p>
 <p><span class="math display">\[\sqrt{X} \rightarrow \ln(X) \rightarrow \frac{1}{X}\]</span></p>
 <ul>
-<li><span class="math inline">\(\sqrt{X}\)</span>: 왜도 완화 (온건한 변환)</li>
-<li><span class="math inline">\(\ln(X)\)</span>: 지수적 증가 완화, 양수 변수에 적합</li>
-<li><span class="math inline">\(\frac{1}{X}\)</span>: 극단적 치우침 완화 (하지만 해석 어려워짐)</li>
+<li><span class="math inline">\(\sqrt{X}\)</span>: 왜도 완화 (온건한 변환). 개수 자료(포아송)의 분산을 안정화한다. <span class="math inline">\(X \ge 0\)</span>이면 쓸 수 있다.</li>
+<li><span class="math inline">\(\ln(X)\)</span>: 곱셈적으로 변하는 양(소득, 가격, 농도)에 적합하며, 비율의 변화를 차이로 바꾼다. <span class="math inline">\(X &gt; 0\)</span>이어야 하므로 0이 있으면 <span class="math inline">\(\ln(X + 1)\)</span>처럼 상수를 더하는데, 더하는 상수에 따라 결과가 달라진다는 점에 유의한다.</li>
+<li><span class="math inline">\(\frac{1}{X}\)</span>: 매우 강한 변환으로 극단적 치우침을 완화한다. 순서가 뒤집히므로 <span class="math inline">\(-1/X\)</span>로 쓰면 순서가 보존된다. “시간”을 “속도”로 바꾸는 것처럼 의미 있는 해석이 가능한 경우에 쓴다.</li>
 </ul>
-<p><strong>좌측 치우침 (Negative Skewness)</strong>: 데이터가 왼쪽 꼬리를 길게 갖고 있음 → 많은 큰 값 + 일부 작은 값이 존재한다.</p>
-<p><span class="math display">\[\sqrt{\max(X + 1) - X} \rightarrow \ln(\max(X + 1) - X) \rightarrow \frac{1}{\max(X + 1) - X}\]</span></p>
-<p>여기서 <span class="math inline">\(\max(X + 1) - X\)</span>는 데이터를 좌우 반전하여 우측 치우침처럼 만들어 변환한 뒤, 분석 전에 다시 해석 가능한 형태로 돌리기 위한 기법이다.</p>
-<p><strong>2. Modified Tukey Ladder of Power 변환</strong>: Tukey 사다리 변환은 John Tukey에 의해 제안되었으며, 변수에 다양한 지수(<span class="math inline">\(\lambda\)</span>)를 적용함으로써 분포의 비대칭성을 완화한다.</p>
+<p>이 변환들은 큰 값을 작은 값보다 더 많이 압축한다. 예를 들어 로그를 취하면 1과 10의 간격과 100과 1000의 간격이 같아지므로, 오른쪽으로 길게 뻗은 꼬리가 당겨져 들어온다. 변환이 강할수록 압축도 강해진다.</p>
+<p><strong>좌측 치우침 (Negative Skewness)</strong>: 데이터가 왼쪽 꼬리를 길게 갖고 있음 → 큰 값이 많고 일부 작은 값이 존재한다.</p>
+<p><span class="math display">\[\sqrt{c - X} \rightarrow \ln(c - X) \rightarrow \frac{1}{c - X}, \qquad c = \max(X) + 1\]</span></p>
+<p><span class="math inline">\(c - X\)</span>는 데이터를 좌우 반전하여 우측 치우침으로 바꾸는 단계이다. 1을 더하는 것은 최댓값이 0이 되어 로그나 역수를 계산할 수 없게 되는 것을 막기 위해서이다. 반전하면 순서가 뒤집히므로(큰 값이 작은 값이 된다) 결과를 해석할 때 방향에 주의해야 한다. 순서를 보존하고 싶다면 <span class="math inline">\(X^2\)</span>, <span class="math inline">\(X^3\)</span> 같은 1보다 큰 거듭제곱이나 <span class="math inline">\(-\ln(c - X)\)</span>를 쓴다.</p>
+<p><strong>2. Modified Tukey Ladder of Power 변환</strong>: Tukey 사다리 변환은 John Tukey(1977, <em>Exploratory Data Analysis</em>)에 의해 제안되었으며, 변수에 다양한 지수(<span class="math inline">\(\lambda\)</span>)를 적용함으로써 분포의 비대칭성을 완화한다. 위의 여러 변환을 하나의 “사다리”로 정리한 것이다.</p>
 <p><span class="math display">\[Y = \begin{cases}
 X^{\lambda}, &amp; \text{if } \lambda &gt; 0 \\
 \ln(X), &amp; \text{if } \lambda = 0 \\
 -X^{\lambda}, &amp; \text{if } \lambda &lt; 0
 \end{cases}\]</span></p>
+<p><span class="math inline">\(\lambda &lt; 0\)</span>일 때 부호를 바꾸는 것은 순서를 보존하기 위해서이다. <span class="math inline">\(X^{-1}\)</span>은 <span class="math inline">\(X\)</span>가 커질수록 작아지지만 <span class="math inline">\(-X^{-1}\)</span>은 커진다.</p>
 <table class="table-striped caption-top table">
 <caption>Tukey Ladder of Power 변환</caption>
 <thead>
@@ -1044,38 +1108,53 @@ X^{\lambda}, &amp; \text{if } \lambda &gt; 0 \\
 <tr class="odd">
 <td style="text-align: center;">2</td>
 <td style="text-align: center;"><span class="math inline">\(X^{2}\)</span></td>
-<td>좌측 꼬리 완화</td>
+<td>좌측 치우침 완화 (큰 값을 늘림)</td>
 </tr>
 <tr class="even">
+<td style="text-align: center;">1</td>
+<td style="text-align: center;"><span class="math inline">\(X\)</span></td>
+<td>변환 없음</td>
+</tr>
+<tr class="odd">
 <td style="text-align: center;">0.5</td>
 <td style="text-align: center;"><span class="math inline">\(\sqrt{X}\)</span></td>
-<td>온건한 정규화</td>
-</tr>
-<tr class="odd">
-<td style="text-align: center;">0</td>
-<td style="text-align: center;"><span class="math inline">\(\ln(X)\)</span></td>
-<td>지수적 분포의 선형화</td>
+<td>약한 우측 치우침, 개수 자료</td>
 </tr>
 <tr class="even">
-<td style="text-align: center;">-0.5</td>
-<td style="text-align: center;"><span class="math inline">\(-1/\sqrt{X}\)</span></td>
-<td>극단적 우측 왜도 완화</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;"><span class="math inline">\(\ln(X)\)</span></td>
+<td>중간 정도 우측 치우침, 곱셈적 자료</td>
 </tr>
 <tr class="odd">
+<td style="text-align: center;">-0.5</td>
+<td style="text-align: center;"><span class="math inline">\(-1/\sqrt{X}\)</span></td>
+<td>강한 우측 치우침</td>
+</tr>
+<tr class="even">
 <td style="text-align: center;">-1</td>
 <td style="text-align: center;"><span class="math inline">\(-1/X\)</span></td>
-<td>역수형 자료의 정규화</td>
+<td>매우 강한 우측 치우침</td>
 </tr>
 </tbody>
 </table>
-<p>이 변환은 분석 대상 변수의 왜도 방향과 정도에 따라 지수 형태의 수학적 변환을 적용함으로써, 데이터를 정규분포에 가깝게 만드는 실용적인 방법이다.</p>
+<p>사다리의 원리는 단순하다. <span class="math inline">\(\lambda = 1\)</span>(변환 없음)에서 아래로 내려갈수록 큰 값을 더 강하게 압축해 우측 치우침을 줄이고, 위로 올라갈수록 큰 값을 늘려 좌측 치우침을 줄인다. 왜도가 0에 가까워질 때까지 사다리를 한 칸씩 내려가 보면 된다. 너무 많이 내려가면 반대 방향으로 치우치게 된다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/nm_tukey_ladder.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>지수분포 표본(왜도 +1.70)에 사다리의 여러 변환을 적용한 결과. <span class="math inline">\(\sqrt{x}\)</span>는 아직 부족하고(+0.46), 세제곱근이 거의 대칭(−0.02)이며, 로그부터는 지나쳐서 왼쪽으로 치우친다(−1.13). 지수분포에는 세제곱근 근처가 알맞다.</figcaption>
+</figure>
+</div>
+<p>이 변환은 분석 대상 변수의 왜도 방향과 정도에 따라 지수 형태의 수학적 변환을 적용함으로써, 데이터를 정규분포에 가깝게 만드는 실용적인 방법이다. 흥미롭게도 지수분포에는 “치우친 자료에는 로그”라는 흔한 습관이 지나친 변환이 된다. 이론적으로도 지수분포(또는 감마분포)를 정규분포에 가깝게 만드는 변환은 세제곱근이다(Wilson–Hilferty 변환, 1931). 어떤 변환이 적절한지는 자료마다 다르므로 그림과 왜도로 확인해야 한다.</p>
 <p><strong>3. Box-Cox 변환 (Box-Cox Transformation)</strong>: 1964년 George Box와 David Cox가 제안한 기법으로, 정규성 확보와 분산 안정화를 동시에 추구할 수 있는 유연한 변환 방법이다.</p>
 <p><span class="math display">\[Y = \begin{cases}
 \frac{X^{\lambda} - 1}{\lambda}, &amp; \text{if } \lambda \neq 0 \\
 \ln(X), &amp; \text{if } \lambda = 0
 \end{cases}\]</span></p>
-<p>이는 Tukey의 Ladder of Power 변환과 형태는 유사하지만, <span class="math inline">\(\lambda\)</span>의 값을 최대우도추정(MLE)으로 찾는다는 점에서 실용적으로 더욱 발전된 형태이다. <span class="math inline">\(X\)</span>값은 반드시 양수이어야 하므로 음수가 있는 데이터는 최소값이 0을 초과하도록 변환한 후 Box-Cox 변환을 적용해야 한다.</p>
-<p><strong>4. Yeo-Johnson 변환</strong>: 2000년에 In-Kwon Yeo와 Richard A. Johnson이 제안한 정규성 확보를 위한 변환 기법으로, Box-Cox 변환의 확장판이다. Box-Cox 변환은 입력값이 양수일 때만 정의되지만, Yeo-Johnson 변환은 음수와 0까지 포함한 데이터를 변환할 수 있다는 장점이 있다.</p>
+<p>이는 Tukey의 Ladder of Power 변환과 형태는 유사하지만 두 가지가 다르다. 첫째, <span class="math inline">\(X^\lambda\)</span>에서 1을 빼고 <span class="math inline">\(\lambda\)</span>로 나누었기 때문에 <span class="math inline">\(\lambda\)</span>가 0으로 갈 때 <span class="math inline">\(\frac{X^\lambda - 1}{\lambda} \to \ln X\)</span>가 되어(로피탈 정리) 변환이 <span class="math inline">\(\lambda\)</span>에 대해 연속이다. 또 <span class="math inline">\(\lambda\)</span>의 부호와 관계없이 항상 증가함수이므로 부호를 따로 바꿀 필요가 없다. 둘째, <span class="math inline">\(\lambda\)</span>의 값을 사람이 고르는 대신 <strong>최대우도추정(MLE)</strong>으로 찾는다. 변환된 값 <span class="math inline">\(Y(\lambda)\)</span>가 정규분포를 따른다고 가정하고, 변환의 야코비안 <span class="math inline">\(\prod x_i^{\lambda - 1}\)</span>까지 포함한 원자료의 로그우도</p>
+<p><span class="math display">\[\ell(\lambda) = -\frac{n}{2}\ln \hat\sigma^2(\lambda) + (\lambda - 1)\sum_{i=1}^n \ln x_i\]</span></p>
+<p>를 최대화하는 <span class="math inline">\(\lambda\)</span>를 고른다. 여기서 <span class="math inline">\(\hat\sigma^2(\lambda)\)</span>는 변환된 자료의 분산(MLE)이다. 우도비 검정을 뒤집으면 <span class="math inline">\(\lambda\)</span>의 신뢰구간도 얻을 수 있으므로, 구간 안에 해석이 쉬운 값(0이나 0.5)이 있으면 그 값을 쓰는 것이 실무의 관례이다.</p>
+<p><span class="math inline">\(X\)</span>값은 반드시 양수이어야 하므로 0이나 음수가 있는 데이터는 상수를 더해 최솟값이 0을 초과하도록 이동한 후 Box-Cox 변환을 적용해야 한다(이동 모수를 함께 추정하는 2모수 Box-Cox도 있다). 원래 Box와 Cox의 논문은 회귀모형의 <strong>잔차</strong>가 정규성과 등분산을 만족하도록 반응변수를 변환하는 방법이었다는 점도 기억해 두자. 변수 하나의 분포를 정규에 가깝게 만드는 것은 그 특수한 경우이다.</p>
+<p><strong>4. Yeo-Johnson 변환</strong>: 2000년에 여인권(In-Kwon Yeo)과 Richard A. Johnson이 <em>Biometrika</em>에 발표한 정규성 확보를 위한 변환 기법으로, Box-Cox 변환의 확장판이다. 한국 통계학자의 이름이 붙은 방법 가운데 국제적으로 가장 널리 쓰이는 것 중 하나로, scikit-learn 등 주요 소프트웨어에 기본으로 들어 있다. Box-Cox 변환은 입력값이 양수일 때만 정의되지만, Yeo-Johnson 변환은 음수와 0까지 포함한 데이터를 변환할 수 있다는 장점이 있다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1087,6 +1166,11 @@ Box-Cox vs.&nbsp;Yeo-Johnson 변환 비교
 </div>
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
+<colgroup>
+<col style="width: 22%">
+<col style="width: 33%">
+<col style="width: 44%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>구분</th>
@@ -1111,14 +1195,14 @@ Box-Cox vs.&nbsp;Yeo-Johnson 변환 비교
 <td>최대우도추정 (MLE)</td>
 </tr>
 <tr class="even">
-<td><strong>λ = 0</strong></td>
+<td><strong>λ = 0 (X ≥ 0)</strong></td>
 <td><span class="math inline">\(\ln(X)\)</span></td>
 <td><span class="math inline">\(\ln(X+1)\)</span></td>
 </tr>
 <tr class="odd">
 <td><strong>Python 함수</strong></td>
 <td><code>scipy.stats.boxcox</code></td>
-<td><code>sklearn.PowerTransformer</code></td>
+<td><code>scipy.stats.yeojohnson</code>, <code>sklearn.preprocessing.PowerTransformer</code></td>
 </tr>
 <tr class="even">
 <td><strong>해석 가능성</strong></td>
@@ -1135,39 +1219,48 @@ Box-Cox vs.&nbsp;Yeo-Johnson 변환 비교
 -\frac{(-X + 1)^{2 - \lambda} - 1}{2 - \lambda}, &amp; \text{if } X &lt; 0, \lambda \neq 2 \\
 -\log(-X + 1), &amp; \text{if } X &lt; 0, \lambda = 2
 \end{cases}\]</span></p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> boxcox, anderson</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 데이터 불러오기 및 전처리</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>titanic <span class="op">=</span> sns.load_dataset(<span class="st">"titanic"</span>)</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> titanic[<span class="st">'age'</span>].dropna()</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 양수만 필터링 (Box-Cox는 양수 자료만 허용)</span></span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> data[data <span class="op">&gt;</span> <span class="dv">0</span>]</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. Box-Cox 변환 및 최적의 λ 추정</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>transformed_data, best_lambda <span class="op">=</span> boxcox(data)</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"최적의 λ = </span><span class="sc">{</span>best_lambda<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="co"># 4.Lilliefors 검정 (정규성 검정)</span></span>
-<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>stat, p_value <span class="op">=</span> lilliefors(transformed_data)</span>
-<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Lilliefors 통계량 D = </span><span class="sc">{</span>stat<span class="sc">:.4f}</span><span class="ss">, p-value = </span><span class="sc">{</span>p_value<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>BOX-COX 최적의 λ = 0.7628 <br> Lilliefors 통계량 D = 0.0647, p-value = 0.0010</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> PowerTransformer</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Yeo-Johnson 변환기 정의 및 적용</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>pt <span class="op">=</span> PowerTransformer(method<span class="op">=</span><span class="st">'yeo-johnson'</span>, standardize<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>transformed <span class="op">=</span> pt.fit_transform(data).flatten()</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 최적 λ 확인</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>best_lambda <span class="op">=</span> pt.lambdas_[<span class="dv">0</span>]</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Yeo-Johnson 최적 λ = </span><span class="sc">{</span>best_lambda<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. 정규성 검정 (Anderson-Darling)</span></span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>stat, p_value <span class="op">=</span> lilliefors(transformed)</span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Lilliefors 통계량 D = </span><span class="sc">{</span>stat<span class="sc">:.4f}</span><span class="ss">, p-value = </span><span class="sc">{</span>p_value<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Yeo-Johnson 최적 λ = 0.7583 <br> Lilliefors 통계량 D = 0.0634, p-value = 0.0010</p>
+<p>양수 부분은 <span class="math inline">\(X + 1\)</span>에 Box-Cox 변환을 적용한 것이고, 음수 부분은 <span class="math inline">\(-X + 1\)</span>에 지수 <span class="math inline">\(2 - \lambda\)</span>로 같은 변환을 적용한 뒤 부호를 바꾼 것이다. 이렇게 하면 0에서 함수와 그 기울기가 매끄럽게 이어지고, 음수 쪽과 양수 쪽에 서로 반대 방향의 힘이 작용해 치우침을 줄인다. 따라서 <span class="math inline">\(X\)</span>가 모두 양수일 때 Yeo-Johnson의 <span class="math inline">\(\lambda\)</span>는 Box-Cox의 <span class="math inline">\(\lambda\)</span>와 같은 값이 아니다(Box-Cox를 <span class="math inline">\(X\)</span>가 아니라 <span class="math inline">\(X + 1\)</span>에 적용한 것과 같다).</p>
+<p>타이타닉 승객의 나이에 두 변환을 적용해 보자.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> boxcox, shapiro, skew</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.stats.diagnostic <span class="im">import</span> lilliefors</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 데이터 불러오기 및 전처리</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>titanic <span class="op">=</span> sns.load_dataset(<span class="st">"titanic"</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> titanic[<span class="st">'age'</span>].dropna()</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 양수만 필터링 (Box-Cox는 양수 자료만 허용; 나이의 최솟값은 0.42이므로 모두 남는다)</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> data[data <span class="op">&gt;</span> <span class="dv">0</span>]</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. Box-Cox 변환 및 최적의 λ 추정</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>transformed_data, best_lambda <span class="op">=</span> boxcox(data)</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Box-Cox 최적의 λ = </span><span class="sc">{</span>best_lambda<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"왜도: 변환 전 </span><span class="sc">{</span>skew(data)<span class="sc">:.3f}</span><span class="ss"> → 변환 후 </span><span class="sc">{</span>skew(transformed_data)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Lilliefors 검정과 Shapiro-Wilk 검정 (정규성 검정)</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>stat, p_value <span class="op">=</span> lilliefors(transformed_data)</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Lilliefors 통계량 D = </span><span class="sc">{</span>stat<span class="sc">:.4f}</span><span class="ss">, p-value = </span><span class="sc">{</span>p_value<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Shapiro-Wilk W = </span><span class="sc">{</span>shapiro(transformed_data)[<span class="dv">0</span>]<span class="sc">:.4f}</span><span class="ss">, p-value = </span><span class="sc">{</span>shapiro(transformed_data)[<span class="dv">1</span>]<span class="sc">:.1e}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>Box-Cox 최적의 λ = 0.7628
+왜도: 변환 전 0.388 → 변환 후 -0.049
+Lilliefors 통계량 D = 0.0647, p-value = 0.0010
+Shapiro-Wilk W = 0.9867, p-value = 4.2e-06</code></pre>
+<div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> PowerTransformer</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Yeo-Johnson 변환기 정의 및 적용 (2차원 입력이 필요하다)</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>pt <span class="op">=</span> PowerTransformer(method<span class="op">=</span><span class="st">'yeo-johnson'</span>, standardize<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>transformed <span class="op">=</span> pt.fit_transform(data.to_frame()).flatten()</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 최적 λ 확인</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>best_lambda <span class="op">=</span> pt.lambdas_[<span class="dv">0</span>]</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Yeo-Johnson 최적 λ = </span><span class="sc">{</span>best_lambda<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. 정규성 검정 (Lilliefors)</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>stat, p_value <span class="op">=</span> lilliefors(transformed)</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Lilliefors 통계량 D = </span><span class="sc">{</span>stat<span class="sc">:.4f}</span><span class="ss">, p-value = </span><span class="sc">{</span>p_value<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>Yeo-Johnson 최적 λ = 0.7583
+Lilliefors 통계량 D = 0.0634, p-value = 0.0010</code></pre>
+<p>두 변환 모두 <span class="math inline">\(\lambda \approx 0.76\)</span>으로 약한 변환을 골랐고, 왜도는 0.39에서 거의 0(−0.05)으로 줄었다. 그런데도 정규성은 여전히 기각된다(<span class="math inline">\(p \le 0.001\)</span>). 변환이 <strong>치우침</strong>은 없앴지만 다른 비정규성은 없애지 못했기 때문이다. 앞 장에서 보았듯 타이타닉의 나이는 어린이와 성인이 섞여 있고 30세 근처에 값이 몰려 있는 등, 치우침만으로는 설명되지 않는 모양을 가지고 있다. 단조 변환은 분포의 치우침과 꼬리의 길이는 바꿀 수 있지만 봉우리의 개수나 값이 몰린 덩어리는 바꾸지 못한다. 게다가 714명이라는 큰 표본에서는 작은 이탈도 모두 유의해진다. 이 결과는 다음의 한계를 잘 보여 준다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1192,56 +1285,63 @@ Box-Cox vs.&nbsp;Yeo-Johnson 변환 비교
 <tbody>
 <tr class="odd">
 <td><strong>다봉성(multi-modality)</strong></td>
-<td>이질적인 집단이 혼재 → 단일 변환으로 해결 불가</td>
+<td>이질적인 집단이 혼재 → 단조 변환은 봉우리 수를 바꾸지 못함</td>
 </tr>
 <tr class="even">
 <td><strong>극단적 이상치</strong></td>
 <td>변환 후에도 꼬리 왜곡 지속</td>
 </tr>
 <tr class="odd">
-<td><strong>높은 왜도</strong></td>
-<td>변환 범위를 초과하는 편향</td>
+<td><strong>높은 왜도·이산성</strong></td>
+<td>0이 매우 많은 자료(영과잉), 값의 종류가 적은 자료는 어떤 변환으로도 연속 대칭이 안 됨</td>
 </tr>
 <tr class="even">
 <td><strong>표본 수가 매우 큼</strong></td>
-<td>검정 민감도 증가로 미세한 일탈도 기각</td>
+<td>검정 민감도 증가로 미세한 일탈도 기각 (실질적 문제가 아닐 수 있음)</td>
 </tr>
 </tbody>
 </table>
-<p>→ 변환으로 해결이 어려울 경우: <strong>비모수 검정</strong>, <strong>로버스트 분석</strong>, <strong>일반화선형모형(GLM)</strong> 고려</p>
+<p>→ 변환으로 해결이 어려울 경우: <strong>비모수 검정</strong>, <strong>로버스트 분석</strong>, <strong>일반화선형모형(GLM)</strong>, <strong>부트스트랩</strong> 고려</p>
 </div>
 </div>
+<p>특히 일반화선형모형은 변환의 대안으로 중요하다. 개수 자료에 로그를 취해 정규 회귀를 하는 대신, 포아송분포와 로그 연결함수를 쓰는 포아송 회귀를 하면 자료의 원래 척도와 분포를 그대로 유지하면서 분석할 수 있다. 변환은 “자료를 모형에 맞추는” 방법이고, GLM은 “모형을 자료에 맞추는” 방법이다.</p>
 </section>
 <section id="box-cox-정규변환-사례" class="level3" data-number="3.3">
 <h3 data-number="3.3" class="anchored" data-anchor-id="box-cox-정규변환-사례"><span class="header-section-number">3.3</span> BOX-COX 정규변환 사례</h3>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">#데이터 생성하기</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>X<span class="op">=</span>np.random.exponential(<span class="fl">0.5</span>,<span class="dv">100</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>X.mean()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>평균이 0.5인 지수분포를 따르는 난수 데이터 100개를 표본추출하여 변수명 X로 한 data를 만들었다. 평균이 0.5인 모집단에서 생성했지만 실제 평균은 0.456이었다. 랜덤 생성이므로 실행할 때마다 결과는 다르다.</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co">#그래프 요약, 히스토그램, 상자수염그림</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>sns.<span class="bu">set</span>(style<span class="op">=</span><span class="st">"ticks"</span>)</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>f, (ax_box, ax_hist) <span class="op">=</span> plt.subplots(<span class="dv">2</span>,sharex<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>sns.boxplot(X, ax<span class="op">=</span>ax_box)</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>sns.distplot(X, ax<span class="op">=</span>ax_hist)</span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>지수분포로 우로 치우친 형태를 가지고 있다. 극단치(outliers) 여러 개가 존재한다.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co">#데이터 생성하기 (정규성 검정 절과 같은 자료)</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">7</span>)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> rng.exponential(<span class="fl">0.5</span>, <span class="dv">100</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>X.mean()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>0.5050</code></pre>
+<p>평균이 0.5인 지수분포를 따르는 난수 데이터 100개를 표본추출하여 변수 <code>X</code>를 만들었다. 시드를 고정했으므로 정규성 검정 절의 <code>data</code>와 같은 자료이다. 모집단 평균은 0.5이고 표본평균은 0.505이다.</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="co">#그래프 요약, 히스토그램, 상자수염그림</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>sns.<span class="bu">set</span>(style<span class="op">=</span><span class="st">"ticks"</span>)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>f, (ax_box, ax_hist) <span class="op">=</span> plt.subplots(<span class="dv">2</span>, sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>sns.boxplot(x<span class="op">=</span>X, ax<span class="op">=</span>ax_box)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>sns.histplot(X, kde<span class="op">=</span><span class="va">True</span>, stat<span class="op">=</span><span class="st">"density"</span>, ax<span class="op">=</span>ax_hist)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>지수분포로 우로 치우친 형태를 가지고 있다(정규성 검정 절의 그림과 같다). 상자그림 기준으로 극단치(outliers) 6개가 표시된다.</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co">#BOX-cox 정규변환</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>Xt, lmd, ci <span class="op">=</span> stats.boxcox(X, alpha<span class="op">=</span><span class="fl">0.05</span>)     <span class="co"># alpha를 주면 λ의 95% 신뢰구간도 돌려준다</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">round</span>(lmd, <span class="dv">4</span>), np.<span class="bu">round</span>(ci, <span class="dv">3</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>0.3151 [0.183 0.455]</code></pre>
+<p>최적 값은 <span class="math inline">\(\hat\lambda = 0.315\)</span>이고 95% 신뢰구간은 <span class="math inline">\((0.18, 0.46)\)</span>이다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/상자그림_히스토그램02.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/nm_boxcox_profile.svg" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>Box-Cox 변환의 프로파일 로그우도. 최댓값은 <span class="math inline">\(\lambda = 0.315\)</span>에서 얻어지고, 로그우도가 최댓값보다 <span class="math inline">\(\chi^2_{0.05}(1)/2 = 1.92\)</span> 이상 낮아지지 않는 범위가 95% 신뢰구간 (0.18, 0.46)이다. 구간에 0(로그)도 0.5(제곱근)도 들어 있지 않고, 세제곱근(1/3)이 들어 있다.</figcaption>
 </figure>
 </div>
-<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co">#BOX-cox 정규변환</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>Xt,lmd <span class="op">=</span> stats.boxcox(X)</span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>lmd</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>0.2959412663878202 최적 값은 0.296이다.</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co">#변환 데이터 정규성 검정</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>stats.shapiro(Xt)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>유의확률이 0.69이므로 귀무가설이 채택되어 변환한 정규성을 만족한다. (0.9903486967086792, 0.6927880644798279)</p>
+<p>신뢰구간에 0(로그 변환)도 0.5(제곱근 변환)도 포함되지 않으므로 이 자료에는 두 흔한 변환 모두 적절하지 않다. 대신 1/3(세제곱근)이 구간 안에 있다. 앞에서 사다리로 확인한 결과, 그리고 지수분포에는 세제곱근이 알맞다는 이론과 일치한다. 해석의 편의를 위해서라면 <span class="math inline">\(\lambda = 1/3\)</span>을 쓰는 것이 좋은 선택이다.</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co">#변환 데이터 정규성 검정</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.stats <span class="im">as</span> stats</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>stats.shapiro(Xt)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>ShapiroResult(statistic=0.9884, pvalue=0.5395)</code></pre>
+<p>유의확률이 0.54이므로 귀무가설을 기각하지 못한다. 변환한 자료는 정규분포와 모순되지 않는다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1253,6 +1353,12 @@ BOX-COX 정규변환 결과
 </div>
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 27%">
+<col style="width: 31%">
+<col style="width: 20%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>단계</th>
@@ -1264,35 +1370,528 @@ BOX-COX 정규변환 결과
 <tbody>
 <tr class="odd">
 <td><strong>변환 전</strong> (Shapiro-Wilk)</td>
-<td>W = 0.845</td>
+<td>W = 0.838</td>
 <td>p &lt; 0.001</td>
 <td>정규성 기각 ⚠</td>
 </tr>
 <tr class="even">
 <td><strong>최적 λ</strong></td>
-<td>λ = 0.296</td>
+<td>λ = 0.315 (95% CI 0.18–0.46)</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><strong>변환 후</strong> (Shapiro-Wilk)</td>
-<td>W = 0.990</td>
-<td>p = 0.693</td>
-<td>정규성 채택 ✓</td>
+<td>W = 0.988</td>
+<td>p = 0.540</td>
+<td>정규성 기각 못함 ✓</td>
 </tr>
 </tbody>
 </table>
-<p>Box-Cox 변환(<span class="math inline">\(\lambda = 0.296\)</span>)을 적용한 결과, 정규성 검정의 귀무가설이 채택되어 변환 후 데이터는 정규분포를 만족한다.</p>
+<p>Box-Cox 변환(<span class="math inline">\(\lambda = 0.315\)</span>)을 적용한 결과, 정규성 검정의 귀무가설이 기각되지 않았다. 변환 후 자료는 정규분포와 잘 부합하며, 왜도도 1.70에서 −0.08로 줄었다.</p>
 </div>
 </div>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/상자그림_히스토그램03.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/nm_boxcox_after.svg" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>Box-Cox 변환 후의 상자그림과 히스토그램. 왜도가 −0.08로 거의 대칭이 되었고, 상자그림의 극단치도 6개에서 1개로 줄었다.</figcaption>
 </figure>
+</div>
+<p>한 가지 주의할 점이 있다. <span class="math inline">\(\lambda\)</span>를 <strong>같은 자료</strong>로 정규성이 가장 좋아지도록 고른 뒤 그 자료로 정규성을 검정했으므로, 이 검정은 정규성을 받아들이는 쪽으로 유리하게 치우쳐 있다. 앞 장의 “모수를 추정한 K-S 검정”과 같은 문제이다. 변환 후의 정규성 검정은 엄밀한 검정이라기보다 변환이 잘 되었는지 확인하는 진단으로 보는 것이 적절하다.</p>
+</section>
+</section>
+<section id="실습문제" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="실습문제">실습문제</h2>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 1. 왜도 손계산
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 자료 8개의 왜도를 계산하라: 2, 3, 3, 4, 5, 6, 9, 16</p>
+<ol type="1">
+<li>평균, 중앙값, <span class="math inline">\(m_2 = \frac{1}{n}\sum(x_i - \bar x)^2\)</span>, <span class="math inline">\(m_3 = \frac{1}{n}\sum(x_i - \bar x)^3\)</span>를 구하고 적률 왜도 <span class="math inline">\(g_1 = m_3/m_2^{3/2}\)</span>를 구하라.</li>
+<li>사분위수를 <span class="math inline">\(Q_1 = 3\)</span>, <span class="math inline">\(Q_2 = 4.5\)</span>, <span class="math inline">\(Q_3 = 6.75\)</span>로 할 때 Bowley 왜도를 구하라.</li>
+<li>두 왜도의 크기가 크게 다른 이유를 설명하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-14-contents" aria-controls="callout-14" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-14" class="callout-14-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\bar x = 48/8 = 6\)</span>, 중앙값 <span class="math inline">\(= (4 + 5)/2 = 4.5\)</span>. 편차는 <span class="math inline">\(-4, -3, -3, -2, -1, 0, 3, 10\)</span>이다. <span class="math inline">\(m_2 = (16 + 9 + 9 + 4 + 1 + 0 + 9 + 100)/8 = 148/8 = 18.5\)</span>, <span class="math inline">\(m_3 = (-64 - 27 - 27 - 8 - 1 + 0 + 27 + 1000)/8 = 900/8 = 112.5\)</span>. <span class="math inline">\(g_1 = 112.5 / 18.5^{1.5} = 112.5/79.57 = 1.41\)</span>. (편향 보정값 <span class="math inline">\(G_1 = g_1\sqrt{56}/6 = 1.76\)</span>)</p></li>
+<li><p><span class="math inline">\(\frac{6.75 + 3 - 2 \times 4.5}{6.75 - 3} = \frac{0.75}{3.75} = 0.20\)</span>.</p></li>
+<li><p>적률 왜도의 <span class="math inline">\(m_3\)</span> 900 중 1000이 최댓값 16 하나(편차 10의 세제곱)에서 나왔다. 적률 왜도는 극단값 하나에 크게 좌우된다. Bowley 왜도는 가운데 50%(3~6.75)만 보므로 16의 영향을 전혀 받지 않는다. 두 통계량은 분포의 다른 부분을 재며 척도도 다르다(Bowley는 <span class="math inline">\([-1, 1]\)</span>). 사분위수는 계산 방법에 따라 조금씩 달라지므로 소프트웨어마다 값이 다를 수 있다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 2. 치우침의 방향
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 변수는 어느 쪽으로 치우칠 가능성이 큰가? 평균과 중앙값 중 무엇이 더 크겠는가?</p>
+<p>(가) 서울 아파트의 매매 가격 (나) 대학 수학능력시험이 매우 쉽게 출제된 해의 국어 원점수 (다) 한 콜센터에서 상담 1건에 걸리는 시간 (라) 정년퇴직자의 퇴직 연령</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-16-contents" aria-controls="callout-16" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-16" class="callout-16-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) 우로 치우침. 하한은 있지만 상한이 없고 소수의 초고가 아파트가 있다. 평균 &gt; 중앙값. 그래서 부동산 통계는 평균 매매가와 함께 중위 매매가를 발표한다.</p>
+<p>(나) 좌로 치우침. 만점(상한) 근처에 많이 몰리고 일부 낮은 점수가 왼쪽 꼬리를 만든다. 평균 &lt; 중앙값.</p>
+<p>(다) 우로 치우침. 대부분 짧게 끝나지만 일부 상담이 매우 길다. 대기·처리 시간은 지수분포나 로그정규분포로 자주 모형화된다. 평균 &gt; 중앙값.</p>
+<p>(라) 좌로 치우침. 정년(상한)에 몰리고 조기퇴직이 왼쪽 꼬리를 이룬다. 평균 &lt; 중앙값.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 3. 중심극한정리와 필요한 표본 크기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>모집단의 왜도가 <span class="math inline">\(\gamma\)</span>이면 표본평균의 왜도는 <span class="math inline">\(\gamma/\sqrt{n}\)</span>이다.</p>
+<ol type="1">
+<li>지수분포(<span class="math inline">\(\gamma = 2\)</span>)에서 표본평균의 왜도를 0.3 이하로 만들려면 <span class="math inline">\(n\)</span>이 얼마 이상이어야 하는가?</li>
+<li>한 지역 가구의 연간 의료비는 왜도가 6이다. 같은 기준을 만족하려면 <span class="math inline">\(n\)</span>이 얼마여야 하는가?</li>
+<li>“표본이 30개 이상이면 정규근사를 쓸 수 있다”는 규칙에 대해 평가하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-18-contents" aria-controls="callout-18" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-18" class="callout-18-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(2/\sqrt{n} \le 0.3 \Rightarrow \sqrt{n} \ge 6.67 \Rightarrow n \ge 44.4\)</span>, 즉 45 이상.</p></li>
+<li><p><span class="math inline">\(6/\sqrt{n} \le 0.3 \Rightarrow \sqrt{n} \ge 20 \Rightarrow n \ge 400\)</span>.</p></li>
+<li><p>필요한 표본 크기는 모집단의 치우침에 따라 크게 달라진다. 대칭에 가까운 분포는 10개 남짓으로도 충분하지만, 의료비·소득처럼 크게 치우친 분포는 수백 개가 필요하다. 30이라는 기준은 적당히 치우친 분포에 대한 경험칙일 뿐이다. 자료의 왜도를 먼저 확인하고, 치우침이 심하면 변환이나 부트스트랩 신뢰구간을 고려해야 한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 4. 회귀분석에서 무엇의 정규성을 확인하는가
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>한 연구자가 공부 시간(<span class="math inline">\(X\)</span>)으로 시험 점수(<span class="math inline">\(Y\)</span>)를 예측하는 회귀분석을 하려 한다. 공부 시간의 히스토그램이 심하게 오른쪽으로 치우쳐 있어 Shapiro-Wilk 검정에서 <span class="math inline">\(p &lt; 0.001\)</span>이 나왔다. 연구자는 “정규성 가정이 깨졌으므로 회귀분석을 할 수 없다”고 판단했다.</p>
+<ol type="1">
+<li>이 판단의 잘못을 설명하라.</li>
+<li>무엇을 확인해야 하는가?</li>
+<li><span class="math inline">\(X\)</span>가 치우쳐 있다는 사실이 회귀분석에 주는 실제 문제는 무엇인가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-20-contents" aria-controls="callout-20" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-20" class="callout-20-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>회귀모형의 정규성 가정은 오차항 <span class="math inline">\(\varepsilon\)</span>, 즉 <span class="math inline">\(X\)</span>가 주어졌을 때 <span class="math inline">\(Y\)</span>의 조건부분포에 대한 것이다. 예측변수 <span class="math inline">\(X\)</span>의 분포에 대해서는 아무 가정도 하지 않는다.</p></li>
+<li><p>회귀모형을 적합한 뒤 <strong>잔차</strong>의 Q-Q 그림과 정규성 검정을 확인한다. 잔차 대 적합값 그림으로 등분산성과 선형성도 확인한다.</p></li>
+<li><p><span class="math inline">\(X\)</span>의 오른쪽 꼬리에 있는 소수의 관측값(공부 시간이 매우 긴 학생)이 회귀선의 기울기를 크게 좌우하는 영향점이 될 수 있다. 또 관계가 비선형일 가능성(공부 시간이 일정 수준을 넘으면 점수 증가가 둔화)도 있다. 이런 경우 <span class="math inline">\(\ln X\)</span>나 <span class="math inline">\(\sqrt{X}\)</span>로 변환하면 관계가 선형에 가까워지고 영향점 문제도 줄어든다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 5. Q-Q 그림 진단과 변환 선택
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 정규 Q-Q 그림의 모양에 대해 분포의 특징을 말하고, 적절한 대응을 제안하라.</p>
+<p>(가) 점들이 아래로 볼록한 곡선을 이루고, 오른쪽 위 끝이 직선보다 크게 위에 있다. (나) 점들이 위로 볼록한 곡선을 이루고, 왼쪽 아래 끝이 직선보다 크게 아래에 있다. (다) 가운데는 직선 위에 있지만 양 끝이 직선 바깥으로 벌어지는 S자이다.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-22-contents" aria-controls="callout-22" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-22" class="callout-22-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) 우로 치우친 분포. 사다리를 내려가는 변환(<span class="math inline">\(\sqrt{X}\)</span>, <span class="math inline">\(\ln X\)</span>, Box-Cox의 <span class="math inline">\(\lambda &lt; 1\)</span>)을 시도한다.</p>
+<p>(나) 좌로 치우친 분포. 반전 후 우측 변환을 하거나(<span class="math inline">\(\ln(c - X)\)</span>), 순서를 보존하려면 <span class="math inline">\(X^2\)</span> 같은 사다리를 올라가는 변환을 쓴다.</p>
+<p>(다) 양쪽 꼬리가 모두 두꺼운 대칭 분포(첨도가 큼). 단조 거듭제곱 변환은 치우침을 고치는 도구여서 대칭인 두꺼운 꼬리에는 효과가 작다. 평균 대신 중앙값이나 절사평균을 쓰거나, 로버스트 회귀, <span class="math inline">\(t\)</span>분포 오차 모형, 비모수 방법을 고려한다. 금융 수익률이 대표적인 예이다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 6. 정규성 검정 결과 해석
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 각 상황의 결론에서 잘못된 점을 지적하라.</p>
+<p>(가) <span class="math inline">\(n = 12\)</span>인 자료의 Shapiro-Wilk 검정 결과 <span class="math inline">\(p = 0.31\)</span>이었다. “자료는 정규분포를 따르므로 t검정을 쓴다.” (나) <span class="math inline">\(n = 20000\)</span>인 자료의 Shapiro-Wilk 검정 결과 <span class="math inline">\(p &lt; 0.001\)</span>이었다. Q-Q 그림은 거의 직선이고 왜도는 0.05이다. “정규성이 깨졌으므로 평균 비교에 t검정을 쓸 수 없다.” (다) 평균과 표준편차를 추정한 뒤 <code>kstest(data, 'norm', args=(m, s))</code>로 <span class="math inline">\(p = 0.12\)</span>를 얻었다. “정규분포를 기각하지 못한다.”</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-24-contents" aria-controls="callout-24" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-24" class="callout-24-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) <span class="math inline">\(n = 12\)</span>에서는 검정력이 낮아 꽤 큰 비정규성도 기각하지 못한다. “정규분포를 따른다”가 아니라 “정규분포에서 벗어난다는 증거가 부족하다”이다. Q-Q 그림과 자료의 성격(상한·하한, 치우침 가능성)을 함께 보아야 한다.</p>
+<p>(나) 표본이 크면 실질적으로 무의미한 이탈도 유의해진다. Q-Q 그림이 거의 직선이고 왜도가 0.05라면 비정규성은 무시할 만하다. 게다가 <span class="math inline">\(n = 20000\)</span>이면 중심극한정리 덕분에 t검정은 정규성 위반에 매우 강건하다. t검정을 써도 된다. (또 <code>scipy</code>의 Shapiro-Wilk는 <span class="math inline">\(n &gt; 5000\)</span>에서 p값이 부정확하다.)</p>
+<p>(다) 모수를 추정한 뒤의 표준 K-S p값은 실제보다 크다. Lilliefors 검정으로 다시 계산하면 p값이 더 작아지고 결론이 바뀔 수도 있다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 7. Box-Cox의 <span class="math inline">\(\lambda\)</span> 고르기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>세 자료에 Box-Cox 변환을 적용해 다음 결과를 얻었다. 각각 실무에서 어떤 변환을 쓰는 것이 좋은가?</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>자료</th>
+<th style="text-align: center;"><span class="math inline">\(\hat\lambda\)</span></th>
+<th style="text-align: center;">95% 신뢰구간</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A (월 소득)</td>
+<td style="text-align: center;">−0.08</td>
+<td style="text-align: center;">(−0.21, 0.05)</td>
+</tr>
+<tr class="even">
+<td>B (하루 민원 건수)</td>
+<td style="text-align: center;">0.46</td>
+<td style="text-align: center;">(0.31, 0.62)</td>
+</tr>
+<tr class="odd">
+<td>C (부품 수명)</td>
+<td style="text-align: center;">0.98</td>
+<td style="text-align: center;">(0.81, 1.16)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-26-contents" aria-controls="callout-26" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-26" class="callout-26-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>A: 구간에 0이 있으므로 <strong>로그 변환</strong>을 쓴다. 로그는 해석이 쉽다(계수가 백분율 변화를 뜻한다). 최적값 −0.08을 그대로 쓰는 것보다 실익이 크다.</p>
+<p>B: 구간에 0.5가 있으므로 <strong>제곱근 변환</strong>을 쓴다. 개수 자료의 분산 안정화 변환이기도 하다.</p>
+<p>C: 구간에 1이 있으므로 <strong>변환하지 않는다</strong>. 원자료가 이미 대칭에 가깝다.</p>
+<p><span class="math inline">\(\hat\lambda\)</span>은 표본에 따라 변하는 추정값이므로 소수점까지 그대로 쓰기보다, 신뢰구간 안에서 해석하기 쉬운 값을 고르는 것이 실무의 관례이다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 8. Box-Cox 변환의 연속성
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><span class="math inline">\(\lim_{\lambda \to 0}\frac{x^\lambda - 1}{\lambda} = \ln x\)</span>임을 보여라.</li>
+<li>Tukey 사다리 <span class="math inline">\(X^\lambda\)</span>와 달리 Box-Cox 변환은 <span class="math inline">\(\lambda &lt; 0\)</span>일 때 부호를 따로 바꿀 필요가 없다. 그 이유를 설명하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-28-contents" aria-controls="callout-28" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-28" class="callout-28-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(x^\lambda = e^{\lambda \ln x}\)</span>이므로 분자와 분모가 모두 0으로 가는 <span class="math inline">\(0/0\)</span> 꼴이다. 로피탈 정리로 <span class="math inline">\(\lambda\)</span>에 대해 미분하면 <span class="math inline">\(\lim_{\lambda\to 0}\frac{(\ln x)e^{\lambda\ln x}}{1} = \ln x\)</span>이다. 또는 <span class="math inline">\(e^{\lambda\ln x} = 1 + \lambda\ln x + O(\lambda^2)\)</span>를 대입해도 된다. 따라서 Box-Cox 변환은 <span class="math inline">\(\lambda\)</span>에 대해 연속이고, <span class="math inline">\(\lambda = 0\)</span>의 로그 변환이 사다리 안에 자연스럽게 들어간다.</p></li>
+<li><p><span class="math inline">\(\frac{d}{dx}\frac{x^\lambda - 1}{\lambda} = x^{\lambda - 1} &gt; 0\)</span>이 모든 <span class="math inline">\(\lambda\)</span>에 대해 성립하므로 항상 증가함수이다. <span class="math inline">\(\lambda &lt; 0\)</span>이면 <span class="math inline">\(x^\lambda\)</span>는 감소하지만 음수 <span class="math inline">\(\lambda\)</span>로 나누면서 부호가 다시 바뀐다. 그래서 변환 후에도 순서가 보존된다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 9. 로그 척도의 결과를 원래 척도로 되돌리기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>한 연구에서 가구 월 소득(만 원)에 자연로그를 취해 분석했더니 로그 소득의 평균이 6.0, 평균의 95% 신뢰구간이 (5.9, 6.1)이었다.</p>
+<ol type="1">
+<li><span class="math inline">\(e^{6.0}\)</span>은 원래 척도에서 무엇을 추정하는가? 값은 얼마인가?</li>
+<li>원래 척도의 신뢰구간을 구하라. 이 구간이 대칭이 아닌 이유는?</li>
+<li>원래 소득의 <strong>산술평균</strong>이 <span class="math inline">\(e^{6.0}\)</span>보다 크다고 예상되는 이유는?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-30-contents" aria-controls="callout-30" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-30" class="callout-30-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>로그 척도의 평균을 지수변환한 값은 원래 척도의 <strong>기하평균</strong>이다. 로그 소득이 대칭 분포라면 원래 소득의 <strong>중앙값</strong>의 추정이기도 하다. <span class="math inline">\(e^{6.0} = 403.4\)</span>만 원.</p></li>
+<li><p><span class="math inline">\((e^{5.9}, e^{6.1}) = (365.0, 445.9)\)</span>만 원. 로그 척도에서 대칭인 구간을 지수변환하면 오른쪽으로 더 긴 비대칭 구간이 된다(아래로 38, 위로 43).</p></li>
+<li><p>지수함수는 볼록함수이므로 젠센 부등식에 의해 <span class="math inline">\(E(e^{Y}) \ge e^{E(Y)}\)</span>, 즉 산술평균 ≥ 기하평균이다. 로그 소득이 <span class="math inline">\(N(\mu, \sigma^2)\)</span>이면 소득의 산술평균은 <span class="math inline">\(e^{\mu + \sigma^2/2}\)</span>로 <span class="math inline">\(e^\mu\)</span>보다 크다. 변환 척도에서의 결론을 원래 척도로 옮길 때 “평균”이 무엇을 뜻하는지 분명히 해야 하는 이유이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 10. 좌로 치우친 자료의 반전 변환
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>쉬운 시험의 점수(최고점 98점)가 좌로 치우쳐 있어 <span class="math inline">\(Y = \ln(99 - X)\)</span>로 변환하려 한다.</p>
+<ol type="1">
+<li>98점, 90점, 50점은 각각 어떤 값으로 변환되는가?</li>
+<li>변환한 척도에서 집단 A의 평균이 집단 B보다 크다면 원래 점수는 어느 집단이 높은가?</li>
+<li>순서를 보존하는 대안을 제시하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-32-contents" aria-controls="callout-32" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-32" class="callout-32-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\ln 1 = 0\)</span>, <span class="math inline">\(\ln 9 = 2.197\)</span>, <span class="math inline">\(\ln 49 = 3.892\)</span>.</p></li>
+<li><p>반전 때문에 순서가 뒤집혔으므로 변환 척도에서 큰 값은 낮은 점수이다. 집단 <strong>B</strong>의 원래 점수가 더 높다.</p></li>
+<li><p><span class="math inline">\(Y = -\ln(99 - X)\)</span>로 부호를 바꾸면 순서가 보존된다. 또는 사다리를 올라가는 <span class="math inline">\(X^2\)</span>이나 Box-Cox(<span class="math inline">\(\lambda &gt; 1\)</span>)를 쓸 수 있다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 11. Yeo-Johnson 변환 손계산
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(\lambda = 0.5\)</span>일 때 Yeo-Johnson 변환으로 <span class="math inline">\(x = -2, 0, 3\)</span>을 변환하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-34-contents" aria-controls="callout-34" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-34" class="callout-34-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li><span class="math inline">\(x = 3 \ge 0\)</span>: <span class="math inline">\(\frac{(3 + 1)^{0.5} - 1}{0.5} = \frac{2 - 1}{0.5} = 2\)</span>.</li>
+<li><span class="math inline">\(x = 0\)</span>: <span class="math inline">\(\frac{1^{0.5} - 1}{0.5} = 0\)</span>. Yeo-Johnson 변환은 항상 0을 0으로 보낸다.</li>
+<li><span class="math inline">\(x = -2 &lt; 0\)</span>: <span class="math inline">\(-\frac{(2 + 1)^{2 - 0.5} - 1}{2 - 0.5} = -\frac{3^{1.5} - 1}{1.5} = -\frac{5.196 - 1}{1.5} = -2.797\)</span>.</li>
+</ul>
+<p><span class="math inline">\(\lambda = 0.5 &lt; 1\)</span>이면 양수 쪽은 압축되고(<span class="math inline">\(3 \to 2\)</span>) 음수 쪽은 늘어나므로(<span class="math inline">\(-2 \to -2.80\)</span>) 오른쪽 꼬리가 당겨지고 왼쪽 꼬리가 늘어난다. 즉 우로 치우친 자료를 대칭으로 만드는 방향이다. <code>scipy.stats.yeojohnson(np.array([-2., 0., 3.]), lmbda=0.5)</code>로 확인할 수 있다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 12. Python 실습: 타이타닉 요금의 치우침과 정규변환
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>타이타닉 승객 자료(seaborn 형식)에서 요금(<code>fare</code>, 0원 제외)을 분석하라.</p>
+<ol type="1">
+<li>적률 왜도, Pearson 중앙값 왜도, Bowley 왜도, Groeneveld–Meeden 계수를 계산하라.</li>
+<li>로그 변환과 Box-Cox 변환을 적용하여 왜도와 Shapiro-Wilk W를 비교하고, <span class="math inline">\(\lambda\)</span>의 95% 신뢰구간을 구하라.</li>
+<li>요금 자료를 모집단으로 보고 크기 5, 30, 100인 표본을 10,000번 복원추출하여 표본평균의 왜도를 구하라. 이론값 <span class="math inline">\(\gamma/\sqrt{n}\)</span>과 비교하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-36-contents" aria-controls="callout-36" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-36" class="callout-36-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="sourceCode" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> stats</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>url <span class="op">=</span> <span class="st">"https://raw.githubusercontent.com/mwaskom/seaborn-data/master/titanic.csv"</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>fare <span class="op">=</span> pd.read_csv(url)[<span class="st">"fare"</span>]</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>fare <span class="op">=</span> fare[fare <span class="op">&gt;</span> <span class="dv">0</span>].values                     <span class="co"># Box-Cox는 양수만 허용</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a><span class="co"># (1) 여러 가지 왜도 통계량</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>q1, q2, q3 <span class="op">=</span> np.percentile(fare, [<span class="dv">25</span>, <span class="dv">50</span>, <span class="dv">75</span>])</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>m, s <span class="op">=</span> fare.mean(), fare.std(ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span><span class="bu">len</span>(fare)<span class="sc">}</span><span class="ss">, mean=</span><span class="sc">{</span>m<span class="sc">:.2f}</span><span class="ss">, median=</span><span class="sc">{</span>q2<span class="sc">:.2f}</span><span class="ss">, sd=</span><span class="sc">{</span>s<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"moment skew=</span><span class="sc">{</span>stats<span class="sc">.</span>skew(fare)<span class="sc">:.2f}</span><span class="ss">, Pearson2=</span><span class="sc">{</span><span class="dv">3</span><span class="op">*</span>(m<span class="op">-</span>q2)<span class="op">/</span>s<span class="sc">:.2f}</span><span class="ss">, "</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"Bowley=</span><span class="sc">{</span>(q3<span class="op">+</span>q1<span class="op">-</span><span class="dv">2</span><span class="op">*</span>q2)<span class="op">/</span>(q3<span class="op">-</span>q1)<span class="sc">:.2f}</span><span class="ss">, G-M=</span><span class="sc">{</span>(m<span class="op">-</span>q2)<span class="op">/</span>np<span class="sc">.</span>mean(np.<span class="bu">abs</span>(fare<span class="op">-</span>q2))<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a><span class="co"># (2) 로그 변환과 Box-Cox 변환 비교</span></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>fare_log <span class="op">=</span> np.log(fare)</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>fare_bc, lam, ci <span class="op">=</span> stats.boxcox(fare, alpha<span class="op">=</span><span class="fl">0.05</span>)</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, v <span class="kw">in</span> [(<span class="st">"raw"</span>, fare), (<span class="st">"log"</span>, fare_log), (<span class="st">"Box-Cox"</span>, fare_bc)]:</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:8s}</span><span class="ss"> skew=</span><span class="sc">{</span>stats<span class="sc">.</span>skew(v)<span class="sc">:+.3f}</span><span class="ss">  SW W=</span><span class="sc">{</span>stats<span class="sc">.</span>shapiro(v)[<span class="dv">0</span>]<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"lambda=</span><span class="sc">{</span>lam<span class="sc">:.3f}</span><span class="ss">, 95% CI=(</span><span class="sc">{</span>ci[<span class="dv">0</span>]<span class="sc">:.3f}</span><span class="ss">, </span><span class="sc">{</span>ci[<span class="dv">1</span>]<span class="sc">:.3f}</span><span class="ss">)"</span>)</span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a><span class="co"># (3) 모집단이 치우쳐 있어도 표본평균은 정규에 가까워지는가? (fare를 모집단으로 간주)</span></span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">5</span>, <span class="dv">30</span>, <span class="dv">100</span>]:</span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>    means <span class="op">=</span> rng.choice(fare, size<span class="op">=</span>(<span class="dv">10000</span>, n), replace<span class="op">=</span><span class="va">True</span>).mean(axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">:3d}</span><span class="ss">: skewness of sample means = </span><span class="sc">{</span>stats<span class="sc">.</span>skew(means)<span class="sc">:.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>n=876, mean=32.76, median=14.50, sd=49.94
+moment skew=4.76, Pearson2=1.10, Bowley=0.44, G-M=0.77
+raw      skew=+4.762  SW W=0.5182
+log      skew=+0.900  SW W=0.8916
+Box-Cox  skew=+0.217  SW W=0.9200
+lambda=-0.524, 95% CI=(-0.609, -0.441)
+n=  5: skewness of sample means = 2.30
+n= 30: skewness of sample means = 0.81
+n=100: skewness of sample means = 0.52</code></pre>
+<p><strong>해석</strong></p>
+<ol type="1">
+<li><p>평균(32.8파운드)이 중앙값(14.5파운드)의 두 배를 넘는다. 적률 왜도는 4.76으로 극심한 우측 치우침이다. 순서 기반 왜도들도 모두 양수이고 Bowley 왜도가 0.44로 크다. 가운데 50%조차 위쪽으로 크게 늘어져 있다는 뜻이다. 512파운드짜리 1등석 표 같은 극단값이 적률 왜도를 특히 크게 만든다.</p></li>
+<li><p>로그 변환으로 왜도가 0.90까지 줄었지만 여전히 오른쪽으로 치우쳐 있다. Box-Cox가 고른 <span class="math inline">\(\hat\lambda = -0.52\)</span>는 로그보다 <strong>더 강한</strong> 변환(<span class="math inline">\(-1/\sqrt{x}\)</span> 근처)이고, 신뢰구간 <span class="math inline">\((-0.61, -0.44)\)</span>에 0이 없으므로 로그로는 부족하다는 뜻이다. Box-Cox 후 왜도는 0.22로 크게 줄었다. 그러나 W = 0.920으로 정규성은 여전히 기각된다(<span class="math inline">\(p\)</span>는 매우 작다). 요금은 객실 등급별로 가격대가 뚜렷이 다른 세 집단의 혼합이어서, 단조 변환으로는 봉우리 구조를 없앨 수 없다. 등급을 나누어 분석하는 것이 더 자연스럽다.</p></li>
+<li><p>이론값 <span class="math inline">\(4.76/\sqrt{n}\)</span>은 <span class="math inline">\(n = 5, 30, 100\)</span>에서 각각 2.13, 0.87, 0.48이고, 모의실험 결과(2.30, 0.81, 0.52)와 잘 맞는다. 모집단이 이렇게 치우쳐 있으면 <span class="math inline">\(n = 30\)</span>에서도 표본평균의 분포가 뚜렷이 치우쳐 있어(왜도 0.8) t 신뢰구간이 부정확할 수 있다. “30이면 충분하다”는 규칙이 통하지 않는 예이다. 이런 경우 변환한 척도에서 분석하거나 부트스트랩 신뢰구간을 쓰는 것이 좋다.</p></li>
+</ol>
+</div>
+</div>
 </div>
 
 
-</section>
 </section>
 
 </main> <!-- /main -->
