@@ -4,6 +4,21 @@ author: "권세혁"
 number-sections: true
 ---
 
+::: {.callout-note icon=false title="이 장에서 배우는 것"}
+지금까지 다룬 통계 방법은 대부분 관측치가 **서로 독립**이라고 가정했다. 시계열 자료에서는 이 가정이 무너진다. 이번 달 매출은 지난달 매출과 비슷하고, 오늘 기온은 어제 기온과 관련이 있다. 시계열분석은 이 **시간적 의존성(자기상관)**을 문제로 보지 않고 오히려 정보로 활용하여, 자료의 구조를 이해하고 미래를 예측한다.
+
+| 주제 | 핵심 내용 |
+|------|----------|
+| **시계열 자료** | 시간도표, 네 가지 성분(추세·순환·계절·불규칙), 분해, 예측 오차 지표 |
+| **시계열 모형** | 확률과정, 백색잡음과 랜덤워크, 약한 정상성, 자기공분산·자기상관함수 |
+| **평활법** | 이동평균, 단순·Holt·감쇠·Holt-Winters 지수평활 |
+| **ARMA 모형** | AR·MA·ARMA, 정상성·인과성·가역성, 단위근 검정, 차분과 ARIMA·SARIMA |
+| **Box-Jenkins 절차** | 식별(ACF·PACF) → 추정 → 진단(Ljung-Box) → 예측, 항공 승객 사례 |
+| **실수 바로잡기** | $p = 0.07$을 정상으로 판정하기, 초기 잔차가 섞인 진단, 원계열에 ARCH 검정, 표본 내 SSE로만 모형 비교 |
+:::
+
+<br>
+
 ## 시계열 자료
 
 ::: {.callout-note icon=false}
@@ -13,53 +28,103 @@ number-sections: true
 
 ### 시계열데이터 정의
 
-횡단 자료에서는 개체 구분을 위해 보통 아래첨자 i를 사용하고, 시계열 자료에서는 시간을 나타내기 위해 아래첨자 t를 사용한다. 여기서 t는 연, 월, 일, 분, 초 등 다양한 시간 단위를 가질 수 있다. 대표적인 시계열 자료의 예로는 KOSPI 주가, 삼성전자 월별 매출액, 소매물가지수, 실업률, 환율 등이 있다.
+횡단 자료에서는 개체 구분을 위해 보통 아래첨자 $i$를 사용하고, 시계열 자료에서는 시간을 나타내기 위해 아래첨자 $t$를 사용한다. 여기서 $t$는 연, 월, 일, 분, 초 등 다양한 시간 단위를 가질 수 있다. 대표적인 시계열 자료의 예로는 KOSPI 주가, 삼성전자 월별 매출액, 소비자물가지수, 실업률, 환율 등이 있다.
+
+| 자료 유형 | 구조 | 첨자 | 예 |
+|------|------|:---:|------|
+| **횡단면 자료** (cross-section) | 한 시점, 여러 개체 | $i$ | 2025년 17개 시도의 실업률 |
+| **시계열 자료** (time series) | 한 개체, 여러 시점 | $t$ | 2000~2025년 한국의 월별 실업률 |
+| **패널 자료** (panel) | 여러 개체, 여러 시점 | $i, t$ | 2000~2025년 17개 시도의 월별 실업률 |
+
+: 자료의 세 가지 구조 {.striped}
+
+시계열 자료의 핵심 특징은 **순서가 정보**라는 점이다. 횡단면 자료는 행의 순서를 섞어도 분석 결과가 같지만, 시계열 자료는 순서를 섞으면 추세·계절성·자기상관이 모두 사라진다. 또 관측 간격이 일정해야(등간격) 대부분의 시계열 방법을 쓸 수 있으므로, 결측된 달이나 거래가 없는 날(주말, 공휴일)을 어떻게 처리할지 미리 정해야 한다.
 
 ### 시계열데이터 분석 목적
 
-시계열 데이터 분석의 가장 중요한 목적은 미래 값을 예측하는 것이다. 그러나 시계열 분석의 목적은 단순한 예측에만 머물지 않는다. 먼저, 시계열 데이터를 가설적 확률모형으로 표현함으로써 데이터의 생성 메커니즘을 이해하고, 추세·계절성·불규칙 요인 등으로 분해하여 간결하게 요약할 수 있다.
+시계열 데이터 분석의 가장 중요한 목적은 미래 값을 예측하는 것이다. 그러나 시계열 분석의 목적은 단순한 예측에만 머물지 않는다.
+
+| 목적 | 질문 | 예 |
+|------|------|------|
+| **기술·요약** | 어떤 패턴이 있는가? | 추세·계절·불규칙 성분으로 분해 |
+| **모형화·이해** | 자료는 어떤 메커니즘으로 생성되는가? | ARMA 모형으로 의존 구조 표현 |
+| **예측** | 다음 달, 내년에는 얼마일까? | 전력 수요, 매출, 승객 수 예측 |
+| **검정** | 추세가 실제로 있는가? 정책 효과가 있었는가? | 기온 상승 추세 검정, 개입 분석 |
+| **조정·통제** | 계절 효과를 빼면 어떤가? | 계절조정 실업률, 공정 관리 |
+
+먼저, 시계열 데이터를 가설적 확률모형으로 표현함으로써 데이터의 생성 메커니즘을 이해하고, 추세·계절성·불규칙 요인 등으로 분해하여 간결하게 요약할 수 있다.
 
 또한, 시계열 분석은 미래 예측에 널리 활용된다. 상품 매출, 실업률, 환율, 인구 변화 등 다양한 현상의 미래 값을 추정하기 위해 추세 분석, 평활법, 시계열 분해, ARMA 모형 등이 사용된다.
 
-마지막으로, 시계열 데이터는 가설 검정에도 사용된다. 예를 들어, 장기간의 기온 데이터를 분석하여 지구 온난화 추세를 검증하거나, 경제 지표의 장기 변화 패턴을 검정하는 방식이다.
+마지막으로, 시계열 데이터는 가설 검정에도 사용된다. 예를 들어, 장기간의 기온 데이터를 분석하여 지구 온난화 추세를 검증하거나, 경제 지표의 장기 변화 패턴을 검정하는 방식이다. 이때 관측치가 자기상관되어 있다는 점을 무시하고 일반 회귀분석의 $t$ 검정을 쓰면, 표준오차가 과소 추정되어 추세가 실제보다 유의하게 나온다. 시계열 자료에 대한 검정은 자기상관을 반영해야 한다.
+
+통계청이 발표하는 **계절조정** 고용률·산업생산지수도 시계열 분석의 산물이다. 계절조정은 명절이나 방학처럼 해마다 반복되는 효과를 제거해 "지난달보다 실제로 나아졌는가"를 비교할 수 있게 한다. 통계청은 미국 센서스국의 X-13ARIMA-SEATS 방법을 쓴다.
 
 ### 시계열분석 역사
 
-시계열 분석의 기원은 17세기로 거슬러 올라간다. 1926년 Yule은 자기회귀이동평균(ARMA) 개념을 제시하였고, 1937년 Walker가 ARMA 모형을 구체적으로 제안하였다.
+시간에 따라 기록된 자료를 분석하려는 시도는 오래되었다. 1662년 John Graunt는 런던의 주간 사망표를 분석했고, 1786년 William Playfair는 무역 수지를 시간에 따라 선으로 그린 최초의 시간도표를 출판했다. 그러나 시계열을 **확률모형**으로 다루는 현대적 시계열분석은 20세기에 시작되었다.
 
-ARMA 모형의 추정 기법은 1960년 Durbin에 의해, 그리고 1970년 Box와 Jenkins에 의해 체계적으로 정립되었다. Box와 Jenkins는 『Time Series Analysis』라는 고전적 저서를 출간하여 시계열 분석을 현대 통계학의 중요한 한 분야로 자리매김하게 하였다. 한편, 1957년 Holt는 지수 평활법을, 1960년 Winter는 계절성을 고려한 지수 평활법을 제안하였다.
+| 연도 | 연구자 | 기여 |
+|:---:|------|------|
+| 1927 | G. U. Yule | 태양 흑점 자료에 **자기회귀(AR)** 모형 적용 |
+| 1927 | E. Slutsky | 무작위 충격의 이동합이 순환을 만든다는 **이동평균(MA)** 과정 |
+| 1931 | G. Walker | AR 모형의 Yule-Walker 방정식 |
+| 1938 | H. Wold | 정상 과정의 분해 정리 → ARMA 모형의 이론적 기반 |
+| 1956~59 | R. G. Brown | 재고 관리를 위한 **지수평활법** |
+| 1957 | C. Holt | 추세를 포함한 지수평활법 |
+| 1960 | P. Winters | 계절성을 포함한 지수평활법 (Holt-Winters) |
+| 1960 | J. Durbin | ARMA 모형의 추정 방법 (Durbin-Levinson 알고리즘) |
+| 1970 | G. Box & G. Jenkins | 『Time Series Analysis: Forecasting and Control』: 식별-추정-진단의 **ARIMA 모형화 절차** |
+| 1979 | D. Dickey & W. Fuller | **단위근 검정** |
+| 1982 | R. Engle | **ARCH** 모형 (2003년 노벨 경제학상) |
+| 1986 | T. Bollerslev | **GARCH** 모형 |
 
-Box-Jenkins 모형에서 파생된 시계열 분석의 또 다른 흐름은 비선형 모형의 발전이다. Engle이 제안한 ARCH(Autoregressive Conditional Heteroscedasticity) 모형과, 이를 일반화한 GARCH(Generalized ARCH) 모형은 금융 시계열처럼 변동성이 시간에 따라 크게 달라지는 자료를 분석하는 데 특히 유용하다.
+: 시계열분석의 주요 발전 {.striped}
+
+Box와 Jenkins는 『Time Series Analysis: Forecasting and Control』이라는 고전적 저서를 출간하여 시계열 분석을 현대 통계학의 중요한 한 분야로 자리매김하게 하였다. 이 책의 예제 자료 중 하나가 이 장에서 계속 쓸 **항공 승객 자료(Series G)**이다.
+
+Box-Jenkins 모형이 조건부 **평균**의 변화를 모형화한다면, Engle이 제안한 ARCH(Autoregressive Conditional Heteroscedasticity) 모형과 이를 일반화한 GARCH(Generalized ARCH) 모형은 조건부 **분산**의 변화를 모형화한다. 금융 시계열처럼 큰 변동 뒤에 큰 변동이 몰려오는(변동성 군집) 자료를 분석하는 데 특히 유용하다. 한편 최근에는 상태공간모형, 기계학습(그래디언트 부스팅, 순환신경망)을 이용한 예측도 널리 쓰이지만, 이 장에서 다루는 고전적 방법은 여전히 강력한 기준(benchmark)이다.
 
 ### 시간도표
 
-시계열 분석의 출발점은 데이터를 시간 순서에 따라 시각화하는 것이다. 시간도표(Time plot)은 관측된 데이터 포인트를 시간 순서대로 배열하여 나타낸 그래프로, 시계열 데이터 분석의 첫 단계에서 매우 유용하다.
+시계열 분석의 출발점은 데이터를 시간 순서에 따라 시각화하는 것이다. 시간도표(time plot)는 관측된 데이터 포인트를 시간 순서대로 배열하여 선으로 이은 그래프로, 시계열 데이터 분석의 첫 단계에서 매우 유용하다.
 
-시간도표를 통해 장기적인 상승 또는 하락 경향을 나타내는 추세, 일정 주기로 반복되는 패턴을 의미하는 계절성, 계절성보다 더 긴 주기의 변동을 보이는 순환, 데이터의 변동 폭과 불안정성을 나타내는 변동성, 그리고 이상치(outlier) 등을 확인할 수 있다.
+::: {.callout-tip icon=false title="시간도표에서 확인할 것"}
+| 확인 항목 | 보이는 모습 | 대응 |
+|------|------|------|
+| **추세** | 장기적인 상승 또는 하락 | 차분, 추세 모형 |
+| **계절성** | 일정 주기로 반복되는 패턴 | 계절 차분, 계절 모형 |
+| **순환** | 계절보다 긴 불규칙한 주기의 오르내림 | 장기 자료, 경기 지표 |
+| **변동성의 변화** | 수준이 높아질수록 진폭이 커짐 | 로그·Box-Cox 변환 |
+| **이상치·구조 변화** | 튀는 값, 수준이나 기울기가 갑자기 바뀜 | 원인 조사, 개입 모형 |
+:::
 
-**예제 데이터**: seaborn 내장 데이터 — 1949년 1월~1960년 12월 호주 월별 항공 승객(백만명)
+**예제 데이터**: seaborn 내장 `flights` 자료. Box와 Jenkins의 교과서에 실린 Series G로, 1949년 1월~1960년 12월 미국 항공사의 **국제선 월별 승객 수(천 명)** 144개월 자료이다.
 
 ```python
-#예제 데이터 가져오기
+# 예제 데이터 가져오기
 import pandas as pd
 import seaborn as sns
-from datetime import datetime
-df=sns.load_dataset("flights")
-df['date']=df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", '%Y-%b').date(), axis=1)
-
-#시간 도표
 import matplotlib.pyplot as plt
-df.plot(x='date',y='passengers',title='Airline passengers over time')
+
+df = sns.load_dataset("flights")
+df["date"] = pd.to_datetime(df["year"].astype(str) + "-" + df["month"].astype(str), format="%Y-%b")
+y = df.set_index("date")["passengers"].asfreq("MS")    # 월초(MS) 빈도 지정
+
+# 시간 도표
+y.plot(title="Airline passengers over time")
 plt.show()
 ```
 
-![](images/항공승객_시간도표.png){fig-align="center" width="70%"}
+![항공 승객 자료. (a) 원자료는 상승 추세와 12개월 주기의 계절성이 있고, 계절 변동폭이 1950년 56에서 1959년 217로 커진다. (b) 로그를 취하면 계절 변동폭이 거의 일정해진다.](images/ts_airline_plot.svg){fig-align="center" width="100%"}
+
+시간도표에서 세 가지가 바로 보인다. ① 꾸준한 상승 **추세**(12년 동안 승객이 약 4배), ② 매년 7~8월에 최고, 11월에 최저인 **계절성**, ③ 수준이 높아질수록 계절 변동폭도 커지는 **이분산성**. 변동폭이 수준에 비례하면 로그를 취해 일정하게 만들 수 있다. 로그 척도에서는 "100명 증가"가 아니라 "10% 증가"가 같은 크기로 보인다.
 
 ### 시계열데이터 성분
 
 시계열 데이터 $\{ Y_{t};t = 1,2,...,T\}$는 크게 네 가지 성분으로 이루어진다.
 
-![](images/시간도표_성분.png){fig-align="center" width="70%"}
+![항공 승객 자료(로그)의 STL 분해. 관측값 = 추세 + 계절 + 불규칙. 계절 성분은 매년 거의 같은 모양으로 반복되고, 불규칙 성분은 특별한 패턴 없이 0 주위에서 변동한다.](images/ts_stl.svg){fig-align="center" width="85%"}
 
 ::: {.callout-tip icon=false}
 ## 시계열 데이터 4가지 성분
@@ -72,17 +137,24 @@ plt.show()
 | **불규칙성 (Irregular)** | $I_t$ | 예측 불가능한 무작위 변동 | 백색잡음, 돌발 사건 |
 :::
 
-**경향(Trend) $T_{t}$**: 시계열 데이터에서 장기간에 걸쳐 나타나는 지속적인 변화 패턴을 의미한다. 형태에 따라 직선 경향(linear trend)과 이차 경향(quadratic trend) 등으로 구분된다.
+**경향(Trend) $T_{t}$**: 시계열 데이터에서 장기간에 걸쳐 나타나는 지속적인 변화 패턴을 의미한다. 형태에 따라 직선 경향(linear trend)과 이차 경향(quadratic trend) 등으로 구분된다. 추세는 확정적일 수도(시간의 함수, $T_t = \beta_0 + \beta_1 t$) 확률적일 수도(랜덤워크처럼 충격이 누적된 것) 있으며, 이 구분이 뒤에서 차분과 추세 제거 중 무엇을 쓸지를 결정한다.
 
-**순환(cycle) $C_{t}$**: 시계열 데이터에서 일정한 주기와 진폭을 가지고 반복되는 변동 패턴을 의미한다. 이는 계절성보다 더 긴 기간에 걸쳐 나타나며, 경제 경기 변동이나 기후 변화와 같이 장기 요인에 의해 발생하는 경우가 많다.
+**순환(cycle) $C_{t}$**: 시계열 데이터에서 계절성보다 더 긴 기간에 걸쳐 나타나는 오르내림 패턴을 의미한다. 경기 변동처럼 장기 요인에 의해 발생하는 경우가 많으며, 주기와 진폭이 일정하지 않다는 점이 계절성과 다르다. 한국의 경기순환은 통계청이 기준순환일을 발표하며, 한 순환(저점에서 저점)의 평균 길이는 4~5년 정도이다. 짧은 자료에서는 순환을 추세와 구분하기 어려워 둘을 합쳐 **추세-순환** 성분으로 다루는 경우가 많다.
 
-**계절성(seasonality) $S_{t}$**: 시계열 데이터에서 일정한 주기를 가지고 반복되는 변동 패턴을 말한다. 순환과 달리 주기의 길이가 고정되어 있다는 특징이 있으며, 예를 들어, 여름철 음료 매출 증가, 연말 소비 지출 증가, 특정 계절의 농산물 가격 변동 등이 계절성 패턴에 해당한다.
+**계절성(seasonality) $S_{t}$**: 시계열 데이터에서 일정한 주기를 가지고 반복되는 변동 패턴을 말한다. 순환과 달리 주기의 길이가 고정되어 있다는 특징이 있으며(월별 자료는 12, 분기별 자료는 4, 시간별 전력 수요는 24와 168), 예를 들어, 여름철 음료 매출 증가, 연말 소비 지출 증가, 특정 계절의 농산물 가격 변동 등이 계절성 패턴에 해당한다. 한국 자료에서는 설과 추석처럼 음력에 따라 날짜가 바뀌는 **명절 효과**도 중요한 계절 요인이다.
 
-**불규칙성(irregular) $I_{t}$**: 시계열 데이터에서 규칙적인 패턴이 전혀 존재하지 않는 변동 성분을 의미한다. 불규칙 성분은 일반적으로 평균이 0이고 분산이 일정하며, 서로 독립적인 백색잡음(white noise)으로 가정된다.
+**불규칙성(irregular) $I_{t}$**: 시계열 데이터에서 규칙적인 패턴이 전혀 존재하지 않는 변동 성분을 의미한다. 불규칙 성분은 일반적으로 평균이 0이고 분산이 일정하며, 서로 상관되지 않은 백색잡음(white noise)으로 가정된다.
+
+성분을 결합하는 방식은 두 가지이다.
+
+| 결합 방식 | 식 | 적합한 경우 |
+|------|------|------|
+| **가법 모형** | $Y_t = T_t + S_t + I_t$ | 계절 변동폭이 수준과 무관하게 일정 |
+| **승법 모형** | $Y_t = T_t \times S_t \times I_t$ | 계절 변동폭이 수준에 비례 (항공 승객 원자료) |
+
+승법 모형에 로그를 취하면 $\log Y_t = \log T_t + \log S_t + \log I_t$로 가법 모형이 된다. 위의 STL 분해(Seasonal-Trend decomposition using Loess, Cleveland 외 1990)를 로그 자료에 적용한 이유이다.
 
 ### 시계열데이터 분석방법
-
-![](images/시계열분석_방법.png){fig-align="center" width="80%"}
 
 ::: {.callout-tip icon=false}
 ## 시계열 분석 방법 비교
@@ -90,25 +162,25 @@ plt.show()
 | 방법 | 이론적 기반 | 특징 | 주요 적용 |
 |------|-----------|------|---------|
 | **평활법** | 가중 평균 | 직관적, 계산 단순 | 단기 예측, 추세 파악 |
-| **ARMA/ARIMA** | 수학적 확률 모형 | 정상성 필요, 높은 정확도 | 단기~중기 예측 |
+| **ARMA/ARIMA** | 수학적 확률 모형 | 정상성 필요(차분으로 확보), 예측구간 제공 | 단기~중기 예측 |
 | **계량경제 모형** | 회귀분석 확장 | 외부 변수 포함 가능 | 경제·정책 분석 |
-| **시계열 분해** | 성분 분리 | 해석 용이 | 계절성·추세 파악 |
+| **시계열 분해** | 성분 분리 | 해석 용이 | 계절성·추세 파악, 계절조정 |
 :::
 
-**평활법: 과거 값의 평균으로 미래 값을 예측하는 방법**
+**평활법: 과거 값의 가중평균으로 미래 값을 예측하는 방법**
 
-- **이동 평균법(moving average)**: 최근 데이터의 평균을 예측치로 사용하는 방법이다.
+- **이동 평균법(moving average)**: 최근 $m$개 데이터의 단순 평균을 예측치로 사용하는 방법이다.
 - **지수 평활법(exponential smoothing)**: 현재 가까운 시점에 가장 많은 가중치를 주고 멀어질수록 낮은 가중치를 주는 방법이다.
 
-**ARMA 모형**
+**ARMA 모형**: 시계열 데이터 $\{ Y_{t};t = 1,2,...,T\}$의 현재 값을 자기 자신의 과거 값과 과거 충격(오차)으로 설명하는 모형화를 통하여 미래 값을 예측하는 방법이다.
 
-$$Y_{t} = \mu + \alpha_{1}Y_{t - 1} + ... + \alpha_{p}Y_{t - p} + \beta_{1}e_{t - 1} + ... + \beta_{q}e_{t - q} + e_{t - 1}$$
+$$Y_{t} = \mu + \phi_{1}Y_{t - 1} + \cdots + \phi_{p}Y_{t - p} + e_{t} + \theta_{1}e_{t - 1} + \cdots + \theta_{q}e_{t - q}$$
 
-시계열 데이터 $\{ Y_{t};t = 1,2,...,T\}$에 대한 모형화를 통하여 미래 값을 예측하는 방법이다.
+**계량경제 Econometrics Model**: 다른 변수(설명변수)의 값으로 $Y_t$를 설명한다. 오차항 $e_t$가 자기상관을 가질 수 있으므로 일반 회귀의 가정을 점검해야 한다(Durbin-Watson 검정 등).
 
-**계량경제 Econometrics Model**
+$$Y_{t} = \mu + \beta_{1}X_{1t} + \beta_{2}X_{2t} + \cdots + \beta_{p}X_{pt} + e_{t}$$
 
-$$Y_{t} = \mu + \alpha_{1}X_{1t} + \alpha_{2}X_{2t} + ... + \alpha_{p}X_{pt} + e_{t - 1}$$
+두 접근을 결합한 것이 설명변수가 있는 ARIMA(ARIMAX, 회귀 + ARMA 오차)이다.
 
 ### 최적 모형 선택 통계량
 
@@ -125,38 +197,58 @@ $$Y_{t} = \mu + \alpha_{1}X_{1t} + \alpha_{2}X_{2t} + ... + \alpha_{p}X_{pt} + e
 예측오차: $e_{t} = Y_{t} - {\widehat{Y}}_{t}$
 :::
 
-- Mean Absolute Error (MAE): $MAE = \frac{1}{T}\overset{T}{\sum_{i = 1}}|e_{t}|$
-- Mean Absolute Percentage Error (MAPE): $MAPE = \frac{1}{T}\overset{T}{\sum_{i = 1}}|\frac{e_{t}}{Y_{t}}| \times 100(\%)$
-- Mean Squared Error (MSE): $MSE = \frac{1}{T}\overset{T}{\sum_{i = 1}}e_{t}^{2}$
-- Root-Mean Squared Error (RMSE): $RMSE = \sqrt{\frac{1}{T}\overset{T}{\sum_{i = 1}}e_{t}^{2}}$
+- Mean Absolute Error (MAE): $MAE = \frac{1}{T}\sum_{t = 1}^{T}|e_{t}|$
+- Mean Absolute Percentage Error (MAPE): $MAPE = \frac{1}{T}\sum_{t = 1}^{T}\left|\frac{e_{t}}{Y_{t}}\right| \times 100(\%)$
+- Mean Squared Error (MSE): $MSE = \frac{1}{T}\sum_{t = 1}^{T}e_{t}^{2}$
+- Root-Mean Squared Error (RMSE): $RMSE = \sqrt{\frac{1}{T}\sum_{t = 1}^{T}e_{t}^{2}}$
+
+MAPE는 실제값 $Y_t$가 0이거나 0에 가까우면 정의되지 않거나 폭발하므로, 매출이 0인 날이 있는 자료에는 쓸 수 없다. 또 같은 크기의 오차라도 과대예측보다 과소예측에 덜 벌점을 주는 비대칭성이 있다.
+
+::: {.callout-important icon=false title="표본 내 적합도와 표본 외 예측력"}
+위 지표를 모형을 추정한 자료(표본 내)에서 계산하면, 모수가 많은 모형일수록 좋게 나온다. 예측 모형을 비교하는 올바른 방법은 둘 중 하나이다.
+
+1. **정보기준**: 적합도에 모수 개수만큼 벌점을 준 AIC $= -2\log L + 2k$, BIC $= -2\log L + k\log T$. 작을수록 좋다. 같은 자료, 같은 변환(로그 여부), 같은 차분 차수의 모형끼리만 비교할 수 있다.
+2. **홀드아웃(hold-out) 검증**: 마지막 일부(예: 마지막 1년)를 떼어 두고, 앞부분으로 추정한 모형이 떼어 둔 기간을 얼마나 잘 예측하는지 MAE·RMSE·MAPE로 비교한다. 시계열에서는 무작위로 떼어 내면 안 되고 **시간 순서를 지켜야** 한다.
+:::
 
 ## 시계열 모형
 
 ### 시계열 모형 개념
 
-**정의**: 시계열 분석에서 중요한 출발점은 관측 자료를 설명할 수 있는 적절한 확률모형 또는 모형 계열을 선택하는 것이다. 미래 관측값은 본질적으로 불확실하므로, 각 시점의 관측값 $\{ x_{t}\}$는 확률변수 $\{ X_{t}\}$의 실현값이라고 가정한다.
+**정의**: 시계열 분석에서 중요한 출발점은 관측 자료를 설명할 수 있는 적절한 확률모형 또는 모형 계열을 선택하는 것이다. 미래 관측값은 본질적으로 불확실하므로, 각 시점의 관측값 $\{ x_{t}\}$는 확률변수 $\{ X_{t}\}$의 실현값이라고 가정한다. 시간에 따라 색인된 확률변수의 모임 $\{X_t\}$를 **확률과정(stochastic process)**이라 하고, 우리가 가진 하나의 시계열은 그 확률과정에서 나온 **하나의 실현(realization)**이다.
 
 이론적으로 완전한 확률 시계열 모형은 $\{ X_{1},X_{2},\ldots\}$의 모든 결합분포를 명시한다.
 
 $$P(X_{1} \leq x_{1},\ldots,X_{n} \leq x_{n}), \quad -\infty < x_{1},\ldots,x_{n} < \infty,\quad n = 1,2,\ldots$$
 
-이러한 평균과 공분산 같은 2차 특성만으로 시계열을 묘사하는 방식을 **2차 특성 접근**이라 한다.
+그러나 이렇게 많은 분포를 자료 하나로 추정하는 것은 불가능하다. 그래서 실제로는 각 시점의 **평균** $E(X_t)$와 두 시점 사이의 **공분산** $Cov(X_{t+h}, X_t)$만으로 시계열을 묘사한다. 이러한 평균과 공분산 같은 1차·2차 적률만으로 시계열을 묘사하는 방식을 **2차 특성 접근**이라 한다. 결합분포가 정규분포(가우스 과정)라면 평균과 공분산이 분포를 완전히 결정하므로 잃는 정보가 없다.
 
-**시계열 모형화의 일반적 접근 방법**: 시계열 분석을 시작할 때는 먼저 데이터를 시각화하여 주요 특징을 파악한다. 다음 단계는 추세와 계절 성분을 제거하여 정상성(stationarity)을 가진 잔차를 만드는 것이다.
+**시계열 모형화의 일반적 접근 방법**
+
+1. 데이터를 시각화하여 추세, 계절성, 이상치, 구조 변화 등 주요 특징을 파악한다.
+2. 필요하면 변환(로그 등)으로 분산을 안정화한다.
+3. 추세와 계절 성분을 추정해 제거하거나 차분하여 **정상성(stationarity)**을 가진 잔차를 만든다.
+4. 잔차에 적합한 정상 시계열 모형(ARMA 등)을 선택하고 추정한다.
+5. 잔차가 백색잡음인지 진단한다.
+6. 제거했던 성분을 되돌려 원래 척도에서 예측한다.
 
 ### 시계열 기본 모형
 
 #### 평균 0인 모형
 
-시계열 모형 중 가장 단순한 형태는 추세나 계절 성분이 전혀 없고, 관측값들이 서로 독립이며 동일한 분포를 따르는 경우이다. 특히 평균이 0인 확률변수열 $\{ X_{1},X_{2},\ldots\}$로 구성된 경우로 iid 잡음 모형이라고도 한다.
+시계열 모형 중 가장 단순한 형태는 추세나 계절 성분이 전혀 없고, 관측값들이 서로 독립이며 동일한 분포를 따르는 경우이다. 특히 평균이 0인 확률변수열 $\{ X_{1},X_{2},\ldots\}$로 구성된 경우로 **iid 잡음** 모형이라고도 한다.
 
 $$P(X_{1} \leq x_{1},\ldots,X_{n} \leq x_{n}) = F(x_{1})\cdots F(x_{n})$$
 
 $$P(X_{n + h} \leq x \mid X_{1} = x_{1},\ldots,X_{n} = x_{n}) = P(X_{n + h} \leq x)$$
 
-**Binary Process**: 각 시점 $t = 1,2,\ldots$에서 확률 $p$로 $X_{t} = 1$, 확률 $(1 - p)$로 $X_{t} = 0$이 나오는 확률변수열.
+두 번째 식은 과거를 알아도 미래 예측에 전혀 도움이 되지 않는다는 뜻이다. iid 잡음의 최선의 예측은 평균(0)뿐이다. 이보다 약한 조건으로 "평균 0, 분산 $\sigma^2$, 서로 **상관되지 않음**"만 요구하는 것을 **백색잡음(white noise)** $WN(0, \sigma^2)$이라 한다. iid 잡음은 백색잡음이지만, 백색잡음이 iid일 필요는 없다(예: ARCH 과정은 상관은 없지만 독립이 아니다).
 
-**Random Walk**: 랜덤 워크는 iid 잡음을 누적합하여 생성되는 시계열이다. 초기값을 $S_{0} = 0$으로 두고, $S_{t} = X_{1} + X_{2} + \cdots + X_{t}$로 정의하면, $\{ X_{t}\}$가 평균 0인 iid 잡음일 때 $\{ S_{t}\}$는 평균이 0인 랜덤 워크가 된다.
+**Binary Process**: 각 시점 $t = 1,2,\ldots$에서 확률 $p$로 $X_{t} = 1$, 확률 $(1 - p)$로 $X_{t} = 0$이 나오는 독립 확률변수열. 동전 던지기 결과의 기록이 예이다.
+
+**Random Walk**: 랜덤 워크는 iid 잡음을 누적합하여 생성되는 시계열이다. 초기값을 $S_{0} = 0$으로 두고, $S_{t} = X_{1} + X_{2} + \cdots + X_{t} = S_{t-1} + X_t$로 정의하면, $\{ X_{t}\}$가 평균 0인 iid 잡음일 때 $\{ S_{t}\}$는 평균이 0인 랜덤 워크가 된다. 오늘 값은 어제 값에 새 충격을 더한 것이다. 효율적 시장 가설 아래에서 주가의 로그가 랜덤워크를 따른다는 것이 대표적인 예이다. 랜덤워크의 차분 $S_t - S_{t-1} = X_t$는 다시 iid 잡음이 된다.
+
+![(a) 백색잡음은 0 주위에서 같은 폭으로 변동한다. (b) AR(1) 과정($\phi = 0.8$)은 이웃한 값이 비슷해 천천히 오르내리지만 결국 평균으로 돌아온다. (c) 같은 잡음을 누적한 랜덤워크는 평균으로 돌아오지 않고 멀리 떠돌며, 위아래 폭이 시간에 따라 커진다.](images/ts_wn_rw.svg){fig-align="center" width="100%"}
 
 #### 추세와 계절성을 포함한 모형
 
@@ -164,78 +256,115 @@ $$P(X_{n + h} \leq x \mid X_{1} = x_{1},\ldots,X_{n} = x_{n}) = P(X_{n + h} \leq
 
 $$X_{t} = m_{t} + Y_{t}$$
 
-여기서 $m_{t}$는 시간이 지남에 따라 서서히 변하는 함수로 추세 성분이라 하며, $Y_{t}$는 평균이 0인 확률 과정이다.
+여기서 $m_{t}$는 시간이 지남에 따라 서서히 변하는 함수로 추세 성분이라 하며, $Y_{t}$는 평균이 0인 확률 과정이다. 예를 들어 $m_t = a_0 + a_1 t + a_2 t^2$으로 두고 최소제곱법으로 추정할 수 있다.
 
-**Harmonic Regression(조화회귀)**: 많은 시계열 데이터는 날씨와 같이 계절적으로 변하는 요인의 영향을 받는다. 계절 요인은 다음과 같이 표현할 수 있다.
+**Harmonic Regression(조화회귀)**: 많은 시계열 데이터는 날씨와 같이 계절적으로 변하는 요인의 영향을 받는다. 주기 $d$인 계절 요인은 사인·코사인 함수의 합으로 표현할 수 있다.
 
-$$X_{t} = s_{t} + Y_{t}, \quad s_{t} = a_{0} + \overset{k}{\sum_{j = 1}}\left\lbrack a_{j}\cos(\lambda_{j}t) + b_{j}\sin(\lambda_{j}t) \right\rbrack$$
+$$X_{t} = s_{t} + Y_{t}, \quad s_{t} = a_{0} + \sum_{j = 1}^{k}\left\lbrack a_{j}\cos(\lambda_{j}t) + b_{j}\sin(\lambda_{j}t) \right\rbrack$$
 
-여기서 $a_{0},a_{1},\ldots,a_{k},b_{1},\ldots,b_{k}$는 미지의 모수이고, $\lambda_{1},\ldots,\lambda_{k}$는 고정된 주파수이다.
+여기서 $a_{0},a_{1},\ldots,a_{k},b_{1},\ldots,b_{k}$는 미지의 모수이고, $\lambda_{1},\ldots,\lambda_{k}$는 고정된 주파수이다. 월별 자료(주기 12)라면 $\lambda_j = 2\pi j/12$로 둔다. $k$를 늘릴수록 더 복잡한 계절 모양을 표현할 수 있으며, $k = 6$이면 월별 더미변수 11개를 쓰는 것과 같다. 주기가 길거나(일별 자료의 연간 계절성, 주기 365.25) 여러 개일 때 더미변수보다 모수를 훨씬 적게 쓸 수 있다는 장점이 있다.
 
 **정상성 모형 stationary model**
 
 【정의】 $E(X_{t}^{2}) < \infty$인 시계열 $\{ X_{t}\}$에 대해, 평균 함수는 $\mu_{X}(t) = E(X_{t})$, 공분산 함수는 $\gamma_{X}(r,s) = Cov(X_{r},X_{s})$로 정의된다.
 
-$E(X_{t}^{2}) < \infty$인 시계열 $\{ X_{t}\}$가 **약한 정상성**을 가지려면:
+$E(X_{t}^{2}) < \infty$인 시계열 $\{ X_{t}\}$가 **약한 정상성**(weak stationarity, 공분산 정상성)을 가지려면:
 
-1. 평균 $\mu_{X}(t)$가 시간 t에 무관해야 하며,
-2. 공분산 $\gamma_{X}(t + h,t)$가 t에 무관하고 시차 h에만 의존해야 한다.
+1. 평균 $\mu_{X}(t)$가 시간 $t$에 무관해야 하며,
+2. 공분산 $\gamma_{X}(t + h,t)$가 $t$에 무관하고 시차 $h$에만 의존해야 한다.
 
-**【자기상관함수 정의】** 정상 시계열 $\{ X_{t}\}$의 $\text{lag } h$에서의 자기상관함수는
+이때 공분산을 시차만의 함수 $\gamma_X(h) = \gamma_X(t+h, t)$로 쓰고 **자기공분산함수**라 한다. $h = 0$이면 $\gamma_X(0) = V(X_t)$이므로 분산도 시간에 따라 일정하다.
+
+| 정상성 | 조건 | 비고 |
+|------|------|------|
+| **강한 정상성** (strict) | 모든 $n$, $h$에 대해 $(X_1, \ldots, X_n)$과 $(X_{1+h}, \ldots, X_{n+h})$의 결합분포가 같음 | 분포 전체가 시간 이동에 불변 |
+| **약한 정상성** (weak) | 평균 일정, 공분산이 시차에만 의존 | 실무에서 "정상성"은 대개 이것 |
+
+: 두 가지 정상성 {.striped}
+
+강한 정상성이면서 분산이 유한하면 약한 정상성이고, 가우스 과정이면 둘이 같다.
+
+정상성이 왜 중요한가? 시계열은 하나의 실현만 관측되므로, 각 시점의 평균과 분산을 따로 추정할 수 없다. 정상성이 있어야 "시간에 따라 변하지 않는" 평균 하나, 자기공분산 하나를 자료 전체로 추정할 수 있고, 그 구조가 미래에도 유지된다고 보고 예측할 수 있다.
+
+**【자기상관함수 정의】** 정상 시계열 $\{ X_{t}\}$의 시차(lag) $h$에서의 자기상관함수(autocorrelation function, ACF)는
 
 $$\rho_{X}(h) = \frac{\gamma_{X}(h)}{\gamma_{X}(0)} = Cor(X_{t + h},X_{t})$$
+
+이다. 같은 변수의 $h$시점 떨어진 값끼리의 상관계수이다. 표본에서는 $\hat\gamma(h) = \frac{1}{n}\sum_{t=1}^{n-h}(x_{t+h} - \bar x)(x_t - \bar x)$, $\hat\rho(h) = \hat\gamma(h)/\hat\gamma(0)$으로 추정한다. 백색잡음이면 $\hat\rho(h)$는 근사적으로 $N(0, 1/n)$을 따르므로, $\pm 1.96/\sqrt{n}$ 밖의 값을 유의한 자기상관으로 본다.
 
 **【예제 iid 잡음】** $\{ X_{t}\}$가 평균 0, 분산 $\sigma^{2}$를 가지는 iid 확률변수열이라고 하자.
 
 $$\gamma_{X}(t + h,t) = \begin{cases}\sigma^{2}, & \text{if } h = 0 \\ 0, & \text{if } h \neq 0\end{cases}$$
 
-모두 t에 의존하지 않으므로 정상성 모델이다.
+평균(0)과 공분산 모두 $t$에 의존하지 않으므로 정상 모형이다.
 
-【예제 랜덤 워크】 $\{ S_{t}\}$가 iid 잡음 $\{ X_{t}\}$를 누적합하여 만든 랜덤워크라 하면 공분산 $\gamma_{S}(t + h,t) = t\sigma^{2}$는 시차 t에 의존하므로 비정상성 모델이다.
+**【예제 랜덤 워크】** $\{ S_{t}\}$가 iid 잡음 $\{ X_{t}\}$를 누적합하여 만든 랜덤워크라 하자. 평균은 $E(S_t) = 0$으로 일정하지만, $h \ge 0$일 때
+
+$$\gamma_{S}(t + h,t) = Cov(S_t + X_{t+1} + \cdots + X_{t+h},\, S_t) = V(S_t) = t\sigma^{2}$$
+
+으로 공분산이 시차 $h$가 아니라 **시점 $t$**에 의존하므로 비정상 모형이다. 특히 분산 $V(S_t) = t\sigma^2$이 시간에 비례해 커진다. 위 그림 (c)에서 랜덤워크가 시간이 갈수록 넓게 퍼지는 이유이다.
 
 ## 평활법
 
+평활법(smoothing)은 확률모형을 명시적으로 세우지 않고, 과거 관측치의 가중평균으로 잡음을 걸러 내어 수준·추세·계절성을 추정하고 예측하는 방법이다. 계산이 간단하고 자동화하기 쉬워 수천 개 품목의 수요를 매주 예측해야 하는 유통·제조 현장에서 널리 쓰인다. 뒤에서 보듯 지수평활법은 특정 ARIMA 모형과 동등하고, 상태공간모형(ETS)으로 확장하면 예측구간도 계산할 수 있다.
+
 ### 이동평균법
 
-계열 데이터는 주기성이나 불규칙성을 포함하는 경우가 많으므로, 이러한 단기 변동을 완화하고 전반적인 추세를 파악하기 위해 과거 관측값을 평균하는 방법이 사용된다. 이동평균법(Moving Average)은 과거의 일정 개수 관측값을 평균하여 예측값을 구하는 방법이다.
+시계열 데이터는 주기성이나 불규칙성을 포함하는 경우가 많으므로, 이러한 단기 변동을 완화하고 전반적인 추세를 파악하기 위해 과거 관측값을 평균하는 방법이 사용된다. 이동평균법(Moving Average)은 과거의 일정 개수 관측값을 평균하여 예측값을 구하는 방법이다. (뒤에 나올 ARMA 모형의 "이동평균(MA) 과정"과 이름은 같지만 전혀 다른 개념이다.)
 
 **이동평균(Moving Average, MA) 계산과 예측**
 
 $${\widehat{X}}_{t + 1} = \frac{X_{t} + X_{t - 1} + \cdots + X_{t - m + 1}}{m}$$
 
-이동평균에는 일반 이동평균과 중심 이동평균(Centered Moving Average, CMA)가 있다.
+이동평균에는 일반(후행) 이동평균과 중심 이동평균(Centered Moving Average, CMA)이 있다.
 
-- **일반 이동평균**: $MA_{t} = \frac{X_{t} + X_{t - 1} + X_{t - 2}}{3}$ (m=3인 경우)
-- **중심 이동평균**: $CMA_{t} = \frac{X_{t - 1} + X_{t} + X_{t + 1}}{3}$이 된다. (중앙시점이 t이면)
+| 구분 | 식 ($m = 3$) | 위치 | 용도 |
+|------|------|------|------|
+| **일반(후행) 이동평균** | $MA_{t} = \frac{X_{t} + X_{t - 1} + X_{t - 2}}{3}$ | 최근 $m$개 | **예측** (미래 값을 쓰지 않음) |
+| **중심 이동평균** | $CMA_{t} = \frac{X_{t - 1} + X_{t} + X_{t + 1}}{3}$ | 시점 $t$ 중심 | **추세 추정**, 계절조정 (과거 분석) |
 
-**이동평균 주기 m의 결정**: 이동평균법에서 주기 m은 데이터의 특성과 분석 목적에 따라 설정한다.
+: 이동평균의 두 가지 형태 {.striped}
 
-- 주가 데이터(일별): m = 5 (1주), m = 20 (1개월), m = 60 (분기), m = 120 (반년)
-- 월별 데이터: m = 12 (1년), m = 24 (2년), m = 36 (3년)
+후행 이동평균은 $m$개 시점의 가운데, 즉 $(m-1)/2$시점 전의 수준을 나타내므로 추세가 있으면 실제보다 **뒤처진다**(12개월 이동평균은 약 6개월 늦음). 추세를 추정할 때는 중심 이동평균을 쓴다. $m$이 짝수(예: 12)이면 중심이 두 시점 사이에 놓이므로, 12개월 이동평균을 다시 2개씩 평균한 **2×12 이동평균**을 쓴다. 이는 양 끝 달에 1/24, 가운데 11개 달에 1/12의 가중치를 주는 가중 이동평균이며, 정확히 1년치 계절 효과를 상쇄해 추세-순환 성분만 남긴다. 고전적 분해법과 X-11 계절조정의 출발점이다.
 
-**이동평균법의 한계와 문제점**: 이동평균법은 계산이 단순하고 직관적인 장점이 있지만, 과거 관측치에 동일한 가중치를 부여한다는 점과 구조적으로 차기 1기만 예측이 가능하다는 한계가 있다.
+**이동평균 주기 m의 결정**: 이동평균법에서 주기 $m$은 데이터의 특성과 분석 목적에 따라 설정한다. 계절성을 없애려면 $m$을 계절 주기와 같게(또는 그 배수로) 잡는다.
+
+- 주가 데이터(일별, 거래일 기준): $m = 5$ (1주), $m = 20$ (1개월), $m = 60$ (분기), $m = 120$ (반년)
+- 월별 데이터: $m = 12$ (1년), $m = 24$ (2년), $m = 36$ (3년)
+
+$m$이 크면 잡음은 잘 걸러지지만 변화에 늦게 반응하고, 작으면 빨리 반응하지만 잡음도 따라간다. 이 **평활과 반응 속도의 맞바꿈**은 모든 평활법의 핵심이다.
+
+**이동평균법의 한계와 문제점**: 이동평균법은 계산이 단순하고 직관적인 장점이 있지만 다음 한계가 있다.
+
+1. 최근 $m$개에는 같은 가중치($1/m$)를, 그 이전 자료에는 0을 준다. 바로 어제 값과 $m-1$일 전 값을 똑같이 취급하는 것은 부자연스럽다.
+2. 예측값이 미래 모든 시점에서 같은 값(수평선)이므로 추세나 계절성을 예측하지 못한다. 실질적으로 한 시점 앞(차기 1기) 예측에만 쓸 수 있다.
+3. 추세가 있으면 예측이 체계적으로 뒤처진다.
+4. 처음 $m-1$개 시점에서는 값을 계산할 수 없다.
 
 ```python
-#예제 데이터 가져오기
+# 예제 데이터 가져오기
 import pandas as pd
 import seaborn as sns
-from datetime import datetime
-df=sns.load_dataset("flights")
-df['date']=df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", '%Y-%b').date(), axis=1)
-
-#이동평균 주기=12, 일년
-df['rolling_avg'] = df['passengers'].rolling(window=12).mean()
 import matplotlib.pyplot as plt
-plt.plot(df['date'],df['passengers'], 'b')
-plt.plot(df['date'],df['rolling_avg'], 'r')
+
+df = sns.load_dataset("flights")
+df["date"] = pd.to_datetime(df["year"].astype(str) + "-" + df["month"].astype(str), format="%Y-%b")
+y = df.set_index("date")["passengers"].asfreq("MS")
+
+# 후행 이동평균 (주기 = 12, 1년)
+ma12 = y.rolling(window=12).mean()
+# 중심 2x12 이동평균 (추세 추정)
+cma = y.rolling(12, center=True).mean().rolling(2).mean().shift(-1)
+
+plt.plot(y, "gray"); plt.plot(ma12, "r"); plt.plot(cma, "b")
 plt.show()
 ```
 
-![](images/항공승객_이동평균법.png){fig-align="center" width="80%"}
+![항공 승객 자료의 이동평균. 두 이동평균 모두 계절 변동을 없애고 추세만 남기지만, 후행 12개월 이동평균(빨강)은 중심 이동평균(파랑)보다 약 6개월 뒤처진다.](images/ts_moving_average.svg){fig-align="center" width="85%"}
 
 ### 지수 평활법 exponential smoothing
 
-이동평균법은 모든 관측치에 동일한 가중치를 부여하므로, 최근 자료와 오래된 자료가 동일하게 반영된다는 한계가 있다. 지수평활법은 최근 관측치에 더 높은 가중치를 부여하고, 시점이 멀어질수록 가중치를 지수적으로 감소시키는 방식으로 과거 자료를 반영한다.
+이동평균법은 최근 $m$개 관측치에 동일한 가중치를 부여하므로, 최근 자료와 오래된 자료가 동일하게 반영된다는 한계가 있다. 지수평활법은 최근 관측치에 더 높은 가중치를 부여하고, 시점이 멀어질수록 가중치를 지수적으로(기하급수적으로) 감소시키는 방식으로 과거 자료 전체를 반영한다.
 
 ::: {.callout-tip icon=false}
 ## 지수평활법 종류 비교
@@ -251,75 +380,74 @@ plt.show()
 1. **단순 지수평활법(Simple Exponential Smoothing)**: 추세나 계절성이 없는 시계열에 사용되는 가장 기본적인 형태이다.
 2. **이중 지수평활법(Double Exponential Smoothing, Holt's Method)**: 시계열에 추세가 존재하는 경우 사용한다.
 3. **삼중 지수평활법(Triple Exponential Smoothing, Holt-Winters Method)**: 시계열에 추세와 계절성이 모두 존재하는 경우 사용한다.
-4. **적응형 지수평활법(Adaptive Exponential Smoothing)**: 데이터의 변화 속도에 따라 평활 상수 $\alpha$를 자동으로 조정하는 방법이다.
+4. **적응형 지수평활법(Adaptive Exponential Smoothing)**: 데이터의 변화 속도에 따라 평활 상수 $\alpha$를 자동으로 조정하는 방법이다. 예를 들어 Trigg & Leach(1967)는 최근 예측오차의 부호가 한쪽으로 몰리면 $\alpha$를 키워 변화에 빨리 따라가게 했다.
+
+평활 상수는 보통 표본 내 한 시점 앞 예측오차의 제곱합(SSE)을 최소화하도록 추정한다. 현대적 표현에서는 이 방법들을 **오차(Error)·추세(Trend)·계절(Seasonal)**의 결합 방식으로 분류하는 ETS 상태공간모형으로 통일하며(Hyndman 외, 2008), 이렇게 하면 우도에 기반한 AIC 비교와 예측구간 계산이 가능해진다.
 
 #### 단순지수평활법 Simple ES
 
-단순 지수평활법은 주기(순환)만 존재하고 추세나 계절성이 없는 시계열 자료에 적합한 예측 방법이다.
+단순 지수평활법은 추세나 계절성이 없고 수준(level)만 천천히 변하는 시계열 자료에 적합한 예측 방법이다.
 
 **모형 구조**
 
-$$\widehat{Y}_{t} = \alpha Y_{t} + (1 - \alpha)\widehat{Y}_{t-1}$$
+$$S_{t} = \alpha Y_{t} + (1 - \alpha)S_{t-1}, \qquad \widehat{Y}_{t+h} = S_t \quad (h = 1, 2, \ldots)$$
 
-여기서 $Y_{t}$는 시점 t에서의 실제 관측값, ${\widehat{Y}}_{t}$는 시점 t에서의 평활값, 그리고 $\alpha$는 평활 상수($0 < \alpha \leq 1$)이다.
+여기서 $Y_{t}$는 시점 $t$에서의 실제 관측값, $S_{t}$는 시점 $t$에서의 평활값(수준의 추정치), 그리고 $\alpha$는 평활 상수($0 < \alpha \leq 1$)이다. 새 평활값은 새 관측치와 이전 평활값의 가중평균이다. 같은 식을 **오차 수정 형태**로 쓰면 의미가 더 분명하다.
 
-**가중치 해석**: 가중치 $\alpha$가 클수록 최근 자료의 비중이 커지고, 과거 자료의 영향은 급격히 줄어든다. Brown은 경험적으로 $\alpha$를 0.05~0.3 범위에서 선택할 것을 권장하였다.
+$$S_t = S_{t-1} + \alpha\,(Y_t - S_{t-1}) = S_{t-1} + \alpha \cdot \text{(이번 예측오차)}$$
 
-![](images/단순지수평활법_예제.png){fig-align="center" width="80%"}
+예측이 빗나간 만큼의 $\alpha$배만큼 수준을 고친다.
 
-**주기와 평활 상수의 관계**: Montgomery & Johnson(1976)은 데이터 주기 $P$와 평활 상수 $\alpha$의 관계를 다음과 같이 제안하였다. $\alpha \approx 1 - {0.8}^{(1/P)}$.
+**가중치 해석**: 재귀식을 계속 대입하면
+
+$$S_t = \alpha Y_t + \alpha(1-\alpha)Y_{t-1} + \alpha(1-\alpha)^2 Y_{t-2} + \cdots + (1-\alpha)^t S_0$$
+
+으로, $j$시점 전 관측치의 가중치가 $\alpha(1-\alpha)^j$로 **기하급수적으로** 줄어든다(지수평활이라는 이름의 유래). 가중치 $\alpha$가 클수록 최근 자료의 비중이 커지고, 과거 자료의 영향은 급격히 줄어든다. $\alpha = 1$이면 $S_t = Y_t$, 즉 마지막 관측값을 그대로 예측하는 **단순(naive) 예측**이 된다. Brown은 경험적으로 $\alpha$를 0.05~0.3 범위에서 선택할 것을 권장하였다.
+
+![단순 지수평활의 가중치 $\alpha(1-\alpha)^j$. $\alpha$가 크면 최근 몇 개 관측치에 가중치가 몰리고, 작으면 먼 과거까지 고르게 반영한다.](images/ts_ses_weights.svg){fig-align="center" width="65%"}
+
+**이동평균과의 관계**: 가중치의 평균 나이(관측치가 평균적으로 몇 시점 전 자료인가)는 $m$개 이동평균이 $(m-1)/2$, 지수평활이 $(1-\alpha)/\alpha$이다. 둘을 같게 놓으면
+
+$$\alpha = \frac{2}{m + 1}$$
+
+이다. 예를 들어 12개월 이동평균과 비슷한 정도로 평활하려면 $\alpha = 2/13 \approx 0.15$를 쓴다. 주식 분석의 "지수이동평균(EMA)"이 바로 이 공식을 쓴다.
+
+::: {.callout-note icon=false title="예제: 단순 지수평활 손계산"}
+6개월 판매량 10, 12, 11, 13, 12, 14에 $\alpha = 0.3$, 초기값 $S_1 = Y_1 = 10$을 적용한다.
+
+| $t$ | $Y_t$ | 예측 $\hat Y_t = S_{t-1}$ | 오차 $Y_t - S_{t-1}$ | $S_t = S_{t-1} + 0.3 \times \text{오차}$ |
+|:---:|:---:|:---:|:---:|:---:|
+| 1 | 10 | — | — | 10.000 |
+| 2 | 12 | 10.000 | 2.000 | 10.600 |
+| 3 | 11 | 10.600 | 0.400 | 10.720 |
+| 4 | 13 | 10.720 | 2.280 | 11.404 |
+| 5 | 12 | 11.404 | 0.596 | 11.583 |
+| 6 | 14 | 11.583 | 2.417 | 12.308 |
+
+7월 이후의 예측값은 모두 $\hat Y_{7} = \hat Y_8 = \cdots = 12.31$이다. 자료에 완만한 상승 추세가 있어 오차가 모두 양수이다. 예측이 계속 한쪽으로 빗나가면 SES가 맞지 않다는 신호이며, 추세를 반영하는 Holt 방법이 필요하다.
+:::
 
 ```python
-# 예제 데이터 가져오기
-import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
-from datetime import datetime
+# 단순 지수평활
 from statsmodels.tsa.api import SimpleExpSmoothing
 
-# flights 데이터 로드
-df = sns.load_dataset("flights")
-df['date'] = df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", '%Y-%b'), axis=1)
-df.set_index('date', inplace=True)
-
-# 단순 지수평활 모델 생성 및 적합
-model = SimpleExpSmoothing(df['passengers'], initialization_method="heuristic")
-fit_model = model.fit(optimized=True)  # alpha 자동 추정
-
-# 결과 출력
-print("Optimal alpha:", fit_model.params['smoothing_level'])
+model = SimpleExpSmoothing(y, initialization_method="heuristic")
+fit_model = model.fit(optimized=True)              # alpha 자동 추정 (SSE 최소화)
+print("Optimal alpha:", fit_model.params["smoothing_level"])
 print("SSE:", fit_model.sse)
-
-# 12개월 예측
-forecast_steps = 12
-forecast = fit_model.forecast(steps=forecast_steps)
-
-# 시각화
-plt.figure(figsize=(10,5))
-plt.plot(df.index, df['passengers'], label='Observed', color='black')
-plt.plot(fit_model.fittedvalues.index, fit_model.fittedvalues, label='Fitted (SES)', color='blue')
-plt.plot(pd.date_range(df.index[-1] + pd.DateOffset(months=1), periods=forecast_steps, freq='M'),
-         forecast, label='Forecast', color='red', linestyle='--')
-plt.title("Simple Exponential Smoothing - Observed vs Fitted & Forecast")
-plt.xlabel("Date")
-plt.ylabel("Passengers")
-plt.legend()
-plt.grid(True)
-plt.tight_layout()
-plt.show()
+forecast = fit_model.forecast(12)                  # 12개월 예측 (모두 같은 값)
 ```
 
+```
 Optimal alpha: 0.9999999850988388
-
 SSE: 162545.8192551743
+```
 
-![](images/단순지수평활법_예제02.png){fig-align="center" width="80%"}
-
-$\alpha$가 1에 가까운 이유: 데이터에 강한 추세나 계절성이 있는 경우 SES는 추세나 계절성을 모형화하지 못하기 때문에, 추세나 계절성 변화에 맞추려고 $\alpha$를 크게 잡아서 최근 데이터만 따라가는 방식으로 SSE를 최소화하려고 한다.
+$\alpha$가 1에 가까운 이유: 항공 승객 자료에는 강한 추세와 계절성이 있는데 SES는 이를 모형화하지 못한다. 그래서 과거를 평균할수록 오차가 커지므로, $\alpha$를 최대로 잡아 마지막 관측값만 따라가는 방식(단순 예측)으로 SSE를 최소화한다. **추정된 $\alpha$가 1에 붙으면 모형이 자료에 맞지 않는다는 신호이다.** 이 자료에 SES를 쓰면 안 된다.
 
 #### Holt's Method 이중지수평활법
 
-추세가 있는 시계열 데이터를 다룰 때, 단순 지수평활법을 확장한 방법이다. 수준(Level)과 기울기(Trend)를 동시에 추정하여 예측한다.
+추세가 있는 시계열 데이터를 다룰 때, 단순 지수평활법을 확장한 방법이다(Holt, 1957). 수준(level) $a_t$와 기울기(trend) $b_t$를 각각 지수평활로 동시에 추정하여 예측한다.
 
 관측값 $Y_{1},Y_{2},\ldots,Y_{n}$이 주어졌을 때, 미래 $h$시점 예측치는 다음과 같이 구한다.
 
@@ -327,110 +455,58 @@ $$\widehat{Y}_{n + h} = {\widehat{a}}_{n} + h{\widehat{b}}_{n}, \quad h = 1,2,\l
 
 **재귀식**
 
-- 수준 갱신: $\widehat{a}_{n+1} = \alpha Y_{n+1} + (1 - \alpha)({\widehat{a}}_{n} + {\widehat{b}}_{n})$
-- 추세 갱신: $\widehat{b}_{n+1} = \beta(\widehat{a}_{n+1} - {\widehat{a}}_{n}) + (1 - \beta){\widehat{b}}_{n}$, 여기서 $\alpha,\beta \in (0,1)$는 평활 상수이다.
-- 예측값: ${\widehat{Y}}_{n + 1} = {\widehat{a}}_{n} + {\widehat{b}}_{n}$
+- 수준 갱신: $\widehat{a}_{n+1} = \alpha Y_{n+1} + (1 - \alpha)({\widehat{a}}_{n} + {\widehat{b}}_{n})$ — 새 관측치와 "이전 수준 + 이전 기울기(= 이번 시점의 예측)"의 가중평균
+- 추세 갱신: $\widehat{b}_{n+1} = \beta(\widehat{a}_{n+1} - {\widehat{a}}_{n}) + (1 - \beta){\widehat{b}}_{n}$ — 방금 관측된 수준 변화와 이전 기울기의 가중평균. 여기서 $\alpha,\beta \in (0,1)$는 평활 상수이다.
+- 한 시점 앞 예측값: ${\widehat{Y}}_{n + 1} = {\widehat{a}}_{n} + {\widehat{b}}_{n}$
 
-**특징**: $\alpha$는 수준의 변화에 대한 반응 속도, $\beta$는 추세 변화에 대한 반응 속도를 조절한다. $\alpha$와 $\beta$ 모두 0~1 사이에서 설정하며, 보통 MSE 최소화를 기준으로 추정한다.
-
-![](images/홀트지수평활법_예제.png){fig-align="center" width="80%"}
+**특징**: $\alpha$는 수준의 변화에 대한 반응 속도, $\beta$는 추세 변화에 대한 반응 속도를 조절한다. $\alpha$와 $\beta$ 모두 0~1 사이에서 설정하며, 보통 SSE(또는 MSE) 최소화를 기준으로 추정한다. $\beta = 0$이면 기울기가 초기값에서 변하지 않는다(고정 기울기). 예측은 마지막 수준에서 마지막 기울기로 뻗어 나가는 **직선**이다.
 
 ```python
-import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
-from datetime import datetime
+# Holt: 수준 + 추세, 초기치도 추정
 from statsmodels.tsa.api import Holt
 
-# flights 데이터
-df = sns.load_dataset("flights")
-df["date"] = df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", "%Y-%b"), axis=1)
-df = df.set_index("date").asfreq("MS")
-
-# Holt: 수준+추세, 초기치도 추정
-holt = Holt(df["passengers"], initialization_method="estimated")
-fit  = holt.fit(optimized=True)
-
-alpha = fit.params["smoothing_level"]
-beta  = fit.params.get("smoothing_trend", fit.params.get("smoothing_slope"))
-
-print("Optimal alpha:", alpha)
-print("Optimal beta :", beta)
+fit = Holt(y, initialization_method="estimated").fit(optimized=True)
+print("Optimal alpha:", fit.params["smoothing_level"])
+print("Optimal beta :", fit.params["smoothing_trend"])
 print("SSE:", fit.sse)
-
-# 12개월 예측
 fcst = fit.forecast(12)
-
-# 시각화
-plt.figure(figsize=(10,5))
-plt.plot(df.index, df["passengers"], label="Observed", color="black")
-plt.plot(fit.fittedvalues.index, fit.fittedvalues, label="Fitted (Holt)", color="blue")
-plt.plot(pd.date_range(df.index[-1] + pd.DateOffset(months=1), periods=12, freq="MS"),
-         fcst, label="Forecast (12M)", color="red", linestyle="--")
-plt.title("Holt's Linear Trend – Observed vs Fitted & 12M Forecast")
-plt.xlabel("Date"); plt.ylabel("Passengers"); plt.grid(True); plt.legend(); plt.tight_layout()
-plt.show()
 ```
 
+```
 Optimal alpha: 0.9999999850988388
-
 Optimal beta : 0.0
+SSE: 161787.91754478205
+```
 
-SSE: 161787.91754445358
+$\alpha \approx 1$, $\beta = 0$이다. 수준은 마지막 관측값을 그대로 따라가고, 기울기는 초기 추정치로 고정되었다. SSE도 SES(162,546)와 거의 같다. 이 자료의 변동 대부분은 추세가 아니라 계절성이어서, 계절성을 다루지 못하는 Holt 방법도 적합하지 않다.
 
-![](images/홀트지수평활법_예제02.png){fig-align="center" width="80%"}
+**Damped trend 방법**: Holt의 선형 방법에 의한 예측값은 미래로 갈수록 같은 기울기의 추세를 끝없이 연장하므로, 장기 예측에서 과대 예측하는 경향이 있다. Gardner & McKenzie(1985)는 미래로 갈수록 추세를 점점 평평한 선으로 "감쇠"시키는 매개변수를 도입했다.
 
-**Damped trend 방법**: Holt의 선형 방법에 의한 예측값은 미래로 갈수록 지속적인 추세를 포함하게 된다. Gardner & McKenzie(1985)는 향후 언젠가 추세를 평평한 선으로 "감쇠"시키는 매개 변수를 도입했다.
+$${\widehat{y}}_{t + h} = a_{t} + (\phi + \phi^2 + \cdots + \phi^h)\,b_{t} = a_t + \phi\frac{1 - \phi^{h}}{1 - \phi}\,b_{t}$$
 
-$${\widehat{y}}_{t + h} = a_{t} + \left( \frac{1 - \phi^{h}}{1 - \phi} \right)b_{t}$$
-
-여기서 $\phi$는 0~1 사이의 감쇠계수이다.
+여기서 $\phi$는 0~1 사이의 감쇠계수이다. $h \to \infty$이면 예측이 $a_t + \frac{\phi}{1-\phi}b_t$로 수렴하여 수평선이 된다. $\phi = 1$이면 Holt 방법, $\phi = 0$이면 SES와 같다. 실무에서는 $\phi$를 0.8~0.98 사이로 제한하는 경우가 많으며, 여러 예측 대회(M 대회)에서 감쇠 추세가 안정적으로 좋은 성과를 보였다.
 
 ```python
-from statsmodels.tsa.api import Holt
-import seaborn as sns
-from datetime import datetime
-import matplotlib.pyplot as plt
-
-# 1. 데이터 준비
-df = sns.load_dataset("flights")
-df['date'] = df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", "%Y-%b"), axis=1)
-y = df.set_index("date")["passengers"].asfreq("MS")
-
-# 2. Holt 모형 + 감쇠 추세
+# Holt 모형 + 감쇠 추세
 holt_damped = Holt(y, damped_trend=True, initialization_method="estimated").fit(optimized=True)
-
-# 3. SSE와 파라미터 출력
 print("SSE :", holt_damped.sse)
-print("alpha:", holt_damped.params['smoothing_level'])
-print("beta :", holt_damped.params['smoothing_trend'])
-print("phi  :", holt_damped.params['damping_trend'])
-
-# 4. 예측
-steps = 12
-fcst = holt_damped.forecast(steps)
-
-# 5. 시각화
-plt.figure(figsize=(10,5))
-plt.plot(y, label="Observed", color="black")
-plt.plot(holt_damped.fittedvalues, label="Fitted (Holt+Damped)", color="blue")
-plt.plot(fcst, label="Forecast (12M)", color="red", linestyle="--")
-plt.legend()
-plt.grid(True)
-plt.show()
+print("alpha:", holt_damped.params["smoothing_level"])
+print("beta :", holt_damped.params["smoothing_trend"])
+print("phi  :", holt_damped.params["damping_trend"])
 ```
 
-SSE : 161801.78439102264
-
+```
+SSE : 161801.7843900786
 alpha: 0.9999999850988388
-
 beta : 0.0
+phi  : 0.995
+```
 
-phi : 0.995
+![계절 성분이 없는 방법의 1961~1962년 예측. SES는 수평선, Holt는 직선, 감쇠 Holt는 점점 평평해지는 곡선이다. 셋 모두 매년 반복되는 계절 패턴을 전혀 예측하지 못한다.](images/ts_ses_holt.svg){fig-align="center" width="85%"}
 
 #### Holt-Winters Method 삼중지수평활법
 
-이전 설명한 지수평활법은 계절성분이 없는 경우 사용된다. 강우량, 월별 수출량, 여행 승객 수 등은 계절성을 가지고 있다.
+앞에서 설명한 지수평활법은 계절성분이 없는 경우 사용된다. 강우량, 월별 수출량, 여행 승객 수 등은 계절성을 가지고 있다. Winters(1960)는 Holt 방법에 계절 성분 $s_t$를 세 번째 평활식으로 추가했다.
 
 ::: {.callout-tip icon=false}
 ## Holt-Winters Additive vs. Multiplicative
@@ -444,7 +520,7 @@ phi : 0.995
 | **SSE (항공 예시)** | 21,564 | **15,953** (더 낮음) |
 :::
 
-**Holt-Winters' Additive Method**: 계절효과의 크기가 시계열 전체 수준(Level)에 관계없이 거의 일정할 때 사용한다.
+**Holt-Winters' Additive Method**: 계절효과의 크기가 시계열 전체 수준(Level)에 관계없이 거의 일정할 때 사용한다. 계절 성분은 "평균보다 몇 명 많다(적다)"는 절대 크기로 표현된다.
 
 $$\begin{aligned}
 \widehat{y}_{t+h} &= a_{t} + b_{t}h + s_{t+h-m} \\
@@ -453,9 +529,9 @@ b_{t} &= \beta(a_{t} - a_{t-1}) + (1-\beta)b_{t-1} \\
 s_{t} &= \gamma(y_{t} - a_{t}) + (1-\gamma)s_{t-m}
 \end{aligned}$$
 
-여기서 $a_{t}$는 수준, $b_{t}$는 추세, $s_{t}$는 계절성, 그리고 $m$은 주기이다.
+여기서 $a_{t}$는 수준, $b_{t}$는 추세, $s_{t}$는 계절성, 그리고 $m$은 주기(월별 자료면 12)이다. 수준을 갱신할 때는 관측치에서 계절 효과를 뺀 **계절조정값** $y_t - s_{t-m}$을 쓰고, 계절 성분을 갱신할 때는 관측치에서 수준을 뺀 값을 쓴다. 계절 성분은 1년 전 같은 달의 값 $s_{t-m}$을 고쳐 나간다. 예측식의 $s_{t+h-m}$은 $h \le m$일 때의 표기이고, 일반적으로는 예측 시점과 같은 달의 가장 최근 계절 성분을 쓴다.
 
-**Holt-Winters' Multiplicative Method**: 계절효과의 크기가 수준에 비례하여 변할 때 사용하게 되는데 계절성이 비율적 차이로 반복된다.
+**Holt-Winters' Multiplicative Method**: 계절효과의 크기가 수준에 비례하여 변할 때 사용하게 되는데, 계절성이 비율적 차이로 반복된다. 계절 성분은 "평균의 1.2배"처럼 **비율**로 표현된다.
 
 $$\begin{aligned}
 \widehat{y}_{t+h} &= (a_{t} + b_{t}h) \cdot s_{t+h-m} \\
@@ -464,99 +540,67 @@ b_{t} &= \beta(a_{t} - a_{t-1}) + (1-\beta)b_{t-1} \\
 s_{t} &= \gamma\frac{y_{t}}{a_{t}} + (1-\gamma)s_{t-m}
 \end{aligned}$$
 
-여기서 $\gamma$는 계절성분 갱신 시 적용되는 평활 상수이다.
+여기서 $\gamma$는 계절성분 갱신 시 적용되는 평활 상수이다. 가법 모형에서 계절 성분 $m$개의 합이 0 근처라면, 승법 모형에서는 평균이 1 근처이다. 로그를 취한 자료에 가법 Holt-Winters를 적용하는 것도 승법 계절성을 다루는 한 방법이다.
 
 ```python
-import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
-from datetime import datetime
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
-# 1) 데이터 로드 & 시계열 인덱스 설정
-df = sns.load_dataset("flights")
-df["date"] = df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", "%Y-%b"), axis=1)
-y = df.set_index("date")["passengers"].asfreq("MS")
+# Holt-Winters Additive (trend='add', seasonal='add')
+hw_add = ExponentialSmoothing(y, trend="add", seasonal="add", seasonal_periods=12,
+                              initialization_method="estimated").fit(optimized=True)
+# Holt-Winters Multiplicative (trend='add', seasonal='mul')
+hw_mul = ExponentialSmoothing(y, trend="add", seasonal="mul", seasonal_periods=12,
+                              initialization_method="estimated").fit(optimized=True)
 
-# 2) Holt–Winters Additive (trend='add', seasonal='add')
-hw_add = ExponentialSmoothing(
-    y, trend="add", seasonal="add", seasonal_periods=12,
-    initialization_method="estimated"
-).fit(optimized=True)
-
-# 3) Holt–Winters Multiplicative (trend='add', seasonal='mul')
-hw_mul = ExponentialSmoothing(
-    y, trend="add", seasonal="mul", seasonal_periods=12,
-    initialization_method="estimated"
-).fit(optimized=True)
-
-# 4) 12개월 예측
-steps = 12
-fcst_add = hw_add.forecast(steps)
-fcst_mul = hw_mul.forecast(steps)
-
-# 5) 파라미터 & SSE 출력
-print("[Additive]")
-print(" alpha:", hw_add.params.get("smoothing_level"))
-print(" beta :", hw_add.params.get("smoothing_trend"))
-print(" gamma:", hw_add.params.get("smoothing_seasonal"))
-print(" SSE  :", hw_add.sse, "\n")
-
-print("[Multiplicative]")
-print(" alpha:", hw_mul.params.get("smoothing_level"))
-print(" beta :", hw_mul.params.get("smoothing_trend"))
-print(" gamma:", hw_mul.params.get("smoothing_seasonal"))
-print(" SSE  :", hw_mul.sse)
-
-# 6) 시각화
-plt.figure(figsize=(11,5))
-plt.plot(y.index, y, label="Observed", color="black")
-plt.plot(hw_add.fittedvalues.index, hw_add.fittedvalues, label="Fitted (Additive)")
-plt.plot(hw_mul.fittedvalues.index, hw_mul.fittedvalues, label="Fitted (Multiplicative)")
-plt.plot(pd.date_range(y.index[-1] + pd.DateOffset(months=1), periods=steps, freq="MS"),
-         fcst_add, label="Forecast Add", linestyle="--")
-plt.plot(pd.date_range(y.index[-1] + pd.DateOffset(months=1), periods=steps, freq="MS"),
-         fcst_mul, label="Forecast Mul", linestyle="--")
-plt.title("Holt–Winters: Additive vs Multiplicative")
-plt.xlabel("Date"); plt.ylabel("Passengers"); plt.grid(True); plt.legend(); plt.tight_layout()
-plt.show()
+for name, m in [("Additive", hw_add), ("Multiplicative", hw_mul)]:
+    p = m.params
+    print(f"[{name}] alpha={p['smoothing_level']:.4f}, beta={p['smoothing_trend']:.4f}, "
+          f"gamma={p['smoothing_seasonal']:.4f}, SSE={m.sse:,.0f}, AIC={m.aic:.1f}")
 ```
 
-[Additive]
+```
+[Additive] alpha=0.2525, beta=0.0000, gamma=0.7475, SSE=21,564, AIC=753.3
+[Multiplicative] alpha=0.3186, beta=0.0000, gamma=0.6014, SSE=15,953, AIC=709.9
+```
 
-alpha: 0.2525303255513238
+![Holt-Winters 방법의 1961년 예측. 두 방법 모두 계절 패턴을 재현한다. 승법 모형은 여름 정점을 더 높게 예측한다.](images/ts_holt_winters.svg){fig-align="center" width="85%"}
 
-beta : 0.0
+계절 성분을 넣자 SSE가 약 16만에서 2만 이하로 1/8 수준으로 줄었다. 승법 모형의 SSE(15,953)와 AIC(709.9)가 가법 모형보다 작아, 계절 변동폭이 수준에 비례한다는 시간도표의 관찰과 일치한다. 두 모형은 평활 상수 개수가 같으므로 SSE를 직접 비교할 수 있지만, 더 엄밀하게는 아래처럼 마지막 1년을 떼어 두고 예측력을 비교한다.
 
-gamma: 0.7474696744486762
+| 방법 (1949~1959 자료로 추정) | 1960년 MAE | RMSE | MAPE |
+|------|:---:|:---:|:---:|
+| 단순 지수평활 (SES) | 76.0 | 103.0 | 14.25% |
+| Holt | 66.3 | 92.7 | 12.42% |
+| 계절 단순 예측 (1959년 같은 달 값) | 47.8 | 50.7 | 9.99% |
+| Holt-Winters 가법 | 13.4 | 17.0 | 2.80% |
+| **Holt-Winters 승법** | **10.3** | **15.8** | **2.21%** |
+| SARIMA(0,1,1)×(0,1,1)$_{12}$ (로그) | 13.3 | 18.6 | 2.91% |
 
-SSE : 21564.432209838982
+: 홀드아웃(1960년 12개월) 예측 정확도 비교 {.striped}
 
-[Multiplicative]
-
-alpha: 0.31858664757791894
-
-beta : 0.0
-
-gamma: 0.6013533719848393
-
-SSE : 15952.880434994611
-
-![](images/홀트윈터스지수평활법_예제.png){fig-align="center" width="80%"}
+계절성을 반영한 방법들의 MAPE가 2~3%로, 계절성을 무시한 방법(12~14%)이나 "작년 같은 달 값"을 쓰는 계절 단순 예측(10%)보다 훨씬 정확하다. 단순한 기준 방법(naive, seasonal naive)과 비교하는 것은 예측 모형 평가의 기본이다. 복잡한 모형이 기준 방법보다 나아야 쓸 가치가 있다.
 
 ## ARMA 모형
 
-ARIMA(Auto-Regressive Integrated Moving Average) 모형은 George Box와 Gwilym Jenkins가 제안한 시계열 모형으로, 자기회귀(AR), 차분(Integrated), 이동평균(MA) 요소를 결합하여 시계열 데이터를 설명하고 예측한다.
+ARIMA(Auto-Regressive Integrated Moving Average) 모형은 George Box와 Gwilym Jenkins가 체계화한 시계열 모형으로, 자기회귀(AR), 차분(Integrated), 이동평균(MA) 요소를 결합하여 시계열 데이터를 설명하고 예측한다. 평활법이 "어떻게 평균할 것인가"라는 처방에서 출발한다면, ARMA 모형은 "자료가 어떤 확률과정에서 생성되었는가"라는 모형에서 출발한다. 그래서 추정·검정·예측구간을 확률 이론에 기반해 일관되게 다룰 수 있다.
+
+| 구성 요소 | 의미 | 식 | 직관 |
+|------|------|------|------|
+| **AR($p$)** | 자기회귀 | $X_t = \phi_1 X_{t-1} + \cdots + \phi_p X_{t-p} + Z_t$ | 오늘 값은 과거 **값**의 영향을 받는다 (관성) |
+| **MA($q$)** | 이동평균 | $X_t = Z_t + \theta_1 Z_{t-1} + \cdots + \theta_q Z_{t-q}$ | 오늘 값은 과거 **충격**의 영향을 받는다 (여진) |
+| **I($d$)** | 누적(적분) | $(1 - B)^d X_t$가 ARMA | 차분을 $d$번 해야 정상이 된다 |
+
+: ARIMA 모형의 세 요소 {.striped}
 
 ### ARMA(p, q) Processes
 
-【정의】 $\{ X_{t}\}$가 정상성을 가지며, 모든 t에 대해 다음을 만족하면 $ARMA(p,q)$과정이라고 한다.
+【정의】 $\{ X_{t}\}$가 정상성을 가지며, 모든 $t$에 대해 다음을 만족하면 $ARMA(p,q)$ 과정이라고 한다.
 
 $$X_{t} - \phi_{1}X_{t - 1} - \cdots - \phi_{p}X_{t - p} = Z_{t} + \theta_{1}Z_{t - 1} + \cdots + \theta_{q}Z_{t - q}$$
 
-여기서 $\{ Z_{t}\} \sim WN(0,\sigma^{2})$이고, 다항식은 공통 인자를 갖지 않는다.
+여기서 $\{ Z_{t}\} \sim WN(0,\sigma^{2})$이고, AR 다항식과 MA 다항식은 공통 인자(공통근)를 갖지 않는다. 공통 인자가 있으면 약분되어 더 낮은 차수의 모형과 같아지므로, 모수를 유일하게 정할 수 없다. 평균이 $\mu \ne 0$이면 $X_t$ 대신 $X_t - \mu$를 쓴다.
 
-【간편식】 $\phi(B)X_{t} = \theta(B)Z_{t}$, 여기서 $\phi( \cdot )$와 $\theta( \cdot )$는 각각 p차와 q차의 다항식이고, B는 후진 이동 연산자(backward shift operator)이다.
+【간편식】 $\phi(B)X_{t} = \theta(B)Z_{t}$, 여기서 $\phi( \cdot )$와 $\theta( \cdot )$는 각각 $p$차와 $q$차의 다항식이고, $B$는 후진 이동 연산자(backward shift operator, 교과서에 따라 $L$, lag operator)이다.
 
 $$\phi(z) = 1 - \phi_{1}z - \cdots - \phi_{p}z^{p}$$
 
@@ -564,15 +608,31 @@ $$\theta(z) = 1 + \theta_{1}z + \cdots + \theta_{q}z^{q}$$
 
 $$B^{j}X_{t} = X_{t - j},\quad B^{j}Z_{t} = Z_{t - j},\quad j = 0, \pm 1,\ldots$$
 
+후진 연산자를 쓰면 차분도 간결하게 표현된다. 1차 차분은 $\nabla X_t = X_t - X_{t-1} = (1 - B)X_t$, 계절 차분은 $\nabla_{12} X_t = (1 - B^{12})X_t$이다. **ARIMA($p, d, q$)**는 $\phi(B)(1-B)^d X_t = \theta(B)Z_t$이고, 계절 성분까지 넣은 **SARIMA($p,d,q$)×($P,D,Q$)$_s$**는 다음과 같다.
+
+$$\phi(B)\,\Phi(B^s)\,(1-B)^d(1-B^s)^D X_t = \theta(B)\,\Theta(B^s)\,Z_t$$
+
+$\Phi(B^s)$, $\Theta(B^s)$는 계절 시차($s, 2s, \ldots$)에 작용하는 $P$차, $Q$차 다항식이다. 계절 부분과 비계절 부분이 **곱해지는** 구조여서 승법 계절 모형이라 부른다.
+
 ### 정상성 stationarity과 인과성
 
 #### 정상성
 
-ARMA 모형에서 정상성이 중요한 이유는, 이 모형이 과거 값과 오차항의 일정한 관계를 바탕으로 미래를 예측하는 구조이기 때문이다.
+ARMA 모형에서 정상성이 중요한 이유는, 이 모형이 과거 값과 오차항 사이의 **시간에 따라 변하지 않는** 관계를 바탕으로 미래를 예측하는 구조이기 때문이다. 평균과 자기상관 구조가 시간에 따라 바뀌면, 과거 자료로 추정한 계수가 미래에 맞지 않는다.
 
-**이론적 정상성 조건 (모형 계수 기반)**: AR(p) 모형: $Y_{t} = \phi_{1}Y_{t - 1} + \phi_{2}Y_{t - 2} + \cdots + \phi_{p}Y_{t - p} + e_{t}$
+**이론적 정상성 조건 (모형 계수 기반)**: AR($p$) 모형 $Y_{t} = \phi_{1}Y_{t - 1} + \phi_{2}Y_{t - 2} + \cdots + \phi_{p}Y_{t - p} + e_{t}$에서
 
-특성방정식: $1 - \phi_{1}z - \phi_{2}z^{2} - \cdots - \phi_{p}z^{p} = 0$, 모든 해 z가 $|z| > 1$이면 정상성이다.
+특성방정식 $\phi(z) = 1 - \phi_{1}z - \phi_{2}z^{2} - \cdots - \phi_{p}z^{p} = 0$의 모든 해 $z$가 $|z| > 1$(복소평면의 단위원 밖)이면 정상(이고 인과적)이다.
+
+| 모형 | 정상성 조건 | 예 |
+|------|------|------|
+| AR(1) | $\lvert\phi_1\rvert < 1$ | $\phi_1 = 0.8$: 정상, $\phi_1 = 1$: 랜덤워크 (비정상) |
+| AR(2) | $\phi_1 + \phi_2 < 1$, $\;\phi_2 - \phi_1 < 1$, $\;\lvert\phi_2\rvert < 1$ | $(0.5, 0.3)$: 정상, $(0.5, 0.6)$: 비정상 |
+| MA($q$) | 항상 정상 (유한한 충격의 합) | — |
+
+: 정상성 조건 {.striped}
+
+AR(1)에서 $\phi_1 = 1$이면 특성방정식 $1 - z = 0$의 근이 정확히 $z = 1$, 즉 단위원 **위**에 있다. 이것이 **단위근(unit root)**이며, 랜덤워크가 바로 단위근 과정이다. 단위근 과정은 충격의 효과가 사라지지 않고 영원히 누적된다. 반면 $|\phi_1| < 1$인 정상 AR(1)에서는 충격의 효과가 $\phi_1^h$로 기하급수적으로 사라져 평균으로 돌아온다.
 
 **데이터 기반 정상성 검정 (Unit Root Test)**
 
@@ -588,45 +648,74 @@ ARMA 모형에서 정상성이 중요한 이유는, 이 모형이 과거 값과 
 ADF: p값 < 0.05 → 정상성 / KPSS: p값 > 0.05 → 정상성
 :::
 
-(1) ADF 검정 (Augmented Dickey-Fuller test)
+(1) ADF 검정 (Augmented Dickey-Fuller test): 다음 회귀식에서 $\gamma = 0$인지 검정한다.
 
-- 귀무가설 H_0: 단위근 존재 → 비정상(Non-stationary)
-- 대립가설 H_1: 정상성
+$$\nabla Y_t = \alpha + \beta t + \gamma Y_{t-1} + \sum_{j=1}^{k}\delta_j \nabla Y_{t-j} + e_t$$
+
+- 귀무가설 $H_0$: $\gamma = 0$, 단위근 존재 → 비정상(Non-stationary)
+- 대립가설 $H_1$: $\gamma < 0$, 정상성
+
+$\gamma = \phi - 1$이므로 $\gamma = 0$은 $\phi = 1$(단위근)과 같다. 시차 차분항 $\nabla Y_{t-j}$은 오차의 자기상관을 흡수하기 위한 것("augmented")이다. 귀무가설 아래에서 $\hat\gamma$의 $t$ 통계량은 $t$ 분포가 아니라 **Dickey-Fuller 분포**를 따르므로 별도의 임계값을 쓴다. 상수항·추세항을 넣을지(`regression="c"`, `"ct"`)에 따라 임계값이 달라진다.
 
 (2) KPSS 검정 (Kwiatkowski-Phillips-Schmidt-Shin test)
 
-- 귀무가설 H_0: 정상성
-- 대립가설 H_1: 비정상
+- 귀무가설 $H_0$: 정상성 (수준 정상 또는 추세 정상)
+- 대립가설 $H_1$: 비정상 (단위근)
 
-ADF와 반대 논리 → 두 검정을 함께 쓰면 더 확실.
+(3) Phillips-Perron (PP) 검정: ADF와 귀무가설은 같지만, 시차항을 넣는 대신 검정통계량을 비모수적으로 보정해 자기상관과 이분산성에 강건하게 만든 버전이다.
 
-(3) Phillips-Perron (PP) 검정: ADF와 유사하지만 자기상관과 이분산성을 보정한 버전이다.
+ADF와 KPSS는 귀무가설이 반대이므로 두 검정을 함께 쓰면 판단이 더 확실해진다.
+
+| ADF ($H_0$: 단위근) | KPSS ($H_0$: 정상) | 판단 |
+|:---:|:---:|------|
+| 기각 | 기각 안 됨 | **정상** |
+| 기각 안 됨 | 기각 | **비정상** (차분 필요) |
+| 기각 안 됨 | 기각 안 됨 | 자료가 부족해 판단 불가 (검정력 부족) |
+| 기각 | 기각 | 구조 변화, 장기기억 등 다른 문제 의심 |
+
+: ADF와 KPSS 결과의 결합 해석 {.striped}
+
+단위근 검정은 검정력이 낮기로 유명하다. 특히 $\phi = 0.95$처럼 1에 가까운 정상 과정과 단위근 과정을 짧은 자료로 구분하기 어렵다. 또 계절성이 남아 있는 자료에 비계절 단위근 검정을 적용하면 결과를 믿기 어렵다. 검정 결과만 기계적으로 따르지 말고 시간도표와 ACF를 함께 봐야 한다.
 
 **비정상성 해결방안**
 
-- **차분(differencing)**: 일반 차분 $Y_{t} - Y_{t - 1}$, 계절 차분 $Y_{t} - Y_{t - s}$ 형태
-- **변환(transformation)**: 로그 변환, Box-Cox 변환 등으로 분산 안정화
-- **추세 제거(detrending)**: 회귀분석으로 추세 성분을 추정한 뒤 제거
-- **계절성 조정(seasonal adjustment)**: STL decomposition, X-13ARIMA-SEATS 등
-- **통계적 단위근 검정 후 보정**: ADF, KPSS, Phillips-Perron 등으로 비정상성 확인 후 차분/변환 적용
+| 비정상의 원인 | 해결 방법 | 예 |
+|------|------|------|
+| 확률적 추세 (단위근) | **차분**: $\nabla Y_t = Y_t - Y_{t-1}$ | 주가, GDP |
+| 계절적 단위근 | **계절 차분**: $\nabla_s Y_t = Y_t - Y_{t-s}$ | 월별 매출 |
+| 분산이 수준에 따라 변함 | **변환**: 로그, Box-Cox | 항공 승객 |
+| 확정적 추세 | **추세 제거**: 회귀로 추세를 추정한 뒤 잔차 사용 | 선형 추세 |
+| 계절 변동 | **계절조정**: STL, X-13ARIMA-SEATS | 공식 경제 통계 |
+
+- 차분은 보통 1번($d = 1$)이면 충분하고, 2번을 넘는 경우는 드물다. 필요 이상으로 차분하면(과대 차분) 인위적인 음의 자기상관이 생긴다. 차분한 계열의 ACF가 시차 1에서 $-0.5$에 가까우면 과대 차분을 의심한다.
+- 로그를 취한 뒤 1차 차분하면 $\log Y_t - \log Y_{t-1} \approx (Y_t - Y_{t-1})/Y_{t-1}$, 즉 **변화율(성장률)**이 된다. 경제 시계열을 성장률로 분석하는 이유이다.
 
 #### 인과성과 가역성
 
-【정의】 시계열 $\{ X_{t}\}$가 ARMA(p, q) 모형을 따른다고 하자. 이 시계열이 인과적(causal)이라는 것은, 현재 값 $\{ X_{t}\}$가 과거의 백색잡음 $\{ Z_{t - j}\}$들의 가중합으로 표현될 수 있음을 의미한다.
+【정의】 시계열 $\{ X_{t}\}$가 ARMA($p$, $q$) 모형을 따른다고 하자. 이 시계열이 인과적(causal)이라는 것은, 현재 값 $X_{t}$가 현재와 과거의 백색잡음 $\{ Z_{t - j}, j \ge 0\}$들의 가중합으로 표현될 수 있음을 의미한다(미래 충격에 의존하지 않음).
 
-$$X_{t} = \overset{\infty}{\sum_{j = 0}}\psi_{j}Z_{t - j}, \quad \overset{\infty}{\sum_{j = 0}}|\psi_{j}| < \infty$$
+$$X_{t} = \sum_{j = 0}^{\infty}\psi_{j}Z_{t - j}, \quad \sum_{j = 0}^{\infty}|\psi_{j}| < \infty$$
 
-인과성은 AR 다항식 $\phi(z)$의 모든 근이 단위원 바깥에 있어야 한다는 의미다.
+이를 **MA($\infty$) 표현**이라 한다. 인과성은 AR 다항식 $\phi(z)$의 모든 근이 단위원 바깥에 있어야 한다는 의미다($\phi(z) \ne 0$ for $|z| \le 1$). 예를 들어 AR(1) $X_t = \phi X_{t-1} + Z_t$를 계속 대입하면 $X_t = Z_t + \phi Z_{t-1} + \phi^2 Z_{t-2} + \cdots$이므로 $\psi_j = \phi^j$이고, $|\phi| < 1$이어야 이 합이 수렴한다.
 
 **가역성 invertibility**
 
-【정의】 ARMA(p, q) 과정 $\{ X_{t}\}$가 가역적이라고 하려면,
+【정의】 ARMA($p$, $q$) 과정 $\{ X_{t}\}$가 가역적이라고 하려면, 거꾸로 현재 충격을 현재와 과거 관측값으로 표현할 수 있어야 한다.
 
-$$Z_{t} = \overset{\infty}{\sum_{j = 0}}\pi_{j}X_{t - j}$$
+$$Z_{t} = \sum_{j = 0}^{\infty}\pi_{j}X_{t - j}, \quad \sum_{j=0}^\infty |\pi_j| < \infty$$
 
-가 모든 t에 대해 성립해야 한다. 가역성 조건:
+이를 **AR($\infty$) 표현**이라 하며, 가역성 조건은 MA 다항식의 근이 모두 단위원 밖에 있는 것이다.
 
 $$\theta(z) = 1 + \theta_{1}z + \cdots + \theta_{q}z^{q} \neq 0 \quad \text{for all } |z| \leq 1$$
+
+| 성질 | 조건 | 의미 | 왜 필요한가 |
+|------|------|------|------|
+| **인과성** | $\phi(z)$의 근이 단위원 밖 | MA($\infty$) 표현: $X_t = \sum \psi_j Z_{t-j}$ | 정상성, 충격 효과가 사라짐 |
+| **가역성** | $\theta(z)$의 근이 단위원 밖 | AR($\infty$) 표현: $Z_t = \sum \pi_j X_{t-j}$ | 관측값으로 충격을 복원 → 예측 가능, 모형의 유일성 |
+
+: 인과성과 가역성 {.striped}
+
+가역성이 필요한 이유: MA(1) 과정 $X_t = Z_t + \theta Z_{t-1}$과 $X_t = Z_t + (1/\theta)Z_{t-1}$(분산을 적절히 조정)은 자기상관함수가 똑같아 자료로 구분할 수 없다. 가역성 조건 $|\theta| < 1$을 요구하면 둘 중 하나로 모형이 유일하게 정해진다. `statsmodels`의 `SARIMAX`는 기본값으로 정상성과 가역성을 강제한다(`enforce_stationarity=True`, `enforce_invertibility=True`).
 
 ### ARMA 모델 추정 과정
 
@@ -642,70 +731,87 @@ $$\theta(z) = 1 + \theta_{1}z + \cdots + \theta_{q}z^{q} \neq 0 \quad \text{for 
 | **⑤ 예측** | 진단 통과 모형으로 미래 값 예측 |
 :::
 
+①~④는 한 번에 끝나지 않는다. 진단을 통과하지 못하면 ②로 돌아가 다른 차수를 시도하는 **반복 과정**이다. Box와 Jenkins는 이 과정을 식별(identification) → 추정(estimation) → 진단(diagnostic checking)의 순환으로 제시했고, 그 원칙은 **간결성(parsimony)**, 즉 자료를 적절히 설명하는 가장 단순한 모형을 고르는 것이다.
+
 ① 데이터 사전 진단
 
 - 시간도표 분석: 추세, 계절성, 변동성의 존재 여부를 직관적으로 확인한다.
-- 백색잡음 검정: 시계열이 완전 무작위인지 여부를 확인한다.
-- 정상성 검정: ADF나 KPSS 검정을 통해 정상성 여부를 통계적으로 판정한다.
-- 등분산성 검정: 시간에 따라 분산이 변하지 않는지 확인한다.
+- 백색잡음 검정: 시계열이 완전 무작위인지 여부를 확인한다. 백색잡음이면 모형화할 구조가 없다.
+- 변환: 분산이 수준에 따라 변하면 로그·Box-Cox 변환을 먼저 한다.
+- 정상성 검정: ADF나 KPSS 검정을 통해 정상성 여부를 통계적으로 판정하고, 필요한 만큼 차분한다.
 
 ② 모형 식별 (Model Identification)
 
-정상성 확보 후, ACF와 PACF 분석을 통해 AR(p), MA(q) 차수를 결정한다.
+정상성 확보 후, ACF와 PACF 분석을 통해 AR($p$), MA($q$) 차수를 결정한다.
 
 - ACF(Autocorrelation Function): 시차(lag)별 상관관계를 측정하여 MA 차수 식별에 활용한다.
-- PACF(Partial Autocorrelation Function): 시차별 순수 자기상관을 계산하여 AR 차수 식별에 사용한다.
-- 계절성 진단: 계절성이 있으면 계절 차분(Seasonal Differencing)을 고려하고, SARIMA 모형으로 확장한다.
+- PACF(Partial Autocorrelation Function): 중간 시차의 영향을 제거한 시차별 순수 자기상관을 계산하여 AR 차수 식별에 사용한다.
+- 계절성 진단: 계절성이 있으면 계절 차분(Seasonal Differencing)을 고려하고, 계절 시차($s, 2s, \ldots$)의 ACF·PACF로 계절 차수를 정해 SARIMA 모형으로 확장한다.
+- 후보가 여럿이면 AIC·BIC로 비교한다.
 
 ③ 모형 추정 (Parameter Estimation)
 
-- 추정 방법: 최대우도추정(MLE, Maximum Likelihood Estimation) 또는 최소제곱법(OLS, Ordinary Least Squares) 사용.
+- 추정 방법: 최대우도추정(MLE, Maximum Likelihood Estimation)이 표준이다. 순수 AR 모형은 최소제곱법(OLS)이나 Yule-Walker 방정식으로도 추정할 수 있다. MA 항이 있으면 오차가 관측되지 않으므로 반복적인 비선형 최적화가 필요하다.
 
 ④ 모형 진단 (Model Diagnostics)
 
-- 계수 유의성 검정: 각 계수의 t-통계량과 p값을 확인해 통계적으로 유의한지 판단한다.
-- 잔차 분석: 모형의 잔차가 백색잡음인지 검정한다.
-- Ljung-Box Q 검정: 잔차의 자기상관이 유의한지 평가한다.
+- 계수 유의성 검정: 각 계수의 $z$(또는 $t$) 통계량과 $p$값을 확인해 통계적으로 유의한지 판단한다. 유의하지 않은 계수는 빼는 것을 고려한다.
+- 잔차 분석: 모형이 자료의 의존 구조를 모두 설명했다면 잔차는 백색잡음이어야 한다. 잔차의 시간도표와 ACF를 본다.
+- Ljung-Box Q 검정: 잔차의 자기상관이 시차 $1, \ldots, h$에서 모두 0인지 한꺼번에 평가한다.
+
+$$Q = n(n+2)\sum_{k=1}^{h}\frac{\hat\rho_k^2}{n-k} \;\dot\sim\; \chi^2(h - p - q)$$
+
+모형의 잔차에 적용할 때는 추정한 ARMA 모수 개수만큼 자유도를 뺀다. Box-Pierce 통계량 $Q_{BP} = n\sum \hat\rho_k^2$은 같은 아이디어의 원형이며, Ljung-Box가 작은 표본에서 더 정확하다.
+
+- 정규성·등분산성: 예측구간이 정규분포를 가정하므로 잔차의 정규성(Q-Q 그림, Jarque-Bera)과 조건부 이분산(ARCH 검정)을 확인한다.
 
 ⑤ 예측 모형 적용 (Forecasting)
 
-모형 진단을 통과한 최종 ARMA 모형을 사용하여 미래 값을 예측한다.
+모형 진단을 통과한 최종 모형을 사용하여 미래 값과 **예측구간**을 계산한다. 차분하거나 변환한 경우 원래 척도로 되돌린다. 예측구간은 예측 시점이 멀어질수록 넓어진다.
 
 ### ACF와 PACF
 
 #### 자기공분산함수 (ACF)
 
-**정의**: 자기상관계수(Autocorrelation Coefficient)는 시계열 데이터가 서로 다른 시점에서 얼마나 유사한지를 나타내는 척도이다.
+**정의**: 자기공분산함수 $\gamma(h) = Cov(X_t, X_{t-h})$를 분산 $\gamma(0)$으로 나누어 표준화한 것이 **자기상관함수(Autocorrelation Function, ACF)**이다. 자기상관계수(autocorrelation coefficient)는 시계열 데이터가 서로 다른 시점에서 얼마나 유사한지를 나타내는 척도이다.
 
-$$\rho(h) = \frac{\text{COV}(X_{t},X_{t - h})}{V(X_{t})}$$
+$$\rho(h) = \frac{\text{Cov}(X_{t},X_{t - h})}{V(X_{t})} = \frac{\gamma(h)}{\gamma(0)}$$
+
+**편자기상관함수(Partial ACF, PACF)** $\alpha(h)$는 $X_t$와 $X_{t-h}$ 사이의 상관에서 중간 값 $X_{t-1}, \ldots, X_{t-h+1}$의 영향을 제거한 상관이다. $X_t$를 $X_{t-1}, \ldots, X_{t-h}$로 회귀했을 때 마지막 계수 $\phi_{hh}$와 같다. 상관분석 장의 편상관계수를 시계열에 적용한 것이다.
 
 **성질**
 
 - $\rho(h)$는 항상 $-1 \leq \rho(h) \leq 1$ 범위에 존재한다.
 - $h = 0$: 항상 1이다.
-- $\rho(h) = \rho(-h)$
-- AR(p) 모형의 경우 PACF가 p시차에서 절단되고, ACF는 지수적으로 감소한다.
-- MA(q) 모형의 경우 ACF가 q시차에서 절단되고, PACF는 지수적으로 감소한다.
+- $\rho(h) = \rho(-h)$ (대칭이므로 $h \ge 0$만 그린다)
+- AR($p$) 모형의 경우 PACF가 $p$시차 이후 절단되고(0이 되고), ACF는 지수적으로(또는 감쇠 진동하며) 감소한다.
+- MA($q$) 모형의 경우 ACF가 $q$시차 이후 절단되고, PACF는 지수적으로(또는 감쇠 진동하며) 감소한다.
+
+AR($p$)의 PACF가 $p$에서 끊기는 이유는 직관적이다. $X_t$가 $X_{t-1}, \ldots, X_{t-p}$로 완전히 설명되므로, 그 값들을 통제하면 더 먼 과거 $X_{t-p-1}$이 추가로 줄 정보가 없다. MA($q$)의 ACF가 $q$에서 끊기는 이유도 마찬가지이다. $X_t$와 $X_{t-q-1}$은 공유하는 충격 $Z$가 하나도 없다.
 
 #### 모형 식별
 
-시계열 데이터의 특성을 분석하여 적합한 모형의 형태와 차수를 결정하는 단계이다.
+시계열 데이터의 특성을 분석하여 적합한 모형의 형태와 차수를 결정하는 단계이다. 주요 모형의 이론적 ACF는 다음과 같다.
 
-- $X_{t} = Z_{t} \sim WN$: $\rho(h) = 0, \text{ for } h > 0$
+- 백색잡음 $X_{t} = Z_{t} \sim WN$: $\rho(h) = 0, \text{ for } h > 0$
 
-- $X_{t} = Z_{t} + \theta_{1}Z_{t - 1} + \cdots + \theta_{q}Z_{t - q} \sim MA(q)$ ACF
+- $X_{t} = Z_{t} + \theta_{1}Z_{t - 1} + \cdots + \theta_{q}Z_{t - q} \sim MA(q)$의 자기공분산 ($\theta_0 = 1$)
 
-$$\gamma(h) = \begin{cases}\sigma^{2}\overset{q - |h|}{\sum_{j = 0}}\theta_{j}\theta_{j + |h|}, & \text{if } |h| \leq q, \\ 0, & \text{if } |h| > q.\end{cases}$$
+$$\gamma(h) = \begin{cases}\sigma^{2}\sum_{j = 0}^{q - |h|}\theta_{j}\theta_{j + |h|}, & \text{if } |h| \leq q, \\ 0, & \text{if } |h| > q.\end{cases}$$
 
-- $X_{t} - \phi_{1}X_{t - 1} = Z_{t} \sim AR(1)$ ACF: $\rho(h) = \phi_{1}^{|h|},\quad h = 0,1,2,\ldots$
+  MA(1)이면 $\rho(1) = \theta_1/(1 + \theta_1^2)$이고, 이 값은 절대 0.5를 넘지 않는다.
 
-- $X_{t} - \phi_{1}X_{t - 1} - \phi_{2}X_{t - 2} = Z_{t} \sim AR(2)$ ACF: $\rho(h) = \phi_{1}\rho(h - 1) + \phi_{2}\rho(h - 2),\quad h \geq 2$
+- $X_{t} - \phi_{1}X_{t - 1} = Z_{t} \sim AR(1)$ ACF: $\rho(h) = \phi_{1}^{|h|},\quad h = 0,1,2,\ldots$ ($\phi_1 < 0$이면 부호가 번갈아 바뀌며 감소)
 
-$\rho(0) = 1$, $\rho(1) = \frac{\phi_{1}}{1 - \phi_{2}}$
+- $X_{t} - \phi_{1}X_{t - 1} - \phi_{2}X_{t - 2} = Z_{t} \sim AR(2)$ ACF: $\rho(h) = \phi_{1}\rho(h - 1) + \phi_{2}\rho(h - 2),\quad h \geq 2$ (Yule-Walker 방정식)
+
+  $\rho(0) = 1$, $\rho(1) = \frac{\phi_{1}}{1 - \phi_{2}}$. 특성근이 복소수이면 ACF가 사인파처럼 진동하며 감소한다(경기순환 같은 의사 주기).
 
 - $X_{t} - \phi_{1}X_{t - 1} = Z_{t} + \theta_{1}Z_{t - 1} \sim ARMA(1,1)$ ACF:
 
 $$\rho(0) = 1, \quad \rho(1) = \frac{(1 + \theta_{1}\phi_{1})(\theta_{1} + \phi_{1})}{1 + 2\theta_{1}\phi_{1} + \theta_{1}^{2}}, \quad \rho(h) = \phi_{1}^{h - 1}\rho(1),\quad h \geq 2$$
+
+![주요 ARMA 과정의 이론적 ACF(왼쪽)와 PACF(오른쪽). AR(1)·AR(2)는 PACF가 각각 시차 1, 2 이후 0이 되고, MA(1)은 ACF가 시차 1 이후 0이 된다. ARMA(1,1)은 둘 다 점차 감소해 절단점이 없다.](images/ts_acf_theory.svg){fig-align="center" width="85%"}
 
 ::: {.callout-note icon=false}
 ## ACF와 PACF를 이용한 모형 식별
@@ -719,36 +825,30 @@ $$\rho(0) = 1, \quad \rho(1) = \frac{(1 + \theta_{1}\phi_{1})(\theta_{1} + \phi_
 **식별 전략**: ACF와 PACF 패턴을 동시에 확인하여 절단되는 시차를 AR 또는 MA 차수로 결정한다.
 :::
 
+표본 ACF·PACF는 표본 변동이 있으므로 이론처럼 정확히 0이 되지 않는다. $\pm 1.96/\sqrt{n}$ 신뢰대 안에 들어오면 0으로 본다. 또 ACF가 매우 천천히(선형적으로) 감소하면 정상이 아니라는 신호이므로 차분이 필요하다. ARMA처럼 둘 다 감소하는 경우는 ACF·PACF만으로 차수를 정하기 어려워, 작은 차수의 후보 몇 개를 AIC·BIC로 비교한다.
+
 ### 사례분석
+
+항공 승객 자료로 Box-Jenkins 절차를 처음부터 끝까지 따라가 본다. 이 자료와 결과로 얻는 모형은 Box와 Jenkins의 교과서에 실려 있어 흔히 **항공사 모형(airline model)**이라 부른다.
 
 #### 데이터 사전 진단 및 전처리
 
 **시간도표**
 
 ```python
+import numpy as np
 import pandas as pd
 import seaborn as sns
-import matplotlib.pyplot as plt
-from datetime import datetime
+import statsmodels.api as sm
 
-# 예제 데이터 불러오기
+# 예제 데이터 불러오기 (월초 빈도 지정)
 df = sns.load_dataset("flights")
-df['date'] = df.apply(lambda x: datetime.strptime(f"{x['year']}-{x['month']}", '%Y-%b'), axis=1)
-
-# date를 인덱스로 설정
-df = df.set_index('date')
-
-# 시간도표 그리기
-plt.figure(figsize=(12,6))
-plt.plot(df.index, df['passengers'], marker='o', linestyle='-')
-plt.title("Time Plot of Monthly Passengers (1949–1960)")
-plt.xlabel("Date")
-plt.ylabel("Number of Passengers")
-plt.grid(True)
-plt.show()
+df["date"] = pd.to_datetime(df["year"].astype(str) + "-" + df["month"].astype(str), format="%Y-%b")
+y = df.set_index("date")["passengers"].asfreq("MS")
+ly = np.log(y)                       # 로그 변환
 ```
 
-![](images/항공승객_시간도표03.png){fig-align="center" width="80%"}
+시간도표는 앞의 항공 승객 그림과 같다.
 
 ::: {.callout-note icon=false}
 ## 항공 승객 시계열 시간도표 진단
@@ -765,124 +865,131 @@ plt.show()
 
 **백색잡음 진단: Ljung-Box and Box-Pierce 통계량**
 
-- 귀무가설: 분석대상 시계열 데이터는 백색 잡음이다. $Y_{t} = e_{t}$ ⟺ 모형인식 불가능
-- 대립가설: 백색 잡음이 아니다. ⟺ 패턴이 존재한다. ⟺ ARMA 모형 인식이 가능하다.
+- 귀무가설: 분석대상 시계열 데이터는 백색 잡음이다. $Y_{t} = e_{t}$ ⟺ 모형화할 구조가 없다
+- 대립가설: 백색 잡음이 아니다. ⟺ 자기상관 패턴이 존재한다. ⟺ ARMA 등으로 모형화할 수 있다.
 
 ```python
-#백색잡음 진단
-import statsmodels.api as sm
-sm.stats.acorr_ljungbox(df['passengers'],lags=[20],boxpierce=True)
+# 백색잡음 진단
+sm.stats.acorr_ljungbox(y, lags=[20], boxpierce=True)
 ```
 
 | lb_stat | lb_pvalue | bp_stat | bp_pvalue |
 |:-------:|:---------:|:-------:|:---------:|
-| 1434.148907 | 5.300473E-292 | 1328.532248 | 2.291495E-269 |
+| 1434.15 | 5.30e-292 | 1328.53 | 2.29e-269 |
 
-: Ljung-Box 및 Box-Pierce 검정 결과 {.striped}
+: Ljung-Box 및 Box-Pierce 검정 결과 (시차 20) {.striped}
 
-두 방법 모두 유의확률이 <0.001이므로 백색잡음이 아니다. 해당 시계열 데이터에는 자기상관이 강하게 존재하며, ARMA 등 자기상관 구조를 반영한 모형을 적용할 필요가 있다.
+두 방법 모두 유의확률이 < 0.001이므로 백색잡음이 아니다. 해당 시계열 데이터에는 자기상관이 강하게 존재하며, ARMA 등 자기상관 구조를 반영한 모형을 적용할 필요가 있다. (추세가 있는 원계열은 거의 항상 이 검정을 기각하므로, 이 단계는 확인 절차에 가깝다.)
 
 **단위근 unit root 검정**
 
-- 귀무가설: 단위근을 갖는다. 단위근 unit root 모형 ⟺ random walk 모형
-- 대립가설: 단위근 문제가 없다.
+- 귀무가설: 단위근을 갖는다. 단위근 모형 ⟺ 랜덤워크형 비정상 과정
+- 대립가설: 단위근이 없다(정상).
 
 ```python
-#Augmented Dickey-Fuller 단일근 검정
-from statsmodels.tsa.stattools import adfuller
-adf_result = adfuller(df['passengers'])
-print("ADF Statistic:", adf_result[0])
-print("p-value:", adf_result[1])
+# Augmented Dickey-Fuller 단위근 검정과 KPSS 검정
+from statsmodels.tsa.stattools import adfuller, kpss
+print("ADF  p-value:", adfuller(y)[1])
+print("KPSS p-value:", kpss(y, regression="c", nlags="auto")[1])
 ```
 
-ADF Statistic: 0.8153688792060498
+```
+ADF  p-value: 0.9918802434376411
+KPSS p-value: 0.01      (실제 p값은 이보다 작음)
+```
 
-p-value: 0.991880243437641
-
-ADF 검정의 귀무가설(H₀)은 "시계열이 단위근을 가진 비정상 과정이다"이다. p-value가 0.99로 매우 크기 때문에 귀무가설을 기각할 수 없다.
+ADF 검정의 귀무가설(H₀)은 "시계열이 단위근을 가진 비정상 과정이다"이다. p-value가 0.99로 매우 크기 때문에 귀무가설을 기각할 수 없다. KPSS는 정상성을 기각한다. 두 검정 모두 원계열이 비정상이라고 말한다.
 
 **등분산 검정(ARCH test)**
 
-- 귀무가설(H₀): 잔차는 등분산성을 가진다.
-- 대립가설(H₁): 잔차는 이분산성을 가진다.
+- 귀무가설(H₀): 조건부 이분산성이 없다(ARCH 효과 없음).
+- 대립가설(H₁): 조건부 이분산성이 있다.
 
 ```python
-# 등분산성 검정 (ARCH test)
+# ARCH LM 검정
 from statsmodels.stats.diagnostic import het_arch
-
-# flights 데이터에서 'passengers' 컬럼 사용
-stat, p_value, _, _ = het_arch(df['passengers'])
-
-print(f"ARCH LM 통계량: {stat}")
-print(f"p-value: {p_value}")
-
-if p_value < 0.05:
-    print("귀무가설 기각: 이 데이터는 이분산성을 가질 가능성이 큼")
-else:
-    print("귀무가설 채택: 이 데이터는 등분산성을 가짐")
+stat, p_value, _, _ = het_arch(y)
+print(f"ARCH LM 통계량: {stat:.2f}, p-value: {p_value:.2e}")
 ```
 
-ARCH LM 통계량: 126.0645062581934
+```
+ARCH LM 통계량: 126.06, p-value: 2.96e-22
+```
 
-p-value: 2.961233760503082e-22
+::: {.callout-warning icon=false title="주의: ARCH 검정은 원계열이 아니라 잔차에 적용한다"}
+ARCH 검정은 평균을 제거한 **잔차의 제곱**에 자기상관이 있는지 보는 검정이다(`het_arch`는 입력값을 제곱해 그 자기회귀를 검정한다). 추세가 있는 원계열을 넣으면 값 자체가 커지면서 제곱도 커지므로, 이분산이 없어도 거의 항상 기각된다. 위 결과($p < 0.001$)는 "추세가 있다"는 것 이상을 말해 주지 않는다.
 
-귀무가설 기각: 이 데이터는 이분산성을 가질 가능성이 큼
-
-p-value가 0.05 미만이므로 귀무가설을 기각한다. 따라서, 이 데이터는 이분산성을 가질 가능성이 매우 높다. 가장 많이 사용되는 로그변환을 사용한다.
+이 자료에서 로그 변환이 필요한 근거는 ARCH 검정이 아니라, 시간도표에서 **계절 변동폭이 수준에 비례해 커진다**는 관찰이다. ARCH 검정은 모형을 추정한 뒤 잔차 진단에서 쓴다.
+:::
 
 **전처리후 ADF 검정**
 
+로그를 취한 뒤 차분하여 정상성을 확보한다. 먼저 1차 차분만 한다.
+
 ```python
-from statsmodels.tsa.stattools import adfuller
-import numpy as np
-
-# 로그 변환
-df['log_passengers'] = np.log(df['passengers'])
-
-# 1차 차분
-df['log_diff1'] = df['log_passengers'].diff()
-
-# NaN 제거 후 ADF 테스트
-adf_result = adfuller(df['log_diff1'].dropna())
-print("ADF Statistic:", adf_result[0])
-print("p-value:", adf_result[1])
+# 로그 1차 차분
+d1 = ly.diff().dropna()
+print("ADF  p-value:", adfuller(d1)[1])
+print("KPSS p-value:", kpss(d1, regression="c", nlags="auto")[1])
 ```
 
-ADF Statistic: -2.717130598388114
+```
+ADF  p-value: 0.07112054815085256
+KPSS p-value: 0.1       (실제 p값은 이보다 큼)
+```
 
-p-value: 0.07112054815086184
+유의수준 5%에서 ADF의 귀무가설(단위근)을 **기각할 수 없다**($p = 0.071 > 0.05$). KPSS는 정상성을 기각하지 않으므로, 앞의 결합 해석표에서 "판단 불가"에 해당한다. 더 근본적인 문제는 아래 그림의 가운데처럼 1차 차분한 계열에 **12개월 계절 패턴이 그대로 남아 있다**는 것이다. 계절 차분이 필요하다.
 
-유의수준 5%에서 단위근 문제없다. (정상성 프로세스)
+```python
+# 로그 → 1차 차분 → 계절(12) 차분
+d1_12 = ly.diff().diff(12).dropna()
+print("ADF  p-value:", adfuller(d1_12)[1])
+print("KPSS p-value:", kpss(d1_12, regression="c", nlags="auto")[1])
+```
+
+```
+ADF  p-value: 0.0002485912311384022
+KPSS p-value: 0.1       (실제 p값은 이보다 큼)
+```
+
+![차분 단계별 계열. 위: 로그 계열(추세 + 계절). 가운데: 1차 차분(추세는 사라졌지만 계절 패턴이 남음). 아래: 1차 + 계절 차분(평균 0 주위에서 안정적으로 변동).](images/ts_differencing.svg){fig-align="center" width="85%"}
+
+1차 차분과 계절 차분을 모두 한 계열 $W_t = (1 - B)(1 - B^{12})\log Y_t$는 ADF가 단위근을 기각하고($p < 0.001$) KPSS가 정상성을 기각하지 않는다. 정상 계열로 판단한다. 따라서 $d = 1$, $D = 1$, $s = 12$이다. 이렇게 차분하면 처음 13개 관측치($1 + 12$)를 잃어 131개가 남는다.
 
 #### 모형진단
 
+정상화한 계열 $W_t$의 표본 ACF와 PACF로 ARMA 차수를 식별한다.
+
 ```python
-from statsmodels.tsa.stattools import adfuller
-import numpy as np
-
-# 로그 변환
-df['log_passengers'] = np.log(df['passengers'])
-
-# 1차 차분
-df['log_diff1'] = df['log_passengers'].diff()
-
-# NaN 제거 후 ADF 테스트
-adf_result = adfuller(df['log_diff1'].dropna())
-print("ADF Statistic:", adf_result[0])
-print("p-value:", adf_result[1])
+# 정상화한 계열의 ACF·PACF
+import matplotlib.pyplot as plt
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+fig, ax = plt.subplots(1, 2, figsize=(12, 4))
+plot_acf(d1_12, lags=36, ax=ax[0])
+plot_pacf(d1_12, lags=36, ax=ax[1])
+plt.show()
 ```
 
-![](images/항공승객_acf_pacf.png){fig-align="center" width="80%"}
+![$W_t = \nabla\nabla_{12}\log Y_t$의 표본 ACF와 PACF(131개, 점선은 $\pm 1.96/\sqrt{131} = \pm 0.171$). ACF는 시차 1($-0.34$)과 12($-0.39$)에서 크게 유의하고, 그 사이는 대부분 신뢰대 안에 있다.](images/ts_airline_acf.svg){fig-align="center" width="100%"}
+
+| 시차 | 1 | 3 | 9 | 12 | 13 |
+|------|:---:|:---:|:---:|:---:|:---:|
+| ACF | **−0.341** | −0.202 | 0.176 | **−0.387** | 0.152 |
+| PACF | **−0.344** | −0.198 | 0.244 | **−0.378** | −0.127 |
+
+: 주요 시차의 표본 ACF·PACF (신뢰대 ±0.171) {.striped}
 
 **비계절 부분**
 
-- ACF: 시차 1에서만 살짝 유의 → MA(1) 가능성
-- PACF: 시차 1에서만 살짝 유의 → AR(1) 가능성 → p, q 둘 다 0~1 범위에서 시도
+- ACF: 시차 1에서 강하게 유의($-0.34$)하고 시차 2부터 대부분 신뢰대 안 → **MA(1)** 가능성
+- PACF: 시차 1에서 유의하고 이후 점차 줄어드는 모습 → AR(1)도 후보. $p, q$ 둘 다 0~1 범위에서 시도
+- 시차 3, 9의 경계 수준 값은 131개 표본에서 36개 시차를 볼 때 우연으로 나올 수 있는 정도이다.
 
 **계절 부분 (주기 12)**
 
-- ACF: 시차 12 부근 약간 유의 → 계절 MA(1) 가능성
-- PACF: 시차 12 부근 약간 유의 → 계절 AR(1) 가능성 → P, Q 둘 다 0~1 범위에서 시도
+- ACF: 시차 12에서 강하게 유의($-0.39$)하고 24, 36에서는 유의하지 않음 → **계절 MA(1)** 가능성
+- PACF: 시차 12에서 유의, 24·36에서 감소 → 계절 AR(1)도 후보. $P, Q$ 둘 다 0~1 범위에서 시도
+- 시차 13의 ACF(0.15)는 시차 1과 12의 MA 항이 곱해진 승법 구조에서 기대되는 값이다($\theta\Theta$에 비례).
 
 | 모형 | 비계절 차수 (p,d,q) | 계절 차수 (P,D,Q,s) |
 |------|:-----------------:|:-----------------:|
@@ -897,32 +1004,23 @@ print("p-value:", adf_result[1])
 #### 최적 모형
 
 ```python
-#모형 비교
-candidates = [
-    ((0,1,1),(0,1,1,12)),
-    ((1,1,0),(0,1,1,12)),
-    ((1,1,1),(0,1,1,12)),
-    ((0,1,1),(1,1,0,12)),
-    ((0,1,1),(1,1,1,12)),
-]
-
+# 모형 비교 (기본값: 정상성·가역성 강제)
+candidates = [((0,1,1),(0,1,1,12)), ((1,1,0),(0,1,1,12)), ((1,1,1),(0,1,1,12)),
+              ((0,1,1),(1,1,0,12)), ((0,1,1),(1,1,1,12))]
 rows = []
 for order, seas in candidates:
-    m = sm.tsa.statespace.SARIMAX(df["log_passengers"], order=order, seasonal_order=seas,
-                                  enforce_stationarity=False, enforce_invertibility=False)
-    r = m.fit(disp=False)
+    r = sm.tsa.statespace.SARIMAX(ly, order=order, seasonal_order=seas).fit(disp=False)
     rows.append({"order": order, "seasonal_order": seas, "AIC": r.aic, "BIC": r.bic})
-
 pd.DataFrame(rows).sort_values("AIC")
 ```
 
 | 차수 | 계절차수 | AIC | BIC |
 |:----:|:-------:|:---:|:---:|
-| (1, 1, 0) | (0, 1, 1, 12) | -437.52582 | -429.21377 |
-| (0, 1, 1) | (1, 1, 0, 12) | -437.11592 | -428.77855 |
-| (0, 1, 1) | (0, 1, 1, 12) | -435.44352 | -427.157 |
-| (1, 1, 1) | (0, 1, 1, 12) | -433.78518 | -422.73649 |
-| (0, 1, 1) | (1, 1, 1, 12) | -428.86966 | -417.82097 |
+| **(0, 1, 1)** | **(0, 1, 1, 12)** | **−483.39** | **−474.77** |
+| (0, 1, 1) | (1, 1, 1, 12) | −481.91 | −470.41 |
+| (1, 1, 1) | (0, 1, 1, 12) | −481.89 | −470.39 |
+| (1, 1, 0) | (0, 1, 1, 12) | −481.48 | −472.86 |
+| (0, 1, 1) | (1, 1, 0, 12) | −477.40 | −468.77 |
 
 : AIC/BIC 기반 모형 비교 {.striped}
 
@@ -931,129 +1029,458 @@ pd.DataFrame(rows).sort_values("AIC")
 
 | 기준 | 최솟값 | 선택 모형 |
 |------|:------:|---------|
-| **AIC** | -437.526 | SARIMA(1,1,0)×(0,1,1,12) |
-| **BIC** | -429.214 | SARIMA(1,1,0)×(0,1,1,12) |
+| **AIC** | −483.39 | SARIMA(0,1,1)×(0,1,1,12) |
+| **BIC** | −474.77 | SARIMA(0,1,1)×(0,1,1,12) |
 
-AIC와 BIC 모두 **SARIMA(1,1,0)×(0,1,1,12)** 선택 → 최적 모형으로 결정
+AIC와 BIC 모두 **SARIMA(0,1,1)×(0,1,1,12)**, 즉 Box-Jenkins의 항공사 모형을 선택한다. 모수가 2개뿐인 가장 간결한 모형이다.
+:::
+
+::: {.callout-warning icon=false title="주의: enforce_stationarity=False로 비교하면 결과가 달라진다"}
+`SARIMAX(..., enforce_stationarity=False, enforce_invertibility=False)`로 같은 비교를 하면 AIC가 −428~−438 범위로 바뀌고 (1,1,0)×(0,1,1,12)가 1위가 된다(항공사 모형과의 AIC 차이는 2.1). 이 옵션을 끄면 초기 상태를 다르게 처리하여 우도의 계산 방식이 달라지기 때문이다. 정상성·가역성 조건을 강제하는 기본값을 쓰고, 모든 후보를 **같은 옵션**으로 비교해야 한다. 또 AIC 차이가 2 미만인 모형들은 사실상 비슷하게 좋은 것으로 보고, 그중 간결하고 해석이 쉬운 모형을 고른다.
 :::
 
 **모형 추정 및 검정**
 
 ```python
-import numpy as np
-import pandas as pd
-import seaborn as sns
-import statsmodels.api as sm
-
-# 1) 데이터 로드 & 인덱스 설정
-df = sns.load_dataset("flights")
-df["date"] = pd.to_datetime(df["year"].astype(str) + "-" + df["month"].astype(str))
-df = df.set_index("date").sort_index()
-
-# 2) 로그 변환(열로 보관)
-df["log_passengers"] = np.log(df["passengers"])
-
-# 3) SARIMA 적합: (p,d,q)×(P,D,Q,12)
-model = sm.tsa.statespace.SARIMAX(
-    df["log_passengers"],
-    order=(1,1,0),
-    seasonal_order=(0,1,1,12),
-    enforce_stationarity=False,
-    enforce_invertibility=False,
-)
-res = model.fit()
-print(res.summary())
+# 항공사 모형 SARIMA(0,1,1)x(0,1,1,12) 적합
+res = sm.tsa.statespace.SARIMAX(ly, order=(0,1,1), seasonal_order=(0,1,1,12)).fit(disp=False)
+print(res.summary().tables[1])
 ```
 
-**모형 계수 유의성**: 회귀계수 유의성 매우 높음
+```
+==============================================================================
+                 coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------
+ma.L1         -0.4021      0.073     -5.506      0.000      -0.545      -0.259
+ma.S.L12      -0.5571      0.096     -5.785      0.000      -0.746      -0.368
+sigma2         0.0013      0.000      9.120      0.000       0.001       0.002
+==============================================================================
+```
 
-![](images/항공승객_arma추정.png){fig-align="center" width="80%"}
+실행 환경에 따라 `ConvergenceWarning`이 나올 수 있다. 최적화 방법을 `fit(method="nm", maxiter=5000)`으로 바꿔 수렴시켜도 AIC는 같고 계수는 소수 셋째 자리까지 거의 같으므로, 이 자료에서는 결과를 그대로 써도 된다. 경고가 나오면 이처럼 다른 방법으로 다시 추정해 확인하는 것이 좋다.
 
-추정식: $Y_{t} = - 0.380Y_{t - 1} - 0.553\varepsilon_{t - 12} + \varepsilon_{t},\quad\sigma^{2} = 0.0014$
+**모형 계수 유의성**: 두 MA 계수 모두 $|z| > 5$로 매우 유의하다. 신뢰구간이 단위원 안($|\theta| < 1$)에 있어 가역성 조건도 만족한다. Box와 Jenkins가 1970년에 보고한 값($\theta \approx -0.4$, $\Theta \approx -0.6$)과 거의 같다.
 
-$$(1 + 0.380L)(1 - L)(1 - L^{12})X_{t} = (1 - 0.553L^{12})\varepsilon_{t}$$
+추정식(`statsmodels`는 MA 다항식을 $1 + \theta B$로 쓰므로 계수의 부호 그대로 넣는다):
+
+$$(1 - B)(1 - B^{12})\log Y_{t} = (1 - 0.402B)(1 - 0.557B^{12})\,\varepsilon_{t}, \qquad \hat\sigma = 0.0367$$
+
+전개하면 $W_t = \varepsilon_t - 0.402\varepsilon_{t-1} - 0.557\varepsilon_{t-12} + 0.224\varepsilon_{t-13}$이다. 로그 척도의 오차 표준편차 0.037은 한 달 앞 예측오차가 대략 ±3.7%라는 뜻이다.
 
 ::: {.callout-note icon=false}
-## SARIMA(1,1,0)×(0,1,1,12) 잔차 진단 결과
+## SARIMA(0,1,1)×(0,1,1,12) 잔차 진단 결과
 
 | 진단 | 결과 | 판단 |
 |------|------|------|
-| **ACF/PACF** | 대부분 95% 신뢰구간 내, lag=12 부근 음(-) 피크 | 계절 잔차 일부 존재 |
-| **Ljung-Box (12시차)** | p = 0.0001 | 잔차 백색잡음 가정 위배 ⚠ |
-| **Ljung-Box (24시차)** | p = 0.022 | 잔차 백색잡음 가정 위배 ⚠ |
-| **ARCH test** | p = 1.0 | 조건부 이분산성 없음 ✓ |
-| **정규성 (AD)** | p = 0.0000 | 잔차 정규성 위배 ⚠ |
+| **ACF** | 24개 시차 중 23시차 하나만 신뢰대를 살짝 벗어남 | 백색잡음과 부합 ✓ |
+| **Ljung-Box (12시차, 자유도 10)** | $Q = 8.47$, p = 0.583 | 잔차 자기상관 없음 ✓ |
+| **Ljung-Box (24시차, 자유도 22)** | $Q = 23.62$, p = 0.368 | 잔차 자기상관 없음 ✓ |
+| **ARCH test** | LM = 13.67, p = 0.189 | 조건부 이분산성 없음 ✓ |
+| **정규성 (Jarque-Bera)** | p = 0.414 (Shapiro-Wilk p = 0.547) | 정규성 만족 ✓ |
 
-**결론**: 전반적 추세·계절성 설명은 양호하나 lag=12 계절 자기상관 잔존 → 추가 모형 개선 필요
+(차분으로 잃는 처음 13개월의 잔차를 제외한 131개로 계산)
+
+**결론**: 항공사 모형은 모든 진단을 통과한다. 로그 승객 수의 추세와 계절성, 자기상관 구조를 충분히 설명한다.
 :::
 
 **잔차 진단 결과**
 
-1. ACF/PACF: 대부분의 시차에서 자기상관이 95% 신뢰구간 내에 있음. 다만 lag=12 근처에서 뚜렷한 음(-) 피크가 나타남.
-2. Ljung-Box test: 12시차: p=0.0001, 24시차: p=0.022 → 잔차가 백색잡음 가정을 위배.
-3. ARCH test: p=1 → 조건부 이분산성(ARCH 효과) 없음.
-4. 정규성 검정 (Anderson-Darling): p=0.0000 → 잔차가 정규성을 따르지 않음.
-
-추정된 SARIMA(1,1,0)×(0,1,1,12) 모형은 데이터의 전반적인 추세와 계절성을 잘 설명하였으나, 잔차에 계절적 자기상관(특히 lag=12)이 남아 있음 → 추가 개선 필요.
-
 ```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import statsmodels.api as sm
+from statsmodels.stats.diagnostic import acorr_ljungbox, het_arch
+import scipy.stats as st
 
-# 데이터 로드 & 빈도 지정
-df = sns.load_dataset("flights")
-df["date"] = pd.to_datetime(df["year"].astype(str) + "-" + df["month"].astype(str))
-df = df.set_index("date").sort_index().asfreq("MS")
-df["log_passengers"] = np.log(df["passengers"])
-
-# 1) SARIMA 적합
-model = sm.tsa.statespace.SARIMAX(
-    df["log_passengers"],
-    order=(1,1,0),
-    seasonal_order=(0,1,1,12),
-    enforce_stationarity=False,
-    enforce_invertibility=False,
-)
-res = model.fit(disp=False)
-
-# 추정 결과 요약 출력
-print(res.summary())
-
-# 2) 안정화 이후 fitted values (초기 스파이크 방지)
-warmup = 24
-pred_in = res.get_prediction(start=df.index[warmup], end=df.index[-1])
-mu  = pred_in.predicted_mean
-var = getattr(pred_in, "var_pred_mean", pred_in.se_mean**2)
-fitted_stable = np.exp(mu + 0.5*var)
-y_true = df["passengers"].loc[fitted_stable.index]
-
-# SSE 계산
-SSE = float(((y_true - fitted_stable) ** 2).sum())
-print("\n[모형 적합도]")
-print(f"SSE = {SSE:,.2f}")
-
-# 3) 12개월 예측
-fc = res.get_forecast(steps=12)
-mu_f  = fc.predicted_mean
-var_f = getattr(fc, "var_pred_mean", fc.se_mean**2)
-fc_mean = np.exp(mu_f + 0.5*var_f)
-fc_ci   = np.exp(fc.conf_int())
-
-print("\n[12개월 예측치]")
-print(fc_mean)
-
-# 4) 시각화
-plt.figure(figsize=(12,6))
-plt.plot(df.index, df["passengers"], label="Observed", color="C0")
-plt.plot(fitted_stable.index, fitted_stable, label=f"Fitted (after {warmup}m warmup)", color="C1")
-plt.plot(fc_mean.index, fc_mean, label="Forecast (12m)", color="C3")
-plt.fill_between(fc_mean.index, fc_ci.iloc[:,0], fc_ci.iloc[:,1], color="C3", alpha=0.25)
-plt.title(f"SARIMA(1,1,0)×(0,1,1,12) | SSE={SSE:,.2f}")
-plt.xlabel("Date"); plt.ylabel("Passengers"); plt.legend(); plt.tight_layout(); plt.show()
+e = res.resid.iloc[13:]        # 차분으로 생긴 처음 13개 잔차 제외 (d + D*s = 1 + 12)
+print(acorr_ljungbox(e, lags=[12, 24], model_df=2))   # 추정한 MA 모수 2개만큼 자유도 차감
+print("ARCH:", het_arch(e)[:2])
+print("JB  :", st.jarque_bera(e))
 ```
 
-![](images/항공승객_arma추정03.png){fig-align="center" width="80%"}
+![항공사 모형의 잔차. (a) 처음 13개 잔차(빨간 점)는 차분의 초기값 때문에 생긴 값으로, 첫 잔차는 $\log 112 = 4.72$이다. (b) 이를 제외한 잔차는 0 주위에서 고르게 변동한다. (c) 그 ACF는 23시차 하나만 신뢰대를 살짝 넘는다(24개 중 1개는 5% 수준에서 우연으로 기대되는 정도).](images/ts_sarima_resid.svg){fig-align="center" width="100%"}
 
-![](images/항공승객_arma추정04.png){fig-align="center" width="80%"}
+1. ACF/PACF: 처음 13개를 제외한 잔차의 자기상관은 23시차를 빼면 모두 95% 신뢰구간 안에 있다.
+2. Ljung-Box test: 12시차 $p = 0.58$, 24시차 $p = 0.37$ → 잔차가 백색잡음이라는 가정을 기각할 수 없다.
+3. ARCH test: $p = 0.19$ → 조건부 이분산성(ARCH 효과) 없음. 로그 변환으로 분산이 안정화되었다.
+4. 정규성 검정: Jarque-Bera $p = 0.41$ → 잔차의 정규성을 기각할 수 없다.
+
+::: {.callout-warning icon=false title="주의: 차분 모형의 초기 잔차를 진단에 넣지 말 것"}
+`res.resid`의 처음 $d + Ds = 13$개 값은 차분할 과거 자료가 없어 생기는 값이다. 첫 잔차는 관측값 $\log 112 = 4.72$ 그 자체이고, 13번째에도 −2.4 정도의 큰 값이 있다. 이 값들을 포함한 144개로 진단하면 Ljung-Box(12시차) $p = 0.009$, 정규성 검정 $p \approx 0$이 나와 "잔차가 백색잡음이 아니고 정규성도 위배된다"는 **잘못된** 결론을 내리게 된다. 진단은 반드시 처음 $d + Ds$개를 제외하고 한다.
+:::
+
+**예측**: 모형을 원래 척도로 되돌려 1961년을 예측한다.
+
+```python
+fc = res.get_forecast(steps=12)
+median = np.exp(fc.predicted_mean)                              # 로그 예측의 역변환 = 중앙값
+mean   = np.exp(fc.predicted_mean + fc.var_pred_mean / 2)      # 평균 (로그정규 보정)
+ci     = np.exp(fc.conf_int(alpha=0.05))                       # 95% 예측구간
+```
+
+| 월 | 1961-01 | 1961-03 | 1961-06 | 1961-07 | 1961-08 | 1961-11 | 1961-12 |
+|------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 예측 (중앙값) | 450.4 | 479.0 | 583.3 | 670.0 | 667.1 | 429.9 | 477.2 |
+| 95% 하한 | 419.2 | 435.9 | 517.3 | 589.7 | 583.0 | 368.6 | 406.8 |
+| 95% 상한 | 484.0 | 526.4 | 657.8 | 761.2 | 763.2 | 501.4 | 560.0 |
+
+: 1961년 월별 승객 수 예측(천 명) {.striped}
+
+![항공사 모형의 1961~1962년 예측과 95% 예측구간. 추세와 계절 패턴이 이어지고, 예측 시점이 멀어질수록 구간이 넓어진다.](images/ts_sarima_forecast.svg){fig-align="center" width="85%"}
+
+로그 척도의 예측을 지수변환하면 **중앙값**의 예측이 된다. 평균을 원하면 $\exp(\hat\mu + \hat\sigma^2_h/2)$로 보정하는데, 이 자료에서는 분산이 작아 차이가 0.3~1.6 정도이다. 예측구간은 로그 척도에서 대칭이므로 원래 척도에서는 위쪽이 더 길다(예: 7월 670.0에서 아래로 80, 위로 91). 한 달 앞 구간은 대략 −7%~+8%이지만 12개월 앞에서는 −15%~+17%로 넓어진다. 차분이 들어간 모형에서는 예측오차가 누적되어 구간이 계속 넓어진다.
+
+앞의 홀드아웃 비교에서 1960년 예측 MAPE는 항공사 모형 2.91%, Holt-Winters 승법 2.21%로 비슷했다. 두 방법은 서로 다른 출발점에서 비슷한 정확도에 도달한다. 실제로 단순 지수평활은 ARIMA(0,1,1)과, Holt 방법은 ARIMA(0,2,2)와 예측식이 같다는 것이 알려져 있다. 실무에서는 여러 방법의 예측을 평균하는 **예측 결합**이 개별 방법보다 안정적인 경우가 많다.
+
+## 실습문제 {.unnumbered}
+
+::: {.callout-note icon=false}
+## 문제 1. 표본 자기상관계수 계산
+시계열 $4, 6, 5, 7, 8$에 대해
+
+(1) 표본 자기공분산 $c_0, c_1, c_2$를 구하라. (분모는 $n$을 쓴다.)
+(2) 표본 자기상관계수 $r_1, r_2$를 구하라.
+(3) 백색잡음일 때 $r_h$의 근사 95% 신뢰대 $\pm 1.96/\sqrt{n}$을 구하고, 이 자료로 자기상관을 판단하는 데 어떤 한계가 있는지 쓰라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+평균 $\bar x = 30/5 = 6$, 편차 $d_t = -2, 0, -1, 1, 2$.
+
+(1) $c_0 = \frac{1}{5}(4 + 0 + 1 + 1 + 4) = 2$
+
+$c_1 = \frac{1}{5}\sum_{t=1}^{4} d_t d_{t+1} = \frac{1}{5}\{(-2)(0) + (0)(-1) + (-1)(1) + (1)(2)\} = \frac{1}{5}(0 + 0 - 1 + 2) = 0.2$
+
+$c_2 = \frac{1}{5}\sum_{t=1}^{3} d_t d_{t+2} = \frac{1}{5}\{(-2)(-1) + (0)(1) + (-1)(2)\} = \frac{1}{5}(2 + 0 - 2) = 0$
+
+(2) $r_1 = c_1/c_0 = 0.2/2 = 0.1$, $\quad r_2 = 0/2 = 0$.
+
+(3) $\pm 1.96/\sqrt{5} = \pm 0.877$. $r_1 = 0.1$은 신뢰대 안이다. 하지만 $n = 5$에서는 신뢰대가 너무 넓어 꽤 강한 자기상관도 검출할 수 없고, $\pm 1.96/\sqrt n$ 자체가 대표본 근사이므로 정확하지도 않다. 또 이 자료는 뚜렷한 상승 추세(4 → 8)가 있어 정상 시계열이라고 보기 어렵다. ACF는 정상 시계열에서 의미가 있다. 분모를 $n - h$가 아니라 $n$으로 쓰는 이유는 표본 자기공분산 행렬이 양정치가 되도록 보장하기 위해서이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. 예측 오차 지표
+어느 상품의 3개월 실제 판매량이 $(100, 120, 80)$이고 예측값이 $(110, 115, 90)$이었다.
+
+(1) MAE, RMSE, MAPE를 구하라.
+(2) RMSE ≥ MAE가 항상 성립함을 보이고, 두 값의 차이가 클 때 무엇을 뜻하는지 쓰라.
+(3) MAPE의 한계를 두 가지 쓰라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+오차 $e_t = y_t - \hat y_t = -10, 5, -10$.
+
+(1) MAE $= (10 + 5 + 10)/3 = 8.33$
+
+RMSE $= \sqrt{(100 + 25 + 100)/3} = \sqrt{75} = 8.66$
+
+MAPE $= \frac{100}{3}\left(\frac{10}{100} + \frac{5}{120} + \frac{10}{80}\right) = \frac{100}{3}(0.1 + 0.0417 + 0.125) = 8.89\%$
+
+(2) $\text{RMSE}^2 - \text{MAE}^2 = \frac{1}{n}\sum |e_t|^2 - \left(\frac{1}{n}\sum|e_t|\right)^2$은 $|e_t|$의 분산이므로 0 이상이다. 따라서 RMSE ≥ MAE이고, 모든 $|e_t|$가 같을 때만 등호가 성립한다. 두 값의 차이가 크면 오차의 크기가 고르지 않고, 몇 개의 큰 오차가 있다는 뜻이다. RMSE는 큰 오차에 더 큰 벌점을 준다.
+
+(3) ① 실제값이 0이거나 0에 가까우면 정의되지 않거나 폭발한다(간헐적 수요 자료에 부적합). ② 같은 크기의 오차라도 실제값이 작을 때 더 크게 벌점을 주므로 비대칭적이다. 또 (음이 아닌 자료에서) 과소예측의 벌점은 100%를 넘을 수 없지만 과대예측의 벌점은 상한이 없어서, MAPE로 모형을 고르면 낮게 예측하는 모형이 유리해진다. 대안으로 MASE(계절 나이브 예측 대비 비율) 등이 쓰인다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3. Holt 방법 손계산
+자료 $10, 12, 13, 15, 16$에 Holt의 선형 추세법을 적용한다. $\alpha = 0.5$, $\beta = 0.3$, 초기값 $a_1 = 10$, $b_1 = 2$이다.
+
+$$a_t = \alpha y_t + (1 - \alpha)(a_{t-1} + b_{t-1}), \qquad b_t = \beta(a_t - a_{t-1}) + (1 - \beta)b_{t-1}$$
+
+(1) $t = 2, \ldots, 5$의 수준 $a_t$와 추세 $b_t$를 구하라.
+(2) $\hat y_{5+1}$과 $\hat y_{5+3}$을 구하라.
+(3) 같은 자료를 단순지수평활로 예측하면 어떤 문제가 생기는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1)
+
+| $t$ | $y_t$ | $a_{t-1} + b_{t-1}$ | $a_t$ | $b_t$ |
+|:---:|:---:|:---:|:---:|:---:|
+| 1 | 10 | — | 10 | 2 |
+| 2 | 12 | 12 | $0.5(12) + 0.5(12) = 12$ | $0.3(2) + 0.7(2) = 2$ |
+| 3 | 13 | 14 | $6.5 + 7 = 13.5$ | $0.3(1.5) + 0.7(2) = 1.85$ |
+| 4 | 15 | 15.35 | $7.5 + 7.675 = 15.175$ | $0.3(1.675) + 0.7(1.85) = 1.7975$ |
+| 5 | 16 | 16.9725 | $8 + 8.48625 = 16.486$ | $0.3(1.311) + 0.7(1.7975) = 1.652$ |
+
+(2) $\hat y_{5+h} = a_5 + h\,b_5$이므로 $\hat y_6 = 16.486 + 1.652 = 18.14$, $\hat y_8 = 16.486 + 3(1.652) = 21.44$.
+
+(3) 단순지수평활의 예측은 모든 $h$에서 수평선 $S_5$이다. 추세가 있는 자료에서는 예측이 늘 실제보다 뒤처지고(체계적인 과소예측), 예측 기간이 길어질수록 오차가 커진다. 본문의 항공 승객 자료에서 SES의 1960년 MAPE가 14%로 가장 나빴던 이유이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. 평활상수와 가중치
+(1) 12개월 이동평균과 "평균 나이(average age)"가 같은 단순지수평활의 $\alpha$를 $\alpha = 2/(m+1)$로 구하라.
+(2) 그 $\alpha$에서 최근 3개 관측치의 가중치와, 12개월보다 오래된 관측치 전체의 가중치 합을 구하라.
+(3) 지수평활의 평균 나이 $\sum_{j \ge 0} j\,\alpha(1-\alpha)^j = (1-\alpha)/\alpha$와 $m$항 이동평균의 평균 나이 $(m-1)/2$가 같아짐을 확인하라.
+(4) $\alpha$를 MSE를 최소화하도록 추정했더니 $\hat\alpha \approx 1$이 나왔다. 무엇을 의미하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\alpha = 2/13 = 0.154$
+
+(2) 가중치 $\alpha(1-\alpha)^j$: $j = 0$: 0.154, $j = 1$: 0.130, $j = 2$: 0.110. 12개월보다 오래된 관측치의 가중치 합은 $(1-\alpha)^{12} = 0.846^{12} = 0.135$이다. 이동평균은 13개월 전 자료에 가중치 0을 주지만, 지수평활은 13.5%를 여전히 먼 과거에 나누어 준다.
+
+(3) $(1-\alpha)/\alpha = 0.846/0.154 = 5.5$, $(m-1)/2 = 11/2 = 5.5$로 같다. 일반적으로 $(1-\alpha)/\alpha = (m-1)/2$를 $\alpha$에 대해 풀면 $\alpha = 2/(m+1)$이 된다. 이것이 공식의 근거이다.
+
+(4) 예측이 직전 관측치와 거의 같다는 뜻으로, 지수평활이 나이브 예측($\hat y_{t+1} = y_t$)으로 퇴화한 것이다. 평활할 잡음보다 따라가야 할 체계적 변화(추세·계절성)가 크다는 신호이다. 본문의 항공 승객 자료에서 SES와 Holt 모두 $\hat\alpha \approx 1$이었는데, 계절성을 모형에 넣지 않았기 때문이다. Holt-Winters로 계절성을 넣자 $\hat\alpha$가 0.25~0.32로 내려갔다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. 백색잡음과 랜덤워크
+$\{Z_t\} \sim WN(0, \sigma^2)$이고, $X_0 = 0$, $X_t = X_{t-1} + Z_t$ ($t = 1, 2, \ldots$)인 랜덤워크를 생각하자.
+
+(1) 백색잡음 $Z_t$가 약정상임을 보여라.
+(2) $E(X_t)$, $V(X_t)$, $Cov(X_t, X_{t+h})$ ($h \ge 0$)를 구하고, $X_t$가 정상이 아님을 보여라.
+(3) $Corr(X_t, X_{t+h})$를 구하고, $t$가 클 때 표본 ACF가 어떤 모습일지 설명하라.
+(4) $X_t$를 정상으로 만드는 변환은?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $E(Z_t) = 0$(상수), $\gamma(0) = \sigma^2$, $\gamma(h) = 0$ ($h \ne 0$). 평균과 자기공분산이 $t$와 무관하므로 약정상이다.
+
+(2) $X_t = Z_1 + \cdots + Z_t$이므로 $E(X_t) = 0$, $V(X_t) = t\sigma^2$.
+
+$Cov(X_t, X_{t+h}) = Cov\left(\sum_{i=1}^{t}Z_i, \sum_{j=1}^{t+h}Z_j\right) = \sum_{i=1}^{t}V(Z_i) = t\sigma^2$
+
+분산과 자기공분산이 시점 $t$에 따라 커지므로 정상이 아니다.
+
+(3) $Corr(X_t, X_{t+h}) = \dfrac{t\sigma^2}{\sqrt{t\sigma^2 \cdot (t+h)\sigma^2}} = \sqrt{\dfrac{t}{t+h}}$. $t$가 크면 $h$가 꽤 커도 1에 가깝다. 그래서 랜덤워크의 표본 ACF는 1 근처에서 아주 천천히 직선적으로 감소한다. 표본 ACF가 이런 모습이면 단위근을 의심하는 이유이다.
+
+(4) 1차 차분 $\nabla X_t = X_t - X_{t-1} = Z_t$는 백색잡음이므로 정상이다. 랜덤워크는 $I(1)$, 즉 ARIMA(0,1,0)이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. AR(1)의 성질과 예측
+$X_t = 5 + 0.6X_{t-1} + Z_t$, $Z_t \sim WN(0, 4)$인 AR(1) 과정이 있다.
+
+(1) 정상성 조건을 확인하고 평균 $\mu$와 분산 $\gamma(0)$을 구하라.
+(2) 자기상관함수 $\rho(h)$를 구하라.
+(3) 마지막 관측치가 $X_n = 15$일 때 $\hat X_{n+1}$, $\hat X_{n+2}$와 각각의 예측오차 분산을 구하라.
+(4) $h \to \infty$일 때 예측과 예측오차 분산은 어디로 가는가? $\hat X_{n+1}$의 95% 예측구간도 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $|\phi| = 0.6 < 1$이므로 정상. $\mu = c/(1-\phi) = 5/0.4 = 12.5$, $\gamma(0) = \sigma^2/(1-\phi^2) = 4/0.64 = 6.25$.
+
+(2) $\rho(h) = 0.6^{|h|}$: 0.6, 0.36, 0.216, … (PACF는 시차 1에서 0.6, 이후 0)
+
+(3) $\hat X_{n+1} = 5 + 0.6(15) = 14$, $\hat X_{n+2} = 5 + 0.6(14) = 13.4$.
+
+예측오차: $X_{n+1} - \hat X_{n+1} = Z_{n+1}$ → 분산 4. $X_{n+2} - \hat X_{n+2} = Z_{n+2} + 0.6Z_{n+1}$ → 분산 $4(1 + 0.36) = 5.44$.
+
+일반적으로 $\hat X_{n+h} = \mu + \phi^h(X_n - \mu)$이고, 예측오차 분산은 $\sigma^2(1 + \phi^2 + \cdots + \phi^{2(h-1)})$이다.
+
+(4) $\phi^h \to 0$이므로 예측은 평균 12.5로 수렴하고, 예측오차 분산은 $\sigma^2/(1-\phi^2) = 6.25$, 즉 과정 자체의 분산으로 수렴한다. 먼 미래에 대해서는 현재 값이 정보를 주지 못한다(평균 회귀). 반면 랜덤워크는 예측오차 분산이 $h\sigma^2$로 끝없이 커진다.
+
+95% 예측구간: $14 \pm 1.96\sqrt{4} = 14 \pm 3.92 = (10.08,\ 17.92)$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. AR(2)의 정상성
+(1) $X_t = 0.5X_{t-1} + 0.3X_{t-2} + Z_t$의 특성방정식의 근을 구하고 정상성을 판정하라. $\rho(1)$, $\rho(2)$도 구하라.
+(2) $X_t = 0.5X_{t-1} + 0.6X_{t-2} + Z_t$는 어떤가?
+(3) (2)의 결과를 AR(2) 정상성의 삼각형 조건으로 다시 확인하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\phi(z) = 1 - 0.5z - 0.3z^2 = 0$ ⟺ $0.3z^2 + 0.5z - 1 = 0$
+
+$z = \dfrac{-0.5 \pm \sqrt{0.25 + 1.2}}{0.6} = \dfrac{-0.5 \pm 1.204}{0.6}$ → $z_1 = 1.174$, $z_2 = -2.840$
+
+두 근의 절댓값이 모두 1보다 크므로 정상(인과적)이다.
+
+$\rho(1) = \phi_1/(1 - \phi_2) = 0.5/0.7 = 0.714$, $\rho(2) = \phi_1\rho(1) + \phi_2 = 0.5(0.714) + 0.3 = 0.657$.
+
+(2) $0.6z^2 + 0.5z - 1 = 0$ → $z = \dfrac{-0.5 \pm \sqrt{0.25 + 2.4}}{1.2} = \dfrac{-0.5 \pm 1.628}{1.2}$ → $z_1 = 0.940$, $z_2 = -1.773$. $|z_1| < 1$, 즉 단위원 안에 근이 있으므로 정상이 아니다(폭발적 과정).
+
+(3) 삼각형 조건 $\phi_1 + \phi_2 < 1$, $\phi_2 - \phi_1 < 1$, $|\phi_2| < 1$ 중 $\phi_1 + \phi_2 = 1.1 > 1$로 첫 조건을 위반한다. (1)은 $0.8 < 1$, $-0.2 < 1$, $0.3 < 1$로 모두 만족한다. 계수가 각각 1보다 작다고 정상인 것이 아니라는 점에 주의한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. MA(1)의 자기상관과 가역성
+(1) $X_t = Z_t + 0.7Z_{t-1}$의 $\rho(1)$과 $\rho(h)$ ($h \ge 2$)를 구하라.
+(2) $\theta = 1/0.7 = 1.4286$인 MA(1)의 $\rho(1)$을 구하고 (1)과 비교하라. 이것이 가역성 조건이 필요한 이유와 어떻게 연결되는가?
+(3) MA(1)의 $|\rho(1)|$은 최대 얼마인가?
+(4) (1)의 모형을 AR($\infty$) 형태로 쓰라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\gamma(0) = \sigma^2(1 + \theta^2)$, $\gamma(1) = \theta\sigma^2$이므로 $\rho(1) = \dfrac{\theta}{1 + \theta^2} = \dfrac{0.7}{1.49} = 0.470$. $\rho(h) = 0$ ($h \ge 2$).
+
+(2) $\dfrac{1/\theta}{1 + 1/\theta^2} = \dfrac{\theta}{\theta^2 + 1}$이므로 $\theta$와 $1/\theta$는 똑같은 ACF를 준다. 실제로 $\dfrac{1.4286}{1 + 2.0408} = 0.470$이다. 자료(ACF)로는 두 모형을 구분할 수 없으므로, 가역성 조건 $|\theta| < 1$을 요구해 하나($\theta = 0.7$)를 고른다. $\theta(z) = 1 + 0.7z$의 근은 $z = -1.43$으로 단위원 밖이므로 가역적이다.
+
+(3) $f(\theta) = \theta/(1+\theta^2)$는 $\theta = \pm 1$에서 최대 $\pm 0.5$이다. 따라서 표본 ACF가 시차 1에서 0.5를 크게 넘고 이후 0이라면 MA(1)으로는 설명할 수 없다.
+
+(4) $Z_t = (1 + 0.7B)^{-1}X_t = \sum_{j=0}^{\infty}(-0.7)^jX_{t-j}$, 즉
+
+$X_t = Z_t + 0.7X_{t-1} - 0.49X_{t-2} + 0.343X_{t-3} - \cdots$
+
+$|\theta| < 1$이어서 가중치가 줄어들어 이 합이 수렴한다. 이 AR($\infty$) 표현 때문에 MA(1)의 PACF는 절단되지 않고 부호가 바뀌며 감소한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. ACF·PACF로 모형 식별
+정상 시계열(각 $n = 300$)의 표본 ACF와 PACF가 다음과 같다. 적합한 모형을 제안하라.
+
+| 계열 | ACF | PACF |
+|:---:|------|------|
+| A | 0.8, 0.62, 0.50, 0.41, …로 서서히 감소 | 시차 1에서 0.8, 이후 신뢰대 안 |
+| B | 시차 1에서 −0.45, 이후 신뢰대 안 | −0.45, −0.25, −0.13, …로 감소 |
+| C | 시차 1, 2에서 유의, 이후 신뢰대 안 | 감쇠 진동 |
+| D | 0.98, 0.97, 0.96, …로 거의 직선적으로 감소 | 시차 1에서 0.98, 이후 작음 |
+| E | 시차 1, 2에서 유의, 이후 감쇠 진동 | 시차 1, 2에서 유의, 이후 신뢰대 안 |
+| F | 둘 다 시차 1부터 지수적으로 감소, 뚜렷한 절단점 없음 | |
+
+: {.striped}
+
+(월별 자료) 계열 G: 비계절 시차에서는 신뢰대 안이고, 시차 12에서 −0.4, 시차 24·36에서 신뢰대 안. PACF는 시차 12, 24, 36에서 크기가 줄어들며 유의.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+- **A**: AR(1), $\hat\phi \approx 0.8$. (ACF가 $0.8^h$로 감소하는 것과도 부합)
+- **B**: MA(1), $\hat\theta < 0$. $\rho(1) = -0.45$이므로 $\theta/(1+\theta^2) = -0.45$를 풀면 가역적인 해는 $\theta \approx -0.63$이다.
+- **C**: MA(2).
+- **D**: 비정상(단위근) 의심. ACF가 직선적으로 아주 천천히 감소하면 AR(1)이 아니라 차분이 필요하다는 신호이다. 차분한 뒤 다시 식별한다.
+- **E**: AR(2). ACF가 감쇠 진동하면 특성근이 복소수인 경우이다.
+- **F**: ARMA($p, q$). 절단점이 없으므로 ARMA(1,1), ARMA(2,1), ARMA(1,2) 등 작은 후보를 AIC·BIC로 비교한다.
+- **G**: 계절 MA(1), 즉 SARIMA$(0,d,0)\times(0,D,1)_{12}$. 본문의 항공 승객 자료가 비계절 MA(1)과 계절 MA(1)을 함께 가진 경우이다.
+
+식별은 후보를 좁히는 단계일 뿐이다. 최종 판단은 추정 후 계수 유의성, 잔차 진단, 정보기준으로 한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. 단위근 검정 결과의 해석과 차분 차수
+(1) 네 계열의 ADF와 KPSS 검정 p값이 다음과 같다. 각각 판단하라. (유의수준 5%)
+
+| 계열 | ADF p값 | KPSS p값 |
+|:---:|:---:|:---:|
+| A | 0.62 | 0.01 |
+| B | 0.003 | 0.10 |
+| C | 0.25 | 0.10 |
+| D | 0.01 | 0.01 |
+
+: {.striped}
+
+(2) 1차 차분한 A가 ADF p = 0.001, KPSS p = 0.10이었다. A의 적분 차수는?
+(3) 추세와 계절성이 있고 계절 변동폭이 커지는 분기별 GDP 자료를 정상으로 만드는 절차를 쓰고, 차분으로 잃는 관측치 수를 구하라.
+(4) 이미 백색잡음인 계열 $X_t = Z_t$를 한 번 더 차분하면 어떻게 되는가? 과대 차분의 증상은?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1)
+
+- A: ADF 기각 안 됨, KPSS 기각 → **비정상**(차분 필요).
+- B: ADF 기각, KPSS 기각 안 됨 → **정상**.
+- C: 둘 다 기각 안 됨 → 판단 불가. 자료가 짧거나 근단위근($\phi$가 1에 가까움)이어서 검정력이 부족할 수 있다. 시간도표, ACF, 도메인 지식으로 판단한다.
+- D: 둘 다 기각 → 구조 변화(수준 이동), 장기기억, 이상치 등을 의심한다. 구조 변화를 고려한 단위근 검정(Zivot-Andrews 등)이 대안이다.
+
+(2) 원계열은 비정상이고 1차 차분은 정상이므로 $I(1)$, 즉 $d = 1$이다.
+
+(3) ① 로그 변환(분산 안정화) → ② 계절 차분 $\nabla_4$ → ③ 필요하면 1차 차분 $\nabla$ → ④ ADF·KPSS·ACF로 확인. $d = 1$, $D = 1$, $s = 4$이면 잃는 관측치는 $d + sD = 1 + 4 = 5$개이다. 로그 차분 $\nabla \log Y_t$는 근사적으로 전기 대비 성장률이고, $\nabla_4 \log Y_t$는 전년 동기 대비 성장률이다.
+
+(4) $\nabla X_t = Z_t - Z_{t-1}$은 $\theta = -1$인 MA(1)이다. $\rho(1) = -1/(1+1) = -0.5$이고, $\theta(z) = 1 - z$의 근이 $z = 1$(단위원 위)이므로 **비가역적**이다. 과대 차분의 증상은 차분 계열의 ACF가 시차 1에서 $-0.5$ 근처이고, 분산이 차분 전보다 오히려 커지며(여기서는 $\sigma^2 \to 2\sigma^2$), MA 계수 추정치가 $-1$에 가깝게 나오는 것이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. Ljung-Box 검정
+$n = 100$인 계열의 표본 자기상관이 $r_1 = 0.3$, $r_2 = 0.2$, $r_3 = 0.1$이다.
+
+(1) $h = 3$에서 Ljung-Box 통계량 $Q$와 Box-Pierce 통계량 $Q_{BP}$를 구하라.
+(2) 유의수준 5%에서 백색잡음 가설을 검정하라.
+(3) 이 자기상관이 AR(1) 모형을 추정한 뒤의 **잔차**에서 나온 것이라면 자유도와 결론은 어떻게 달라지는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $Q = n(n+2)\sum_{k=1}^{3}\dfrac{r_k^2}{n-k} = 100 \times 102 \times \left(\dfrac{0.09}{99} + \dfrac{0.04}{98} + \dfrac{0.01}{97}\right) = 10200 \times 0.0014203 = 14.49$
+
+$Q_{BP} = n\sum r_k^2 = 100(0.09 + 0.04 + 0.01) = 14.0$
+
+Ljung-Box는 $(n+2)/(n-k) > 1$의 보정 때문에 Box-Pierce보다 약간 크다. 작은 표본에서 $\chi^2$ 분포에 더 잘 맞는다.
+
+(2) $\chi^2_{0.05}(3) = 7.81$. $Q = 14.49 > 7.81$, $p = 0.0023$이므로 백색잡음 가설을 기각한다. 자기상관이 있어 모형화할 구조가 있다.
+
+(3) 추정한 ARMA 모수 1개만큼 자유도를 빼서 $\chi^2(3 - 1) = \chi^2(2)$를 쓴다. 임계값 5.99, $p = 0.0007$로 여전히 기각된다. AR(1)이 자료의 의존 구조를 다 설명하지 못했으므로 차수를 늘리거나 다른 모형을 시도해야 한다. 실제로는 $h = 3$은 너무 작고, 월별 자료면 12·24 정도의 시차를 함께 본다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12. (Python) 다우존스 지수의 랜덤워크 가설과 변동성 군집
+seaborn의 `dowjones` 자료(다우존스 산업평균지수 월별 값)로 다음을 분석하라.
+
+(1) 로그 지수와 월간 로그수익률 $r_t = 100\,\nabla\log P_t$ 각각에 ADF·KPSS 검정을 하라.
+(2) 수익률의 1차 자기상관과 Ljung-Box 검정으로 "수익률은 예측할 수 없다(랜덤워크)"는 가설을 점검하라.
+(3) 수익률 제곱의 자기상관과 ARCH 검정으로 변동성 군집을 확인하라.
+(4) 10년 단위로 수익률의 표준편차를 구하고, (1)~(4)의 결과를 종합해 해석하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+import numpy as np, pandas as pd, warnings
+warnings.filterwarnings("ignore")
+from statsmodels.tsa.stattools import adfuller, kpss
+from statsmodels.stats.diagnostic import acorr_ljungbox, het_arch
+
+url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/dowjones.csv"
+dj = pd.read_csv(url, parse_dates=["Date"]).set_index("Date")["Price"]
+print(dj.index.min().date(), "~", dj.index.max().date(), "n =", len(dj))
+
+logp = np.log(dj)
+ret = logp.diff().dropna() * 100            # 월간 로그수익률(%)
+
+# (1) 수준(로그 가격)과 수익률의 단위근 검정
+for name, s in [("log price", logp), ("log return", ret)]:
+    adf_p = adfuller(s)[1]; kpss_p = kpss(s, regression="c", nlags="auto")[1]
+    print(f"{name:10s}  ADF p = {adf_p:.4f}   KPSS p = {kpss_p:.3f}")
+
+# (2) 수익률의 자기상관: 랜덤워크 가설 점검
+print("lag-1 autocorrelation:", round(ret.autocorr(1), 3))
+print(acorr_ljungbox(ret, lags=[6, 12]))
+
+# (3) 수익률 제곱의 자기상관: 변동성 군집(ARCH 효과)
+lm, lm_p, _, _ = het_arch(ret, nlags=12)
+print(f"ARCH LM = {lm:.1f}, p = {lm_p:.2e}")
+print(acorr_ljungbox(ret**2, lags=[12]))
+
+# (4) 기간별 변동성
+print(ret.groupby((ret.index.year // 10) * 10).std().round(2))
+```
+
+```
+1914-12-01 ~ 1968-12-01 n = 649
+log price   ADF p = 0.8195   KPSS p = 0.010
+log return  ADF p = 0.0000   KPSS p = 0.100
+lag-1 autocorrelation: 0.351
+       lb_stat     lb_pvalue
+6    96.800896  1.165634e-18
+12  112.129864  2.266495e-18
+ARCH LM = 148.9, p = 9.52e-26
+       lb_stat     lb_pvalue
+12  375.823844  4.933188e-73
+Date
+1910    4.77
+1920    4.98
+1930    7.74
+1940    3.32
+1950    2.72
+1960    3.02
+Name: Price, dtype: float64
+```
+
+**해석**
+
+(1) 로그 지수는 ADF가 단위근을 기각하지 못하고($p = 0.82$) KPSS가 정상성을 기각하므로($p = 0.01$) **비정상**이다. 수익률은 ADF가 단위근을 기각하고 KPSS가 정상성을 기각하지 않으므로 **정상**이다. 로그 주가는 $I(1)$, 수익률은 $I(0)$이라는 금융 시계열의 전형적인 결과이다.
+
+(2) 수익률의 1차 자기상관이 0.351이고 Ljung-Box 검정이 강하게 기각된다($p \approx 10^{-18}$). 액면 그대로라면 지난달 수익률로 이번 달 수익률을 예측할 수 있다는 뜻이어서 랜덤워크 가설과 맞지 않는다. 다만 신중해야 한다. 이 자료의 값이 월말 종가가 아니라 **월 평균**일 가능성이 있는데, 랜덤워크를 시간 평균하면 그 차분에 약 0.25의 1차 자기상관이 인위적으로 생긴다는 것이 알려져 있다(Working, 1960). 또 1차 자기상관은 1946년 이전 0.38, 이후 0.19로 기간에 따라 다르다. 자료가 어떻게 만들어졌는지 확인하지 않고 "시장이 비효율적"이라고 결론 내리면 안 된다.
+
+(3) 수익률 **제곱**의 Ljung-Box($Q = 375.8$)와 ARCH LM 검정($p \approx 10^{-26}$)이 모두 매우 유의하다. 수익률의 크기(변동성)는 지속성을 가진다. 큰 변동 다음에 큰 변동이, 작은 변동 다음에 작은 변동이 오는 **변동성 군집**이다. 이런 자료에서는 평균 방정식(ARMA)에 더해 조건부 분산을 모형화하는 ARCH/GARCH 모형(Engle 1982, Bollerslev 1986)이 필요하다.
+
+(4) 1930년대의 표준편차(7.74%)가 1950년대(2.72%)의 약 3배이다. 대공황기에 변동성이 폭발했고(최저 수익률은 1929년 11월의 −24.5%) 전후에는 안정되었다. 무조건 분산이 일정하더라도 조건부 분산은 시기에 따라 크게 달라진다는 (3)의 결과와 일치한다. 이 경우 일정한 분산을 가정한 예측구간은 평온한 시기에는 너무 넓고 위기 때는 너무 좁다.
+:::
