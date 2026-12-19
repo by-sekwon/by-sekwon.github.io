@@ -2712,8 +2712,14 @@ window.Quarto = {
   .notes-pdf-bar button:hover { background:#1e3a2f; color:#fff; }
   .notes-pdf-bar .notes-pdf-hint { font-size:.78rem; color:#6c757d; align-self:center; }
 
+  .notes-copyright { display:none; }
+
   @media print {
     @page { size:A4; margin:16mm 14mm; }
+    .notes-copyright {
+      display:block; margin:0 0 5mm; padding:2mm 3mm; border:1px solid #bbb; border-radius:4px;
+      font-size:8.5pt; line-height:1.5; color:#444; break-inside:avoid;
+    }
     #quarto-header, #quarto-sidebar, #quarto-margin-sidebar, #quarto-sidebar-glass,
     .nav-footer, #quarto-back-to-top, .notes-pdf-bar, .code-copy-button,
     #intro-popup, #intro-zoom, .quarto-title-banner .quarto-title-breadcrumbs { display:none !important; }
@@ -2743,9 +2749,18 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
+  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  var foot = document.createElement("style");
+  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
+  // 첫 쪽 저작권 안내문 (인쇄할 때만 보인다)
+  var notice = document.createElement("div");
+  notice.className = "notes-copyright";
+  notice.textContent = "© 2026 권세혁. 이 강의노트의 저작권은 권세혁에게 있습니다. 개인 학습 목적으로 이용할 수 있으며, 허락 없는 복제·배포·상업적 이용을 금합니다.";
+  header.insertAdjacentElement("afterend", notice);
   var hasSolution = !!document.querySelector(".solution");
   var bar = document.createElement("div");
   bar.className = "notes-pdf-bar";

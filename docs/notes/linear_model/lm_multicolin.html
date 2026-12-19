@@ -153,17 +153,13 @@ window.Quarto = {
 <link rel="stylesheet" href="../../styles.css">
 <meta property="og:title" content="회귀분석 | 3. 다중공선성 – 권세혁HOME">
 <meta property="og:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta property="og:image" content="https://by-sekwon.github.io/notes/linear_model/images/다중공선성_상관계수.png">
+<meta property="og:image" content="https://by-sekwon.github.io/notes/linear_model/images/mc_concept.svg">
 <meta property="og:site_name" content="권세혁HOME">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image:height" content="316">
-<meta property="og:image:width" content="758">
 <meta name="twitter:title" content="회귀분석 | 3. 다중공선성 – 권세혁HOME">
 <meta name="twitter:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta name="twitter:image" content="https://by-sekwon.github.io/notes/linear_model/images/다중공선성_상관계수.png">
+<meta name="twitter:image" content="https://by-sekwon.github.io/notes/linear_model/images/mc_concept.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image-height" content="316">
-<meta name="twitter:image-width" content="758">
 </head>
 
 <body class="nav-sidebar docked nav-fixed quarto-light">
@@ -448,6 +444,7 @@ window.Quarto = {
   <li><a href="#주성분분석-pca" id="toc-주성분분석-pca" class="nav-link" data-scroll-target="#주성분분석-pca"><span class="header-section-number">3.1</span> 주성분분석 PCA</a></li>
   <li><a href="#능형-회귀분석-ridge-regression" id="toc-능형-회귀분석-ridge-regression" class="nav-link" data-scroll-target="#능형-회귀분석-ridge-regression"><span class="header-section-number">3.2</span> 능형 회귀분석 Ridge Regression</a></li>
   </ul></li>
+  <li><a href="#실습문제" id="toc-실습문제" class="nav-link" data-scroll-target="#실습문제">실습문제</a></li>
   </ul>
 </nav>
     </div>
@@ -479,6 +476,26 @@ window.Quarto = {
 </header>
 
 
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장에서 배우는 것">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장에서 배우는 것
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>다중공선성이 <strong>무엇을 망가뜨리고 무엇은 망가뜨리지 않는가</strong>: 계수의 분산은 커지지만 OLS는 여전히 불편이고 검정도 유효하다</li>
+<li>계수가 달라지는 두 가지 이유, <strong>생략변수편의</strong>와 <strong>공선성</strong>의 구별</li>
+<li>진단 도구: 상관계수, 분산팽창지수(VIF), 상태지수와 분산분해비율</li>
+<li>매개효과와 조절효과 모형에서 공선성을 어떻게 다룰 것인가</li>
+<li>해결방안: 자료 추가, 변수 제거, 중심화, 주성분회귀(PCR)와 PLS, 능형회귀(Ridge)</li>
+<li>보스턴 자료에서 RAD와 TAX의 상관 0.91은 어디에서 왔고, 하나를 빼면 무엇을 잃는가</li>
+</ul>
+</div>
+</div>
 <section id="다중공선성-개념" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="다중공선성-개념"><span class="header-section-number">1</span> 다중공선성 개념</h2>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
@@ -491,14 +508,25 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><strong>다중공선성(Multicollinearity)</strong>이란 독립변수들 간에 강한 선형관계가 존재하는 경우를 말한다. 회귀모형은 각 독립변수가 종속변수에 미치는 “순수한 영향”을 추정하는 것을 목표로 한다. 그러나 독립변수끼리 강하게 상관되어 있으면 각 계수 추정치가 불안정해지고, 통계적 유의성이 왜곡될 수 있다.</p>
+<p><strong>다중공선성(Multicollinearity)</strong>이란 독립변수들 간에 강한 선형관계가 존재하는 경우를 말한다. 회귀모형은 각 독립변수가 종속변수에 미치는 “순수한 영향”을 추정하는 것을 목표로 한다. 그러나 독립변수끼리 강하게 상관되어 있으면 각각의 몫을 가려낼 정보가 부족해져 <strong>계수 추정치의 분산이 커진다</strong>. 그 결과 추정치가 표본에 따라 크게 흔들리고, 실제로 있는 효과도 유의하지 않게 나올 수 있다.</p>
+<ul>
+<li><strong>완전 공선성</strong>: 한 변수가 다른 변수들의 정확한 일차결합. <span class="math inline">\((X'X)^{-1}\)</span>이 존재하지 않아 계수를 유일하게 추정할 수 없다.</li>
+<li><strong>근사 공선성</strong>: 거의 일차결합. 추정은 되지만 분산이 크다. 보통 다중공선성이라고 하면 이 경우를 가리킨다.</li>
+</ul>
 </div>
 </div>
 <section id="다중공선성이란" class="level3" data-number="1.1">
 <h3 data-number="1.1" class="anchored" data-anchor-id="다중공선성이란"><span class="header-section-number">1.1</span> 다중공선성이란?</h3>
 <p>다중 회귀모형에서 분석자가 가장 먼저 확인하는 것은 모형 전체가 목표변수를 잘 설명하는지에 대한 F-검정과, 각각의 예측변수가 독립적으로 의미 있는 역할을 하는지를 살펴보는 t-검정이다. 이러한 과정에서 자연스럽게 두 가지 관심사가 생긴다. 하나는 여러 예측변수 중에서 어떤 변수가 상대적으로 더 중요한가 하는 문제이고, 다른 하나는 각 변수가 목표변수에 구체적으로 어느 정도 영향을 미치는가 하는 문제이다.</p>
-<p>상대적 중요성은 표준화 회귀계수를 통해 비교할 수 있으며, 목표변수에 대한 구체적 설명력은 OLS로 추정된 회귀계수를 통해 확인할 수 있다. 회귀계수의 의미는 단순하다. 다른 조건이 모두 동일할 때, 특정 예측변수가 한 단위 증가하면 목표변수는 그 계수 값만큼 변동한다는 것이다. 그러나 이런 해석은 다른 예측변수들이 변하지 않고 고정되어 있다는 전제가 필요하다.</p>
-<p>현실의 데이터에서 예측변수들이 완벽하게 서로 독립인 경우는 거의 없다. 예측변수들 간의 상관관계가 높아 통계적으로 유의하다면, OLS로 얻은 회귀계수의 추정치와 분산 추정이 불안정해지고 검정 결과 역시 신뢰할 수 없게 된다. 이러한 상황을 다중공선성(multicollinearity) 문제라고 부른다.</p>
+<p>상대적 중요성은 표준화 회귀계수를 참고하여 비교하고, 각 변수가 목표변수에 미치는 구체적인 크기는 OLS로 추정된 회귀계수를 통해 확인할 수 있다. 회귀계수의 의미는 단순하다. 다른 조건이 모두 동일할 때, 특정 예측변수가 한 단위 증가하면 목표변수의 평균은 그 계수 값만큼 달라진다는 것이다. 그러나 이런 해석은 다른 예측변수들이 변하지 않고 고정되어 있다는 전제가 필요하다.</p>
+<p>바로 이 전제가 공선성의 핵심이다. <span class="math inline">\(X_1\)</span>과 <span class="math inline">\(X_2\)</span>가 늘 함께 움직이는 자료에는 “<span class="math inline">\(X_2\)</span>는 그대로인데 <span class="math inline">\(X_1\)</span>만 달라진” 관측치가 거의 없다. 자료가 보여 준 적이 없는 비교를 계수로 답하라고 요구하는 셈이므로, 답의 불확실성이 클 수밖에 없다.</p>
+<p>현실의 데이터에서 예측변수들이 완벽하게 서로 무상관인 경우는 거의 없다. 예측변수 사이에 상관이 있다는 것, 또는 그 상관계수가 통계적으로 유의하다는 것만으로는 문제가 되지 않는다. 표본이 크면 <span class="math inline">\(r = 0.1\)</span>도 유의하지만 분산은 1%밖에 커지지 않는다. 문제는 상관의 <em>유의성</em>이 아니라 <em>크기</em>이다. 상관이 매우 강해 회귀계수의 추정 분산이 크게 늘어나고, 그 때문에 개별 효과에 대해 쓸모 있는 결론을 내리기 어려운 상황을 다중공선성(multicollinearity) 문제라고 부른다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_concept.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>위: 두 예측변수의 산점도. 아래: 같은 모형(<span class="math inline">\(b_1 = b_2 = 1\)</span>, <span class="math inline">\(\sigma = 3\)</span>, <span class="math inline">\(n = 50\)</span>)에서 자료를 1,500번 뽑아 얻은 추정치. 상관이 커질수록 추정치의 구름이 <span class="math inline">\(b_1 + b_2 = 2\)</span> 직선을 따라 길게 늘어난다. 합은 잘 알 수 있지만 각각의 몫은 알 수 없다.</figcaption>
+</figure>
+</div>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -538,6 +566,14 @@ window.Quarto = {
 </div>
 </div>
 <p><strong>발생 원인</strong>: 구조적 다중공선성은 연구자가 설정한 회귀모형 자체에서 비롯된다. 예를 들어 예측변수의 제곱항이나 곱항 같은 다항식 항을 포함하면, 원래 변수와 이들 변환 변수 사이에 강한 상관이 자연스럽게 발생한다. 데이터 기반 다중공선성은 실제 관측된 자료에서 예측변수들 간의 상관관계가 매우 높을 때 발생한다. 예컨대 소득과 소비, 교육수준과 소득처럼 현실적으로 밀접히 연관된 변수들을 동시에 포함하면 이들 간에 중복된 설명력이 생겨 다중공선성이 나타난다.</p>
+<p>두 원인은 처방이 다르다. 구조적 공선성은 중심화로 대부분 사라지지만, 데이터 기반 공선성은 자료 자체의 성질이므로 단위를 바꾸거나 평균을 빼는 것으로는 조금도 줄지 않는다. 데이터 기반 공선성이 흔히 생기는 자리는 다음과 같다.</p>
+<ul>
+<li><strong>같은 것을 여러 번 잰 변수</strong>: 키와 앉은키, 매출액과 종업원 수, 설문의 비슷한 문항들</li>
+<li><strong>함께 추세를 타는 시계열</strong>: 국내총생산, 인구, 물가, 연도(<a href="#실습문제">실습문제 12</a>의 자료)</li>
+<li><strong>합이 정해진 변수</strong>: 연령대별 인구 비율처럼 합이 100%인 변수를 모두 넣으면 완전 공선성</li>
+<li><strong>더미변수의 함정</strong>: 범주가 <span class="math inline">\(k\)</span>개일 때 더미변수 <span class="math inline">\(k\)</span>개와 절편을 모두 넣으면 완전 공선성(<a href="../../notes/linear_model/lm_concept.html">개념·추정</a> 장)</li>
+<li><strong>표집의 한계</strong>: 변수 공간의 좁은 띠에서만 자료를 모은 경우. 실험에서 직교 설계를 쓰면 생기지 않는다.</li>
+</ul>
 </section>
 <section id="다중공선성-문제" class="level3" data-number="1.2">
 <h3 data-number="1.2" class="anchored" data-anchor-id="다중공선성-문제"><span class="header-section-number">1.2</span> 다중공선성 문제</h3>
@@ -565,60 +601,273 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><strong>행렬식 문제</strong></td>
-<td><span class="math inline">\(\det\|X'X\| \approx 0\)</span> → <span class="math inline">\((X'X)^{-1}\)</span>의 값이 매우 커짐</td>
+<td>(표준화한 자료에서) <span class="math inline">\(\lvert X'X \rvert \approx 0\)</span> → <span class="math inline">\((X'X)^{-1}\)</span>의 대각원소가 매우 커짐</td>
 </tr>
 <tr class="even">
 <td><strong>계수 불안정</strong></td>
-<td><span class="math inline">\(\hat{\underset{¯}{b}} = (X'X)^{-1}X'\underset{¯}{y}\)</span> 추정치가 불안정</td>
+<td><span class="math inline">\(\widehat{\underset{¯}{b}} = (X'X)^{-1}X'\underset{¯}{y}\)</span> 추정치가 표본이 조금만 달라져도 크게 변함</td>
 </tr>
 <tr class="odd">
 <td><strong>추정 분산 증가</strong></td>
-<td><span class="math inline">\(s^2(\hat{\underset{¯}{b}}) = MSE(X'X)^{-1}\)</span>이 매우 커짐</td>
+<td><span class="math inline">\(s^2(\widehat{\underset{¯}{b}}) = MSE(X'X)^{-1}\)</span>의 대각원소가 매우 커짐</td>
 </tr>
 <tr class="even">
 <td><strong>부호 역전</strong></td>
-<td>회귀계수의 부호가 이론과 반대로 추정될 수 있음</td>
+<td>표준오차가 크므로 우연히 참값과 반대 부호로 추정될 수 있음</td>
 </tr>
 <tr class="odd">
-<td><strong>유의성 왜곡</strong></td>
-<td>p-값의 신뢰성이 저하되어 유의성 검정 결과를 신뢰할 수 없음</td>
+<td><strong>검정력 저하</strong></td>
+<td><span class="math inline">\(t\)</span>값이 작아져 실제로 있는 효과를 놓치기 쉬움. 전체 <span class="math inline">\(F\)</span>는 유의한데 개별 <span class="math inline">\(t\)</span>는 모두 유의하지 않은 현상</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>예측변수(<span class="math inline">\(X_{k}\)</span>) 간의 상관관계가 높으면 데이터 행렬의 한 열(변수)이 다른 열로 표현되므로 <span class="math inline">\(\det|X'X| \approx 0\)</span>이 되어 <span class="math inline">\((X'X)^{- 1} = \frac{adj(X'X)}{\det|X'X|}\)</span>의 값이 매우 커진다. 이로 인하여 회귀계수 OLS 추정치 <span class="math inline">\(\widehat{\underset{¯}{b}} = (X'X)^{- 1}X'\underset{¯}{y}\)</span> 값이 불안정해진다.</p>
-<p>다중공선성 문제를 일으키지 않는 예측변수의 회귀계수에 비해 변동이 커지며, 회귀모형의 작은 변화에도 회귀계수의 추정치는 매우 민감하게 반응한다. 또한 OLS 추정의 추정분산 <span class="math inline">\(s^{2}(\widehat{\underset{¯}{b}}) = MSE(X'X)^{- 1}\)</span>도 매우 커져 회귀계수의 부호까지 바뀌는 문제가 발생한다. 회귀계수 추정 오차가 커지면 회귀계수 유의성 검정의 신뢰성이 저하되어 추정 회귀모형 신뢰성이 낮아진다.</p>
+<p>예측변수(<span class="math inline">\(X_{k}\)</span>) 간의 상관관계가 높으면 데이터 행렬의 한 열(변수)이 다른 열들의 일차결합에 가까워지므로 <span class="math inline">\(|X'X| \approx 0\)</span>이 되어 <span class="math inline">\((X'X)^{- 1} = \frac{adj(X'X)}{|X'X|}\)</span>의 값이 매우 커진다. 이로 인하여 회귀계수 OLS 추정치 <span class="math inline">\(\widehat{\underset{¯}{b}} = (X'X)^{- 1}X'\underset{¯}{y}\)</span> 값이 불안정해진다. (행렬식의 크기는 변수의 단위에 따라 달라지므로, 판단은 표준화한 자료나 상관계수 행렬로 해야 한다.)</p>
+<p>다중공선성 문제를 일으키지 않는 예측변수의 회귀계수에 비해 변동이 커지며, 자료나 모형의 작은 변화에도 회귀계수의 추정치는 매우 민감하게 반응한다. 또한 OLS 추정의 추정분산 <span class="math inline">\(s^{2}(\widehat{\underset{¯}{b}}) = MSE(X'X)^{- 1}\)</span>도 매우 커져 회귀계수의 부호까지 바뀌는 일이 생긴다.</p>
+<p>그런데 흔히 오해하는 것이 있다. 다중공선성은 회귀분석의 <strong>가정 위반이 아니다</strong>. 예측변수끼리 무상관이라는 가정은 어디에도 없으며, 완전 공선성만 아니면 된다.</p>
+<table class="table-striped caption-top table">
+<caption>다중공선성이 망가뜨리는 것과 그렇지 않은 것</caption>
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>다중공선성이 망가뜨리는 것</th>
+<th>망가뜨리지 않는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>개별 계수의 <strong>정밀도</strong> (표준오차 증가)</td>
+<td>계수의 <strong>불편성</strong>, 최량성(BLUE)</td>
+</tr>
+<tr class="even">
+<td>개별 <span class="math inline">\(t\)</span>-검정의 <strong>검정력</strong></td>
+<td><span class="math inline">\(t\)</span>-검정의 <strong>유의수준</strong>과 신뢰구간의 포함확률</td>
+</tr>
+<tr class="odd">
+<td>“어느 변수의 효과인가”라는 <strong>분리</strong></td>
+<td>변수 묶음의 효과(부분 <span class="math inline">\(F\)</span>-검정), <span class="math inline">\(R^2\)</span>, <span class="math inline">\(MSE\)</span></td>
+</tr>
+<tr class="even">
+<td>자료의 패턴을 벗어난 점에서의 예측</td>
+<td>자료의 패턴 안에서의 예측</td>
+</tr>
+</tbody>
+</table>
+<p>모의실험으로 확인해 보자. <span class="math inline">\(y = x_1 + x_2 + e\)</span>, <span class="math inline">\(\sigma = 3\)</span>, <span class="math inline">\(n = 50\)</span>에서 두 변수의 상관을 바꾸어 가며 자료를 20,000번씩 만들었다.</p>
+<table class="table-striped caption-top table">
+<caption>상관이 커질 때 달라지는 것과 달라지지 않는 것 (모의실험, 참값 <span class="math inline">\(b_1 = b_2 = 1\)</span>)</caption>
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;"><span class="math inline">\(r_{12}\)</span></th>
+<th style="text-align: center;">VIF</th>
+<th style="text-align: center;"><span class="math inline">\(\widehat b_1\)</span>의 평균</th>
+<th style="text-align: center;"><span class="math inline">\(\widehat b_1\)</span>의 표준편차</th>
+<th style="text-align: center;">부호가 음수인 비율</th>
+<th style="text-align: center;">95% 구간의 포함률</th>
+<th style="text-align: center;">검정력</th>
+<th style="text-align: center;"><span class="math inline">\(\widehat b_1 + \widehat b_2\)</span>의 표준편차</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">1.0</td>
+<td style="text-align: center;">1.00</td>
+<td style="text-align: center;">0.43</td>
+<td style="text-align: center;">0.9%</td>
+<td style="text-align: center;">95.0%</td>
+<td style="text-align: center;">63%</td>
+<td style="text-align: center;">0.61</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">0.5</td>
+<td style="text-align: center;">1.3</td>
+<td style="text-align: center;">1.00</td>
+<td style="text-align: center;">0.49</td>
+<td style="text-align: center;">2.2%</td>
+<td style="text-align: center;">95.0%</td>
+<td style="text-align: center;">51%</td>
+<td style="text-align: center;">0.49</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">0.9</td>
+<td style="text-align: center;">5.3</td>
+<td style="text-align: center;">0.99</td>
+<td style="text-align: center;">0.99</td>
+<td style="text-align: center;">15.3%</td>
+<td style="text-align: center;">94.9%</td>
+<td style="text-align: center;">17%</td>
+<td style="text-align: center;">0.44</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">0.99</td>
+<td style="text-align: center;">50.3</td>
+<td style="text-align: center;">1.02</td>
+<td style="text-align: center;">3.05</td>
+<td style="text-align: center;">36.9%</td>
+<td style="text-align: center;">95.0%</td>
+<td style="text-align: center;">6%</td>
+<td style="text-align: center;">0.43</td>
+</tr>
+</tbody>
+</table>
+<p>평균은 언제나 1이고(불편), 95% 신뢰구간은 언제나 95%의 확률로 참값을 포함한다. 따라서 “공선성이 있으면 <span class="math inline">\(p\)</span>값을 믿을 수 없다”는 말은 정확하지 않다. <span class="math inline">\(p\)</span>값은 정직하다. 자료에 그 질문에 답할 정보가 없다고 말해 줄 뿐이다. 달라지는 것은 표준편차(0.43 → 3.05)와 검정력(63% → 6%)이고, 상관이 0.99이면 세 번에 한 번 넘게 부호가 뒤집힌다. 반면 두 계수의 <strong>합</strong>은 상관이 클수록 오히려 더 정확하게 추정된다.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 유의하지 않음 ≠ 효과 없음">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 유의하지 않음 ≠ 효과 없음
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>VIF가 큰 변수의 <span class="math inline">\(p\)</span>값이 0.3이라고 해서 “영향이 없다”고 결론지으면 안 된다. 신뢰구간을 함께 보아야 한다. 구간이 넓으면 <em>모른다</em>는 뜻이고, 구간이 0 주위로 좁으면 비로소 <em>효과가 작다</em>는 뜻이다. 강하게 얽힌 변수들은 하나씩 <span class="math inline">\(t\)</span>-검정하지 말고 묶어서 부분 <span class="math inline">\(F\)</span>-검정을 한다.</p>
+</div>
+</div>
 </section>
 <section id="다중공선성-맛보기" class="level3" data-number="1.3">
 <h3 data-number="1.3" class="anchored" data-anchor-id="다중공선성-맛보기"><span class="header-section-number">1.3</span> 다중공선성 맛보기</h3>
-<p>보스톤 주택 가격(MEDV)의 예측변수 (LSTAT, INDUS, RM) 3개를 이용 다중공선성 문제를 살펴보자.</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Boston house 데이터</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> fetch_openml</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 데이터 불러오기</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>boston <span class="op">=</span> fetch_openml(name<span class="op">=</span><span class="st">"boston"</span>, version<span class="op">=</span><span class="dv">1</span>, as_frame<span class="op">=</span><span class="va">True</span>).frame</span>
+<p>보스톤 주택 가격(MEDV)의 예측변수 (LSTAT, INDUS, RM) 3개를 이용해, 변수를 추가하면 계수가 어떻게 달라지는지 살펴보자. 변수의 뜻은 <a href="../../notes/linear_model/lm_concept.html">개념·추정</a> 장에 정리되어 있다.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> fetch_openml</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> fetch_openml(name<span class="op">=</span><span class="st">"boston"</span>, version<span class="op">=</span><span class="dv">1</span>, as_frame<span class="op">=</span><span class="va">True</span>).frame.astype(<span class="bu">float</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> df[<span class="st">"MEDV"</span>]</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> df.drop(columns<span class="op">=</span>[<span class="st">"MEDV"</span>])</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co">#피어슨 상관계수</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>boston[[<span class="st">'MEDV'</span>,<span class="st">'LSTAT'</span>,<span class="st">'RM'</span>,<span class="st">'PTRATIO'</span>]].corr(method <span class="op">=</span><span class="st">'pearson'</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(df[[<span class="st">"MEDV"</span>, <span class="st">"LSTAT"</span>, <span class="st">"RM"</span>, <span class="st">"INDUS"</span>]].corr().<span class="bu">round</span>(<span class="dv">3</span>))</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> f <span class="kw">in</span> [<span class="st">"LSTAT"</span>, <span class="st">"LSTAT + RM"</span>, <span class="st">"LSTAT + INDUS"</span>, <span class="st">"INDUS"</span>]:</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> smf.ols(<span class="st">"MEDV ~ "</span> <span class="op">+</span> f, df).fit()</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    coef <span class="op">=</span> <span class="st">", "</span>.join(<span class="ss">f"</span><span class="sc">{</span>v<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>m<span class="sc">.</span>params[v]<span class="sc">:.3f}</span><span class="ss"> (se </span><span class="sc">{</span>m<span class="sc">.</span>bse[v]<span class="sc">:.3f}</span><span class="ss">)"</span> <span class="cf">for</span> v <span class="kw">in</span> m.params.index[<span class="dv">1</span>:])</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>f<span class="sc">:14s}</span><span class="ss"> 절편 </span><span class="sc">{</span>m<span class="sc">.</span>params<span class="sc">.</span>iloc[<span class="dv">0</span>]<span class="sc">:6.2f}</span><span class="ss"> | </span><span class="sc">{</span>coef<span class="sc">}</span><span class="ss"> | R2 </span><span class="sc">{</span>m<span class="sc">.</span>rsquared<span class="sc">:.3f}</span><span class="ss">, s </span><span class="sc">{</span>m<span class="sc">.</span>mse_resid<span class="op">**</span><span class="fl">.5</span><span class="sc">:.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>        MEDV  LSTAT     RM  INDUS
+MEDV   1.000 -0.738  0.695 -0.484
+LSTAT -0.738  1.000 -0.614  0.604
+RM     0.695 -0.614  1.000 -0.392
+INDUS -0.484  0.604 -0.392  1.000
+LSTAT          절편  34.55 | LSTAT -0.950 (se 0.039) | R2 0.544, s 6.22
+LSTAT + RM     절편  -1.36 | LSTAT -0.642 (se 0.044), RM 5.095 (se 0.444) | R2 0.639, s 5.54
+LSTAT + INDUS  절편  34.86 | LSTAT -0.903 (se 0.049), INDUS -0.081 (se 0.051) | R2 0.546, s 6.21
+INDUS          절편  29.75 | INDUS -0.648 (se 0.052) | R2 0.234, s 8.06</code></pre>
+<p><span class="math inline">\(medv = 34.6 - 0.95 \times lstat,\quad R^{2} = 54.4\%\)</span></p>
+<p>먼저 lstat만 포함한 단순회귀모형에서는 회귀계수가 -0.95로 추정된다. 이는 저소득층 비율이 1%포인트 높은 지역의 주택가격이 평균적으로 약 0.95 단위(950달러) 낮다는 의미이며, 결정계수는 약 54.4%로 나타난다.</p>
+<p><span class="math inline">\(medv = - 1.36 - 0.64 \times lstat + 5.09 \times rm,\quad R^{2} = 63.9\%\)</span></p>
+<p>여기에 rm을 함께 넣으면 상황이 달라진다. lstat과 rm은 상관관계(<span class="math inline">\(r = -0.61\)</span>)를 갖는 변수인데, 두 변수를 동시에 포함하면 lstat의 회귀계수가 -0.64로 크게 줄어든다. 그 대신 rm의 회귀계수는 5.09로 추정되고, 결정계수는 63.9%로 상승한다. 두 변수가 설명하는 부분이 겹치기 때문에, 단일변수 모형과 다변수 모형에서 계수의 해석이 달라진 것이다.</p>
+<p><span class="math inline">\(medv = 34.9 - 0.903 \times lstat - 0.08 \times indus,\quad R^{2} = 54.6\%\)</span></p>
+<p>반면 indus를 추가하면 다른 결과가 나온다. lstat의 계수는 여전히 -0.9 수준으로 거의 변하지 않고, 결정계수 역시 54.6%로 단 0.2%포인트 정도만 증가한다.</p>
+<p>왜 이런 차이가 날까? indus와 lstat의 상관이 낮아서가 아니다. 두 상관계수는 0.604와 -0.614로 <strong>크기가 거의 같다</strong>. 차이는 추가한 변수가 목표변수에 <em>고유하게</em> 기여하는 정도에 있다. 생략된 변수가 있을 때 계수가 얼마나 달라지는지는 다음 식이 정확히 알려 준다.</p>
+<p><span class="math display">\[\underbrace{\widehat b_{\text{단순}}}_{-0.950} = \underbrace{\widehat b_{\text{lstat}}}_{\text{직접}} + \underbrace{\widehat b_{\text{추가}} \times \widehat d}_{\text{생략변수를 통한 몫}}, \qquad \widehat d = \text{추가한 변수를 lstat에 회귀한 기울기}\]</span></p>
+<table class="table-striped caption-top table">
+<caption>단순회귀 기울기 −0.950의 분해</caption>
+<colgroup>
+<col style="width: 23%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>추가한 변수</th>
+<th style="text-align: center;">직접 몫</th>
+<th style="text-align: center;"><span class="math inline">\(\widehat b_{\text{추가}}\)</span></th>
+<th style="text-align: center;"><span class="math inline">\(\widehat d\)</span></th>
+<th style="text-align: center;">생략변수를 통한 몫</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>RM</td>
+<td style="text-align: center;"><span class="math inline">\(-0.642\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(5.095\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-0.0604\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-0.308\)</span></td>
+</tr>
+<tr class="even">
+<td>INDUS</td>
+<td style="text-align: center;"><span class="math inline">\(-0.903\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-0.081\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(0.580\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-0.047\)</span></td>
+</tr>
+</tbody>
+</table>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/다중공선성_상관계수.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:60.0%"></p>
+<p><img src="images/mc_taste.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) 모형에 따라 LSTAT의 계수는 달라지지만 표준오차는 거의 그대로이다. (b) 단순회귀 기울기는 직접 몫과 생략변수를 통한 몫으로 정확히 나누어진다.</figcaption>
 </figure>
 </div>
-<p><span class="math inline">\(medv = 34.6 - 0.95 \times lstat,\quad R^{2} = 54.4\%\)</span></p>
-<p>먼저 lstat만 포함한 단순회귀모형에서는 회귀계수가 -0.95로 추정된다. 이는 저소득층 비율이 한 단위 증가할 때 주택가격이 평균적으로 약 0.95 단위 감소한다는 의미이며, 결정계수는 약 54.4%로 나타난다.</p>
-<p><span class="math inline">\(medv = - 1.36 - 0.64 \times lstat + 5.09 \times rm,\quad R^{2} = 63.9\%\)</span></p>
-<p>여기에 rm을 함께 넣으면 상황이 달라진다. lstat과 rm은 강한 상관관계를 갖는 변수인데, 두 변수를 동시에 포함하면 lstat의 회귀계수가 -0.64로 크게 줄어든다. 그 대신 rm의 회귀계수는 5.09로 추정되고, 결정계수는 63.9%로 상승한다. 즉, 두 변수가 설명하는 부분이 겹치면서 계수 값이 불안정해지고, 단일변수 모형과 다변수 모형에서 해석이 달라지는 다중공선성의 전형적인 현상이 발생한다.</p>
-<p><span class="math inline">\(medv = 34.9 - 0.903 \times lstat - 0.08 \times indus,\quad R^{2} = 54.6\%\)</span></p>
-<p>반면 indus처럼 lstat과의 상관관계가 낮은 변수를 추가하면 다른 결과가 나온다. indus를 포함한 모형에서 lstat의 계수는 여전히 -0.9 수준으로 거의 변하지 않고, 결정계수 역시 54.6%로 단 0.2% 정도만 증가한다.</p>
+<div class="callout callout-style-default callout-important no-icon callout-titled" title="핵심: 계수가 달라지는 두 가지 이유">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+핵심: 계수가 달라지는 두 가지 이유
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>생략변수편의</th>
+<th>다중공선성</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>무엇이 변하나</td>
+<td>변수를 넣고 뺄 때 계수의 <strong>값(기댓값)</strong></td>
+<td>표본을 바꿀 때 계수의 <strong>흔들림(분산)</strong></td>
+</tr>
+<tr class="even">
+<td>신호</td>
+<td>계수는 달라지는데 표준오차는 비슷</td>
+<td>표준오차가 크게 증가</td>
+</tr>
+<tr class="odd">
+<td>원인</td>
+<td>질문이 바뀜 (“RM을 고정하고”가 추가됨)</td>
+<td>질문은 같은데 정보가 부족함</td>
+</tr>
+<tr class="even">
+<td>대처</td>
+<td>필요한 변수를 <strong>넣는다</strong></td>
+<td>정보를 늘리거나 질문을 바꾼다</td>
+</tr>
+</tbody>
+</table>
+<p>맛보기의 변화는 앞의 것이다. RM을 넣었을 때 LSTAT의 VIF는 1.61에 불과하고, 표준오차는 0.039에서 0.044로 조금 늘었을 뿐이다. 둘 다 예측변수 사이의 상관에서 생기지만 처방은 정반대이므로 반드시 구별해야 한다. “공선성이 걱정되니 RM을 빼자”는 결정은 문제를 해결하는 것이 아니라 편의를 만들어 낸다.</p>
+</div>
+</div>
 </section>
 <section id="다중공선성-반드시-해결해야-하나" class="level3" data-number="1.4">
 <h3 data-number="1.4" class="anchored" data-anchor-id="다중공선성-반드시-해결해야-하나"><span class="header-section-number">1.4</span> 다중공선성 반드시 해결해야 하나?</h3>
-<p>다중공선성 문제가 발생했다고 해서 반드시 그것을 제거하거나 해결해야 하는 것은 아니다. 다중공선성이 존재해도 회귀모형의 전체 예측력이나 적합도에는 큰 문제가 없기 때문이다.</p>
+<p>다중공선성 문제가 발생했다고 해서 반드시 그것을 제거하거나 해결해야 하는 것은 아니다. 다중공선성이 존재해도 회귀모형의 전체 적합도나, 자료와 같은 패턴을 가진 새 관측치에 대한 예측력에는 큰 문제가 없기 때문이다.</p>
 <p>문제는 주로 해석 단계에서 나타난다. 다중공선성이 심할 경우, 회귀계수의 표준오차가 커져서 유의성이 불명확해지고, 계수의 크기나 부호가 직관에 어긋나게 추정될 수 있다. 따라서 “어떤 예측변수가 목표변수에 더 큰 영향을 미치는가?”와 같은 변수별 효과 해석이 중요한 연구에서는 다중공선성을 무시하기 어렵다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -639,55 +888,227 @@ window.Quarto = {
 <thead>
 <tr class="header">
 <th>구분</th>
-<th>반드시 해결해야 하는 경우</th>
+<th>해결을 고려해야 하는 경우</th>
 <th>해결하지 않아도 되는 경우</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><strong>연구 목적</strong></td>
-<td>각 설명변수의 개별 효과 해석이 중요할 때 (정책·이론적 함의)</td>
-<td>예측력 확보가 주목적일 때</td>
+<td>공선성에 얽힌 변수의 개별 효과 해석이 중요할 때 (정책·이론적 함의)</td>
+<td>예측이 주목적이고 새 자료의 패턴이 같을 때</td>
 </tr>
 <tr class="even">
-<td><strong>통계 지표</strong></td>
-<td>VIF ≥ 10, Condition Index ≥ 30</td>
-<td>VIF 3~5 수준</td>
+<td><strong>어느 변수인가</strong></td>
+<td><strong>관심 변수</strong>의 VIF가 클 때</td>
+<td>통제변수끼리만 얽혀 있고 관심 변수의 VIF는 작을 때</td>
 </tr>
 <tr class="odd">
-<td><strong>회귀계수</strong></td>
-<td>추정된 회귀계수 부호가 피어슨 상관계수 부호와 불일치</td>
-<td>회귀계수 부호와 피어슨 상관계수 부호가 동일</td>
+<td><strong>통계 지표</strong></td>
+<td>VIF ≥ 10, Condition Index ≥ 30</td>
+<td>VIF가 작거나, 커도 신뢰구간이 충분히 좁을 때</td>
 </tr>
 <tr class="even">
+<td><strong>신뢰구간</strong></td>
+<td>너무 넓어 결론을 내릴 수 없을 때</td>
+<td>VIF가 커도 <span class="math inline">\(t\)</span>값이 충분히 클 때</td>
+</tr>
+<tr class="odd">
 <td><strong>모형 안정성</strong></td>
 <td>표본을 바꿀 때 회귀계수 추정치가 크게 요동</td>
 <td>표본 변화에도 회귀계수가 크게 변하지 않음</td>
+</tr>
+<tr class="even">
+<td><strong>구조적 공선성</strong></td>
+<td>최저차항을 해석하고 싶을 때(중심화)</td>
+<td>최고차항(곱항·제곱항)의 검정만 필요할 때</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>실제로 Applied Linear Statistical Models (4판, p.289)에서도 언급하듯이, 예측변수들 사이에 일정 수준의 상관이 존재한다고 해서 모형의 적합 자체가 저해되거나 새로운 관측값에 대한 예측이 무의미해지는 것은 아니다. 다중공선성은 주로 개별 회귀계수의 해석과 검정에 영향을 미칠 뿐, 평균 반응(mean response)이나 예측값(prediction)의 정확성에는 큰 타격을 주지 않는다.</p>
-<p>특히 최종 모형에서 추정된 회귀계수의 부호와, 해당 설명변수와 종속변수 간의 피어슨 상관계수 부호를 비교하는 것이 중요하다. 두 부호가 동일하다면, 비록 다중공선성이 존재한다고 하더라도 모형의 해석에 심각한 왜곡을 주지 않으므로 굳이 다중공선성을 해결할 필요가 없다.</p>
-<p>이는 Baron &amp; Kenny(1986)가 조절변수(moderator)와 매개변수(mediator) 모형을 제시할 때도 중요한 함의로 다루어졌다. 즉, <strong>실험변수에서 다중공선성이 없다면 문제 삼지 않아도 되며, 통제변수 사이의 공선성은 분석 목적상 자연스럽게 허용될 수 있다</strong>는 점이 핵심이다.</p>
+<p>실제로 Applied Linear Statistical Models (4판, p.289)에서도 언급하듯이, 예측변수들 사이에 상관이 존재한다고 해서 모형의 적합 자체가 저해되거나 새로운 관측값에 대한 예측이 무의미해지는 것은 아니다. 다중공선성은 주로 개별 회귀계수의 해석과 검정에 영향을 미칠 뿐, 평균 반응(mean response)이나 예측값(prediction)의 정확성에는 큰 타격을 주지 않는다. 다만 이 말에는 <strong>“관측된 자료의 영역 안에서 추론하는 한”</strong>이라는 단서가 붙는다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_predict.svg" class="img-fluid figure-img" style="width:62.0%"></p>
+<figcaption><span class="math inline">\(r = 0.95\)</span>인 자료에서 적합값의 표준오차. A(2, 1.9)와 B(2, −2)는 각 변수만 보면 모두 관측 범위 안에 있지만, B는 자료의 띠에서 벗어나 있어 표준오차가 5.7배이다.</figcaption>
+</figure>
+</div>
+<p>앞의 모의실험에서도 자료의 띠 안에 있는 점의 적합값은 상관이 0이든 0.99든 표준편차가 0.60으로 같았고, 띠에서 벗어난 점 <span class="math inline">\((1, -1)\)</span>에서는 0.74에서 6.10으로 커졌다. 예측이 목적이라도 “새 자료에서 변수 사이의 관계가 유지되는가”는 확인해야 한다. 정책이나 환경이 바뀌어 함께 움직이던 변수가 따로 움직이기 시작하면 공선성이 있는 모형의 예측은 무너진다.</p>
+<p><strong>부호 비교는 판단 기준이 되는가?</strong> 최종 모형에서 추정된 회귀계수의 부호와, 해당 설명변수와 종속변수 간의 피어슨 상관계수 부호를 비교하는 방법이 널리 쓰인다. 두 부호가 다르면 이유를 따져 보아야 한다는 점에서 유용한 <em>점검표</em>이지만, 다중공선성의 <em>판정 기준</em>으로 쓸 수는 없다. 부호가 다른 데에는 정당한 이유가 있을 수 있고, 부호가 같아도 공선성이 심할 수 있기 때문이다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_sign.svg" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>목표변수와의 상관계수(가로)와 표준화 회귀계수(세로). 붉은 점은 부호가 서로 다른 변수이고, 원의 크기는 VIF에 비례한다. VIF가 가장 큰 TAX는 부호가 일치한다.</figcaption>
+</figure>
+</div>
+<table class="table-striped caption-top table">
+<caption>부호가 말해 주는 것과 말해 주지 않는 것</caption>
+<colgroup>
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 23%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">변수</th>
+<th style="text-align: center;">상관계수</th>
+<th style="text-align: center;">회귀계수</th>
+<th style="text-align: center;">VIF</th>
+<th>무슨 일인가</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">TAX</td>
+<td style="text-align: center;">음</td>
+<td style="text-align: center;">음</td>
+<td style="text-align: center;"><strong>9.01</strong></td>
+<td>부호는 같지만 공선성이 가장 크다</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">DIS</td>
+<td style="text-align: center;">양(0.25)</td>
+<td style="text-align: center;">음 (<span class="math inline">\(t = -7.4\)</span>)</td>
+<td style="text-align: center;">3.96</td>
+<td>도심에서 멀면 공기가 맑고 산업 비율이 낮다. 이들을 고정하면 먼 곳이 싸다. <strong>교락의 조정</strong>이지 불안정이 아니다</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">RAD</td>
+<td style="text-align: center;">음</td>
+<td style="text-align: center;">양 (<span class="math inline">\(t = 4.6\)</span>)</td>
+<td style="text-align: center;">7.48</td>
+<td>TAX 등을 고정했을 때의 효과. 뒤에서 자세히 본다</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">INDUS, AGE</td>
+<td style="text-align: center;">음</td>
+<td style="text-align: center;">거의 0 (<span class="math inline">\(p = 0.74, 0.96\)</span>)</td>
+<td style="text-align: center;">3.99, 3.10</td>
+<td>다른 변수를 고정하면 고유한 기여가 거의 없다. 부호 자체에 의미가 없다</td>
+</tr>
+</tbody>
+</table>
+<p>부호가 다른 이유가 교락의 조정이라면, 단순 상관이 오히려 오해를 부르는 쪽이다(심슨의 역설). 이때 부호를 “바로잡으려고” 변수를 빼면 올바른 모형을 버리게 된다.</p>
+<p><strong>어느 변수의 공선성이 문제인가?</strong> Baron &amp; Kenny(1986)는 매개변수(mediator)와 조절변수(moderator)를 구별하면서 이 문제를 언급하였다. 매개모형에서는 X가 매개변수의 원인이므로 <strong>둘 사이의 상관은 당연하며</strong>, 그 대가로 계수 검정의 검정력이 낮아진다는 것이다. 여기서 얻는 교훈은 공선성을 <em>어디에 있느냐</em>에 따라 다르게 보아야 한다는 것이다. <strong>관심 변수(실험변수)의 VIF가 작다면 통제변수 사이의 공선성은 문제 삼지 않아도 된다.</strong> 통제변수들은 조정의 임무만 다하면 되고, 그들 각각의 계수를 해석하지 않기 때문이다.</p>
 <p><strong>매개효과 Mediator</strong></p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/매개효과.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:60.0%"></p>
+<p><img src="images/mc_mediation.svg" class="img-fluid figure-img" style="width:85.0%"></p>
+<figcaption>왼쪽은 총효과, 오른쪽은 매개변수 M을 거치는 간접효과와 직접효과.</figcaption>
 </figure>
 </div>
-<p>(순서1) <span class="math inline">\(y = a + b_{11}X + e\)</span> : <span class="math inline">\(b_{11}\)</span> 유의해야 한다.</p>
-<p>(순서2) <span class="math inline">\(Me = a + b_{21}X + e\)</span> : <span class="math inline">\(b_{21}\)</span> 유의해야 한다.</p>
-<p>(순서3) <span class="math inline">\(y = a + b_{31}X + b_{32}Me + e\)</span> : <span class="math inline">\(b_{32}\)</span> (매개효과) 유의하고 <span class="math inline">\(b_{31}\)</span>은 <span class="math inline">\(b_{11}\)</span>보다 절대값이 작아지거나 유의하지 않을 수 있음</p>
+<p>(순서1) <span class="math inline">\(y = a + b_{11}X + e\)</span> : <span class="math inline">\(b_{11}\)</span>은 <strong>총효과</strong>(<span class="math inline">\(c\)</span>)이다. 유의해야 한다.</p>
+<p>(순서2) <span class="math inline">\(Me = a + b_{21}X + e\)</span> : <span class="math inline">\(b_{21}\)</span>(그림의 <span class="math inline">\(a\)</span>)이 유의해야 한다.</p>
+<p>(순서3) <span class="math inline">\(y = a + b_{31}X + b_{32}Me + e\)</span> : <span class="math inline">\(b_{32}\)</span>(그림의 <span class="math inline">\(b\)</span>)가 유의하고, <strong>직접효과</strong> <span class="math inline">\(b_{31}\)</span>(<span class="math inline">\(c'\)</span>)은 <span class="math inline">\(b_{11}\)</span>보다 절대값이 작아지거나 유의하지 않을 수 있다.</p>
+<p><strong>매개효과(간접효과)의 크기는 <span class="math inline">\(b_{32}\)</span>가 아니라 곱 <span class="math inline">\(b_{21} \times b_{32}\)</span>이다.</strong> 세 회귀를 같은 자료로 OLS 적합하면 <span class="math inline">\(b_{11} = b_{31} + b_{21}b_{32}\)</span>가 정확히 성립한다. 앞에서 본 생략변수의 식과 똑같은 식이다. 같은 식이지만 M이 X의 <em>결과</em>이면 매개, X와 y의 공통 <em>원인</em>이면 교락이라고 부르며, 어느 쪽인지는 자료가 아니라 이론이 정한다.</p>
+<p>인공자료로 확인해 보자. 교육 시간이 직무 역량을 높이고(0.5), 역량이 성과를 높이며(0.6), 교육이 성과에 직접 미치는 효과도 있다(0.15)고 설정하였다. 참 간접효과는 <span class="math inline">\(0.5 \times 0.6 = 0.30\)</span>이다.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">7</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">300</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> rng.normal(<span class="dv">50</span>, <span class="dv">10</span>, n)                              <span class="co"># 교육 시간</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>m_ <span class="op">=</span> <span class="dv">10</span> <span class="op">+</span> <span class="fl">0.50</span> <span class="op">*</span> x <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">6</span>, n)               <span class="co"># 직무 역량(매개변수)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>perf <span class="op">=</span> <span class="dv">5</span> <span class="op">+</span> <span class="fl">0.15</span> <span class="op">*</span> x <span class="op">+</span> <span class="fl">0.60</span> <span class="op">*</span> m_ <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">6</span>, n)  <span class="co"># 성과</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>D <span class="op">=</span> pd.DataFrame({<span class="st">"x"</span>: x, <span class="st">"m"</span>: m_, <span class="st">"y"</span>: perf})</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> effects(D):</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> smf.ols(<span class="st">"y ~ x"</span>, D).fit().params[<span class="st">"x"</span>]</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> smf.ols(<span class="st">"m ~ x"</span>, D).fit().params[<span class="st">"x"</span>]</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> smf.ols(<span class="st">"y ~ x + m"</span>, D).fit().params</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> c, a, s[<span class="st">"m"</span>], s[<span class="st">"x"</span>], a <span class="op">*</span> s[<span class="st">"m"</span>]</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">", "</span>.join(<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">}</span><span class="ss"> = </span><span class="sc">{</span>v<span class="sc">:.3f}</span><span class="ss">"</span> <span class="cf">for</span> k, v <span class="kw">in</span> <span class="bu">zip</span>([<span class="st">"c"</span>, <span class="st">"a"</span>, <span class="st">"b"</span>, <span class="st">"c'"</span>, <span class="st">"ab"</span>], effects(D))))</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>boot <span class="op">=</span> [effects(D.sample(n, replace<span class="op">=</span><span class="va">True</span>, random_state<span class="op">=</span>i))[<span class="dv">4</span>] <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2000</span>)]</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"간접효과 95% 붓스트랩 신뢰구간:"</span>, np.percentile(boot, [<span class="fl">2.5</span>, <span class="fl">97.5</span>]).<span class="bu">round</span>(<span class="dv">3</span>))</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"VIF(x, m):"</span>, vif_table(D[[<span class="st">"x"</span>, <span class="st">"m"</span>]])[<span class="st">"VIF"</span>].<span class="bu">round</span>(<span class="dv">2</span>).tolist())</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> smf.ols(<span class="st">"y ~ x + m"</span>, D).fit()</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"c' = </span><span class="sc">%.3f</span><span class="st">, se </span><span class="sc">%.3f</span><span class="st">, p = </span><span class="sc">%.3f</span><span class="st">"</span> <span class="op">%</span> (fit.params[<span class="st">"x"</span>], fit.bse[<span class="st">"x"</span>], fit.pvalues[<span class="st">"x"</span>]))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>c = 0.368, a = 0.478, b = 0.622, c' = 0.071, ab = 0.298
+간접효과 95% 붓스트랩 신뢰구간: [0.231 0.373]
+VIF(x, m): [1.64, 1.64]
+c' = 0.071, se 0.047, p = 0.132</code></pre>
+<p>간접효과 0.298은 참값 0.30에 가깝고 신뢰구간이 0을 포함하지 않으므로 매개효과가 있다. 그런데 직접효과는 0.071로 유의하지 않게 나왔다. 여기서 “완전매개”라고 결론 내리면 틀린다. 참 직접효과는 0.15로 설정했기 때문이다. X와 M의 공선성 때문에 직접효과의 표준오차가 <span class="math inline">\(\sqrt{1.64} = 1.28\)</span>배로 커져 검정력이 떨어진 것이다. 바로 Baron과 Kenny가 경고한 상황이다.</p>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="매개분석의 현재 관행">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+매개분석의 현재 관행
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>세 단계의 유의성을 차례로 확인하는 방법은 검정력이 낮다. 요즘은 간접효과 <span class="math inline">\(ab\)</span>를 직접 추정하고 <strong>붓스트랩 신뢰구간</strong>으로 검정한다. <span class="math inline">\(ab\)</span>의 분포는 좌우대칭이 아니므로 정규근사(Sobel 검정)보다 붓스트랩이 낫다.</li>
+<li>(순서1)의 총효과가 유의하지 않아도 매개효과는 있을 수 있다. 직접효과와 간접효과의 부호가 반대이면 서로 상쇄된다.</li>
+<li>“완전매개·부분매개”의 구분보다 간접효과의 크기와 신뢰구간을 보고한다.</li>
+<li>X가 무작위로 배정되어도 M은 무작위가 아니다. M과 y의 공통 원인이 있으면 <span class="math inline">\(b_{32}\)</span>가 편의된다.</li>
+</ul>
+</div>
+</div>
 <p><strong>조절효과 Moderate</strong></p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/조절효과.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:60.0%"></p>
+<p><img src="images/mc_moderation.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) 조절변수는 X가 y에 미치는 영향의 크기를 바꾼다. (b) 보스턴 자료에서 LSTAT의 기울기는 방 수가 많은 지역일수록 가파르다.</figcaption>
 </figure>
 </div>
 <p><span class="math inline">\(y = a + b_{1}X + b_{2}MO + b_{3}X \times MO + e\)</span></p>
-<p><span class="math inline">\(b_{3}\)</span>는 반드시 유의해야 한다.</p>
+<p>조절효과가 있다고 말하려면 <span class="math inline">\(b_{3}\)</span>가 유의해야 한다. 이 모형에서 X의 효과는 하나의 숫자가 아니라 <span class="math inline">\(b_1 + b_3 MO\)</span>이다. 따라서 <span class="math inline">\(b_1\)</span>은 “X의 효과”가 아니라 <strong><span class="math inline">\(MO = 0\)</span>일 때의</strong> X의 효과이고, 곱항을 넣으면 <span class="math inline">\(b_1\)</span>과 <span class="math inline">\(b_2\)</span>가 유의하지 않더라도 원래 변수를 빼지 않는다.</p>
+<p>곱항은 원래 변수와 상관이 높으므로 구조적 다중공선성이 생긴다. 보스턴 자료에서 방의 수(RM)가 LSTAT의 효과를 조절하는지 보면서 중심화의 역할을 확인해 보자.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> df[[<span class="st">"MEDV"</span>, <span class="st">"LSTAT"</span>, <span class="st">"RM"</span>]].copy()</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>d[<span class="st">"L"</span>], d[<span class="st">"R"</span>] <span class="op">=</span> d[<span class="st">"LSTAT"</span>] <span class="op">-</span> d[<span class="st">"LSTAT"</span>].mean(), d[<span class="st">"RM"</span>] <span class="op">-</span> d[<span class="st">"RM"</span>].mean()      <span class="co"># 중심화</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>d[<span class="st">"zL"</span>], d[<span class="st">"zR"</span>] <span class="op">=</span> d[<span class="st">"L"</span>] <span class="op">/</span> d[<span class="st">"LSTAT"</span>].std(), d[<span class="st">"R"</span>] <span class="op">/</span> d[<span class="st">"RM"</span>].std()            <span class="co"># 표준화</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, a, b <span class="kw">in</span> [(<span class="st">"원자료"</span>, <span class="st">"LSTAT"</span>, <span class="st">"RM"</span>), (<span class="st">"중심화"</span>, <span class="st">"L"</span>, <span class="st">"R"</span>), (<span class="st">"표준화"</span>, <span class="st">"zL"</span>, <span class="st">"zR"</span>)]:</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> pd.DataFrame({<span class="st">"LSTAT"</span>: d[a], <span class="st">"RM"</span>: d[b], <span class="st">"LSTAT x RM"</span>: d[a] <span class="op">*</span> d[b]})</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> sm.OLS(d[<span class="st">"MEDV"</span>], sm.add_constant(D)).fit()</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> pd.DataFrame({<span class="st">"VIF"</span>: vif_table(D)[<span class="st">"VIF"</span>], <span class="st">"계수"</span>: m.params, <span class="st">"se"</span>: m.bse, <span class="st">"t"</span>: m.tvalues}).loc[D.columns]</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"[</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">] R2 = </span><span class="sc">{</span>m<span class="sc">.</span>rsquared<span class="sc">:.4f}</span><span class="ss">"</span>)<span class="op">;</span> <span class="bu">print</span>(out.<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>[원자료] R2 = 0.7402
+               VIF     계수     se       t
+LSTAT       49.301  2.194  0.206  10.666
+RM           2.822  9.701  0.500  19.393
+LSTAT x RM  40.558 -0.485  0.035 -14.018
+[중심화] R2 = 0.7402
+              VIF     계수     se       t
+LSTAT       1.869 -0.854  0.040 -21.313
+RM          1.739  3.565  0.393   9.080
+LSTAT x RM  1.168 -0.485  0.035 -14.018
+[표준화] R2 = 0.7402
+              VIF     계수     se       t
+LSTAT       1.869 -6.096  0.286 -21.313
+RM          1.739  2.505  0.276   9.080
+LSTAT x RM  1.168 -2.433  0.174 -14.018</code></pre>
+<table class="table-striped caption-top table">
+<caption>중심화의 효과</caption>
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>중심화로 달라지는 것</th>
+<th>달라지지 않는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>LSTAT의 VIF 49.3 → 1.87</td>
+<td>곱항의 계수 −0.485, 표준오차 0.035, <span class="math inline">\(t = -14.0\)</span></td>
+</tr>
+<tr class="even">
+<td>LSTAT의 계수 <span class="math inline">\(+2.19\)</span> → <span class="math inline">\(-0.85\)</span></td>
+<td><span class="math inline">\(R^2 = 0.740\)</span>, 모든 적합값과 예측값</td>
+</tr>
+<tr class="odd">
+<td>LSTAT 계수의 <strong>의미</strong>: “방이 0개일 때” → “방이 평균(6.28개)일 때”</td>
+<td>특정 RM에서의 LSTAT 효과</td>
+</tr>
+</tbody>
+</table>
+<p>원자료에서 LSTAT의 계수가 <span class="math inline">\(+2.19\)</span>라고 해서 저소득층 비율이 높을수록 집값이 오른다는 뜻이 아니다. 방이 0개인 집이라는 있을 수 없는 상황으로 외삽한 값일 뿐이다. 식으로 확인하면 <span class="math inline">\(2.194 - 0.485 \times 6.285 = -0.854\)</span>로 중심화한 계수와 일치한다. <strong>두 모형은 같은 모형을 다르게 적은 것</strong>이다. 중심화는 검정력을 높이지도, 예측을 개선하지도 않는다. 해석이 쉬운 자리로 원점을 옮길 뿐이다.</p>
 </section>
 </section>
 <section id="다중공선성-진단" class="level2" data-number="2">
@@ -720,21 +1141,21 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><strong>상관계수 행렬</strong></td>
-<td>상관계수 &gt; 0.7 주의</td>
+<td><span class="math inline">\(\lvert r \rvert &gt; 0.7\)</span> 주의</td>
 <td>직관적, 계산 간단</td>
 <td>쌍체(pairwise)만 포착</td>
 </tr>
 <tr class="even">
 <td><strong>VIF</strong></td>
 <td>VIF ≥ 5 (또는 10)</td>
-<td>다변수 공선성 탐지</td>
-<td>쌍체 관계에는 미흡</td>
+<td>여러 변수가 얽힌 공선성까지 변수별로 수치화</td>
+<td><em>누구와</em> 얽혔는지는 알려 주지 않음</td>
 </tr>
 <tr class="odd">
-<td><strong>상태지수 CI</strong></td>
-<td>CI ≥ 30 심각</td>
-<td>주성분 기반 체계적 진단</td>
-<td>계산 복잡, 해석 어려움</td>
+<td><strong>상태지수 CI + 분산분해비율</strong></td>
+<td>CI ≥ 30이고 비율 0.5 이상인 변수가 둘 이상</td>
+<td>공선성 관계의 개수와 관련 변수를 찾음</td>
+<td>계산 복잡, 절편·척도 처리에 따라 값이 다름</td>
 </tr>
 </tbody>
 </table>
@@ -745,13 +1166,65 @@ window.Quarto = {
 <section id="산점도상관계수" class="level4" data-number="2.1.1">
 <h4 data-number="2.1.1" class="anchored" data-anchor-id="산점도상관계수"><span class="header-section-number">2.1.1</span> 산점도·상관계수</h4>
 <p>다중공선성을 진단하는 가장 기본적인 출발점은 산점도 행렬과 상관계수 행렬이다. 회귀분석을 시작할 때, 먼저 산점도 행렬을 통해 종속변수와 각 설명변수의 관계를 시각적으로 살펴볼 수 있으며, 동시에 설명변수들 사이의 관계도 확인할 수 있다.</p>
-<p>이 방법은 직관적이고 계산이 간단하다는 장점이 있지만, 몇 가지 한계가 있다. 무엇보다 상관계수 행렬은 설명변수들 간의 쌍체(pairwise) 관계만 보여줄 뿐, 여러 변수들이 함께 작용하는 경우의 다중공선성을 직접 검정하지는 못한다. 단순히 상관계수가 높다고 해서 반드시 심각한 다중공선성이 발생한다고 단정할 수 없고, 반대로 상관계수가 낮더라도 다중공선성이 존재할 수 있다.</p>
-<p>따라서 산점도와 상관계수는 다중공선성을 “예상하고 탐색하는 도구”일 뿐, 유의성 검정을 제공하지는 못한다는 점을 명확히 이해할 필요가 있다.</p>
+<p>이 방법은 직관적이고 계산이 간단하다는 장점이 있지만, 몇 가지 한계가 있다. 무엇보다 상관계수 행렬은 설명변수들 간의 쌍체(pairwise) 관계만 보여줄 뿐, 여러 변수들이 함께 작용하는 경우의 다중공선성을 직접 보여주지는 못한다. 단순히 상관계수가 높다고 해서 반드시 심각한 다중공선성이 발생한다고 단정할 수 없고, 반대로 상관계수가 낮더라도 다중공선성이 존재할 수 있다.</p>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="예: 상관계수는 모두 0.7 이하인데 VIF는 50">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+예: 상관계수는 모두 0.7 이하인데 VIF는 50
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>세 변수의 상관계수가 <span class="math inline">\(r_{12} = 0\)</span>, <span class="math inline">\(r_{13} = r_{23} = 0.7\)</span>이라고 하자. 어느 쌍도 0.7을 넘지 않는다. 그런데 <span class="math inline">\(X_3\)</span>을 <span class="math inline">\(X_1, X_2\)</span>에 회귀하면 <span class="math inline">\(X_1\)</span>과 <span class="math inline">\(X_2\)</span>가 무상관이므로</p>
+<p><span class="math display">\[R_3^2 = r_{13}^2 + r_{23}^2 = 0.49 + 0.49 = 0.98, \qquad VIF_3 = \frac{1}{1 - 0.98} = 50\]</span></p>
+<p>이다. <span class="math inline">\(X_3\)</span>이 사실상 <span class="math inline">\(X_1 + X_2\)</span>이기 때문이다. 상관계수 행렬만 보았다면 놓쳤을 것이다.</p>
+</div>
+</div>
+<p>따라서 산점도와 상관계수는 다중공선성을 “예상하고 탐색하는 도구”이다. 그래도 산점도를 건너뛰어서는 안 된다. VIF나 상태지수는 숫자만 줄 뿐, 그 상관이 자료 전체의 경향인지 <strong>몇몇 관측치가 만든 것인지</strong> 알려 주지 않는다. 뒤의 RAD–TAX가 바로 그런 경우이다.</p>
 </section>
 <section id="분산팽창지수-vif" class="level4" data-number="2.1.2">
 <h4 data-number="2.1.2" class="anchored" data-anchor-id="분산팽창지수-vif"><span class="header-section-number">2.1.2</span> 분산팽창지수 VIF</h4>
 <p><span class="math inline">\(VIF_{k} = \frac{1}{1 - R_{k}^{2}}\)</span></p>
-<p>특정 예측변수를 목표변수로 하고 나머지 예측변수를 설명변수로 하여 회귀분석 한 후 결정계수를 구한다. 결정계수 <span class="math inline">\(R_{k}^{2}\)</span> 값이 크다는 것은 <span class="math inline">\(X_{k}\)</span>가 다른 예측변수들에 의해 충분히 설명되고 있다는 것이고 이는 바로 다중공선성 문제가 발생할 수 있다는 증거이다. 만약 결정계수 <span class="math inline">\(R^{2} = 0.9\)</span>이면 분산팽창지수 <span class="math inline">\(VIF = 10\)</span>이다.</p>
+<p>특정 예측변수를 목표변수로 하고 나머지 예측변수를 설명변수로 하여 회귀분석 한 후 결정계수를 구한다. 결정계수 <span class="math inline">\(R_{k}^{2}\)</span> 값이 크다는 것은 <span class="math inline">\(X_{k}\)</span>가 다른 예측변수들에 의해 충분히 설명되고 있다는 것이고 이는 바로 다중공선성 문제가 발생할 수 있다는 증거이다. 만약 결정계수 <span class="math inline">\(R_k^{2} = 0.9\)</span>이면 분산팽창지수 <span class="math inline">\(VIF = 10\)</span>이다. VIF의 역수 <span class="math inline">\(1 - R_k^2\)</span>을 <strong>허용도(tolerance)</strong>라고 한다.</p>
+<p>이름이 “분산팽창”인 이유는 계수의 분산 식에 그대로 나타난다.</p>
+<p><span class="math display">\[V(\widehat b_k) = \frac{\sigma^2}{S_{kk}} \times VIF_k = \frac{\sigma^2}{(n - 1)\,s_k^2\,(1 - R_k^2)}, \qquad S_{kk} = \sum_i (x_{ik} - \overline x_k)^2\]</span></p>
+<p>VIF는 “<span class="math inline">\(X_k\)</span>가 다른 예측변수와 무상관이었다면”에 비해 분산이 몇 배가 되었는지를 나타낸다. 표준오차는 <span class="math inline">\(\sqrt{VIF}\)</span>배가 된다. VIF가 4이면 신뢰구간의 길이가 2배, 9이면 3배이다. 변수가 두 개뿐이면 <span class="math inline">\(R_1^2 = R_2^2 = r_{12}^2\)</span>이므로 <span class="math inline">\(VIF = 1/(1 - r_{12}^2)\)</span>이고, 일반적으로 VIF는 <strong>예측변수 상관계수 행렬의 역행렬의 대각원소</strong>와 같다.</p>
+<p>이 식은 중요한 사실을 하나 더 알려 준다. 계수의 정밀도를 정하는 것은 VIF만이 아니다.</p>
+<table class="table-striped caption-top table">
+<caption>계수의 분산을 결정하는 네 가지</caption>
+<thead>
+<tr class="header">
+<th>분산을 결정하는 요소</th>
+<th>분산을 줄이려면</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>오차분산 <span class="math inline">\(\sigma^2\)</span></td>
+<td>설명력 있는 변수를 추가하여 잔차를 줄인다</td>
+</tr>
+<tr class="even">
+<td>표본 크기 <span class="math inline">\(n\)</span></td>
+<td>자료를 더 모은다</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(X_k\)</span>의 산포 <span class="math inline">\(s_k^2\)</span></td>
+<td><span class="math inline">\(X_k\)</span>의 범위를 넓게 설계한다</td>
+</tr>
+<tr class="even">
+<td>공선성 <span class="math inline">\(VIF_k\)</span></td>
+<td><span class="math inline">\(X_k\)</span>가 다른 변수와 따로 움직이는 자료를 모은다</td>
+</tr>
+</tbody>
+</table>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_vif_curve.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) VIF는 상관이 0.9를 넘어서야 급격히 커진다. (b) 표본이 크면 공선성의 손실을 메울 수 있다. 검은 점 세 개는 정밀도가 같다.</figcaption>
+</figure>
+</div>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -764,43 +1237,96 @@ VIF 판단 기준
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
 <colgroup>
-<col style="width: 34%">
-<col style="width: 26%">
-<col style="width: 39%">
+<col style="width: 24%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 18%">
+<col style="width: 27%">
 </colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: center;">VIF 값</th>
-<th>판단</th>
+<th style="text-align: center;"><span class="math inline">\(R_k^2\)</span></th>
+<th style="text-align: center;">표준오차 배율</th>
+<th>흔히 쓰는 판단</th>
 <th>참고 문헌</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td style="text-align: center;"><strong>≥ 10</strong></td>
+<td style="text-align: center;">0.90</td>
+<td style="text-align: center;">3.2배</td>
 <td>심각한 다중공선성</td>
 <td>Hair et al.&nbsp;(1995), Multivariate Data Analysis</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;"><strong>≥ 5</strong></td>
+<td style="text-align: center;">0.80</td>
+<td style="text-align: center;">2.2배</td>
 <td>문제 수준</td>
 <td>Ringle et al.&nbsp;(2015)</td>
 </tr>
 <tr class="odd">
 <td style="text-align: center;"><strong>≥ 2.5</strong></td>
-<td>빅데이터 보수적 기준</td>
-<td>현대 데이터 분석 관행</td>
+<td style="text-align: center;">0.60</td>
+<td style="text-align: center;">1.6배</td>
+<td>보수적 기준</td>
+<td>일부 사회과학 연구의 관행</td>
 </tr>
 </tbody>
 </table>
-<p>다수의 예측변수들에 의해 설명되는 정도를 나타내지만 상관계수와 같이 두 개의(쌍체) 예측변수에 의한 진단에는 적절하지 못하다.</p>
+<p>이 값들은 통계 이론에서 나온 임계값이 아니라 <strong>경험적인 관행</strong>이다. 표본이 크면 VIF가 10이어도 신뢰구간이 충분히 좁을 수 있고, 표본이 작으면 VIF가 3이어도 결론을 내리지 못할 수 있다. 특히 자료가 클수록 같은 VIF의 해로움은 작아진다.</p>
 </div>
 </div>
+<p>VIF를 쓸 때 주의할 점이 두 가지 더 있다.</p>
+<ul>
+<li><strong>절편을 넣고 계산한다.</strong> statsmodels의 <code>variance_inflation_factor</code>는 받은 행렬을 그대로 사용하므로, 상수항 열을 추가하지 않으면 전혀 다른(대개 터무니없이 큰) 값이 나온다.</li>
+<li><strong>더미변수 묶음, 다항식의 항, 곱항</strong>에는 개별 VIF가 어울리지 않는다. 범주형 변수의 더미 VIF는 기준범주를 무엇으로 잡느냐에 따라 달라진다. 이런 묶음에는 일반화 VIF(GVIF; Fox &amp; Monette, 1992)를 쓰고, 계수의 개수가 <span class="math inline">\(df\)</span>일 때 <span class="math inline">\(GVIF^{1/(2df)}\)</span>를 <span class="math inline">\(\sqrt{VIF}\)</span>에 해당하는 값으로 본다.</li>
+</ul>
 </section>
 <section id="상태지수-condition-index" class="level4" data-number="2.1.3">
 <h4 data-number="2.1.3" class="anchored" data-anchor-id="상태지수-condition-index"><span class="header-section-number">2.1.3</span> 상태지수 Condition Index</h4>
-<p><span class="math inline">\(CI = \sqrt{\frac{\lambda_{max}}{\lambda_{k}}}\)</span></p>
-<p>예측변수의 공분산(상관계수)행렬을 이용하여 고유값 eigen value(<span class="math inline">\(\lambda_{k}\)</span>)를 구한다. 이에 대응하는 Norm 1인 고유벡터가 주성분 부하 loading이다.</p>
+<p><span class="math inline">\(CI_k = \sqrt{\frac{\lambda_{max}}{\lambda_{k}}}\)</span></p>
+<p>척도를 맞춘 예측변수 행렬 <span class="math inline">\(X\)</span>의 <span class="math inline">\(X'X\)</span>에서 고유값 eigen value(<span class="math inline">\(\lambda_{k}\)</span>)를 구한다. 이에 대응하는 Norm 1인 고유벡터가 주성분 부하 loading이다. 고유값 <span class="math inline">\(\lambda_k\)</span>가 0에 가깝다는 것은 그 고유벡터를 계수로 하는 변수들의 일차결합이 거의 변하지 않는다는 뜻, 즉 <strong>거의 일정한 관계식이 하나 존재한다</strong>는 뜻이다. 따라서 큰 상태지수의 <em>개수</em>가 공선성 관계의 개수이다. 가장 큰 상태지수를 <strong>조건수(condition number)</strong>라고 한다.</p>
+<p><strong>무엇의 고유값인가?</strong> 두 가지 방식이 쓰이며 값이 크게 다르다.</p>
+<table class="table-striped caption-top table">
+<caption>상태지수를 계산하는 두 가지 방식</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Belsley–Kuh–Welsch (1980)</th>
+<th>상관계수 행렬</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>자료 처리</td>
+<td>절편 열 포함, <strong>중심화하지 않고</strong> 각 열의 길이를 1로</td>
+<td>중심화하고 표준화, 절편 제외</td>
+</tr>
+<tr class="even">
+<td>잡아내는 것</td>
+<td>예측변수 사이의 관계 + 절편과의 관계(평균에 비해 산포가 작은 변수)</td>
+<td>예측변수 사이의 관계만</td>
+</tr>
+<tr class="odd">
+<td>값의 크기</td>
+<td>크다</td>
+<td>작다</td>
+</tr>
+<tr class="even">
+<td>기준 30의 적용</td>
+<td><strong>이 방식을 위한 기준</strong></td>
+<td>그대로 적용하면 공선성을 놓친다</td>
+</tr>
+</tbody>
+</table>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -837,100 +1363,115 @@ VIF 판단 기준
 </tr>
 </tbody>
 </table>
-<p>고유벡터 내의 부하크기가 상대적으로 큰 변수들 간에는 상관관계가 높다. 상태지수가 30 이상인 부하벡터에서 부하계수가 상대적으로 큰 변수들에 의해 다중공선성 문제가 발생한다고 진단한다.</p>
+<p>상태지수가 큰 성분에서 <strong>분산분해비율(variance decomposition proportion)이 0.5 이상인 변수가 둘 이상</strong>이면, 그 변수들이 공선성에 얽혀 있다고 진단한다.</p>
 </div>
 </div>
+<p>분산분해비율은 변수 <span class="math inline">\(j\)</span>의 계수 분산을 성분별로 나눈 몫이다. 계수의 분산은 <span class="math inline">\(V(\widehat b_j) = \sigma^2 \sum_k v_{jk}^2/\lambda_k\)</span>로 성분들의 합이므로, 성분 <span class="math inline">\(k\)</span>의 몫은</p>
+<p><span class="math display">\[\pi_{kj} = \frac{v_{jk}^2/\lambda_k}{\sum_{l} v_{jl}^2/\lambda_l}, \qquad \sum_k \pi_{kj} = 1\]</span></p>
+<p>이다. <strong>변수마다</strong> 모든 성분에 걸친 합이 1이 되도록 나눈다. 고유벡터의 부하만 보아도 관련 변수를 짐작할 수 있지만, 그 성분이 실제로 어느 계수의 분산을 얼마나 키웠는지는 이 비율이 말해 준다.</p>
 </section>
 <section id="권장-진단-방법" class="level4" data-number="2.1.4">
 <h4 data-number="2.1.4" class="anchored" data-anchor-id="권장-진단-방법"><span class="header-section-number">2.1.4</span> 권장 진단 방법</h4>
-<p>다중공선성을 진단할 때는 우선 분산팽창지수(VIF)를 활용하는 것이 일반적이다. 실무적으로는 VIF ≥ 3을 기준으로 주의가 필요하다고 본다. 이때 단순히 모든 변수를 대상으로 일괄 판단하기보다는, 최종적으로 유의하다고 확인된 설명변수를 중심으로 검토하는 것이 바람직하다.</p>
-<p>특히 최종 모형에서 추정된 회귀계수의 부호와, 해당 설명변수와 종속변수 간의 피어슨 상관계수 부호를 비교하는 것이 중요하다. 두 부호가 동일하다면, 비록 다중공선성이 존재한다고 하더라도 모형의 해석에 심각한 왜곡을 주지 않으므로 굳이 다중공선성을 해결할 필요가 없다.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Boston Housing: Multicollinearity Diagnostics</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> fetch_openml</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.stats.outliers_influence <span class="im">import</span> variance_inflation_factor</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># 1) 데이터 로드</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>boston <span class="op">=</span> fetch_openml(name<span class="op">=</span><span class="st">"boston"</span>, version<span class="op">=</span><span class="dv">1</span>, as_frame<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> boston.frame.copy()</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c <span class="kw">in</span> df.columns:</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> df[c].dtype.name <span class="kw">in</span> [<span class="st">"object"</span>, <span class="st">"category"</span>]:</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        df[c] <span class="op">=</span> pd.to_numeric(df[c].astype(<span class="bu">str</span>).<span class="bu">str</span>.strip(), errors<span class="op">=</span><span class="st">"coerce"</span>)</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> df.dropna().reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> df[<span class="st">"MEDV"</span>]</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> df.drop(columns<span class="op">=</span>[<span class="st">"MEDV"</span>,<span class="st">"ZN"</span>])</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"전체 예측변수 목록:"</span>, <span class="bu">list</span>(X.columns))</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># 2) 상관계수 행렬</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[1] 상관계수 행렬 (medv 포함)"</span>)</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>corr <span class="op">=</span> df.corr()</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(corr.<span class="bu">round</span>(<span class="dv">3</span>))</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co"># 3) VIF 계산</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_vif(Xdf):</span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>    X_ <span class="op">=</span> sm.add_constant(Xdf)</span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>    vif_list <span class="op">=</span> []</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, col <span class="kw">in</span> <span class="bu">enumerate</span>(X_.columns):</span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> col <span class="op">==</span> <span class="st">"const"</span>:</span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>            <span class="cf">continue</span></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>        vif <span class="op">=</span> variance_inflation_factor(X_.values, i)</span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>        vif_list.append({<span class="st">"variable"</span>: col, <span class="st">"VIF"</span>: vif})</span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame(vif_list).sort_values(<span class="st">"VIF"</span>, ascending<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[2] VIF (모든 변수)"</span>)</span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>vif_tbl <span class="op">=</span> compute_vif(X)</span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(vif_tbl.<span class="bu">round</span>(<span class="dv">3</span>))</span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># 4) Condition Index</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> condition_index(Xdf):</span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> (Xdf <span class="op">-</span> Xdf.mean(axis<span class="op">=</span><span class="dv">0</span>)) <span class="op">/</span> Xdf.std(axis<span class="op">=</span><span class="dv">0</span>, ddof<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> np.corrcoef(Z.values, rowvar<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>    eigvals, eigvecs <span class="op">=</span> np.linalg.eigh(C)</span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>    lam_max <span class="op">=</span> eigvals.<span class="bu">max</span>()</span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>    ci <span class="op">=</span> np.sqrt(lam_max <span class="op">/</span> eigvals)</span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>    Phi <span class="op">=</span> eigvecs <span class="op">/</span> np.sqrt(eigvals)[<span class="va">None</span>, :]</span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>    phi2 <span class="op">=</span> Phi<span class="op">**</span><span class="dv">2</span></span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>    prop <span class="op">=</span> phi2 <span class="op">/</span> phi2.<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">0</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>    ci_tbl <span class="op">=</span> pd.DataFrame({</span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>        <span class="st">"eigenvalue"</span>: eigvals,</span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>        <span class="st">"condition_index"</span>: ci</span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>    })</span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>    prop_tbl <span class="op">=</span> pd.DataFrame(</span>
-<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>        prop,</span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>        index<span class="op">=</span>Xdf.columns,</span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>        columns<span class="op">=</span>[<span class="ss">f"eig</span><span class="sc">{</span>k<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(eigvals))]</span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ci_tbl.sort_values(<span class="st">"condition_index"</span>, ascending<span class="op">=</span><span class="va">True</span>), prop_tbl</span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a>ci_tbl, prop_tbl <span class="op">=</span> condition_index(X)</span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[3] Condition Index"</span>)</span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ci_tbl.<span class="bu">round</span>(<span class="dv">3</span>))</span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[3-1] Variance-Decomposition Proportions"</span>)</span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(prop_tbl.<span class="bu">round</span>(<span class="dv">3</span>))</span>
-<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a><span class="co"># 5) 전체 변수 포함 OLS 회귀 적합</span></span>
-<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a>X_const <span class="op">=</span> sm.add_constant(X)</span>
-<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>ols_full <span class="op">=</span> sm.OLS(y, X_const).fit()</span>
-<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[4] 전체 회귀 결과 요약"</span>)</span>
-<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ols_full.summary())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>전체 예측변수 목록: [‘CRIM’, ‘INDUS’, ‘CHAS’, ‘NOX’, ‘RM’, ‘AGE’, ‘DIS’, ‘RAD’, ‘TAX’, ‘PTRATIO’, ‘B’, ‘LSTAT’]</p>
-<p>[2] VIF (모든 변수)</p>
-<p>variable VIF <br> 8 TAX 8.560 <br> 7 RAD 7.401 <br> 3 NOX 4.388 <br> 1 INDUS 3.946 <br> 6 DIS 3.314 <br> 5 AGE 3.056 <br> 11 LSTAT 2.933 <br> 4 RM 1.887 <br> 0 CRIM 1.779 <br> 9 PTRATIO 1.625 <br> 10 B 1.348 <br> 2 CHAS 1.074</p>
-<p>[3] Condition Index: 최대 Condition Index = 9.36 (기준선 30 미만)</p>
+<p>다중공선성을 진단할 때는 우선 분산팽창지수(VIF)를 활용하는 것이 일반적이다. 실무적으로는 VIF가 5를 넘으면 주의해서 살펴본다. 이때 단순히 모든 변수를 대상으로 일괄 판단하기보다는, 최종 모형에 남은 설명변수, 그중에서도 해석하려는 변수를 중심으로 검토하는 것이 바람직하다.</p>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="진단 절차">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+진단 절차
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><strong>산점도와 상관계수</strong>: 강하게 얽힌 쌍이 있는가? 그 상관은 자료 전체에서 나오는가, 일부 군집이나 이상점에서 나오는가?</li>
+<li><strong>VIF</strong>: 해석할 변수의 VIF는 얼마인가? 표준오차가 몇 배가 되었나?</li>
+<li><strong>상태지수와 분산분해비율</strong>: VIF가 큰 변수가 여럿이면, 관계가 하나인지 둘인지, 누가 누구와 얽혔는지 확인한다.</li>
+<li><strong>신뢰구간</strong>: 그래서 결론을 내리지 못할 만큼 넓은가? 그렇지 않다면 여기서 멈춘다.</li>
+<li><strong>부호 점검</strong>: 상관계수와 부호가 다르면 이유(교락, 불안정, 무의미한 0 근처 값)를 설명한다.</li>
+</ol>
+</div>
+</div>
+<p>이 절차를 보스턴 자료의 13개 예측변수에 적용해 보자. <code>df</code>, <code>X</code>, <code>y</code>는 앞에서 만든 것이다.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.stats.outliers_influence <span class="im">import</span> variance_inflation_factor</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vif_table(X):</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""VIF, 허용도, 표준오차 팽창배율(절편은 넣되 표에서는 제외)"""</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    Xc <span class="op">=</span> sm.add_constant(X)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> pd.Series([variance_inflation_factor(Xc.values, i) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, Xc.shape[<span class="dv">1</span>])], index<span class="op">=</span>X.columns)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame({<span class="st">"VIF"</span>: v, <span class="st">"허용도"</span>: <span class="dv">1</span> <span class="op">/</span> v, <span class="st">"se배율"</span>: np.sqrt(v)}).sort_values(<span class="st">"VIF"</span>, ascending<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>full <span class="op">=</span> sm.OLS(y, sm.add_constant(X)).fit()</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> vif_table(X)</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>t[<span class="st">"계수"</span>], t[<span class="st">"p값"</span>] <span class="op">=</span> full.params, full.pvalues</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>t[<span class="st">"MEDV와 r"</span>] <span class="op">=</span> X.corrwith(y)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(t.<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co"># 상관계수 행렬의 역행렬 대각원소 = VIF</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(np.allclose(np.diag(np.linalg.inv(X.corr())), vif_table(X).loc[X.columns, <span class="st">"VIF"</span>]))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>           VIF    허용도   se배율      계수     p값  MEDV와 r
+TAX      9.009  0.111  3.001  -0.012  0.001   -0.469
+RAD      7.484  0.134  2.736   0.306  0.000   -0.382
+NOX      4.394  0.228  2.096 -17.767  0.000   -0.427
+INDUS    3.992  0.251  1.998   0.021  0.738   -0.484
+DIS      3.956  0.253  1.989  -1.476  0.000    0.250
+AGE      3.101  0.322  1.761   0.001  0.958   -0.377
+LSTAT    2.941  0.340  1.715  -0.525  0.000   -0.738
+ZN       2.299  0.435  1.516   0.046  0.001    0.360
+RM       1.934  0.517  1.391   3.810  0.000    0.695
+PTRATIO  1.799  0.556  1.341  -0.953  0.000   -0.508
+CRIM     1.792  0.558  1.339  -0.108  0.001   -0.388
+B        1.349  0.742  1.161   0.009  0.001    0.333
+CHAS     1.074  0.931  1.036   2.687  0.002    0.175
+True</code></pre>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/다중공선성_보스톤_진단결과.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
+<p><img src="images/mc_vif.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>모형별 VIF. INDUS와 AGE를 빼도 RAD와 TAX의 VIF는 7 안팎으로 남지만, TAX를 하나 더 빼면 RAD의 VIF는 2.8로 떨어진다.</figcaption>
 </figure>
 </div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> collinearity(X):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Belsley-Kuh-Welsch 진단: 절편 포함, 중심화하지 않고 각 열의 길이를 1로 맞춘다"""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> sm.add_constant(X)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> A <span class="op">/</span> np.sqrt((A<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>())</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    _, d, Vt <span class="op">=</span> np.linalg.svd(A, full_matrices<span class="op">=</span><span class="va">False</span>)     <span class="co"># A = U D V'</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    phi <span class="op">=</span> (Vt.T <span class="op">/</span> d) <span class="op">**</span> <span class="dv">2</span>                                <span class="co"># 행: 변수, 열: 성분</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    prop <span class="op">=</span> pd.DataFrame(phi <span class="op">/</span> phi.<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>), index<span class="op">=</span>A.columns).T</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    prop.insert(<span class="dv">0</span>, <span class="st">"CI"</span>, d[<span class="dv">0</span>] <span class="op">/</span> d)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> prop</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>ci <span class="op">=</span> collinearity(X)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ci[<span class="st">"CI"</span>].<span class="bu">round</span>(<span class="dv">1</span>).tolist())</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ci.tail(<span class="dv">5</span>).T.<span class="bu">round</span>(<span class="dv">2</span>).to_string())</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="co"># 상관계수 행렬(중심화한 자료)로 구한 상태지수</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>lam <span class="op">=</span> np.linalg.eigvalsh(X.corr())[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"상관계수 행렬 기준 최대 상태지수:"</span>, <span class="bu">round</span>(np.sqrt(lam[<span class="dv">0</span>] <span class="op">/</span> lam[<span class="op">-</span><span class="dv">1</span>]), <span class="dv">2</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>[1.0, 2.5, 3.2, 3.9, 6.5, 7.8, 9.7, 11.6, 15.6, 19.8, 27.7, 28.9, 37.4, 87.3]
+            9      10     11     12     13
+CI       19.84  27.66  28.91  37.42  87.32
+const     0.01   0.00   0.00   0.00   0.99
+CRIM      0.00   0.00   0.00   0.00   0.00
+ZN        0.00   0.01   0.08   0.11   0.00
+INDUS     0.07   0.23   0.04   0.05   0.00
+CHAS      0.00   0.02   0.01   0.00   0.00
+NOX       0.04   0.02   0.37   0.26   0.31
+RM        0.04   0.02   0.01   0.39   0.53
+AGE       0.56   0.00   0.02   0.00   0.02
+DIS       0.31   0.01   0.16   0.00   0.10
+RAD       0.03   0.64   0.01   0.00   0.08
+TAX       0.00   0.90   0.03   0.05   0.01
+PTRATIO   0.01   0.01   0.27   0.32   0.39
+B         0.18   0.00   0.03   0.01   0.06
+LSTAT     0.06   0.01   0.00   0.23   0.10
+상관계수 행렬 기준 최대 상태지수: 9.82</code></pre>
+<p>마지막 표는 상태지수가 큰 다섯 성분의 분산분해비율이다. 세로로 한 성분씩 읽는다.</p>
+<ul>
+<li><strong>CI = 27.7</strong>: RAD(0.64)와 TAX(0.90)가 모두 0.5를 넘는다. 두 변수가 하나의 관계로 얽혀 있다. TAX 계수가 가진 분산의 90%가 이 성분 하나에서 나온다.</li>
+<li><strong>CI = 37.4</strong>: 0.5를 넘는 변수가 없다(RM 0.39, PTRATIO 0.32). 뚜렷한 쌍을 지목할 수 없다.</li>
+<li><strong>CI = 87.3</strong>: 절편(0.99)과 RM(0.53)이 얽혀 있고 PTRATIO, NOX가 뒤를 잇는다. 이 변수들은 평균에 비해 산포가 작아(RM은 평균 6.28, 표준편차 0.70) 상수에 가깝기 때문이다. RM의 기울기에는 해가 없다. RM의 VIF는 1.93에 불과하다. 절편의 해석(방이 0개일 때)이 원래 무의미하다는 사실을 다시 알려 줄 뿐이며, 중심화하면 사라진다.</li>
+</ul>
+<p>상관계수 행렬로 구한 최대 상태지수는 9.82이다. 이 값을 30과 비교해 “문제없음”이라고 하면 RAD–TAX의 관계를 놓친다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -957,83 +1498,121 @@ Boston Housing 다중공선성 진단 결과 종합
 <tbody>
 <tr class="odd">
 <td><strong>상관계수</strong></td>
-<td>INDUS-NOX (0.764), RAD-TAX (0.910), NOX-DIS (-0.769)</td>
+<td>RAD-TAX (0.910), NOX-DIS (-0.769), INDUS-NOX (0.764)</td>
 <td>변수 간 높은 pairwise 관계</td>
 </tr>
 <tr class="even">
 <td><strong>VIF</strong></td>
-<td>TAX(8.56), RAD(7.40)</td>
-<td>공선성 높은 변수 후보</td>
+<td>TAX(9.01), RAD(7.48), 나머지는 4.4 이하</td>
+<td>공선성이 큰 것은 이 두 변수</td>
 </tr>
 <tr class="odd">
-<td><strong>Condition Index</strong></td>
-<td>최대 9.36 (기준 30 미만)</td>
-<td>심각한 다중공선성은 아님</td>
+<td><strong>상태지수·분산분해</strong></td>
+<td>CI 27.7에서 RAD(0.64), TAX(0.90)</td>
+<td>RAD와 TAX가 하나의 관계로 얽힘</td>
 </tr>
 <tr class="even">
 <td><strong>OLS R²</strong></td>
-<td>73.5%</td>
-<td>높은 설명력</td>
+<td>74.1%</td>
+<td>공선성과 무관하게 높은 설명력</td>
 </tr>
 <tr class="odd">
 <td><strong>비유의 변수</strong></td>
-<td>INDUS, AGE</td>
-<td>다른 변수들과 중복 영향(공선성)</td>
+<td>INDUS(<span class="math inline">\(p = 0.74\)</span>), AGE(<span class="math inline">\(p = 0.96\)</span>)</td>
+<td>다른 변수들과 겹쳐 고유한 기여가 거의 없음</td>
 </tr>
 <tr class="even">
 <td><strong>부호 불일치</strong></td>
-<td>RAD (MEDV와 음의 상관, 계수는 양)</td>
-<td>RAD-TAX가 대표적 다중공선성 원인 쌍</td>
+<td>RAD, DIS (INDUS, AGE는 0 근처)</td>
+<td>RAD는 TAX와의 공선성, DIS는 교락의 조정</td>
+</tr>
+<tr class="odd">
+<td><strong>유의성</strong></td>
+<td>RAD(<span class="math inline">\(t = 4.6\)</span>), TAX(<span class="math inline">\(t = -3.3\)</span>) 모두 유의</td>
+<td>공선성이 있어도 검정력을 잃을 정도는 아님</td>
 </tr>
 </tbody>
 </table>
-<p>→ <strong>주요 결론</strong>: RAD 변수 제외 후 단계선택 재적용 권장</p>
+<p>→ <strong>주요 결론</strong>: 공선성은 RAD–TAX 한 쌍에 있다. 그러나 둘 다 뚜렷이 유의하므로 자동으로 제거할 근거는 아니다. 빼면 무엇을 잃는지 확인하고 결정한다.</p>
 </div>
 </div>
 <ol type="1">
-<li><p>상관계수 행렬: INDUS-NOX (0.764), RAD-TAX (0.910), NOX-DIS (-0.769) 같이 변수 간 높은 상관이 존재한다. LSTAT는 MEDV와 -0.738, RM은 MEDV와 0.695로 강한 상관 → 주택가격의 핵심 설명변수임을 확인.</p></li>
-<li><p>VIF: TAX(8.56), RAD(7.40) → 공선성 높은 변수 후보. NOX(4.39), INDUS(3.95), DIS(3.31), AGE(3.06)도 다소 높은 값. “RAD-TAX”가 대표적 다중공선성 원인 쌍이다.</p></li>
-<li><p>Condition Index: 최대 Condition Index = 9.36, 기준선(30 이상)에는 미치지 않음. 즉, 심각한 다중공선성은 아님. 다만 분산분해비(Proportions)를 보면 특정 고유성분에서 RAD, TAX, NOX 등이 같이 큰 값을 가짐 → 이 변수들이 공선성에 기여.</p></li>
-<li><p>OLS 결과: 모형 설명력: 결정계수 73.5%로 상당히 높은 수준이다. 주요 유의 변수: RM(방 개수, 양수 효과), LSTAT(저소득층 비율, 음수 효과), PTRATIO, NOX, DIS, RAD, TAX, B, CHAS. 비유의 변수: INDUS, AGE → 높은 상관은 있지만 독립적으로 설명력 없음.</p></li>
-<li><p>종합 결론: RAD 예측변수는 목표변수와 음의 상관관계가 있는데 회귀계수는 양이므로 TAX보다 목표변수와 상관관계가 낮은 RAD 변수는 제외하는 것이 적절하다.</p></li>
+<li><p>상관계수 행렬: RAD-TAX (0.910), NOX-DIS (-0.769), INDUS-NOX (0.764) 같이 변수 간 높은 상관이 존재한다(<a href="../../notes/linear_model/lm_concept.html">개념·추정</a> 장의 상관계수 그림 참고). LSTAT는 MEDV와 -0.738, RM은 MEDV와 0.695로 강한 상관 → 주택가격의 핵심 설명변수임을 확인.</p></li>
+<li><p>VIF: TAX(9.01), RAD(7.48) → 표준오차가 각각 3.0배, 2.7배로 커졌다. NOX(4.39), INDUS(3.99), DIS(3.96), AGE(3.10)도 다소 높은 값. “RAD-TAX”가 대표적 다중공선성 원인 쌍이다.</p></li>
+<li><p>상태지수: 절편과 관련된 성분을 빼면 RAD–TAX의 관계가 CI 27.7로 나타난다. 기준 30에 가깝지만 극단적인 수준은 아니다.</p></li>
+<li><p>OLS 결과: 결정계수 74.1%로 상당히 높은 수준이다. INDUS와 AGE를 제외한 11개 변수가 모두 유의하며, <a href="../../notes/linear_model/lm_selection.html">변수선택</a> 장의 결과와 같다.</p></li>
+<li><p><strong>RAD와 TAX의 상관은 어디서 왔나?</strong> 산점도를 그려 보면 뜻밖의 사실이 드러난다.</p></li>
 </ol>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_radtax.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) 132개 지역은 RAD와 TAX의 값이 모두 똑같다(24, 666). 나머지 374개 지역에서 두 변수의 상관은 0.19에 불과하다. (b) 붓스트랩 1,500회에서 두 계수는 서로 반대로 움직이지만 부호는 한 번도 바뀌지 않았다.</figcaption>
+</figure>
+</div>
+<p>506개 지역 중 132곳(보스턴 시에 속한 지역들)이 RAD = 24, TAX = 666이라는 한 점에 몰려 있다. 상관계수 0.91은 이 군집이 만든 값이고, 군집을 빼면 0.19이다. 따라서 이 자료에서 RAD와 TAX를 구별하는 정보는 거의 전부 나머지 374곳에서 나온다. 그 지역들만으로 적합해도 RAD 0.210(표준오차 0.110), TAX −0.0101(표준오차 0.0024)로 부호와 크기가 비슷하다. 부호가 “뒤집힌” RAD의 양의 계수는 우연한 불안정이 아니다.</p>
 </section>
 <section id="최종-회귀모형" class="level4" data-number="2.1.5">
 <h4 data-number="2.1.5" class="anchored" data-anchor-id="최종-회귀모형"><span class="header-section-number">2.1.5</span> 최종 회귀모형</h4>
+<p>변수선택 장에서 고른 11개 변수 모형에서 출발하여, 공선성을 이유로 변수를 뺐을 때 무엇이 달라지는지 비교한다.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LinearRegression</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> RepeatedKFold, cross_val_score</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>cv <span class="op">=</span> RepeatedKFold(n_splits<span class="op">=</span><span class="dv">10</span>, n_repeats<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rmse_cv(model, Xs):</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sqrt(<span class="op">-</span>cross_val_score(model, Xs, y, cv<span class="op">=</span>cv, scoring<span class="op">=</span><span class="st">"neg_mean_squared_error"</span>).mean())</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>V11 <span class="op">=</span> [v <span class="cf">for</span> v <span class="kw">in</span> X.columns <span class="cf">if</span> v <span class="kw">not</span> <span class="kw">in</span> (<span class="st">"INDUS"</span>, <span class="st">"AGE"</span>)]</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>models <span class="op">=</span> {</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"11개"</span>: V11,</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"RAD 제외"</span>: [v <span class="cf">for</span> v <span class="kw">in</span> V11 <span class="cf">if</span> v <span class="op">!=</span> <span class="st">"RAD"</span>],</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"TAX 제외"</span>: [v <span class="cf">for</span> v <span class="kw">in</span> V11 <span class="cf">if</span> v <span class="op">!=</span> <span class="st">"TAX"</span>],</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"RAD·TAX 제외"</span>: [v <span class="cf">for</span> v <span class="kw">in</span> V11 <span class="cf">if</span> v <span class="kw">not</span> <span class="kw">in</span> (<span class="st">"RAD"</span>, <span class="st">"TAX"</span>)],</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"7개 모형"</span>: [<span class="st">"CHAS"</span>, <span class="st">"NOX"</span>, <span class="st">"RM"</span>, <span class="st">"DIS"</span>, <span class="st">"PTRATIO"</span>, <span class="st">"B"</span>, <span class="st">"LSTAT"</span>],</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">"RM·RAD·DIS·AGE 제외"</span>: [<span class="st">"CRIM"</span>, <span class="st">"ZN"</span>, <span class="st">"INDUS"</span>, <span class="st">"CHAS"</span>, <span class="st">"NOX"</span>, <span class="st">"TAX"</span>, <span class="st">"PTRATIO"</span>, <span class="st">"B"</span>, <span class="st">"LSTAT"</span>],</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, v <span class="kw">in</span> models.items():</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> sm.OLS(y, sm.add_constant(X[v])).fit()</span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> <span class="kw">lambda</span> k: <span class="ss">f"</span><span class="sc">{</span>m<span class="sc">.</span>params[k]<span class="sc">:.4f}</span><span class="ss"> (</span><span class="sc">{</span>m<span class="sc">.</span>tvalues[k]<span class="sc">:.1f}</span><span class="ss">)"</span> <span class="cf">if</span> k <span class="kw">in</span> v <span class="cf">else</span> <span class="st">"-"</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>    rows.append([name, <span class="bu">len</span>(v), vif_table(X[v])[<span class="st">"VIF"</span>].<span class="bu">max</span>(), m.rsquared_adj, m.aic, rmse_cv(LinearRegression(), X[v]), g(<span class="st">"RAD"</span>), g(<span class="st">"TAX"</span>)])</span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame(rows, columns<span class="op">=</span>[<span class="st">"모형"</span>, <span class="st">"p"</span>, <span class="st">"최대VIF"</span>, <span class="st">"수정R2"</span>, <span class="st">"AIC"</span>, <span class="st">"CV RMSE"</span>, <span class="st">"RAD (t)"</span>, <span class="st">"TAX (t)"</span>]).<span class="bu">round</span>(<span class="dv">4</span>).to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>m11 <span class="op">=</span> sm.OLS(y, sm.add_constant(X[V11])).fit()</span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>ft <span class="op">=</span> m11.f_test(<span class="st">"RAD = 0, TAX = 0"</span>)</span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"H0: RAD = TAX = 0 -&gt; F = </span><span class="sc">{</span>ft<span class="sc">.</span>fvalue<span class="sc">:.2f}</span><span class="ss">, p = </span><span class="sc">{</span>ft<span class="sc">.</span>pvalue<span class="sc">:.1e}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>               모형  p  최대VIF   수정R2       AIC  CV RMSE      RAD (t)        TAX (t)
+              11개 11 7.2724 0.7348 3021.7264   4.8696 0.2996 (4.7) -0.0118 (-3.5)
+           RAD 제외 10 3.7668 0.7234 3042.0975   4.9771            -   0.0005 (0.2)
+           TAX 제외 10 3.5640 0.7288 3032.0687   4.9218 0.1288 (3.2)              -
+       RAD·TAX 제외  9 3.4105 0.7239 3040.1546   4.9616            -              -
+            7개 모형  7 3.0086 0.7183 3048.4384   4.9910            -              -
+RM·RAD·DIS·AGE 제외  9 3.4486 0.6154 3207.8433   5.8059            -   0.0029 (1.0)
+H0: RAD = TAX = 0 -&gt; F = 11.19, p = 1.8e-05</code></pre>
 <ul>
-<li>(RM, “DIS”,“AGE”)은 변수선택에서 제외</li>
-<li>RAD는 다중공선성 문제 발생으로 제외</li>
+<li><strong>RAD를 빼면</strong> TAX의 계수가 <span class="math inline">\(-0.0118\)</span>(<span class="math inline">\(t = -3.5\)</span>)에서 <span class="math inline">\(0.0005\)</span>(<span class="math inline">\(t = 0.2\)</span>)로 사라진다. TAX가 RAD의 양의 효과까지 떠안아 상쇄된 것이다. 이 자료에서 세금의 효과를 “없다”고 결론 내리게 되는 나쁜 선택이다. MEDV와의 상관이 낮다는 이유로 RAD를 먼저 빼는 규칙은 여기서 통하지 않는다.</li>
+<li><strong>TAX를 빼면</strong> 최대 VIF가 3.6으로 내려가고 RAD는 유의하게 남는다(<span class="math inline">\(t = 3.2\)</span>). 다만 계수가 0.300에서 0.129로 줄어, 이제 “세금 수준까지 포함한 고속도로 접근성의 효과”로 읽어야 한다.</li>
+<li><strong>둘 다 유지하면</strong> VIF는 7.3이지만 수정결정계수, AIC, 교차검증 오차가 모두 가장 좋다. 두 변수를 묶은 부분 <span class="math inline">\(F\)</span>-검정도 뚜렷이 유의하다(<span class="math inline">\(F = 11.2\)</span>).</li>
+<li><strong>RM, RAD, DIS, AGE를 한꺼번에 빼면</strong> 교차검증 오차가 4.87에서 5.81로 나빠진다. 공선성 때문에 RM과 DIS 같은 핵심 변수를 버려서는 안 된다는 것을 보여 준다. 두 변수의 VIF는 1.8과 3.4로 애초에 문제가 없었고, DIS의 부호가 상관계수와 다른 것은 교락을 조정한 결과이다.</li>
 </ul>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 최종 회귀모형 선택</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> fetch_openml</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>boston <span class="op">=</span> fetch_openml(name<span class="op">=</span><span class="st">"boston"</span>, version<span class="op">=</span><span class="dv">1</span>, as_frame<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> boston.frame.copy()</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> pd.to_numeric(df[<span class="st">"MEDV"</span>], errors<span class="op">=</span><span class="st">"coerce"</span>)</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> df.drop(columns<span class="op">=</span>[<span class="st">"MEDV"</span>, <span class="st">"RM"</span>, <span class="st">"RAD"</span>,<span class="st">"DIS"</span>,<span class="st">"AGE"</span>]).copy()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>단계선택 방법: 결정계수 67.1%</p>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/보스톤_최종변수선택.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:80.0%"></p>
-</figure>
+<div class="callout callout-style-default callout-important no-icon callout-titled" title="결론: 11개 변수 모형을 유지하고, RAD와 TAX는 묶어서 해석한다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
 </div>
+<div class="callout-title-container flex-fill">
+결론: 11개 변수 모형을 유지하고, RAD와 TAX는 묶어서 해석한다
+</div>
+</div>
+<div class="callout-body-container callout-body">
 <ul>
-<li>DIS: 목표변수와 상관계수 부호와 회귀계수 부호 상이 → 경고문에 다중공선성 문제 발생 출력되었다.</li>
-<li>다시 단계선택 방법을 적용한 결과 AGE 변수도 동일한 문제 발생 → 경고문에 다중공선성 문제 발생 출력되었다.</li>
-<li>최종 모형: LSTAT, PTRATIO, CHAS 3개 예측변수만 사용되었다.</li>
+<li><strong>예측</strong>이 목적이면 뺄 이유가 없다. 11개 변수 모형이 가장 정확하다.</li>
+<li><strong>RM, LSTAT, NOX 등의 효과</strong>를 해석하려 한다면 이 변수들의 VIF는 4 미만이고 RAD–TAX의 공선성은 이들에게 영향을 주지 않는다. 역시 그대로 둔다.</li>
+<li><strong>RAD와 TAX 각각의 효과</strong>를 말하려면 조심해야 한다. 확실한 것은 묶음의 효과이다. 두 변수가 나머지 지역의 평균(4.4, 317)에서 군집의 값(24, 666)으로 함께 바뀔 때 집값의 차이는 <span class="math inline">\(+5.86 - 4.11 = +1.75\)</span>(95% 신뢰구간 0.14 ~ 3.36)이다.</li>
+<li><strong>간결함</strong>을 원하면 RAD와 TAX가 없는 7개 변수 모형(CHAS, NOX, RM, DIS, PTRATIO, B, LSTAT)이 최대 VIF 3.0으로 무난하다. 대신 교차검증 오차가 2.5% 커진다.</li>
 </ul>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/보스톤_최종변수선택02.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:100.0%"></p>
-</figure>
+<p>이 모형들의 선형성, 등분산성, 영향치는 <a href="../../notes/linear_model/lm_diagnosis.html">회귀진단</a> 장에서 점검한다.</p>
 </div>
+</div>
+<p>마지막으로, 어떤 통계 프로그램은 조건수가 크면 “strong multicollinearity or other numerical problems”라는 경고를 출력한다. statsmodels의 이 경고는 표준화하지 않은 <span class="math inline">\(X\)</span>의 조건수를 사용하므로, TAX(수백)와 NOX(1 미만)처럼 <strong>단위가 크게 다르기만 해도</strong> 나온다. 경고가 나왔다고 변수를 빼지 말고, VIF를 확인한다.</p>
 </section>
 </section>
 </section>
@@ -1066,48 +1645,83 @@ Boston Housing 다중공선성 진단 결과 종합
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>변수 제거</strong></td>
-<td>공선성 유발 변수 제거</td>
+<td><strong>그대로 두기</strong></td>
+<td>관심 변수에 해가 없으면 손대지 않음</td>
+<td>편의가 없음</td>
+<td>얽힌 변수의 개별 해석은 유보</td>
+</tr>
+<tr class="even">
+<td><strong>자료 추가·설계</strong></td>
+<td><span class="math inline">\(n\)</span>을 늘리거나 변수가 따로 움직이는 자료 확보</td>
+<td>정보 부족을 근본적으로 해결</td>
+<td>비용, 관찰 자료에서는 어려움</td>
+</tr>
+<tr class="odd">
+<td><strong>변수 제거·결합</strong></td>
+<td>공선성 유발 변수 제거, 또는 합·평균·지수로 묶기</td>
 <td>간단, 직관적</td>
-<td>중요 변수 손실 가능</td>
+<td>생략변수편의, 중요 변수 손실 가능</td>
 </tr>
 <tr class="even">
 <td><strong>변수 중심화 (Centering)</strong></td>
 <td>예측변수에서 평균을 빼 <span class="math inline">\(X - \bar X\)</span></td>
-<td>구조적 공선성 해소</td>
-<td>데이터 기반 공선성에는 효과 제한</td>
+<td>구조적 공선성 해소, 해석 개선</td>
+<td>데이터 기반 공선성에는 효과 없음</td>
 </tr>
 <tr class="odd">
 <td><strong>표준화</strong></td>
-<td><span class="math inline">\(z_i = (x_i - \bar x)/s(x_i)\)</span></td>
-<td>단위 제거, 해석 용이</td>
-<td>원 단위 해석 어려움</td>
+<td><span class="math inline">\(z_i = (x_i - \bar x)/s(x)\)</span></td>
+<td>단위 제거, Ridge·PCA의 전처리</td>
+<td>중심화와 같은 한계, 원 단위 해석 어려움</td>
 </tr>
 <tr class="even">
-<td><strong>주성분 회귀 (PCR)</strong></td>
-<td>상관 없는 주성분으로 변환</td>
-<td>공선성 완전 해소</td>
-<td>주성분 해석 어려움</td>
+<td><strong>주성분 회귀 (PCR)·PLS</strong></td>
+<td>상관 없는 성분으로 변환</td>
+<td>성분 사이의 공선성 완전 해소</td>
+<td>성분 해석 어려움, 버린 성분만큼 편의</td>
 </tr>
 <tr class="odd">
 <td><strong>Ridge Regression</strong></td>
-<td>L2 페널티로 계수 수축</td>
+<td>L2 벌점으로 계수 수축</td>
 <td>안정적 추정, 모든 변수 유지</td>
-<td>편향 발생, 유의성 검정 불가</td>
+<td>편의 발생, 통상적인 유의성 검정 불가</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>구조적 다중공선성 문제 해결 - 예측변수 centering (중심화) - 다항식 모형(예측변수의 제곱항, 세제곱항)에 적합</p>
+<p>모든 방법은 부족한 정보를 어디선가 메운다. 자료 추가는 실제 정보를, 변수 제거는 “이 계수는 0이다”라는 가정을, Ridge는 “계수들은 크지 않다”는 가정을 보탠다. 공짜로 정보를 만들어 내는 방법은 없다.</p>
+<p>구조적 다중공선성 문제 해결 - 예측변수 centering (중심화) - 다항식 모형(예측변수의 제곱항, 세제곱항)과 곱항 모형에 적합</p>
 <ul>
-<li><p>표준화는 데이터의 평균과 표준편차를 활용하여 단위를 없앤 개념이다. <span class="math inline">\(z_{i} = \frac{x_{i} - {\overline{x}}_{i}}{s(x_{i})}\)</span></p></li>
-<li><p>중심화는 데이터의 평균을 0으로 이동한 개념임, 산포는 동일하게 유지된다. <span class="math inline">\(c_{i} = x_{i} - {\overline{x}}_{i}\)</span></p></li>
+<li><p>표준화는 데이터의 평균과 표준편차를 활용하여 단위를 없앤 개념이다. <span class="math inline">\(z_{i} = \frac{x_{i} - \overline{x}}{s(x)}\)</span></p></li>
+<li><p>중심화는 데이터의 평균을 0으로 이동한 개념임, 산포는 동일하게 유지된다. <span class="math inline">\(c_{i} = x_{i} - \overline{x}\)</span></p></li>
 </ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_center.svg" class="img-fluid figure-img" style="width:85.0%"></p>
+<figcaption>RM과 RM²의 산점도. 중심화 전에는 거의 직선(r = 0.995)이지만, 중심화하면 포물선이 되어 선형 상관이 0.205로 떨어진다.</figcaption>
+</figure>
+</div>
+<p>중심화한 뒤 남는 상관은 분포의 비대칭에서 온다. <span class="math inline">\(X\)</span>의 분포가 좌우대칭이면 <span class="math inline">\(X - \overline X\)</span>와 그 제곱의 상관은 정확히 0이다. LSTAT처럼 치우친 변수는 중심화 후에도 0.57의 상관이 남는다.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 중심화·표준화는 RAD–TAX의 공선성을 줄이지 못한다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 중심화·표준화는 RAD–TAX의 공선성을 줄이지 못한다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>상관계수는 위치와 척도를 바꾸어도 변하지 않는다. 따라서 원래 변수들만 있는 모형에서는 중심화나 표준화를 해도 VIF가 소수점 끝자리까지 그대로이다. 달라지는 것은 절편, 그리고 곱항·제곱항과의 관계뿐이다.</p>
+</div>
+</div>
 <p><strong>문제변수 제거</strong></p>
 <ul>
 <li>다중공선성 문제가 되는 설명변수를 제외한다.</li>
-<li>여러 개가 존재하는 경우 목표변수와 상관관계가 낮은 예측변수를 제외한다.</li>
+<li>여러 개가 얽힌 경우 <strong>이론적으로 덜 중요하거나, 다른 변수와 같은 개념을 잰 것이거나, 측정이 부정확한 변수</strong>를 먼저 제외한다. 목표변수와 상관관계가 낮은 예측변수를 제외하는 방법도 쓰이지만, RAD와 TAX에서 보았듯이 단순 상관이 낮은 변수가 더 중요할 수 있으므로 제거 전후의 수정결정계수와 남은 계수를 비교한다.</li>
+<li>한 번에 하나씩 제거하고 VIF를 다시 계산한다. 하나를 빼면 짝이 되는 변수의 VIF도 함께 내려간다.</li>
+<li>같은 개념을 잰 변수가 여럿이면(설문 문항 등) 버리지 말고 합계나 평균으로 <strong>묶는다</strong>.</li>
 </ul>
 <section id="주성분분석-pca" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="주성분분석-pca"><span class="header-section-number">3.1</span> 주성분분석 PCA</h3>
@@ -1123,6 +1737,10 @@ PCA 해결방안 활용 절차
 </div>
 <div class="callout-body-container callout-body">
 <table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>단계</th>
@@ -1140,7 +1758,7 @@ PCA 해결방안 활용 절차
 </tr>
 <tr class="odd">
 <td><strong>③ 주성분 선택</strong></td>
-<td>누적 설명력 80~90% 수준까지 상위 k개 주성분 선택</td>
+<td><strong>교차검증 오차</strong>가 작은 <span class="math inline">\(k\)</span>를 선택 (누적 설명력 80~90%는 <span class="math inline">\(X\)</span>를 요약할 때의 기준)</td>
 </tr>
 <tr class="even">
 <td><strong>④ PCR 회귀</strong></td>
@@ -1154,81 +1772,52 @@ PCA 해결방안 활용 절차
 </table>
 </div>
 </div>
-<p>PCA의 목적은 복잡하게 얽힌 변수들의 중복된 정보를 제거하고, 데이터의 주요한 구조를 단순화하는 데 있다. 주성분분석은 단순히 데이터 요약 방법이 아니라, 다중공선성 문제를 해결할 수 있는 강력한 도구이다. 원래 변수들 간의 상관관계를 제거하고 새로운 직교 좌표축을 제공하기 때문에, 예측력을 유지하면서 회귀계수의 안정성을 높여준다. 다만, 주성분의 해석이 직관적이지 않다는 점을 감안하여, 예측이 목적일 때 특히 효과적이고, 해석이 목적일 때는 신중하게 적용해야 한다.</p>
+<p>PCA의 목적은 복잡하게 얽힌 변수들의 중복된 정보를 제거하고, 데이터의 주요한 구조를 단순화하는 데 있다. 주성분분석은 데이터 요약 방법이면서 다중공선성 문제에 대처하는 도구로도 쓰인다. 원래 변수들 간의 상관관계를 제거하고 새로운 직교 좌표축을 제공하기 때문에, 분산이 작은 성분을 버리면 회귀계수의 안정성이 높아진다. 다만, 주성분의 해석이 직관적이지 않다는 점을 감안하여, 예측이 목적일 때 주로 쓰이고, 해석이 목적일 때는 신중하게 적용해야 한다.</p>
 <p><strong>해결 방안으로서 PCA의 활용</strong></p>
 <ul>
-<li>PCA를 통해 얻은 주성분들을 새로운 설명변수로 사용하여 회귀분석을 수행한다.</li>
-<li>주성분들은 서로 독립적이므로 다중공선성 문제가 해소된다.</li>
+<li>PCA를 통해 얻은 주성분들을 새로운 설명변수로 사용하여 회귀분석을 수행한다. 이를 <strong>주성분회귀(PCR, principal component regression)</strong>라 한다.</li>
+<li>주성분들은 서로 무상관이므로 모든 VIF가 1이다. 그래서 성분을 추가하거나 빼도 나머지 계수가 변하지 않고, 결정계수는 성분별 기여의 합으로 나누어진다.</li>
+<li>주성분 <strong>13개를 모두 쓰면 원래의 OLS와 똑같은 모형</strong>이다. 안정성은 변환이 아니라 성분을 <em>버리는</em> 데서 나오고, 그만큼 편의가 생긴다.</li>
 <li>다만, 주성분은 원래 변수의 해석이 쉽지 않다는 단점이 있다.</li>
 </ul>
 <p><strong>차원 축소 효과</strong></p>
 <ul>
-<li>설명력이 낮은 주성분을 제외하고 상위 몇 개의 주성분만 사용하면, 변동성을 유지하면서 불필요한 잡음과 다중공선성을 동시에 줄일 수 있다.</li>
-<li>예를 들어, 원래 10개 변수로 구성된 데이터라도 상위 3~4개의 주성분으로 전체 변동성의 80~90%를 설명할 수 있다면, 훨씬 단순하고 안정적인 모형을 얻을 수 있다.</li>
+<li>설명력이 낮은 주성분을 제외하고 상위 몇 개의 주성분만 사용하면, <span class="math inline">\(X\)</span>의 변동성을 유지하면서 불필요한 잡음과 다중공선성을 동시에 줄일 수 있다.</li>
+<li>예를 들어, 원래 10개 변수로 구성된 데이터라도 상위 3~4개의 주성분으로 전체 변동성의 80~90%를 설명할 수 있다면, 훨씬 단순하고 안정적인 모형을 얻을 수 있다. <strong>단, 버린 성분이 <span class="math inline">\(y\)</span>와 무관해야 한다.</strong> PCA는 <span class="math inline">\(y\)</span>를 보지 않고 성분을 만들기 때문에 이 조건은 저절로 보장되지 않는다.</li>
 </ul>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co"># PCA (주성분분석) + Principal Component Regression</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> fetch_openml</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> StandardScaler</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.decomposition <span class="im">import</span> PCA</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># 1) 데이터 로드</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>boston <span class="op">=</span> fetch_openml(name<span class="op">=</span><span class="st">"boston"</span>, version<span class="op">=</span><span class="dv">1</span>, as_frame<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> boston.frame.copy()</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c <span class="kw">in</span> df.columns:</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> df[c].dtype.name <span class="kw">in</span> [<span class="st">"object"</span>, <span class="st">"category"</span>]:</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>        df[c] <span class="op">=</span> pd.to_numeric(df[c].astype(<span class="bu">str</span>).<span class="bu">str</span>.strip(), errors<span class="op">=</span><span class="st">"coerce"</span>)</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> df.dropna().reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> df[<span class="st">"MEDV"</span>]</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> df.drop(columns<span class="op">=</span>[<span class="st">"MEDV"</span>,<span class="st">"ZN"</span>])</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"예측변수 목록:"</span>, <span class="bu">list</span>(X.columns))</span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="co"># 2) 표준화</span></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> StandardScaler()</span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>X_scaled <span class="op">=</span> scaler.fit_transform(X)</span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="co"># 3) PCA 적합</span></span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>pca <span class="op">=</span> PCA()</span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>X_pca <span class="op">=</span> pca.fit_transform(X_scaled)</span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>explained_var <span class="op">=</span> pca.explained_variance_ratio_</span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[1] 각 주성분 설명 분산 비율"</span>)</span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(np.<span class="bu">round</span>(explained_var, <span class="dv">3</span>))</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[2] 누적 설명력"</span>)</span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(np.<span class="bu">round</span>(np.cumsum(explained_var), <span class="dv">3</span>))</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="co"># 4) 주성분 부하량</span></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>loadings <span class="op">=</span> pd.DataFrame(</span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>    pca.components_.T,</span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>    index<span class="op">=</span>X.columns,</span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>    columns<span class="op">=</span>[<span class="ss">f"PC</span><span class="sc">{</span>i<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(X.columns))]</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">[3] 주성분 부하량 (원 변수 -&gt; 주성분 기여도)"</span>)</span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(loadings.<span class="bu">round</span>(<span class="dv">3</span>))</span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="co"># 5) 주성분 점수 DataFrame</span></span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a>pc_scores <span class="op">=</span> pd.DataFrame(X_pca, columns<span class="op">=</span>[<span class="ss">f"PC</span><span class="sc">{</span>i<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(X.columns))])</span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="co"># 6) PCR (주성분 회귀: 상위 k개 주성분만 사용)</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a>k <span class="op">=</span> <span class="dv">5</span></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>X_pc <span class="op">=</span> sm.add_constant(pc_scores.iloc[:, :k])</span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>pcr_model <span class="op">=</span> sm.OLS(y, X_pc).fit()</span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">[5] PCR 결과 (상위 </span><span class="sc">{</span>k<span class="sc">}</span><span class="ss">개 주성분 사용)"</span>)</span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pcr_model.summary())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>[1] 각 주성분 설명 분산 비율: [0.481 0.114 0.095 0.071 0.064 0.05 0.041 0.028 0.02 0.016 0.014 0.005]</p>
-<p>[2] 누적 설명력: [0.481 0.595 0.69 0.761 0.825 0.876 0.916 0.944 0.964 0.98 0.995 1.0]</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> StandardScaler</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.decomposition <span class="im">import</span> PCA</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>Z <span class="op">=</span> StandardScaler().fit_transform(X)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>pca <span class="op">=</span> PCA().fit(Z)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> pca.explained_variance_ratio_</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"비율"</span>: r, <span class="st">"누적"</span>: r.cumsum()}, index<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">14</span>)).T.<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>L <span class="op">=</span> pd.DataFrame(pca.components_.T, index<span class="op">=</span>X.columns, columns<span class="op">=</span>[<span class="ss">f"PC</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">14</span>)])</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>sign <span class="op">=</span> [np.sign(L[c][L[c].<span class="bu">abs</span>().idxmax()]) <span class="cf">for</span> c <span class="kw">in</span> L]          <span class="co"># 가장 큰 부하가 양수가 되도록 부호를 맞춘다</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>L <span class="op">=</span> L <span class="op">*</span> sign</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(L[[<span class="st">"PC1"</span>, <span class="st">"PC2"</span>, <span class="st">"PC3"</span>, <span class="st">"PC4"</span>, <span class="st">"PC5"</span>, <span class="st">"PC13"</span>]].<span class="bu">round</span>(<span class="dv">2</span>).to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>       1      2      3      4      5      6      7     8      9      10     11     12     13
+비율  0.471  0.110  0.096  0.066  0.064  0.051  0.041  0.03  0.021  0.017  0.014  0.013  0.005
+누적  0.471  0.582  0.677  0.743  0.807  0.858  0.899  0.93  0.951  0.968  0.982  0.995  1.000
+          PC1   PC2   PC3   PC4   PC5  PC13
+CRIM     0.25 -0.32  0.25  0.06 -0.08  0.05
+ZN      -0.26 -0.32  0.30  0.13 -0.32 -0.08
+INDUS    0.35  0.11 -0.02  0.02  0.01 -0.25
+CHAS     0.01  0.45  0.29  0.82 -0.09  0.04
+NOX      0.34  0.22  0.12 -0.13 -0.14  0.04
+RM      -0.19  0.15  0.59 -0.28  0.42  0.05
+AGE      0.31  0.31 -0.02 -0.18 -0.02 -0.04
+DIS     -0.32 -0.35 -0.05  0.22 -0.10 -0.02
+RAD      0.32 -0.27  0.29  0.13  0.20 -0.63
+TAX      0.34 -0.24  0.22  0.10  0.13  0.72
+PTRATIO  0.20 -0.31 -0.32  0.28  0.58  0.02
+B       -0.20  0.24 -0.30  0.17  0.35 -0.00
+LSTAT    0.31 -0.07 -0.27  0.07 -0.39  0.02</code></pre>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/다중공선성_주성분분석.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:100.0%"></p>
+<p><img src="images/mc_pca.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) 주성분별 설명 비율과 누적 비율. (b) 부하. PC1은 거의 모든 변수가 함께 움직이는 축이고, 분산이 가장 작은 PC13은 TAX(0.72)와 RAD(−0.63)의 차이이다.</figcaption>
 </figure>
 </div>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
@@ -1252,50 +1841,92 @@ PCA 해결방안 활용 절차
 <tr class="header">
 <th>주성분</th>
 <th style="text-align: center;">설명 분산</th>
-<th>주요 변수</th>
+<th>주요 변수 (부하의 크기 0.3 이상)</th>
 <th>해석</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><strong>PC1</strong></td>
-<td style="text-align: center;">48.1%</td>
-<td>CRIM(+), INDUS(+), NOX(+), AGE(+), TAX(+), LSTAT(+) vs RM(-), DIS(-), B(-)</td>
-<td>도시 낙후·환경 악화 요인</td>
+<td style="text-align: center;">47.1%</td>
+<td>INDUS(+), NOX(+), TAX(+), RAD(+), AGE(+), LSTAT(+) vs DIS(-)</td>
+<td>도심·산업화의 정도</td>
 </tr>
 <tr class="even">
 <td><strong>PC2</strong></td>
-<td style="text-align: center;">11.4%</td>
-<td>CHAS(+), RM(+), AGE(+), NOX(+) vs PTRATIO(-), DIS(-)</td>
-<td>강변 주거환경·교육 조건 요인</td>
+<td style="text-align: center;">11.0%</td>
+<td>CHAS(+), AGE(+) vs DIS(-), CRIM(-), ZN(-), PTRATIO(-)</td>
+<td>강변의 오래된 주거지</td>
 </tr>
 <tr class="odd">
 <td><strong>PC3</strong></td>
-<td style="text-align: center;">9.5%</td>
-<td>RM(+), RAD(+), TAX(+), CRIM(+) vs B(-), LSTAT(-)</td>
-<td>주거규모·교통 재정 요인</td>
+<td style="text-align: center;">9.6%</td>
+<td>RM(+), ZN(+) vs PTRATIO(-), B(-)</td>
+<td>주택 규모와 학교 여건</td>
 </tr>
 <tr class="even">
 <td><strong>PC4</strong></td>
-<td style="text-align: center;">7.1%</td>
-<td>CHAS(+), PTRATIO(+), B(+), INDUS(+)</td>
-<td>입지·교육 보조 요인</td>
+<td style="text-align: center;">6.6%</td>
+<td>CHAS(+)</td>
+<td>사실상 강변 여부 하나</td>
 </tr>
 <tr class="odd">
 <td><strong>PC5</strong></td>
 <td style="text-align: center;">6.4%</td>
-<td>B(+), RM(+), PTRATIO(+), LSTAT(-)</td>
-<td>주택 품질·사회구성 요인</td>
+<td>PTRATIO(+), RM(+), B(+) vs LSTAT(-), ZN(-)</td>
+<td>방이 많고 저소득층이 적으나 학급은 큰 곳</td>
+</tr>
+<tr class="even">
+<td><strong>PC13</strong></td>
+<td style="text-align: center;">0.5%</td>
+<td>TAX(+) vs RAD(-)</td>
+<td><strong>공선성이 있는 방향</strong></td>
 </tr>
 </tbody>
 </table>
-<p>상위 5개 PC로 전체 분산의 82.5% 설명</p>
+<p>상위 5개 PC로 전체 분산의 80.7% 설명. 주성분의 부호는 임의이므로(전체에 −1을 곱해도 같은 성분) 소프트웨어에 따라 반대로 나올 수 있다. 이름 붙이기는 분석자의 해석이며 정답이 있는 것이 아니다.</p>
 </div>
 </div>
+<p>마지막 주성분이 흥미롭다. 분산이 0에 가까운 성분은 “거의 일정한 일차결합”이므로, 공선성의 정체를 알려 준다. 상태지수 분석에서 지목한 RAD와 TAX가 여기서도 나타난다. 이제 주성분을 예측변수로 회귀를 하고, 성분의 개수를 교차검증으로 정해 보자.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.pipeline <span class="im">import</span> make_pipeline</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.cross_decomposition <span class="im">import</span> PLSRegression</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>scores <span class="op">=</span> pd.DataFrame(pca.transform(Z) <span class="op">*</span> sign, columns<span class="op">=</span>L.columns)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>pc <span class="op">=</span> sm.OLS(y, sm.add_constant(scores)).fit()</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>share <span class="op">=</span> (scores.<span class="bu">apply</span>(<span class="kw">lambda</span> s: s.corr(y)) <span class="op">**</span> <span class="dv">2</span>)       <span class="co"># 각 주성분이 단독으로 설명하는 R2(서로 더해진다)</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> []</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">14</span>):</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    res.append([pc.params.iloc[k], pc.tvalues.iloc[k], share.iloc[k <span class="op">-</span> <span class="dv">1</span>], share.iloc[:k].<span class="bu">sum</span>(),</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>                rmse_cv(make_pipeline(StandardScaler(), PCA(k), LinearRegression()), X),</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>                rmse_cv(PLSRegression(k), X)])</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame(res, index<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">14</span>), columns<span class="op">=</span>[<span class="st">"계수"</span>, <span class="st">"t"</span>, <span class="st">"R2 기여"</span>, <span class="st">"누적 R2"</span>, <span class="st">"PCR CV"</span>, <span class="st">"PLS CV"</span>]).<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>       계수       t  R2 기여  누적 R2  PCR CV  PLS CV
+1  -2.271 -26.644  0.374  0.374   7.292   6.552
+2   2.193  12.444  0.082  0.456   6.899   5.100
+3   3.498  18.482  0.180  0.636   5.616   5.021
+4  -1.080  -4.739  0.012  0.648   5.535   4.985
+5   2.231   9.662  0.049  0.697   5.143   4.946
+6   0.670   2.575  0.003  0.700   5.131   4.911
+7  -0.094  -0.327  0.000  0.701   5.161   4.896
+8  -1.039  -3.100  0.005  0.706   5.137   4.895
+9   0.149   0.372  0.000  0.706   5.156   4.892
+10 -1.108  -2.464  0.003  0.709   5.179   4.894
+11 -1.372  -2.806  0.004  0.713   5.170   4.895
+12 -3.081  -6.009  0.019  0.732   4.977   4.895
+13 -3.379  -4.036  0.009  0.741   4.895   4.895</code></pre>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_pcr.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) 회색은 각 성분이 <span class="math inline">\(X\)</span>의 분산에서 차지하는 비율, 빨강은 <span class="math inline">\(y\)</span>의 분산을 설명하는 비율. PC12와 PC13은 <span class="math inline">\(X\)</span>에서는 거의 무시할 만하지만 <span class="math inline">\(y\)</span>에는 기여한다. (b) 성분 수에 따른 교차검증 오차.</figcaption>
+</figure>
+</div>
+<p>“누적 설명력 80%”라는 규칙을 따라 5개를 고르면 <span class="math inline">\(R^2\)</span>는 0.741에서 0.697로, 교차검증 오차는 4.90에서 5.14로 나빠진다. 원인은 표에 있다. 분산이 가장 작은 PC12와 PC13의 <span class="math inline">\(t\)</span>값이 −6.0과 −4.0으로 뚜렷이 유의하다. 특히 PC13은 TAX와 RAD의 <em>차이</em>인데, 집값은 바로 그 차이와 관련이 있다. <strong><span class="math inline">\(X\)</span>에서 분산이 작은 방향이 <span class="math inline">\(y\)</span>에 중요하지 않다는 보장은 없다.</strong> 이 자료에서 PCR은 성분 13개, 즉 OLS를 이기지 못한다.</p>
+<p><strong>부분최소제곱(PLS, partial least squares)</strong>은 이 약점을 보완한 방법이다. <span class="math inline">\(X\)</span>의 분산만이 아니라 <span class="math inline">\(y\)</span>와의 공분산이 큰 방향으로 성분을 만든다. 표에서 PLS는 성분 6~7개만으로 OLS와 같은 오차에 도달한다. 분광 자료처럼 변수가 표본보다 많고 서로 강하게 얽힌 화학·공정 분야에서 널리 쓰인다. 주성분분석 자체에 대한 자세한 내용은 <a href="../../notes/mda/mda_pca.html">주성분분석</a> 장에서 다룬다.</p>
 </section>
 <section id="능형-회귀분석-ridge-regression" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="능형-회귀분석-ridge-regression"><span class="header-section-number">3.2</span> 능형 회귀분석 Ridge Regression</h3>
-<p>다중공선성은 회귀계수의 추정오차를 증가시키므로 불편성(OLS는 불편 추정량이다)을 포기하는 대신 MSE(Mean Square of Error)를 최소화하는 편기(biased) 추정량을 구하는 추정 방법을 사용함으로써 다중공선성 문제를 해결하는데 이를 능형 회귀분석(Ridge Regression)이라 한다.</p>
+<p>다중공선성은 회귀계수의 추정오차를 증가시킨다. 그래서 불편성(OLS는 불편 추정량이다)을 포기하는 대신 평균제곱오차(MSE, mean squared error)가 더 작은 편기(biased) 추정량을 사용하는 방법을 능형 회귀분석(Ridge Regression; Hoerl &amp; Kennard, 1970)이라 한다. 여기서 MSE는 분산분석표의 잔차 평균제곱이 아니라 <strong>추정량이 참값에서 벗어난 정도의 제곱 평균</strong>이다.</p>
+<p><span class="math display">\[E\left[(\widehat{\underset{¯}{b}} - \underset{¯}{b})'(\widehat{\underset{¯}{b}} - \underset{¯}{b})\right] = \text{편의}^2\text{의 합} + \text{분산의 합}\]</span></p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1337,70 +1968,100 @@ Ridge vs.&nbsp;OLS 비교
 </tr>
 <tr class="even">
 <td><strong>다중공선성</strong></td>
-<td>취약</td>
-<td>강건</td>
+<td>분산이 커짐</td>
+<td>분산을 억제</td>
 </tr>
 <tr class="odd">
-<td><strong>λ = 0</strong></td>
-<td>OLS와 동일</td>
-<td>—</td>
+<td><strong>완전 공선성, <span class="math inline">\(p &gt; n\)</span></strong></td>
+<td>해가 유일하지 않음</td>
+<td><span class="math inline">\(\lambda &gt; 0\)</span>이면 항상 유일한 해</td>
 </tr>
 <tr class="even">
+<td><strong>λ = 0</strong></td>
+<td>—</td>
+<td>OLS와 동일</td>
+</tr>
+<tr class="odd">
 <td><strong>λ → ∞</strong></td>
 <td>—</td>
 <td>모든 계수 → 0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>주요 목적</strong></td>
 <td>계수 해석</td>
 <td><strong>예측 안정성 향상</strong></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>유의성 검정</strong></td>
 <td>가능</td>
 <td>어려움</td>
 </tr>
 </tbody>
 </table>
+<p>Ridge는 표준화한 예측변수에 적용한다. 벌점이 계수의 크기에 걸리므로, 단위를 바꾸면 결과가 달라지기 때문이다. 절편에는 벌점을 주지 않는다.</p>
 </div>
 </div>
-<p>편기 추정량 <span class="math inline">\(\widehat{{\underset{¯}{b}}_{*}} = (X'X + \lambda I)X'\underset{¯}{y}\)</span>의 <span class="math inline">\(MSE(\widehat{{\underset{¯}{b}}_{*}}) = E(\widehat{{\underset{¯}{b}}_{*}} - \underset{¯}{b})^{2}\)</span>를 최소화하는 <span class="math inline">\(0 &lt; \lambda\)</span>를 구하면 이를 능형 추정량이라 한다. <span class="math inline">\(\lambda = 0\)</span>이면 OLS 추정값이다.</p>
+<p>편기 추정량 <span class="math inline">\(\widehat{\underset{¯}{b}}_{*} = (X'X + \lambda I)^{-1}X'\underset{¯}{y}\)</span>의 <span class="math inline">\(MSE(\widehat{\underset{¯}{b}}_{*})\)</span>를 OLS보다 작게 만드는 <span class="math inline">\(\lambda &gt; 0\)</span>가 <strong>항상 존재한다</strong>는 것이 Hoerl과 Kennard의 정리이다. <span class="math inline">\(\lambda = 0\)</span>이면 OLS 추정값이다. 다만 최적의 <span class="math inline">\(\lambda\)</span>는 모르는 참값 <span class="math inline">\(\underset{¯}{b}\)</span>와 <span class="math inline">\(\sigma^2\)</span>에 의존하므로 자료로 추정해야 한다.</p>
+<p>왜 벌점이 공선성에 효과가 있는지는 고유값으로 보면 분명하다. 주성분 <span class="math inline">\(k\)</span> 방향의 계수에 Ridge는 <span class="math inline">\(\frac{\lambda_k}{\lambda_k + \lambda}\)</span>를 곱한다(<span class="math inline">\(\lambda_k\)</span>는 <span class="math inline">\(X'X\)</span>의 고유값). 고유값이 큰 방향은 거의 그대로 두고, 고유값이 작은 방향, 즉 공선성 때문에 정보가 부족한 방향을 많이 줄인다. PCR이 성분을 “쓰거나 버리는” 방법이라면 Ridge는 모든 성분을 <strong>정보의 양에 따라 조금씩 줄여 쓰는</strong> 방법이다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_ridge_mse.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>표준화한 두 예측변수의 모형(<span class="math inline">\(b_1 = b_2 = 1\)</span>, <span class="math inline">\(\sigma = 3\)</span>, <span class="math inline">\(n = 50\)</span>)에서 두 계수의 편의², 분산, MSE의 합. 상관이 0.3이면 이득이 작지만, 0.98이면 OLS의 9.28이 0.14까지 줄어든다.</figcaption>
+</figure>
+</div>
+<p>그림의 이득은 두 계수가 같다는 유리한 설정 덕분에 크게 나타난 것이다. 참값이 공선성 방향에 놓이면(<span class="math inline">\(b_1 = 1, b_2 = -1\)</span>) Ridge가 줄이는 방향이 바로 참값의 방향이므로, 최적의 <span class="math inline">\(\lambda\)</span>에서도 MSE는 1.73까지만 내려간다. 이득의 크기는 모르는 참값에 달려 있다.</p>
+<p><strong><span class="math inline">\(\lambda\)</span>를 정하는 방법</strong></p>
 <ul>
-<li>상수 <span class="math inline">\(\lambda\)</span>와 VIF 산점도를 이용하여 각 예측변수의 추정 회귀계수 값이 안정화 되는 <span class="math inline">\(\lambda\)</span>값을 최적값으로 설정한다. 다소 주관적이다.</li>
-<li>Ridge 회귀는 “회귀계수 해석”보다는 “예측 안정성 향상”에 초점을 두므로 OLS처럼 “이 변수가 유의하다/아니다”를 말하기 위해 쓰는 기법은 아니다.</li>
+<li><strong>능형 트레이스(ridge trace)</strong>: 상수 <span class="math inline">\(\lambda\)</span>에 대한 추정 회귀계수와 VIF의 그림을 그려, 계수 값이 안정화되고 VIF가 충분히 작아지는 <span class="math inline">\(\lambda\)</span>값을 고른다. 공선성의 모습을 이해하는 데 좋지만 다소 주관적이다.</li>
+<li><strong>교차검증</strong>: 새 자료의 예측오차 추정치가 최소인 <span class="math inline">\(\lambda\)</span>를 고른다. 예측이 목적이면 이 방법이 표준이다.</li>
+<li>Ridge 회귀는 “회귀계수 해석”보다는 “예측 안정성 향상”에 초점을 두므로 OLS처럼 “이 변수가 유의하다/아니다”를 말하기 위해 쓰는 기법은 아니다. 편의의 크기를 모르므로 통상적인 신뢰구간은 참값을 정해진 확률로 포함하지 못한다.</li>
 </ul>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 능형 Regression</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ==============================================</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> fetch_openml</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> StandardScaler</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> RidgeCV</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.pipeline <span class="im">import</span> Pipeline</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> mean_squared_error</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> KFold</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>boston <span class="op">=</span> fetch_openml(name<span class="op">=</span><span class="st">"boston"</span>, version<span class="op">=</span><span class="dv">1</span>, as_frame<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> boston.frame.dropna().reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> df[<span class="st">"MEDV"</span>]</span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> df.drop(columns<span class="op">=</span>[<span class="st">"MEDV"</span>,<span class="st">"ZN"</span>])</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>alphas <span class="op">=</span> np.logspace(<span class="op">-</span><span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">100</span>)</span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>pipe <span class="op">=</span> Pipeline([</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"scaler"</span>, StandardScaler()),</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"ridge"</span>, RidgeCV(alphas<span class="op">=</span>alphas, cv<span class="op">=</span>KFold(n_splits<span class="op">=</span><span class="dv">10</span>, shuffle<span class="op">=</span><span class="va">True</span>, random_state<span class="op">=</span><span class="dv">42</span>),</span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>                      scoring<span class="op">=</span><span class="st">"neg_mean_squared_error"</span>))</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>])</span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>pipe.fit(X, y)</span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>best_alpha <span class="op">=</span> pipe.named_steps[<span class="st">"ridge"</span>].alpha_</span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>coefs <span class="op">=</span> pipe.named_steps[<span class="st">"ridge"</span>].coef_</span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"최적 λ(alpha):"</span>, best_alpha)</span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"회귀계수:"</span>, pd.Series(coefs, index<span class="op">=</span>X.columns).sort_values(key<span class="op">=</span><span class="bu">abs</span>, ascending<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>최적 λ(alpha): 4.977</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> Ridge</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>lams <span class="op">=</span> np.logspace(<span class="op">-</span><span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">61</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>err <span class="op">=</span> [rmse_cv(make_pipeline(StandardScaler(), Ridge(alpha<span class="op">=</span>l)), X) <span class="cf">for</span> l <span class="kw">in</span> lams]</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>best <span class="op">=</span> lams[<span class="bu">int</span>(np.argmin(err))]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"lambda* = </span><span class="sc">{</span>best<span class="sc">:.2f}</span><span class="ss">, CV RMSE = </span><span class="sc">{</span><span class="bu">min</span>(err)<span class="sc">:.3f}</span><span class="ss">, OLS = </span><span class="sc">{</span>rmse_cv(LinearRegression(), X)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="bu">len</span>(y)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>R <span class="op">=</span> Z.T <span class="op">@</span> Z</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ridge(l):</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> np.linalg.inv(R <span class="op">+</span> l <span class="op">*</span> np.eye(<span class="dv">13</span>))</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> W <span class="op">@</span> Z.T <span class="op">@</span> (y <span class="op">-</span> y.mean())</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    vif <span class="op">=</span> np.diag(W <span class="op">@</span> R <span class="op">@</span> W) <span class="op">*</span> n                        <span class="co"># Marquardt의 능형 VIF</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> b, vif, np.trace(Z <span class="op">@</span> W <span class="op">@</span> Z.T)               <span class="co"># 유효 자유도</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>out <span class="op">=</span> pd.DataFrame(index<span class="op">=</span>X.columns)</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> l <span class="kw">in</span> (<span class="dv">0</span>, best, <span class="dv">50</span>, <span class="dv">200</span>):</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>    b, v, edf <span class="op">=</span> ridge(l)</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>    out[<span class="ss">f"b(</span><span class="sc">{</span>l<span class="sc">:.0f}</span><span class="ss">)"</span>], out[<span class="ss">f"VIF(</span><span class="sc">{</span>l<span class="sc">:.0f}</span><span class="ss">)"</span>] <span class="op">=</span> b, v</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"lambda = </span><span class="sc">{</span>l<span class="sc">:6.1f}</span><span class="ss">: 유효 자유도 </span><span class="sc">{</span>edf<span class="sc">:.2f}</span><span class="ss">, 최대 VIF </span><span class="sc">{</span>v<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(out.<span class="bu">round</span>(<span class="dv">2</span>).to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>lambda* = 5.01, CV RMSE = 4.893, OLS = 4.895
+lambda =    0.0: 유효 자유도 13.00, 최대 VIF 9.01
+lambda =    5.0: 유효 자유도 12.58, 최대 VIF 6.90
+lambda =   50.0: 유효 자유도 10.25, 최대 VIF 1.85
+lambda =  200.0: 유효 자유도 7.07, 최대 VIF 0.56
+         b(0)  VIF(0)  b(5)  VIF(5)  b(50)  VIF(50)  b(200)  VIF(200)
+CRIM    -0.93    1.79 -0.89    1.71  -0.72     1.21   -0.59      0.56
+ZN       1.08    2.30  1.01    2.14   0.70     1.32    0.48      0.53
+INDUS    0.14    3.99  0.04    3.52  -0.31     1.73   -0.46      0.52
+CHAS     0.68    1.07  0.70    1.05   0.74     0.86    0.71      0.52
+NOX     -2.06    4.39 -1.93    3.94  -1.25     1.85   -0.65      0.49
+RM       2.67    1.93  2.71    1.81   2.82     1.16    2.58      0.52
+AGE      0.02    3.10 -0.01    2.86  -0.13     1.60   -0.21      0.53
+DIS     -3.10    3.96 -2.97    3.58  -2.18     1.76   -1.16      0.49
+RAD      2.66    7.48  2.34    5.83   1.14     1.67    0.32      0.41
+TAX     -2.08    9.01 -1.78    6.90  -0.84     1.75   -0.49      0.37
+PTRATIO -2.06    1.80 -2.02    1.70  -1.80     1.14   -1.48      0.53
+B        0.85    1.35  0.85    1.31   0.82     1.02    0.71      0.55
+LSTAT   -3.74    2.94 -3.68    2.72  -3.27     1.56   -2.54      0.53</code></pre>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/mc_ridge.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>보스턴 자료의 Ridge. (a) <span class="math inline">\(\lambda\)</span>가 커지면 RAD와 TAX의 계수가 가장 먼저 줄어든다. (b) 두 변수의 VIF도 빠르게 떨어진다. (c) 교차검증 오차는 <span class="math inline">\(\lambda\)</span>가 10 근처까지 거의 평평하다. 점선은 <span class="math inline">\(\lambda = 5.0\)</span>.</figcaption>
+</figure>
+</div>
+<p>최적 λ(alpha): 5.01. 교차검증 오차는 4.893으로 OLS의 4.895와 사실상 같다. 이 자료는 표본이 크고(<span class="math inline">\(n = 506\)</span>) 공선성이 심하지 않아 Ridge로 얻을 것이 거의 없다. 유효 자유도가 13에서 12.6으로 줄었을 뿐이다. Ridge는 표본이 작거나 변수가 많을 때, 공선성이 훨씬 심할 때 빛을 발한다(<a href="#실습문제">실습문제 12</a>).</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1415,79 +2076,720 @@ Ridge 회귀 결과 (보스턴 주택가격)
 <thead>
 <tr class="header">
 <th>변수</th>
-<th style="text-align: center;">추정 계수</th>
-<th>해석</th>
+<th style="text-align: center;">OLS</th>
+<th style="text-align: center;">Ridge (<span class="math inline">\(\lambda = 5.0\)</span>)</th>
+<th>해석 (다른 변수를 고정할 때)</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>LSTAT</td>
-<td style="text-align: center;">-3.625</td>
+<td style="text-align: center;">-3.74</td>
+<td style="text-align: center;">-3.68</td>
 <td>저소득층 비율 ↑ → 주택가격 ↓</td>
 </tr>
 <tr class="even">
-<td>RM</td>
-<td style="text-align: center;">2.852</td>
-<td>방 개수 ↑ → 주택가격 ↑</td>
-</tr>
-<tr class="odd">
 <td>DIS</td>
-<td style="text-align: center;">-2.451</td>
+<td style="text-align: center;">-3.10</td>
+<td style="text-align: center;">-2.97</td>
 <td>도심 거리 ↑ → 주택가격 ↓</td>
 </tr>
+<tr class="odd">
+<td>RM</td>
+<td style="text-align: center;">2.67</td>
+<td style="text-align: center;">2.71</td>
+<td>방 개수 ↑ → 주택가격 ↑</td>
+</tr>
 <tr class="even">
-<td>PTRATIO</td>
-<td style="text-align: center;">-2.299</td>
-<td>학생-교사 비율 ↑ → 주택가격 ↓</td>
+<td>RAD</td>
+<td style="text-align: center;">2.66</td>
+<td style="text-align: center;">2.34</td>
+<td>고속도로 접근성 ↑ → 주택가격 ↑</td>
 </tr>
 <tr class="odd">
-<td>RAD</td>
-<td style="text-align: center;">2.189</td>
-<td>고속도로 접근성 ↑ → 주택가격 ↑</td>
+<td>PTRATIO</td>
+<td style="text-align: center;">-2.06</td>
+<td style="text-align: center;">-2.02</td>
+<td>학생-교사 비율 ↑ → 주택가격 ↓</td>
 </tr>
 <tr class="even">
 <td>NOX</td>
-<td style="text-align: center;">-1.981</td>
+<td style="text-align: center;">-2.06</td>
+<td style="text-align: center;">-1.93</td>
 <td>대기오염 ↑ → 주택가격 ↓</td>
 </tr>
 <tr class="odd">
 <td>TAX</td>
-<td style="text-align: center;">-1.382</td>
+<td style="text-align: center;">-2.08</td>
+<td style="text-align: center;">-1.78</td>
 <td>재산세율 ↑ → 주택가격 ↓</td>
 </tr>
 <tr class="even">
-<td>B</td>
-<td style="text-align: center;">0.855</td>
-<td>—</td>
+<td>ZN</td>
+<td style="text-align: center;">1.08</td>
+<td style="text-align: center;">1.01</td>
+<td>대형 택지 비율 ↑ → 주택가격 ↑</td>
 </tr>
 <tr class="odd">
 <td>CRIM</td>
-<td style="text-align: center;">-0.816</td>
+<td style="text-align: center;">-0.93</td>
+<td style="text-align: center;">-0.89</td>
 <td>범죄율 ↑ → 주택가격 ↓</td>
 </tr>
 <tr class="even">
-<td>CHAS</td>
-<td style="text-align: center;">0.705</td>
-<td>강변 인접 → 주택가격 ↑</td>
+<td>B</td>
+<td style="text-align: center;">0.85</td>
+<td style="text-align: center;">0.85</td>
+<td>—</td>
 </tr>
 <tr class="odd">
-<td>AGE</td>
-<td style="text-align: center;">-0.152</td>
-<td>—</td>
+<td>CHAS</td>
+<td style="text-align: center;">0.68</td>
+<td style="text-align: center;">0.70</td>
+<td>강변 인접 → 주택가격 ↑</td>
 </tr>
 <tr class="even">
 <td>INDUS</td>
-<td style="text-align: center;">-0.095</td>
+<td style="text-align: center;">0.14</td>
+<td style="text-align: center;">0.04</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>AGE</td>
+<td style="text-align: center;">0.02</td>
+<td style="text-align: center;">-0.01</td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
-<p>Ridge 회귀는 OLS 대비 안정된 계수를 제공하지만, 개별 유의성 검정은 사용하지 않는다.</p>
+<p>계수는 예측변수가 1표준편차 커질 때 MEDV(천 달러)의 변화이다. 가장 많이 줄어든 주요 변수는 공선성에 얽힌 TAX(14%)와 RAD(12%)이고, VIF가 작은 변수는 거의 그대로이다. RM과 CHAS처럼 절댓값이 오히려 커지는 변수도 있다. 얽힌 변수가 줄어들면서 그 몫을 넘겨받기 때문이다.</p>
 </div>
 </div>
-
-
+<p>Ridge와 Lasso의 기하학적 차이와 변수선택으로서의 Lasso는 <a href="../../notes/linear_model/lm_selection.html">변수선택</a> 장에서 다루었다. 공선성의 관점에서 둘을 비교하면, 강하게 얽힌 두 변수가 있을 때 <strong>Ridge는 계수를 비슷하게 나누어 주고, Lasso는 하나만 남기고 다른 하나를 0으로 만드는 경향</strong>이 있다. Lasso가 둘 중 무엇을 남기는지는 표본에 따라 쉽게 바뀌므로 “선택되지 않았으니 중요하지 않다”고 해석하면 안 된다. 두 벌점을 섞은 엘라스틱넷(elastic net)은 얽힌 변수들을 함께 남기면서 변수선택도 하려는 절충안이다.</p>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="정리: 실무에서의 다중공선성">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+정리: 실무에서의 다중공선성
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>공선성은 가정 위반이 아니라 <strong>정보 부족</strong>이다. OLS는 여전히 불편이고 <span class="math inline">\(p\)</span>값도 유효하다.</li>
+<li>해석할 변수의 VIF와 신뢰구간을 본다. 통제변수끼리의 공선성, 곱항·제곱항의 공선성은 대개 문제가 아니다.</li>
+<li>산점도로 상관의 출처를 확인한다. 군집이나 이상점 몇 개가 만든 상관일 수 있다.</li>
+<li>변수를 빼기 전에 무엇을 잃는지 본다. 남은 계수의 <strong>의미가 바뀐다</strong>는 것을 잊지 않는다.</li>
+<li>개별 효과를 나눌 수 없으면 나눌 수 없다고 보고하고, 묶음의 효과를 제시한다.</li>
+<li>예측이 목적이면 Ridge나 PLS를 교차검증으로 조정한다. 새 자료에서도 변수 사이의 관계가 유지되는지 확인한다.</li>
+</ol>
+</div>
+</div>
 </section>
+</section>
+<section id="실습문제" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="실습문제">실습문제</h2>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 1. VIF와 표준오차
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>예측변수 두 개인 회귀모형에서 <span class="math inline">\(r_{12} = 0.8\)</span>이다.</p>
+<ol type="1">
+<li>두 변수의 VIF와 허용도를 구하라.</li>
+<li>두 변수가 무상관이었다면 <span class="math inline">\(\widehat b_1\)</span>의 표준오차는 0.5였을 것이다. 실제 표준오차는 얼마인가?</li>
+<li><span class="math inline">\(\widehat b_1 = 1.5\)</span>일 때, 무상관인 경우와 실제의 <span class="math inline">\(t\)</span>값을 비교하라.</li>
+<li>무상관일 때와 같은 정밀도를 얻으려면 표본이 약 몇 배 필요한가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-24-contents" aria-controls="callout-24" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-24" class="callout-24-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(VIF = 1/(1 - 0.64) = 2.78\)</span>, 허용도는 <span class="math inline">\(0.36\)</span>. 변수가 두 개이면 두 변수의 VIF는 같다.</p></li>
+<li><p><span class="math inline">\(0.5 \times \sqrt{2.78} = 0.5 \times 1.667 = 0.833\)</span></p></li>
+<li><p>무상관이면 <span class="math inline">\(1.5/0.5 = 3.0\)</span>, 실제로는 <span class="math inline">\(1.5/0.833 = 1.8\)</span>. 추정치가 같아도 5% 수준에서 유의하던 것이 유의하지 않게 된다.</p></li>
+<li><p>분산은 <span class="math inline">\(1/(n-1)\)</span>에 비례하므로 약 2.78배의 표본이 필요하다. 공선성은 “표본이 2.78분의 1로 줄어든 것”과 같은 손실이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 2. 직교 설계와 공선 설계
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>관측치가 4개이고 <span class="math inline">\(x_1 = (-1, -1, 1, 1)\)</span>이다. 두 설계를 비교하라.</p>
+<ul>
+<li>설계 A: <span class="math inline">\(x_2 = (-1, 1, -1, 1)\)</span></li>
+<li>설계 B: <span class="math inline">\(x_2 = (-1, -1, 1, 2)\)</span></li>
+</ul>
+<ol type="1">
+<li>각 설계에서 절편을 포함한 <span class="math inline">\(X'X\)</span>와 그 행렬식을 구하라.</li>
+<li><span class="math inline">\(V(\widehat b_1)/\sigma^2\)</span>, 즉 <span class="math inline">\((X'X)^{-1}\)</span>에서 <span class="math inline">\(\widehat b_1\)</span>에 해당하는 대각원소는 각각 얼마인가?</li>
+<li>설계 B에서 <span class="math inline">\(x_1\)</span>의 VIF를 구하고 (2)의 비율과 비교하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-26-contents" aria-controls="callout-26" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-26" class="callout-26-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>A: <span class="math inline">\(X'X = \text{diag}(4, 4, 4)\)</span>, 행렬식 64.</li>
+</ol>
+<p>B: <span class="math inline">\(\sum x_2 = 1\)</span>, <span class="math inline">\(\sum x_2^2 = 7\)</span>, <span class="math inline">\(\sum x_1x_2 = 1 + 1 + 1 + 2 = 5\)</span>이므로</p>
+<p><span class="math display">\[X'X = \begin{bmatrix} 4 &amp; 0 &amp; 1 \\ 0 &amp; 4 &amp; 5 \\ 1 &amp; 5 &amp; 7 \end{bmatrix}, \qquad |X'X| = 4(28 - 25) - 0 + 1(0 - 4) = 8\]</span></p>
+<ol start="2" type="1">
+<li><p>A: <span class="math inline">\(1/4 = 0.25\)</span>. B: 여인수 <span class="math inline">\((4 \times 7 - 1 \times 1)/8 = 27/8 = 3.375\)</span>.</p></li>
+<li><p><span class="math inline">\(S_{11} = 4\)</span>, <span class="math inline">\(S_{22} = 7 - 4(0.25)^2 = 6.75\)</span>, <span class="math inline">\(S_{12} = 5 - 4(0)(0.25) = 5\)</span>. <span class="math inline">\(r_{12}^2 = 25/(4 \times 6.75) = 0.926\)</span>, <span class="math inline">\(VIF = 1/(1 - 0.926) = 13.5\)</span>.</p></li>
+</ol>
+<p>(2)의 비율도 <span class="math inline">\(3.375/0.25 = 13.5\)</span>로 정확히 일치한다. <span class="math inline">\(x_1\)</span>의 값은 두 설계에서 같으므로 차이는 모두 공선성에서 온다. 실험을 할 수 있다면 직교 설계로 공선성을 처음부터 없앨 수 있다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 3. 상관계수로는 보이지 않는 공선성
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>세 예측변수의 상관계수가 <span class="math inline">\(r_{12} = 0.2\)</span>, <span class="math inline">\(r_{13} = r_{23} = 0.75\)</span>이다.</p>
+<ol type="1">
+<li><span class="math inline">\(X_3\)</span>을 <span class="math inline">\(X_1, X_2\)</span>에 회귀한 결정계수를 구하라. <span class="math inline">\(\left(R^2 = \frac{r_{13}^2 + r_{23}^2 - 2r_{12}r_{13}r_{23}}{1 - r_{12}^2}\right)\)</span></li>
+<li><span class="math inline">\(X_3\)</span>의 VIF를 구하라.</li>
+<li>상관계수 행렬에서 “0.8 이상인 쌍이 없으니 안전하다”고 판단한 분석가에게 무엇이라고 하겠는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-28-contents" aria-controls="callout-28" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-28" class="callout-28-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\frac{0.5625 + 0.5625 - 2(0.2)(0.5625)}{1 - 0.04} = \frac{0.9}{0.96} = 0.9375\)</span></p></li>
+<li><p><span class="math inline">\(VIF_3 = 1/(1 - 0.9375) = 16\)</span></p></li>
+<li><p>상관계수는 두 변수씩만 본다. 여기서는 <span class="math inline">\(X_3\)</span>이 <span class="math inline">\(X_1\)</span>과 <span class="math inline">\(X_2\)</span>의 합에 가까운 <strong>세 변수의 관계</strong>가 있다. 각 변수를 나머지 <em>전체</em>에 회귀하는 VIF를 확인해야 한다. (같은 방법으로 구하면 <span class="math inline">\(VIF_1 = VIF_2 = 7.3\)</span>이다.)</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 4. 생략변수편의인가, 공선성인가
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>두 연구의 결과이다(괄호 안은 표준오차).</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: center;">모형 1: <span class="math inline">\(X\)</span>만</th>
+<th style="text-align: center;">모형 2: <span class="math inline">\(X\)</span>와 <span class="math inline">\(W\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>연구 가</td>
+<td style="text-align: center;">2.00 (0.20)</td>
+<td style="text-align: center;">0.80 (0.22)</td>
+</tr>
+<tr class="even">
+<td>연구 나</td>
+<td style="text-align: center;">2.00 (0.20)</td>
+<td style="text-align: center;">1.70 (1.10)</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>각 연구에서 계수가 달라진 주된 이유는 무엇인가?</li>
+<li>연구 가에서 <span class="math inline">\(W\)</span>의 계수가 3.0이라면, <span class="math inline">\(W\)</span>를 <span class="math inline">\(X\)</span>에 회귀한 기울기는 얼마인가?</li>
+<li>연구 나의 분석가가 “<span class="math inline">\(W\)</span>를 넣으니 <span class="math inline">\(X\)</span>의 효과가 사라졌다”고 썼다. 옳은가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-30-contents" aria-controls="callout-30" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-30" class="callout-30-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>가: 계수는 크게 달라졌는데 표준오차는 거의 그대로이므로 <strong>생략변수편의</strong>가 제거된 것이다. 나: 표준오차가 5.5배로 커졌으므로 <span class="math inline">\(X\)</span>와 <span class="math inline">\(W\)</span>의 <strong>공선성</strong>이 문제이다. 공선성만으로 5.5배가 되었다면 VIF는 약 30이다(<span class="math inline">\(W\)</span>가 잔차를 줄였다면 그보다 더 크다).</p></li>
+<li><p><span class="math inline">\(2.00 = 0.80 + 3.0 \times \widehat d\)</span>에서 <span class="math inline">\(\widehat d = 0.40\)</span>.</p></li>
+<li><p>옳지 않다. 추정치는 1.70으로 거의 그대로이고, 95% 신뢰구간이 대략 <span class="math inline">\(1.70 \pm 2.2\)</span>로 넓어졌을 뿐이다. 0도, 3.5도 배제할 수 없다. “<span class="math inline">\(X\)</span>와 <span class="math inline">\(W\)</span>의 효과를 이 자료로는 구별할 수 없다”고 써야 하며, 두 변수를 묶어 부분 <span class="math inline">\(F\)</span>-검정을 한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 5. 전체는 유의한데 개별은 유의하지 않다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(n = 30\)</span>, 예측변수 2개인 회귀에서 <span class="math inline">\(R^2 = 0.60\)</span>이고 전체 <span class="math inline">\(F\)</span>-검정은 <span class="math inline">\(p &lt; 0.001\)</span>이다. 그런데 두 <span class="math inline">\(t\)</span>-검정의 <span class="math inline">\(p\)</span>값은 0.35와 0.42이다.</p>
+<ol type="1">
+<li><span class="math inline">\(F\)</span> 통계량을 구하라.</li>
+<li>모순처럼 보이는 이 결과를 설명하라.</li>
+<li>두 변수를 모두 제거해도 되는가? 하나만 제거하면 어떻게 되겠는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-32-contents" aria-controls="callout-32" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-32" class="callout-32-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(F = \frac{0.60/2}{0.40/27} = 20.25\)</span></p></li>
+<li><p>모순이 아니다. 두 검정의 질문이 다르다. <span class="math inline">\(F\)</span>는 “둘 다 필요 없는가?”를 묻고, <span class="math inline">\(t\)</span>는 “<strong>다른 하나가 이미 있을 때</strong> 이 변수가 더 필요한가?”를 묻는다. 두 변수가 거의 같은 정보를 담고 있으면 각각은 다른 하나로 대체할 수 있으므로 <span class="math inline">\(t\)</span>는 모두 작고, 묶음으로는 꼭 필요하므로 <span class="math inline">\(F\)</span>는 크다.</p></li>
+<li><p>둘 다 제거하면 설명력 60%를 모두 잃는다. <span class="math inline">\(F\)</span>-검정이 막는 잘못이다. 하나만 제거하면 남은 변수가 설명을 거의 떠맡아 <span class="math inline">\(t\)</span>값이 크게 오르고 <span class="math inline">\(R^2\)</span>는 조금만 줄어든다. 유의하지 않은 변수를 <em>한 번에 하나씩</em> 제거해야 하는 이유이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 6. 중심화
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(x = 1, 2, 3, 4, 5\)</span>이다.</p>
+<ol type="1">
+<li><span class="math inline">\(x\)</span>와 <span class="math inline">\(x^2\)</span>의 상관계수와 VIF를 구하라. (<span class="math inline">\(S_{xx} = 10\)</span>, <span class="math inline">\(x^2\)</span>의 편차제곱합 374, 편차곱의 합 60)</li>
+<li>중심화한 <span class="math inline">\(c = x - 3\)</span>과 <span class="math inline">\(c^2\)</span>의 상관계수를 구하라.</li>
+<li><span class="math inline">\(\widehat y = 10 + 2x - 0.5x^2\)</span>을 <span class="math inline">\(c\)</span>의 식으로 바꾸어라. 무엇이 변하고 무엇이 변하지 않는가?</li>
+<li><span class="math inline">\(x\)</span>의 기울기 2와 <span class="math inline">\(c\)</span>의 기울기는 각각 무엇을 뜻하는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-34-contents" aria-controls="callout-34" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-34" class="callout-34-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(r = 60/\sqrt{10 \times 374} = 0.981\)</span>, <span class="math inline">\(VIF = 1/(1 - 0.9626) = 26.7\)</span></p></li>
+<li><p><span class="math inline">\(c = -2, -1, 0, 1, 2\)</span>이고 <span class="math inline">\(c^2 = 4, 1, 0, 1, 4\)</span>. <span class="math inline">\(\sum c \cdot c^2 = \sum c^3 = 0\)</span>이므로 상관은 0, VIF는 1이다. 분포가 대칭이면 항상 그렇다.</p></li>
+<li><p><span class="math inline">\(x = c + 3\)</span>을 대입하면 <span class="math inline">\(10 + 2c + 6 - 0.5(c^2 + 6c + 9) = 11.5 - 1 \cdot c - 0.5c^2\)</span>. 절편(10 → 11.5)과 1차항(2 → −1)은 변하고, 2차항의 계수 −0.5와 모든 적합값은 변하지 않는다.</p></li>
+<li><p>곡선의 기울기는 <span class="math inline">\(2 - x\)</span>로 위치마다 다르다. 2는 <span class="math inline">\(x = 0\)</span>(자료 밖)에서의 기울기이고, −1은 평균 <span class="math inline">\(x = 3\)</span>에서의 기울기이다. 부호가 바뀐 것은 공선성의 “왜곡”이 아니라 다른 지점의 기울기이기 때문이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 7. 상태지수와 분산분해비율
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>한 회귀모형의 진단 결과이다(성분 1~2는 생략).</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">성분</th>
+<th style="text-align: center;">CI</th>
+<th style="text-align: center;">절편</th>
+<th style="text-align: center;"><span class="math inline">\(X_1\)</span></th>
+<th style="text-align: center;"><span class="math inline">\(X_2\)</span></th>
+<th style="text-align: center;"><span class="math inline">\(X_3\)</span></th>
+<th style="text-align: center;"><span class="math inline">\(X_4\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">8</td>
+<td style="text-align: center;">0.02</td>
+<td style="text-align: center;">0.05</td>
+<td style="text-align: center;">0.03</td>
+<td style="text-align: center;">0.61</td>
+<td style="text-align: center;">0.10</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">34</td>
+<td style="text-align: center;">0.10</td>
+<td style="text-align: center;">0.92</td>
+<td style="text-align: center;">0.88</td>
+<td style="text-align: center;">0.05</td>
+<td style="text-align: center;">0.07</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">5</td>
+<td style="text-align: center;">52</td>
+<td style="text-align: center;">0.85</td>
+<td style="text-align: center;">0.02</td>
+<td style="text-align: center;">0.06</td>
+<td style="text-align: center;">0.12</td>
+<td style="text-align: center;">0.79</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>공선성 관계는 몇 개이며, 각각 어떤 변수가 얽혀 있는가?</li>
+<li>성분 3에서 <span class="math inline">\(X_3\)</span>의 비율이 0.61이다. 공선성인가?</li>
+<li><span class="math inline">\(X_4\)</span>의 VIF가 1.4라면 성분 5를 어떻게 해석하겠는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-36-contents" aria-controls="callout-36" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-36" class="callout-36-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>두 개. CI가 30을 넘고 비율이 0.5 이상인 변수가 둘 이상인 성분은 4(<span class="math inline">\(X_1\)</span>과 <span class="math inline">\(X_2\)</span>)와 5(절편과 <span class="math inline">\(X_4\)</span>)이다.</p></li>
+<li><p>아니다. CI가 8로 작고, 0.5를 넘는 변수가 하나뿐이다. <span class="math inline">\(X_3\)</span>의 분산이 주로 이 성분에서 온다는 뜻일 뿐 다른 변수와 얽힌 것이 아니다.</p></li>
+<li><p><span class="math inline">\(X_4\)</span>는 다른 <em>예측변수</em>와는 얽혀 있지 않고(VIF 1.4) 절편과만 얽혀 있다. 평균에 비해 산포가 작은 변수에서 생기는 현상으로, <span class="math inline">\(X_4\)</span>의 기울기에는 해가 없다. 중심화하면 사라진다. 실질적으로 다룰 문제는 <span class="math inline">\(X_1\)</span>–<span class="math inline">\(X_2\)</span> 하나이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 8. 능형회귀 손계산
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>중심화한 자료에서 <span class="math inline">\(X'X = \begin{bmatrix} 10 &amp; 9 \\ 9 &amp; 10 \end{bmatrix}\)</span>, <span class="math inline">\(X'y = \begin{bmatrix} 11 \\ 8 \end{bmatrix}\)</span>이다.</p>
+<ol type="1">
+<li>OLS 추정치를 구하라.</li>
+<li><span class="math inline">\(\lambda = 1\)</span>과 <span class="math inline">\(\lambda = 5\)</span>의 능형 추정치를 구하고, 변화를 설명하라.</li>
+<li><span class="math inline">\(X'X\)</span>의 고유값은 19와 1이다. <span class="math inline">\(\lambda = 1\)</span>일 때 각 고유벡터 방향이 줄어드는 비율을 구하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-38-contents" aria-controls="callout-38" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-38" class="callout-38-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>행렬식은 <span class="math inline">\(100 - 81 = 19\)</span>. <span class="math inline">\(\widehat b_1 = (110 - 72)/19 = 2\)</span>, <span class="math inline">\(\widehat b_2 = (80 - 99)/19 = -1\)</span>.</p></li>
+<li><p><span class="math inline">\(\lambda = 1\)</span>: 행렬식 <span class="math inline">\(121 - 81 = 40\)</span>. <span class="math inline">\(\widehat b_1 = (121 - 72)/40 = 1.225\)</span>, <span class="math inline">\(\widehat b_2 = (88 - 99)/40 = -0.275\)</span>.</p></li>
+</ol>
+<p><span class="math inline">\(\lambda = 5\)</span>: 행렬식 <span class="math inline">\(225 - 81 = 144\)</span>. <span class="math inline">\(\widehat b_1 = (165 - 72)/144 = 0.646\)</span>, <span class="math inline">\(\widehat b_2 = (120 - 99)/144 = 0.146\)</span>.</p>
+<p>상관이 0.9인 두 변수의 계수가 <span class="math inline">\((2, -1)\)</span>로 크게 벌어져 있다가 서로 가까워지고, <span class="math inline">\(\lambda = 5\)</span>에서는 부호까지 같아진다. 합은 1 → 0.95 → 0.79로 조금만 줄어든다.</p>
+<ol start="3" type="1">
+<li>고유벡터 <span class="math inline">\((1, 1)/\sqrt2\)</span> 방향(합): <span class="math inline">\(19/(19 + 1) = 0.95\)</span>. <span class="math inline">\((1, -1)/\sqrt2\)</span> 방향(차이): <span class="math inline">\(1/(1 + 1) = 0.5\)</span>. 정보가 많은 합은 5%만, 정보가 부족한 차이는 50%를 줄인다. 실제로 합은 <span class="math inline">\(1 \to 0.95\)</span>, 차이는 <span class="math inline">\(3 \to 1.5\)</span>가 되었다.</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 9. 매개효과
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>교육 훈련(<span class="math inline">\(X\)</span>)이 직무 만족(<span class="math inline">\(M\)</span>)을 거쳐 이직 의도(<span class="math inline">\(Y\)</span>)에 미치는 영향을 조사하여 다음을 얻었다(괄호 안은 표준오차).</p>
+<ul>
+<li><span class="math inline">\(\widehat M = 2.0 + 0.50X\)</span> (0.08)</li>
+<li><span class="math inline">\(\widehat Y = 6.0 - 0.10X - 0.60M\)</span> (<span class="math inline">\(X\)</span>: 0.07, <span class="math inline">\(M\)</span>: 0.06)</li>
+</ul>
+<ol type="1">
+<li>직접효과, 간접효과, 총효과를 구하라.</li>
+<li>간접효과를 Sobel 검정으로 검정하라. <span class="math inline">\(\left(se(ab) \approx \sqrt{b^2 s_a^2 + a^2 s_b^2}\right)\)</span></li>
+<li>직접효과가 유의하지 않다. “완전매개”라고 결론 내려도 되는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-40-contents" aria-controls="callout-40" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-40" class="callout-40-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>직접효과 <span class="math inline">\(c' = -0.10\)</span>, 간접효과 <span class="math inline">\(ab = 0.50 \times (-0.60) = -0.30\)</span>, 총효과 <span class="math inline">\(c = -0.40\)</span>.</p></li>
+<li><p><span class="math inline">\(se = \sqrt{0.36 \times 0.0064 + 0.25 \times 0.0036} = \sqrt{0.002304 + 0.0009} = 0.0566\)</span>. <span class="math inline">\(z = -0.30/0.0566 = -5.30\)</span>으로 유의하다. 실제 분석에서는 붓스트랩 신뢰구간을 함께 보고한다.</p></li>
+<li><p>신중해야 한다. <span class="math inline">\(X\)</span>와 <span class="math inline">\(M\)</span>은 상관이 있으므로 직접효과의 표준오차가 커져 있고, 95% 신뢰구간은 약 <span class="math inline">\(-0.24 \sim 0.04\)</span>이다. 총효과의 절반이 넘는 직접효과도 배제하지 못한다. “직접효과의 증거를 찾지 못했다”가 정확하다. 또 조사 자료이므로 만족이 낮은 사람이 훈련을 덜 받는 역방향이나, 둘 모두에 영향을 주는 변수의 가능성도 검토해야 한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 10. 보고서 검토
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 주장의 잘못을 지적하라.</p>
+<p>(가) “VIF가 12이므로 회귀계수가 편의되어 있고 <span class="math inline">\(p\)</span>값을 믿을 수 없다.” (나) “다중공선성을 없애려고 모든 변수를 표준화하였다.” (다) “모든 회귀계수의 부호가 상관계수와 같으므로 다중공선성은 없다.” (라) “통제변수인 나이와 근속연수의 VIF가 8이어서 근속연수를 제거하였다. 관심 변수인 교육 프로그램의 VIF는 1.1이었다.” (마) “누적 설명력 85%인 주성분 4개로 회귀하였으므로 예측력의 손실은 15% 이내이다.”</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-42-contents" aria-controls="callout-42" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-42" class="callout-42-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) 공선성은 편의를 만들지 않으며 <span class="math inline">\(p\)</span>값도 유효하다. 표준오차가 <span class="math inline">\(\sqrt{12} = 3.5\)</span>배로 커져 정밀도와 검정력이 낮을 뿐이다.</p>
+<p>(나) 표준화는 상관계수를 바꾸지 않으므로 데이터 기반 공선성은 그대로이다. 곱항이나 제곱항을 만들기 <em>전에</em> 중심화할 때만 효과가 있다.</p>
+<p>(다) 부호 일치는 공선성이 없다는 증거가 아니다. 보스턴 자료의 TAX는 부호가 일치하지만 VIF가 가장 크다.</p>
+<p>(라) 불필요한 조치이다. 통제변수끼리의 공선성은 교육 프로그램 계수의 정밀도에 영향을 주지 않는다. 오히려 근속연수가 교락변수라면 제거했을 때 관심 변수의 계수가 편의된다.</p>
+<p>(마) 85%는 <span class="math inline">\(X\)</span>의 분산 중 설명한 비율이지 <span class="math inline">\(y\)</span>에 대한 것이 아니다. 버린 성분에 <span class="math inline">\(y\)</span>와 관련된 정보가 얼마나 있는지는 PCA가 알려 주지 않는다. 교차검증으로 확인해야 한다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 11. 무엇을 할 것인가
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>각 상황에 알맞은 대처를 고르고 이유를 설명하라.</p>
+<ol type="1">
+<li>설문에서 “서비스가 친절하다”, “직원이 상냥하다”, “응대가 정중하다”의 세 문항(상관 0.85 이상)을 모두 예측변수로 넣었다.</li>
+<li>광고비와 할인율이 늘 같은 시기에 함께 올라가 각각의 효과를 구별할 수 없다. 회사는 앞으로의 예산 배분에 쓰려고 한다.</li>
+<li>근적외선 흡광도 700개 파장으로 시료 60개의 단백질 함량을 예측한다.</li>
+<li>온도와 온도²을 넣었더니 VIF가 80이다. 곡선 관계가 있는지 검정하고 싶다.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-44-contents" aria-controls="callout-44" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-44" class="callout-44-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>세 문항은 같은 개념(친절성)을 잰 것이다. 평균이나 합계로 <strong>묶는다</strong>. 신뢰도(크론바흐 알파)를 함께 확인한다(<a href="../../notes/survey/survey_scale.html">측정척도</a> 장).</p></li>
+<li><p>개별 효과가 바로 질문이므로 통계적 기법으로는 풀리지 않는다. <strong>자료를 만든다</strong>: 지역이나 시기를 나누어 광고비와 할인율을 따로 움직이는 실험을 한다. Ridge가 내놓는 “안정된” 계수는 효과를 반씩 나누어 준 가정의 산물이지 증거가 아니다.</p></li>
+<li><p><span class="math inline">\(p = 700 &gt; n = 60\)</span>이므로 OLS는 불가능하다. 목적이 예측이고 새 시료도 같은 기기로 재므로 관계가 유지된다. <strong>PLS, PCR 또는 Ridge</strong>를 교차검증으로 조정한다.</p></li>
+<li><p><strong>아무것도 하지 않아도 된다.</strong> 제곱항의 <span class="math inline">\(t\)</span>-검정은 중심화 여부와 무관하게 같다. 1차항을 해석하고 싶으면 중심화한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 12. (Python) 극단적인 공선성: Longley 자료
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Longley(1967)의 자료는 1947~1962년 미국의 고용 인구(TOTEMP, 천 명)와 물가지수(GNPDEFL), 국민총생산(GNP), 실업자(UNEMP), 군인 수(ARMED), 인구(POP), 연도(YEAR)로 이루어진 16개 연도의 시계열로, 공선성의 고전적인 예이다. statsmodels에 들어 있다.</p>
+<ol type="1">
+<li>전체 변수를 적합하고 상관계수의 부호, <span class="math inline">\(t\)</span>값, VIF를 비교하라.</li>
+<li>상태지수를 구하라.</li>
+<li>1962년 한 해를 빼고 적합하면 계수가 어떻게 달라지는가?</li>
+<li>GNP, UNEMP, ARMED만 남긴 모형과 비교하라.</li>
+<li>한 개씩 빼는 교차검증(LOO)으로 전체 OLS, 3변수 OLS, Ridge의 예측오차를 비교하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-46-contents" aria-controls="callout-46" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-46" class="callout-46-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd, statsmodels.api <span class="im">as</span> sm</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.stats.outliers_influence <span class="im">import</span> variance_inflation_factor</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> Ridge, LinearRegression</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> LeaveOneOut, cross_val_predict</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.pipeline <span class="im">import</span> make_pipeline</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> StandardScaler</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> sm.datasets.longley.load_pandas().data</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>y, X <span class="op">=</span> d[<span class="st">"TOTEMP"</span>], d.drop(columns<span class="op">=</span><span class="st">"TOTEMP"</span>)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vif(X):</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> sm.add_constant(X).values</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.Series([variance_inflation_factor(A, i) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, A.shape[<span class="dv">1</span>])], X.columns)</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a><span class="co"># (1) 적합과 VIF</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> sm.OLS(y, sm.add_constant(X)).fit()</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"R2 = </span><span class="sc">%.4f</span><span class="st">, F p값 = </span><span class="sc">%.1e</span><span class="st">"</span> <span class="op">%</span> (m.rsquared, m.f_pvalue))</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"r(y)"</span>: X.corrwith(y), <span class="st">"b"</span>: m.params[<span class="dv">1</span>:], <span class="st">"t"</span>: m.tvalues[<span class="dv">1</span>:], <span class="st">"p"</span>: m.pvalues[<span class="dv">1</span>:], <span class="st">"VIF"</span>: vif(X)}).<span class="bu">round</span>(<span class="dv">3</span>).to_string())</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a><span class="co"># (2) 상태지수</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>A <span class="op">=</span> sm.add_constant(X)<span class="op">;</span> A <span class="op">=</span> A <span class="op">/</span> np.sqrt((A<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>())</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> np.linalg.svd(A, compute_uv<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"상태지수:"</span>, (s[<span class="dv">0</span>] <span class="op">/</span> s).<span class="bu">round</span>(<span class="dv">0</span>).astype(<span class="bu">int</span>).tolist())</span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a><span class="co"># (3) 1962년을 뺀 적합</span></span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>m15 <span class="op">=</span> sm.OLS(y[:<span class="op">-</span><span class="dv">1</span>], sm.add_constant(X)[:<span class="op">-</span><span class="dv">1</span>]).fit()</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"16개 연도"</span>: m.params[<span class="dv">1</span>:], <span class="st">"1962 제외"</span>: m15.params[<span class="dv">1</span>:]}).<span class="bu">round</span>(<span class="dv">3</span>).T.to_string())</span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a><span class="co"># (4) 변수 제거</span></span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>Xs <span class="op">=</span> X[[<span class="st">"GNP"</span>, <span class="st">"UNEMP"</span>, <span class="st">"ARMED"</span>]]</span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>ms <span class="op">=</span> sm.OLS(y, sm.add_constant(Xs)).fit()</span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame({<span class="st">"b"</span>: ms.params[<span class="dv">1</span>:], <span class="st">"t"</span>: ms.tvalues[<span class="dv">1</span>:], <span class="st">"VIF"</span>: vif(Xs)}).<span class="bu">round</span>(<span class="dv">3</span>).to_string(), <span class="st">"</span><span class="ch">\n</span><span class="st">수정 R2 = </span><span class="sc">%.4f</span><span class="st"> (전체 </span><span class="sc">%.4f</span><span class="st">)"</span> <span class="op">%</span> (ms.rsquared_adj, m.rsquared_adj))</span>
+<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a><span class="co"># (5) 한 개씩 빼기 교차검증</span></span>
+<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a>loo <span class="op">=</span> <span class="kw">lambda</span> mod, X: np.sqrt(np.mean((y <span class="op">-</span> cross_val_predict(mod, X, y, cv<span class="op">=</span>LeaveOneOut())) <span class="op">**</span> <span class="dv">2</span>))</span>
+<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a>lam <span class="op">=</span> np.logspace(<span class="op">-</span><span class="dv">4</span>, <span class="dv">1</span>, <span class="dv">51</span>)</span>
+<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a>e <span class="op">=</span> [loo(make_pipeline(StandardScaler(), Ridge(alpha<span class="op">=</span>a)), X) <span class="cf">for</span> a <span class="kw">in</span> lam]</span>
+<span id="cb19-38"><a href="#cb19-38" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"LOO RMSE: 전체 OLS %.0f, 3변수 OLS %.0f, 능형 %.0f (lambda = </span><span class="sc">%.4f</span><span class="st">)"</span> <span class="op">%</span> (loo(LinearRegression(), X), loo(LinearRegression(), Xs), <span class="bu">min</span>(e), lam[<span class="bu">int</span>(np.argmin(e))]))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<pre><code>R2 = 0.9955, F p값 = 5.0e-10
+          r(y)         b      t      p       VIF
+GNPDEFL  0.971    15.062  0.177  0.863   135.532
+GNP      0.984    -0.036 -1.070  0.313  1788.513
+UNEMP    0.502    -2.020 -4.136  0.003    33.619
+ARMED    0.457    -1.033 -4.822  0.001     3.589
+POP      0.960    -0.051 -0.226  0.826   399.151
+YEAR     0.971  1829.151  4.016  0.003   758.981
+상태지수: [1, 9, 12, 25, 230, 1048, 43275]
+         GNPDEFL    GNP  UNEMP  ARMED    POP      YEAR
+16개 연도    15.062 -0.036 -2.020 -1.033 -0.051  1829.151
+1962 제외  -20.511 -0.027 -1.952 -0.958  0.051  1585.156
+           b       t    VIF
+GNP    0.041  18.485  3.141
+UNEMP -0.797  -3.734  2.597
+ARMED -0.483  -1.892  2.059 
+수정 R2 = 0.9814 (전체 0.9925)
+LOO RMSE: 전체 OLS 425, 3변수 OLS 524, 능형 401 (lambda = 0.0025)</code></pre>
+<ol type="1">
+<li><p><span class="math inline">\(R^2\)</span>는 0.9955로 거의 완벽하다. 그런데 고용과의 상관이 0.984로 가장 높은 GNP의 계수는 음수이고 유의하지 않다(<span class="math inline">\(p = 0.31\)</span>). GNP의 VIF는 1,789로, 표준오차가 42배로 커졌다. 물가, GNP, 인구, 연도가 모두 함께 증가하는 추세이기 때문이다. 반면 UNEMP는 VIF가 33.6인데도 뚜렷이 유의하다. VIF가 크다고 반드시 유의하지 않은 것은 아니다.</p></li>
+<li><p>가장 큰 상태지수가 43,275로 기준 30의 천 배가 넘는다. 연도(1947~1962)가 평균에 비해 산포가 아주 작아 절편과 거의 겹치는 것이 주된 원인이다. 컴퓨터의 계산 정밀도를 시험하는 자료로 유명해진 이유이기도 하다.</p></li>
+<li><p>관측치 하나를 뺐을 뿐인데 GNPDEFL은 15.1에서 −20.5로, POP는 −0.051에서 0.051로 부호가 바뀐다. 반면 안정적인 정보가 있는 UNEMP와 ARMED는 조금만 변한다.</p></li>
+<li><p>VIF가 모두 3.2 이하로 내려가고 GNP의 계수는 0.041(<span class="math inline">\(t = 18.5\)</span>)로 상식에 맞는 양수가 된다. 수정결정계수는 0.993에서 0.981로 조금 줄어든다. 다만 이때 GNP의 계수는 인구 증가와 시간 추세까지 대표하는 값이므로 “GNP만의 효과”로 읽어서는 안 된다.</p></li>
+<li><p>LOO 예측오차는 전체 OLS가 425, 3변수 모형이 524, Ridge가 401이다. <strong>극단적인 공선성이 있는데도 전체 모형이 3변수 모형보다 예측을 잘한다.</strong> 가운데 연도의 예측에서는 공선성 패턴이 유지되기 때문이다. Ridge가 가장 좋지만 차이는 크지 않고, 관측치가 16개뿐이므로 순위를 확신할 수는 없다. 또 시계열에서 LOO는 앞뒤 연도를 알고 가운데를 맞히는 문제이므로, 미래 예측 능력을 보려면 <a href="../../notes/intro_stat/time_series.html">시계열분석</a> 장의 시간 순서 교차검증을 써야 한다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+
+
 </section>
 
 </main> <!-- /main -->
@@ -1540,8 +2842,14 @@ Ridge 회귀 결과 (보스턴 주택가격)
   .notes-pdf-bar button:hover { background:#1e3a2f; color:#fff; }
   .notes-pdf-bar .notes-pdf-hint { font-size:.78rem; color:#6c757d; align-self:center; }
 
+  .notes-copyright { display:none; }
+
   @media print {
     @page { size:A4; margin:16mm 14mm; }
+    .notes-copyright {
+      display:block; margin:0 0 5mm; padding:2mm 3mm; border:1px solid #bbb; border-radius:4px;
+      font-size:8.5pt; line-height:1.5; color:#444; break-inside:avoid;
+    }
     #quarto-header, #quarto-sidebar, #quarto-margin-sidebar, #quarto-sidebar-glass,
     .nav-footer, #quarto-back-to-top, .notes-pdf-bar, .code-copy-button,
     #intro-popup, #intro-zoom, .quarto-title-banner .quarto-title-breadcrumbs { display:none !important; }
@@ -1571,9 +2879,18 @@ Ridge 회귀 결과 (보스턴 주택가격)
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
+  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  var foot = document.createElement("style");
+  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
   if (!header) return;
+  // 첫 쪽 저작권 안내문 (인쇄할 때만 보인다)
+  var notice = document.createElement("div");
+  notice.className = "notes-copyright";
+  notice.textContent = "© 2026 권세혁. 이 강의노트의 저작권은 권세혁에게 있습니다. 개인 학습 목적으로 이용할 수 있으며, 허락 없는 복제·배포·상업적 이용을 금합니다.";
+  header.insertAdjacentElement("afterend", notice);
   var hasSolution = !!document.querySelector(".solution");
   var bar = document.createElement("div");
   bar.className = "notes-pdf-bar";
