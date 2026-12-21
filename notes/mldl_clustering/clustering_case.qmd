@@ -1,159 +1,140 @@
 ---
-title: "군집・비지도학습: 사례분석"
+title: "군집. 3. 사례분석: 손글씨 숫자 1,797장을 라벨 없이 나누기"
 author: "권세혁"
 number-sections: true
 ---
+
+::: {.callout-note icon=false title="이 장에서 배우는 것"}
+- 한 자료에 GMM, k-means, 계층군집, PCA, 오토인코더, DEC를 모두 대어 보는 법
+- 2년 전의 분석 보고서를 다시 돌려 보고 **한 줄씩 따져 묻는** 법
+- 표준화가 화소 자료를 망치는 경로, 그리고 그림 두 장이 실루엣 0.78을 만든 사연
+- BIC가 음수이고 끝없이 줄어들 때 의심할 것
+- 순도, ARI, NMI를 읽는 법과 그 함정
+- 서로 다른 $K$와 공간의 점수를 한 표에 놓으면 안 되는 까닭
+- 라벨 없이 고를 수 있는 것과 고를 수 없는 것
+:::
+
+이 노트의 첫판은 2년 전에 썼다. 손글씨 숫자 1,797장에 이 장의 방법을 모두 대어 보고, 결과를 한 표에 모아 "Ward가 가장 좋다"고 결론지었다. 코드는 돌아갔고 표는 그럴듯했다. 이번에 같은 코드를 다시 돌렸더니 숫자가 소수점 아래까지 똑같이 나왔다. 그러니 계산은 틀리지 않았다. 그런데 표를 한 줄씩 다시 읽으니 물음이 쏟아졌다. 실루엣이 0.78인 군집이 왜 숫자와 아무 관계가 없는가? BIC는 왜 음수이고, 왜 살펴본 범위의 끝을 골랐는가? K가 20인 방법과 9인 방법을 같은 줄에 세워도 되는가?
+
+이 장은 그 보고서를 **다시 읽는** 장이다. 원래의 분석을 그대로 따라가며 결과를 보이고, 절마다 "이 숫자를 믿어도 되는가"를 묻는다. 그리고 마지막에 라벨 없이 다시 고른다. [군집 1장](clustering_intro.qmd)에서는 몇 무리인가를, [군집 2장](clustering_method.qmd)에서는 어떻게 나누는가를 배웠다. 이번에는 실제 자료에서 그 둘이 어떻게 꼬이는지 본다.
+
+```python
+# 이 장의 모든 코드에 공통인 준비: 손글씨 숫자 1,797장
+import numpy as np
+from joblib import Parallel, delayed
+from sklearn.cluster import KMeans, AgglomerativeClustering
+from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+from sklearn.metrics import (adjusted_rand_score as ari, silhouette_score as sil,
+                             normalized_mutual_info_score as nmi)
+from sklearn.mixture import GaussianMixture as GMM
+
+X, y = load_digits(return_X_y=True)             # y는 채점할 때만 꺼낸다
+Xs = (X - X.mean(0)) / np.where(X.std(0) > 0, X.std(0), 1)          # 표준화
+Ks = range(2, 21)
+
+def kmeans(D, K):
+    return KMeans(K, n_init=20, random_state=42).fit_predict(D)
+def tree(D, K, how):
+    return AgglomerativeClustering(K, linkage=how).fit_predict(D)
+def wss(D, z):
+    return sum(((D[z == k] - D[z == k].mean(0)) ** 2).sum() for k in np.unique(z))
+def table(z):                                   # 군집 x 숫자의 교차표
+    return np.array([np.bincount(y[z == k], minlength=10) for k in np.unique(z)])
+def purity(z):
+    return table(z).max(1).sum() / len(z)
+```
+
+| 절 | 원래 보고서의 결론 | 다시 읽고 찾은 것 |
+|:-------------------|:------------------------------|:--------------------------------------|
+| 1 자료 | 표준화는 권장된다 | 거의 늘 0인 칸이 표준화로 42배까지 부푼다 |
+| 2 GMM | BIC가 K=20을 골랐다 | 늘 0인 칸이 BIC를 음수로 만들고, K를 끝없이 늘린다 |
+| 3 전통적 군집 | Complete의 실루엣이 가장 높다 | 그림 두 장이 떨어져 나간 결과이다 |
+| 4 PCA | 10차원이 가장 좋다 | 실루엣은 공간마다 따로 읽어야 한다 |
+| 5·6 신경망 | AE가 PCA보다 낫다, DEC는 빨리 수렴했다 | AE는 PCA보다 재구성도 못했고, DEC는 거의 움직이지 않았다 |
+| 7 보고서 | Ward(K=20)가 최고이다 | K가 다른 방법을 한 줄에 세웠다 |
+| 8 확장 | — | 원래 화소에서 K=10이면 ward의 ARI가 0.79이다 |
 
 ## Digits 데이터 불러오기 및 설명
 
 ::: {.callout-note}
 ## Digits 데이터셋 소개
 
-Digits 데이터셋은 UCI의 Optical Recognition of Handwritten Digits 자료(원래 5,620개 중 scikit-learn에는 테스트셋 1,797개가 수록됨)로, 손글씨 숫자를 미리 인쇄된 양식에 작성하게 한 뒤 이미지를 전처리하여 구축된 것이다.
+Digits 데이터셋은 UCI의 Optical Recognition of Handwritten Digits 자료이다. 43명이 미리 인쇄된 양식에 쓴 손글씨 5,620장 가운데 30명의 것(3,823장)이 훈련용, 나머지 13명의 것(1,797장)이 시험용인데, scikit-learn에는 이 **시험용 1,797장**이 들어 있다.
 
-- 각 손글씨는 NIST 전처리 프로그램으로 정규화된 32×32 비트맵으로 만든 다음, 겹치지 않는 4×4 블록으로 나누어 각 블록에서 ‘켜진 픽셀(on pixel)’ 개수를 세어 0~16 범위의 값을 얻는다.
+- 각 손글씨는 NIST 전처리 프로그램으로 정규화된 32×32 흑백 비트맵으로 만든 다음, 겹치지 않는 4×4 블록으로 나누어 각 블록에서 '켜진 픽셀(on pixel)' 개수를 세어 0\~16 범위의 값을 얻는다.
 - 이렇게 계산된 **8×8(=64개) 값이 한 관측치의 특징벡터**가 된다.
 - "픽셀값"은 일반 회색조 밝기라기보다, 해당 영역에서 글씨가 차지하는 정도를 요약한 **블록 단위 밀도(density) 지표**이다.
 :::
+
+한 블록에는 픽셀이 16개 있으니, 16은 블록이 획으로 가득 찼다는 뜻이고 0은 비었다는 뜻이다. 64개의 숫자가 모두 **같은 단위**(켜진 픽셀의 수)라는 점을 기억해 두자. 이 사실이 뒤에서 결론을 바꾼다. 또 1,797장은 13명이 쓴 것이다. 한 사람의 버릇이 백 장 넘게 되풀이되므로, 군집이 숫자가 아니라 **글쓴이**를 따라 나뉠 수도 있다.
 
 ::: {.callout-tip}
 ## 이 데이터를 군집 실습에 쓰는 이유
 
 | 특성 | 의미 |
-|------|------|
+|:------------------------|:---------------------------------------------|
 | $n = 1{,}797$, $p = 64$ | 고차원 효과가 있으나 과도하지 않아 기법 비교에 적합 |
 | 다양한 군집 방법 적용 가능 | 거리 기반, GMM, PCA/딥 임베딩 기반 비교 실습 용이 |
-| 정답 라벨(0~9) 존재 | 학습에는 숨기고, 최종 평가에만 외부지표(ARI, NMI)로 활용 |
+| 정답 라벨(0\~9) 존재 | 학습에는 숨기고, 최종 평가에만 외부지표(ARI, NMI)로 활용 |
 
 이후 분석에서 입력 데이터는 $X \in \mathbb{R}^{n \times p}$ ($n=1797, p=64$), 라벨 $y$는 평가용 보조정보로만 사용한다.
 :::
 
+정답을 아는 자료로 군집을 연습하는 데는 함정이 하나 있다. 정답이 "숫자 10종"이라고 해서 자료 속의 덩어리가 꼭 숫자 10개인 것은 아니다. 군집이 숫자와 덜 맞는다고 틀린 것이 아니고, 더 맞는다고 옳은 것도 아니다. 이 장에서 ARI를 쓸 때는 "숫자라는 하나의 구조를 얼마나 되찾았는가"로만 읽는다.
+
 ```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-from sklearn.datasets import load_digits
-
-# 재현성
-RANDOM_STATE = 42
-np.random.seed(RANDOM_STATE)
-
-# 데이터 로드
-digits = load_digits()
-X = digits.data          # (n, 64) : 8x8 이미지를 1차원 벡터로 펼친 것
-y = digits.target        # (n,)     : 실제 숫자 라벨(평가용으로만 사용할 것)
-images = digits.images   # (n, 8, 8) : 원래 이미지 형태
-
-n, p = X.shape
-print(f"n = {n}, p = {p}")
-print(f"pixel value range: min={X.min():.1f}, max={X.max():.1f}")
-print("classes:", np.unique(y), " (총", len(np.unique(y)), "개)")
-
-# 클래스 분포 확인(평가용 참고)
-counts = pd.Series(y).value_counts().sort_index()
-display(pd.DataFrame({"count": counts, "proportion": counts / counts.sum()}))
-
-# 샘플 이미지 시각화 (각 숫자별 1개씩)
-fig, axes = plt.subplots(2, 5, figsize=(10, 4))
-axes = axes.ravel()
-
-for digit_label in range(10):
-    idx = np.where(y == digit_label)[0][0]
-    axes[digit_label].imshow(images[idx], cmap="gray")
-    axes[digit_label].set_title(f"label={digit_label}")
-    axes[digit_label].axis("off")
-
-plt.tight_layout()
-plt.show()
-
-# 데이터 행렬의 간단 요약(평균/표준편차)
-X_df = pd.DataFrame(X)
-summary = pd.DataFrame({
-    "mean": X_df.mean(),
-    "std": X_df.std(),
-    "min": X_df.min(),
-    "max": X_df.max()
-})
-display(summary.head(5))
-```
-**데이터 X.shape = (1797, 64)**
-```text
-array([[ 0.,  0.,  5., ...,  0.,  0.,  0.],
-       [ 0.,  0.,  0., ..., 10.,  0.,  0.],
-       [ 0.,  0.,  0., ..., 16.,  9.,  0.],
-       ...,
-       [ 0.,  0.,  1., ...,  6.,  0.,  0.],
-       [ 0.,  0.,  2., ..., 12.,  0.,  0.],
-       [ 0.,  0., 10., ..., 12.,  1.,  0.]])
+# 자료 살펴보기: 크기, 숫자별 장수, 거의 변하지 않는 칸
+print("크기", X.shape, "  값의 범위", X.min(), "~", X.max())
+print("숫자별 장수", np.bincount(y))
+s, on = X.std(0), (X > 0).sum(0)
+print("한 번도 변하지 않는 칸", np.flatnonzero(s == 0))
+print("0이 아닌 그림이 10장 이하인 칸", np.flatnonzero((on <= 10) & (s > 0)),
+      " 장수", on[(on <= 10) & (s > 0)])
+print("표준화한 값의 최댓값: 칸마다의 최댓값을 큰 순서로",
+      np.sort(Xs.max(0))[::-1][:5].round(1))
 ```
 
-```text
-n = 1797, p = 64
-pixel value range: min=0.0, max=16.0
-classes: [0 1 2 3 4 5 6 7 8 9]  (총 10 개)
-count	proportion
-0	178	0.099054
-1	182	0.101280
-2	177	0.098497
-3	183	0.101836
-4	181	0.100723
-5	182	0.101280
-6	181	0.100723
-7	179	0.099610
-8	174	0.096828
-9	180	0.100167
+```{.default}
+크기 (1797, 64)   값의 범위 0.0 ~ 16.0
+숫자별 장수 [178 182 177 183 181 182 181 179 174 180]
+한 번도 변하지 않는 칸 [ 0 32 39]
+0이 아닌 그림이 10장 이하인 칸 [ 8 16 24 31 40 48 56]  장수 [7 4 2 4 9 4 1]
+표준화한 값의 최댓값: 칸마다의 최댓값을 큰 순서로 [42.4 39.1 32.  30.  27.5]
 ```
+
 ::: {.callout-note}
 ## 샘플 이미지 해석
 
-- 각 패널(label=0~9)은 숫자 클래스별로 관측치 1개씩을 선택하여 보여준 것이다.
+- 각 패널(0\~9)은 숫자별로 관측치 1개씩을 골라 보여준 것이다.
 - 한 장의 이미지는 8×8 격자이며, 한 관측치가 **64개의 변수(픽셀/블록 값)**로 이루어진다.
-- **밝을수록** 값이 크다: 해당 위치(블록)에 글씨 획이 많이 포함됨을 의미한다.
-- 흰색 → 글씨가 많이 지나간 영역 / 검은색 → 거의 비어 있는 영역
+- 그림 (a)에서는 **짙을수록** 값이 크다. 해당 블록에 글씨 획이 많이 지나갔다는 뜻이다.
 
-3과 8, 4와 9처럼 **모양이 비슷한 클래스**가 존재하므로, 이후 군집에서 군집 간 분리가 완벽하지 않을 수 있음을 미리 시사한다.
+3과 8, 4와 9처럼 **모양이 비슷한 숫자**가 있으므로, 군집 간 분리가 완벽하지 않을 수 있다.
 :::
 
-![](images/clustering_case_dataimage.png){fig-align="center" width="60%"}
+![(a) 숫자마다 한 장씩. (b) 칸마다의 표준편차. 0이라고 적은 세 칸은 한 번도 변하지 않는다. (c) 그림 502를 표준화한 값. 왼쪽 아래 한 칸만 42에 이른다.](images/ckt_digits.svg)
 
-```text
-	mean	std	min	max
-0	0.000000	0.000000	0.0	0.0
-1	0.303840	0.907192	0.0	8.0
-2	5.204786	4.754826	0.0	16.0
-3	11.835838	4.248842	0.0	16.0
-4	11.848080	4.287388	0.0	16.0
-```
+숫자는 열 가지가 거의 같은 수(174\~183장)로 들어 있다. 그림 (b)가 더 중요하다. 가장자리 칸들은 거의 변하지 않는다. 세 칸(0, 32, 39번)은 1,797장 모두에서 0이고, 일곱 칸은 0이 아닌 그림이 10장 이하이다. 56번 칸은 **단 한 장**에서만 켜졌다. 이런 칸을 표준편차로 나누면 무슨 일이 생기는가? 마지막 줄이 답이다. 표준화한 값의 최댓값이 42.4, 39.1, 32.0이다. 정규분포라면 사실상 나올 수 없는 크기이다.
 
 ### 전처리: 표준화
 
 ::: {.callout-tip}
 ## 표준화 적용 판단 기준
 
-Digits 데이터는 픽셀 값이 0~16 범위로 제한되어 있어 표준화가 반드시 필요하지는 않다. 그러나 **거리 계산이 포함되는 군집 기법(K-means, GMM)**에서는 스케일링이 성능에 영향을 주므로, 표준화는 일반적으로 권장되는 전처리 단계이다.
+Digits 데이터는 픽셀 값이 0\~16 범위로 제한되어 있고 모든 칸의 단위가 같다. 단위를 맞추기 위한 표준화는 **필요하지 않다.** 표준화는 각 칸을 같은 중요도로 만들겠다는 선언인데, 거의 변하지 않는 가장자리 칸에 가운데 칸과 같은 목소리를 주는 것은 바람직하지 않다.
 
-표준화를 적용하면 각 픽셀의 평균이 0, 표준편차가 1이 되어 모든 픽셀이 동일한 스케일로 비교된다.
+표준화를 적용하면 각 픽셀의 평균이 0, 표준편차가 1이 된다. 한 번도 변하지 않는 칸은 표준편차가 0이어서 나눌 수 없으므로, 준비 블록에서는 그런 칸을 1로 나누어 0으로 남겼다.
 :::
 
-```python
-#(선택) 표준화 데이터도 함께 준비(2단계부터 비교용으로 유용)
-from sklearn.preprocessing import StandardScaler
-
-scaler = StandardScaler()
-X_std = scaler.fit_transform(X)
-
-print("X_std summary:")
-print("mean (approx):", X_std.mean(axis=0)[:5])
-print("std  (approx):", X_std.std(axis=0)[:5])
-```
+원래 보고서는 "거리 계산이 포함되는 군집에서는 표준화가 일반적으로 권장된다"며 표준화한 자료 `Xs`를 썼다. 그 판단은 **단위가 다른 변수**를 섞을 때의 이야기이다. 화소는 단위가 같다. [차원축소 사례분석](../data_reduction/data_reduction_case.qmd)에서 MNIST를 표준화하자 PCA가 나빠졌던 것과 같은 이야기이다. 그래도 이 장은 원래 분석을 따라가기 위해 2절부터 7절까지 `Xs`를 쓰고, 그 대가를 8절에서 잰다.
 
 ## 모델기반 군집 (GMM)
 
 ::: {.callout-note}
 ## 이 절의 목적
 
-Digits 데이터에 대해 Gaussian Mixture Model(GMM)을 적합하여 군집을 수행하고, 군집 수 $K$와 공분산 형태(covariance type)를 바꿔가며 AIC/BIC로 최적 조합을 선택한다. 선택된 모형의 군집 성능을 외부지표(ARI/NMI)로 요약하고, AIC/BIC 곡선을 시각화한다.
+Digits 데이터에 Gaussian Mixture Model(GMM)을 적합하여 군집을 수행하고, 군집 수 $K$를 바꿔가며 AIC/BIC로 고른다. 선택된 모형의 군집 성능을 외부지표(ARI/NMI)로 요약하고, BIC 곡선을 그려 그 선택을 믿어도 되는지 점검한다.
 :::
 
 ### 분석 설정
@@ -162,330 +143,124 @@ Digits 데이터에 대해 Gaussian Mixture Model(GMM)을 적합하여 군집을
 ## 주요 파라미터 설명
 
 | 파라미터 | 설정값 | 의미 |
-|----------|--------|------|
-| `X_use` | `X_std` | 표준화된 데이터 — GMM은 공분산 추정 시 스케일 차이에 민감 |
-| `K_list` | `range(2, 21)` | 군집 수 후보 $K = 2, \ldots, 20$ |
-| `cov_types` | 4종 | 구형/축정렬/공유/자유 공분산 가정 비교 |
-| `N_INIT` | `10` | EM을 여러 초기값으로 반복, 더 좋은 해 선택 |
-| `MAX_ITER` | `500` | EM 반복 횟수 상한 |
-| `REG_COVAR` | `1e-6` | 공분산 특이(singularity) 문제 완화 정규화 항 |
+|:-------------|:---------------|:----------------------------------------------|
+| 자료 | `Xs` | 표준화된 데이터 (원래 보고서의 선택) |
+| $K$ | 2\~20 | 군집 수 후보 |
+| `covariance_type` | `"diag"` | 원래 보고서에서 BIC가 고른 구조. 성분마다 칸별 분산 64개 |
+| `n_init` | `10` | EM을 여러 초기값으로 반복, 더 좋은 해 선택 |
+| `max_iter` | `500` | EM 반복 횟수 상한 |
+| `reg_covar` | `1e-6` | 공분산 대각에 더하는 값. 특이(singularity) 문제 완화 |
 :::
+
+원래 보고서에는 GMM을 적합하는 코드가 빠져 있었다. 그 자리에 3절의 전통적 군집 코드가 한 번 더 들어 있었고, 결과표만 남아 있었다. 그래서 보고서에 적힌 설정으로 코드를 새로 짰다. 다행히 결과가 표와 소수점 아래까지 같다. **결과표만 있고 그것을 만든 코드가 없는 보고서는 다시 확인할 수 없다.** 이 장에서 가장 먼저 배울 교훈이다.
 
 ### AIC/BIC 기반 최적 조합 선택
 
 ::: {.callout-important}
 ## AIC vs BIC 차이
 
-- 이중 반복문으로 모든 $(K, \text{covariance\_type})$ 조합에 대해 `GaussianMixture(...).fit(X_use)` 수행
-- 적합 후 `gmm.aic()`, `gmm.bic()` 계산 → `best_bic_row`, `best_aic_row` 선택
-- **BIC는 복잡도 패널티가 더 강하여** AIC보다 보수적인 $K$를 선택하는 경향이 있다.
-- `converged` 값으로 EM 수렴 여부를 진단한다.
+- 모든 $K$에 대해 GMM을 적합한 뒤 `bic()`, `aic()`를 계산해 가장 작은 값을 고른다.
+- **BIC는 복잡도 패널티가 더 강하여** AIC보다 보수적인 $K$를 선택하는 경향이 있다. 자유도가 $m$이면 AIC의 벌점은 $2m$, BIC의 벌점은 $m\log n=7.49m$이다.
+- `converged_` 값으로 EM 수렴 여부를 진단한다.
 :::
+
+```python
+# GMM(대각 공분산)을 K = 2~20에서: 원래 노트의 설정 그대로
+def gmm(D, K, kind="diag", n=10):
+    return GMM(K, covariance_type=kind, n_init=n, max_iter=500, reg_covar=1e-6,
+               random_state=42).fit(D)
+G = {K: gmm(Xs, K) for K in Ks}
+bic = {K: m.bic(Xs) for K, m in G.items()}
+for K in (2, 5, 10, 15, 20):
+    print(f"K={K:2d}  BIC {bic[K]:10.0f}")
+K = min(bic, key=bic.get)
+z_bic = G[K].predict(Xs)
+print(f"BIC가 고른 K = {K}   ARI {ari(y, z_bic):.3f}   NMI {nmi(y, z_bic):.3f}"
+      f"   순도 {purity(z_bic):.3f}")
+```
+
+```{.default}
+K= 2  BIC      36737
+K= 5  BIC    -114024
+K=10  BIC    -174986
+K=15  BIC    -198035
+K=20  BIC    -218601
+BIC가 고른 K = 20   ARI 0.438   NMI 0.597   순도 0.735
+```
 
 ### 최적 모형 재학습 및 군집 라벨 생성
 
-- `z_hat = gmm.predict(X_use)`: 사후확률 최대 성분에 배정한 **hard assignment** 군집 라벨
-- `resp = gmm.predict_proba(X_use)`: 관측치별 군집 소속확률(**책임도**) 행렬
-- BIC-best와 AIC-best 각각에 대해 `z_bic`, `z_aic` 및 책임도 생성
+- `z_bic = G[K].predict(Xs)`: 사후확률이 가장 큰 성분에 배정한 **hard assignment** 군집 라벨
+- `G[K].predict_proba(Xs)`: 관측치별 군집 소속확률(**책임도**) 행렬
 
 ### 외부평가 및 시각화
 
-- `adjusted_rand_score(y, z_*)`, `normalized_mutual_info_score(y, z_*)`: 실제 숫자 라벨 $y$와 군집 결과의 일치도 (사후 평가용, 학습에 라벨 사용 안 함)
-- 공분산 형태별 AIC/BIC 곡선: (i) 어떤 공분산 구조가 유리한지, (ii) 최적 $K$ 위치, (iii) AIC vs BIC 선택 차이 확인
+- `ari(y, z_bic)`, `nmi(y, z_bic)`: 실제 숫자 라벨 $y$와 군집 결과의 일치도. 학습에는 라벨을 쓰지 않았다.
+- NMI는 두 나눔이 공유하는 정보(상호정보량)를 두 엔트로피의 평균으로 나눈 값이다. ARI와 달리 **우연히 맞는 몫을 빼지 않으므로** 군집 수가 많아지면 저절로 올라가는 경향이 있다. 군집 수가 다른 결과를 NMI로 견줄 때는 이를 보정한 AMI를 함께 본다.
+
+결과를 보자. BIC는 $K=2$에서 36,737이었다가 $K=5$에서 이미 음수가 되고, $K=20$의 $-218{,}601$까지 줄어들기만 한다. 그래서 살펴본 범위의 끝인 $K=20$을 골랐다. 여기서 멈춰야 한다. **선택이 범위의 끝에 닿았다면 그것은 선택이 아니라 "더 늘려 보라"는 신호이다.** 그리고 BIC가 음수라는 것도 이상하다. $\text{BIC}=-2\ell+m\log n$이 음수라는 것은 로그우도가 아주 큰 양수라는 뜻이다. 밀도가 1보다 크게, 그것도 아주 크게 나왔다는 말이다.
 
 ```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-from sklearn.cluster import KMeans, AgglomerativeClustering
-from sklearn.metrics import silhouette_score, adjusted_rand_score, normalized_mutual_info_score
-
-# =========================
-# 0) 공통 설정
-# =========================
-RANDOM_STATE = 42
-
-# 동일 데이터 기준으로 비교 (권장: 표준화)
-X_use = X_std   # 필요하면 X로 변경 가능
-K_list = list(range(2, 21))
-
-# =========================
-# 1) 보조 함수: WSS(Within SS) 계산 (모든 알고리즘 공통)
-#    - k-means는 inertia_가 WSS와 동일
-#    - 계층군집도 라벨만 있으면 centroid 기반 WSS 계산 가능
-# =========================
-def compute_wss(X, labels):
-    """각 군집의 중심(평균) 기준으로 WSS = sum ||x - mu_k||^2 계산"""
-    wss = 0.0
-    for k in np.unique(labels):
-        Xk = X[labels == k]
-        mu = Xk.mean(axis=0)
-        wss += ((Xk - mu) ** 2).sum()
-    return float(wss)
-
-def elbow_k_by_second_diff(Ks, wss_values):
-    """
-    간단한 Elbow 자동화:
-    - WSS를 0~1로 정규화한 뒤
-    - 2차 차분(곡률)이 가장 큰 K를 elbow로 선택
-    """
-    Ks = np.array(Ks, dtype=float)
-    wss = np.array(wss_values, dtype=float)
-    # 단조감소가 아닐 수도 있는 수치오차 대비
-    wss = np.maximum(wss, 0)
-
-    # 정규화 (큰 값/작은 값 스케일 영향 제거)
-    wss_norm = (wss - wss.min()) / (wss.max() - wss.min() + 1e-12)
-
-    # 2차 차분
-    d1 = np.diff(wss_norm)
-    d2 = np.diff(d1)  # 길이: len(Ks)-2
-    if len(d2) == 0:
-        return int(Ks[0])
-
-    # 곡률이 가장 큰 지점(절대값 크게)
-    idx = np.argmax(np.abs(d2))
-    # d2는 K[0..] 기준으로 (K[idx+1]) 위치에 해당
-    return int(Ks[idx + 1])
-
-# =========================
-# 2) (4.2) 전통적 군집: k-means / 계층군집(Ward, Complete)
-#    - 각 K에서 silhouette, WSS, ARI, NMI 계산
-# =========================
-records = []
-
-# ---- (A) k-means ----
-for K in K_list:
-    km = KMeans(n_clusters=K, random_state=RANDOM_STATE, n_init=20)
-    z = km.fit_predict(X_use)
-    sil = silhouette_score(X_use, z, metric="euclidean")
-    wss = float(km.inertia_)  # = WSS
-    records.append({
-        "method": "KMeans",
-        "K": K,
-        "silhouette": sil,
-        "wss": wss,
-        "ARI": adjusted_rand_score(y, z),
-        "NMI": normalized_mutual_info_score(y, z)
-    })
-
-# ---- (B) Hierarchical: Ward / Complete ----
-def agglomerative_fit_predict(X, K, linkage):
-    # sklearn 버전 호환(affinity vs metric)
-    try:
-        model = AgglomerativeClustering(n_clusters=K, linkage=linkage, metric="euclidean")
-    except TypeError:
-        model = AgglomerativeClustering(n_clusters=K, linkage=linkage, affinity="euclidean")
-    return model.fit_predict(X)
-
-for K in K_list:
-    # Ward
-    z_ward = agglomerative_fit_predict(X_use, K, linkage="ward")
-    sil_ward = silhouette_score(X_use, z_ward, metric="euclidean")
-    wss_ward = compute_wss(X_use, z_ward)
-    records.append({
-        "method": "Hierarchical(Ward)",
-        "K": K,
-        "silhouette": sil_ward,
-        "wss": wss_ward,
-        "ARI": adjusted_rand_score(y, z_ward),
-        "NMI": normalized_mutual_info_score(y, z_ward)
-    })
-
-    # Complete
-    z_comp = agglomerative_fit_predict(X_use, K, linkage="complete")
-    sil_comp = silhouette_score(X_use, z_comp, metric="euclidean")
-    wss_comp = compute_wss(X_use, z_comp)
-    records.append({
-        "method": "Hierarchical(Complete)",
-        "K": K,
-        "silhouette": sil_comp,
-        "wss": wss_comp,
-        "ARI": adjusted_rand_score(y, z_comp),
-        "NMI": normalized_mutual_info_score(y, z_comp)
-    })
-
-trad_results = pd.DataFrame(records).sort_values(["method", "K"]).reset_index(drop=True)
-display(trad_results.head(10))
-
-# =========================
-# 3) K 선택: Silhouette-best + Elbow-best(자동) 각각 구하기
-# =========================
-best_rows = []
-
-for m in trad_results["method"].unique():
-    dfm = trad_results[trad_results["method"] == m].copy()
-
-    # (i) Silhouette-best
-    sil_best = dfm.loc[dfm["silhouette"].idxmax()]
-
-    # (ii) Elbow-best (WSS 곡률 기반)
-    elbowK = elbow_k_by_second_diff(dfm["K"].values, dfm["wss"].values)
-    elbow_row = dfm[dfm["K"] == elbowK].iloc[0]
-
-    best_rows.append({
-        "method": m,
-        "K_sil_best": int(sil_best["K"]),
-        "silhouette_sil_best": float(sil_best["silhouette"]),
-        "wss_sil_best": float(sil_best["wss"]),
-        "ARI_sil_best": float(sil_best["ARI"]),
-        "NMI_sil_best": float(sil_best["NMI"]),
-        "K_elbow": int(elbow_row["K"]),
-        "silhouette_elbow": float(elbow_row["silhouette"]),
-        "wss_elbow": float(elbow_row["wss"]),
-        "ARI_elbow": float(elbow_row["ARI"]),
-        "NMI_elbow": float(elbow_row["NMI"]),
-    })
-
-selection_table = pd.DataFrame(best_rows).sort_values("method").reset_index(drop=True)
-display(selection_table)
-
-# =========================
-# 4) 그래프: Elbow(WSS) / Silhouette 곡선 (방법별)
-# =========================
-methods = trad_results["method"].unique()
-
-# (A) WSS Elbow
-plt.figure(figsize=(10, 4))
-for m in methods:
-    dfm = trad_results[trad_results["method"] == m]
-    plt.plot(dfm["K"], dfm["wss"], marker="o", label=m)
-plt.xlabel("K")
-plt.ylabel("WSS (lower is better)")
-plt.title("Elbow Curve (WSS) - Traditional Clustering")
-plt.grid(True, alpha=0.3)
-plt.legend()
-plt.show()
-
-# (B) Silhouette
-plt.figure(figsize=(10, 4))
-for m in methods:
-    dfm = trad_results[trad_results["method"] == m]
-    plt.plot(dfm["K"], dfm["silhouette"], marker="o", label=m)
-plt.xlabel("K")
-plt.ylabel("Silhouette (higher is better)")
-plt.title("Silhouette Curve - Traditional Clustering")
-plt.grid(True, alpha=0.3)
-plt.legend()
-plt.show()
-
-# =========================
-# 5) GMM(BIC-best)와 동일 형식 비교표 만들기
-#    - 기존 셀에서 best_bic_row, z_bic, results(GMM AIC/BIC table)가 존재한다고 가정
-# =========================
-comparison_rows = []
-
-# (A) GMM(BIC-best) 포함 (있을 때만)
-if "best_bic_row" in globals() and "z_bic" in globals():
-    K_gmm = int(best_bic_row["K"])
-    cov_gmm = str(best_bic_row["covariance_type"])
-
-    # silhouette/WSS도 같이 계산(내부지표 통일)
-    sil_gmm = silhouette_score(X_use, z_bic, metric="euclidean")
-    wss_gmm = compute_wss(X_use, z_bic)
-
-    # AIC/BIC 값도 같이 적어두면 보고서가 깔끔함
-    aic_gmm = float(best_bic_row["aic"]) if "aic" in best_bic_row else np.nan
-    bic_gmm = float(best_bic_row["bic"]) if "bic" in best_bic_row else np.nan
-
-    comparison_rows.append({
-        "method": f"GMM(BIC-best, {cov_gmm})",
-        "K": K_gmm,
-        "silhouette": sil_gmm,
-        "wss": wss_gmm,
-        "ARI": adjusted_rand_score(y, z_bic),
-        "NMI": normalized_mutual_info_score(y, z_bic),
-        "AIC": aic_gmm,
-        "BIC": bic_gmm
-    })
-else:
-    print("⚠️ best_bic_row 또는 z_bic가 없습니다. (GMM 셀 실행 후 다시 실행하세요.)")
-
-# (B) 전통적 군집: silhouette-best 기준으로 한 줄씩 요약
-for _, row in selection_table.iterrows():
-    comparison_rows.append({
-        "method": row["method"] + " (Sil-best)",
-        "K": int(row["K_sil_best"]),
-        "silhouette": float(row["silhouette_sil_best"]),
-        "wss": float(row["wss_sil_best"]),
-        "ARI": float(row["ARI_sil_best"]),
-        "NMI": float(row["NMI_sil_best"]),
-        "AIC": np.nan,
-        "BIC": np.nan
-    })
-
-comparison = pd.DataFrame(comparison_rows)
-# 보기 좋게 정렬: 내부지표(실루엣 높은 순) 또는 ARI 높은 순
-comparison_sorted = comparison.sort_values(["ARI", "silhouette"], ascending=False).reset_index(drop=True)
-
-display(comparison_sorted)
+# BIC가 음수인 까닭: 군집 안에서 늘 0인 칸의 분산은 reg_covar(1e-6)까지 줄어든다
+m = G[20]
+v = m.covariances_                                   # (K, 64) 대각 분산
+print("분산이 1e-5보다 작은 (성분, 칸)의 수", (v < 1e-5).sum(), " / ", v.size)
+gain = -0.5 * np.log(2 * np.pi * 1e-6)
+print(f"그런 칸 하나가 관측치 하나의 로그밀도에 더하는 값 {gain:.2f}")
+for K in (20, 30, 40):
+    b = gmm(Xs, K, n=2).bic(Xs) if K > 20 else bic[20]
+    print(f"K={K}  BIC {b:10.0f}")
 ```
+
+```{.default}
+분산이 1e-5보다 작은 (성분, 칸)의 수 468  /  1280
+그런 칸 하나가 관측치 하나의 로그밀도에 더하는 값 5.99
+K=20  BIC    -218601
+K=30  BIC    -240710
+K=40  BIC    -253191
+```
+
+![(a) BIC는 K가 늘어나는 동안 거의 줄어들기만 한다. (b) 분산이 사실상 0인 (성분, 칸)의 수도 K와 함께 늘어난다.](images/ckt_bic.svg)
+
+까닭이 드러났다. 숫자 0만 모인 성분에서는 가운데 칸이 늘 0이고, 숫자 1만 모인 성분에서는 양옆 칸이 늘 0이다. 그런 칸의 분산은 `reg_covar`인 $10^{-6}$까지 줄어든다. 분산이 $10^{-6}$인 정규분포의 밀도는 꼭대기에서 약 399이고, 로그를 취하면 관측치 하나에 5.99씩 더해진다. 20개 성분과 64칸의 조합 1,280개 가운데 468개가 그런 칸이다. 성분을 늘릴수록 "이 무리에서는 이 칸이 늘 0"이라고 말할 거리가 늘어나 우도가 올라간다. $K=40$에서도 BIC는 계속 내려간다. [군집 2장](clustering_method.qmd)에서 본 특이해의 한 모습이다. BIC가 고른 20은 숫자 구조에 대한 증거가 아니라 **늘 0인 칸이 만든 숫자**이다.
+
 ::: {.callout-caution}
 ## GMM(BIC-best) 결과 핵심 해석
 
-BIC 기준으로 선택된 GMM은 **대각 공분산(diag), K=20**을 택하였다. 이는 숫자 10종을 직접 재현하기보다, 숫자 내부 필기체 변이를 포함한 더 세분화된 잠재집단 구조를 제안한 것이다.
+BIC 기준으로 선택된 GMM은 **대각 공분산(diag), K=20**이었다. 그러나 이 선택은 범위의 끝에 닿았고, 늘 0인 칸이 로그우도를 부풀린 결과이다. "숫자 10종보다 세분화된 구조를 찾았다"고 읽기 전에, 이 선택 자체를 믿을 수 없다는 점을 먼저 적어야 한다.
 
-- ARI/NMI: 중간 수준 외부 일치도
-- silhouette: 낮게 나타남 → 군집들이 공간상 겹치는 경향
+- ARI 0.438, NMI 0.597: 숫자와 어느 정도 관련은 있으나 다른 방법보다 낮다.
+- 실루엣이 낮다(원래 보고서의 비교표에서 0.094): 군집들이 공간에서 겹친다.
 
-전통적 군집에서는 **실루엣이 가장 높은 Complete(K=2)이 ARI/NMI는 거의 0**, 실루엣이 낮은 **Ward(K=20)이 ARI/NMI는 가장 높다** → 실루엣과 외부 일치도 간의 트레이드오프.
+이 자료에서 GMM을 쓰려면 먼저 PCA로 차원을 줄여 늘 0인 방향을 없앤다(4절). 원래 화소에서 그렇게 하면 ARI가 0.75까지 오른다(8절).
 :::
 
 ::: {.callout-note}
 ## K=20의 의미: "숫자 10종"이 아닌 "세분화된 구조"
 
-Digits의 실제 숫자 라벨은 0~9, 총 10개이다. GMM이 BIC로 고른 군집 수는 K=20이다.
+Digits의 실제 숫자 라벨은 0\~9, 총 10개이다. GMM이 BIC로 고른 군집 수는 K=20이다.
 
-- ‘0을 두 부류(둥근 0 / 찌그러진 0)’, ‘1을 두 부류(가느다란 1 / 굵은 1)’ 처럼, **같은 숫자 안에서도 필기 스타일 차이**를 따로 군집으로 분리한 것이다.
-- 즉, 숫자(10개)보다 더 세분화된 잠재집단(20개)을 제안한 결과이다.
+- 같은 숫자 안에서도 필기 스타일 차이가 있으므로, 숫자보다 많은 군집이 나오는 것 자체는 이상하지 않다. 아래 교차표에서 숫자 4는 87장, 43장, 30장의 세 군집으로 나뉘었다.
+- 그러나 이 K=20은 앞에서 본 것처럼 범위의 끝이고, 늘 0인 칸이 만든 값이다. "숫자보다 세분화된 구조가 **있다**"는 증거로 쓰지 않는다.
 
-**ARI/NMI가 "중간"인 이유**: GMM은 숫자 하나를 여러 군집으로 쪼갤 수 있어 "숫자 10개와 1:1로 딱 맞는 군집"이 되기 어렵다. "완전한 숫자 분류는 아니지만, 숫자 구조와 어느 정도 관련은 있다"는 의미이다.
+**ARI/NMI가 "중간"인 이유**: 숫자 하나를 여러 군집으로 쪼개면 "숫자 10개와 1:1로 맞는 군집"이 되기 어렵다. 게다가 섞인 군집도 많다.
 
-**silhouette가 낮은 이유**: 3과 8, 4와 9처럼 모양이 비슷한 숫자가 있고, 같은 숫자 안에서도 다양한 필기체가 있어 데이터가 공간상 겹치기 쉽다. GMM이 20개로 잘게 쪼개도 군집들이 "멀리 떨어진 섬"처럼 분리되지 않고 가까운 곳에 겹쳐 있는 상태가 된다.
+**silhouette가 낮은 이유**: 대각 공분산의 GMM은 "어느 칸이 늘 0인가"로 성분을 나눈다. 유클리드 거리로 재는 실루엣은 그런 차이를 거의 보지 못한다. 방법이 쓰는 거리와 지표가 쓰는 거리가 다르면 지표는 낮게 나온다.
 :::
 
-```text
-method	K	silhouette	wss	ARI	NMI
-0	Hierarchical(Complete)	2	0.784424	106721.094913	0.000002	0.001556
-1	Hierarchical(Complete)	3	0.779755	105134.196220	0.000002	0.002223
-2	Hierarchical(Complete)	4	0.733223	102725.043083	-0.000002	0.003753
-3	Hierarchical(Complete)	5	0.430919	98680.223906	0.000290	0.020400
-4	Hierarchical(Complete)	6	0.432321	97196.179621	0.000353	0.023599
-5	Hierarchical(Complete)	7	0.433767	95458.376649	0.000352	0.026290
-6	Hierarchical(Complete)	8	0.433629	94923.776923	0.000353	0.026916
-7	Hierarchical(Complete)	9	0.384715	93599.700879	0.000311	0.027731
-8	Hierarchical(Complete)	10	0.385738	91939.649024	0.000298	0.031561
-9	Hierarchical(Complete)	11	0.386541	91283.712892	0.000289	0.032888
-method	K_sil_best	silhouette_sil_best	wss_sil_best	ARI_sil_best	NMI_sil_best	K_elbow	silhouette_elbow	wss_elbow	ARI_elbow	NMI_elbow
-0	Hierarchical(Complete)	2	0.784424	106721.094913	0.000002	0.001556	13	0.317344	89979.315231	0.000289	0.036864
-1	Hierarchical(Ward)	20	0.152754	54003.237083	0.688082	0.794962	3	0.091561	95529.286988	0.276093	0.493419
-2	KMeans	15	0.158307	59534.498937	0.568326	0.688241	18	0.155479	57000.786005	0.524090	0.683195
-```
-![](images/clustering_gmm_wss.png){fig-align="center" width="80%"}
-
-![](images/clustering_gmm_silhouette.png){fig-align="center" width="80%"}
-
-```text
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	Hierarchical(Ward) (Sil-best)	20	0.152754	54003.237083	0.688082	0.794962	NaN	NaN
-1	KMeans (Sil-best)	15	0.158307	59534.498937	0.568326	0.688241	NaN	NaN
-2	GMM(BIC-best, diag)	20	0.093540	62457.729652	0.437694	0.596951	-232769.805429	-218601.104675
-3	Hierarchical(Complete) (Sil-best)	2	0.784424	106721.094913	0.000002	0.001556	NaN	NaN
-```
 ### GMM(BIC-best) 군집 결과 해석
 
-GMM(BIC-best)로 얻은 군집 라벨 `z_bic`이 실제 숫자 라벨 `y(0~9)`와 어떻게 대응되는지 해석한다. 분석의 초점은 "군집 수가 10개인가?"가 아니라, 각 군집이 얼마나 한 숫자에 순수하게 대응하는가(섞임/혼합), 각 숫자가 몇 개의 군집으로 분해되는가(쪼개짐/분할)에 있다.
+GMM(BIC-best)로 얻은 군집 라벨 `z_bic`이 실제 숫자 라벨 `y(0~9)`와 어떻게 대응되는지 해석한다. 분석의 초점은 "군집 수가 10개인가?"가 아니라, 각 군집이 얼마나 한 숫자에 순수하게 대응하는가(섞임/혼합), 각 숫자가 몇 개의 군집으로 분해되는가(쪼개짐/분할)에 있다. 선택 자체는 믿기 어렵지만, 교차표를 읽는 법을 익히기에는 좋은 결과이다.
 
 ### 군집 × 실제 숫자 교차표
 
 $ct = \text{crosstab}(z_{\text{bic}}, y)$
 
 - **행(row)**: GMM이 만든 cluster
-- **열(column)**: 실제 숫자 digit(0~9)
+- **열(column)**: 실제 숫자 digit(0\~9)
 - **원소 $ct_{k,d}$**: "군집 $k$에 속한 표본 중 실제 숫자가 $d$인 개수"
 
-이 표는 두 가지를 동시에 보여준다: **군집 혼합(mixing)**과 **숫자 분할(splitting)**.
+이 표는 두 가지를 동시에 보여준다: **군집 혼합(mixing)**과 **숫자 분할(splitting)**. 행을 따라 읽으면 섞임이, 열을 따라 읽으면 쪼개짐이 보인다.
 
 ### 군집별 대표 숫자와 순도(purity)
 
@@ -502,6 +277,8 @@ $$\text{purity}_k = \frac{m_k}{n_k}$$
 - $\text{purity}_k$ 낮음 → 여러 숫자가 섞인 **혼합 군집**
 :::
 
+10장이 든 군집에 3이 7장, 9가 3장이면 대표 숫자는 3이고 순도는 0.7이다.
+
 ### 전체 순도(Overall Purity)
 
 ::: {.callout-tip}
@@ -509,7 +286,9 @@ $$\text{purity}_k = \frac{m_k}{n_k}$$
 
 $$\text{Overall Purity} = \frac{\sum_k m_k}{n}$$
 
-"각 군집에 대표 숫자 라벨을 하나 붙이고(다수결), 그렇게 분류했다고 생각하면 전체적으로 얼마나 맞는가?" — 군집 결과를 가장 단순한 방식으로 숫자와 매핑했을 때의 전체 정확도에 해당하는 요약 지표이다.
+"각 군집에 대표 숫자 라벨을 하나 붙이고(다수결), 그렇게 분류했다고 생각하면 전체적으로 얼마나 맞는가?" — 군집 결과를 가장 단순한 방식으로 숫자와 매핑했을 때의 정확도에 해당한다.
+
+**함정**: 군집을 잘게 나눌수록 순도는 저절로 오른다. 모든 그림을 자기 혼자 군집으로 만들면 순도는 1이다. 그래서 순도는 $K$가 같은 결과끼리만 견준다. 서로 다른 군집이 같은 대표 숫자를 가져도 벌을 받지 않는다는 점도 기억한다.
 :::
 
 ### 숫자별 "쪼개짐(분할)" 정량화
@@ -529,6 +308,59 @@ $$\text{Overall Purity} = \frac{\sum_k m_k}{n}$$
 소량(몇 개) 흩어진 것은 노이즈일 수 있으므로 함께 확인한다.
 :::
 
+```python
+# 교차표로 읽기: 군집마다 대표 숫자와 순도, 숫자마다 몇 군집으로 쪼개졌나
+ct = table(z_bic)
+size, top = ct.sum(1), ct.argmax(1)
+pur = ct.max(1) / size
+order = np.lexsort((-size, -pur))
+print("군집  크기  대표  순도   |  숫자 0~9의 장수")
+for k in order:
+    row = " ".join(f"{v:3d}" for v in ct[k])
+    print(f"{k:3d}{size[k]:6d}{top[k]:5d}{pur[k]:7.2f}   |", row)
+print("\n숫자  80%를 담는 군집 수  10장 이상 든 군집 수  가장 큰 군집의 몫")
+for d in range(10):
+    c = np.sort(ct[:, d])[::-1]
+    k80 = int(np.searchsorted(np.cumsum(c) / c.sum(), 0.8) + 1)
+    print(f"{d:3d}{k80:14d}{(c >= 10).sum():20d}{c[0] / c.sum():18.2f}")
+```
+
+```{.default}
+군집  크기  대표  순도   |  숫자 0~9의 장수
+  1    92    5   1.00   |   0   0   0   0   0  92   0   0   0   0
+  2    87    4   1.00   |   0   0   0   0  87   0   0   0   0   0
+ 12    50    7   1.00   |   0   0   0   0   0   0   0  50   0   0
+ 11    43    4   1.00   |   0   0   0   0  43   0   0   0   0   0
+ 15     1    1   1.00   |   0   1   0   0   0   0   0   0   0   0
+ 16     1    2   1.00   |   0   0   1   0   0   0   0   0   0   0
+ 17   169    0   0.99   | 168   0   0   0   1   0   0   0   0   0
+  3   104    3   0.99   |   0   0   0 103   0   0   0   0   1   0
+  5   134    6   0.98   |   0   0   0   0   2   1 131   0   0   0
+ 13    89    2   0.91   |   0   1  81   4   0   0   0   0   3   0
+  8   117    7   0.85   |   0   0   0   2   2  11   0  99   0   3
+  4    24    7   0.79   |   0   0   0   0   3   0   0  19   0   2
+ 10    45    4   0.67   |   0   0   0   0  30   0   0   4   0  11
+  9   111    9   0.59   |   2   0   0  20   0  23   0   0   0  66
+  0   143    1   0.59   |   2  84   4  10   2   7   7   6  19   2
+ 18    74    1   0.55   |   2  41   8   0   7   0   1   0   9   6
+ 14   127    2   0.51   |   0   4  65  19   0   6   0   0  18  15
+  6   168    8   0.50   |   0  26   2  14   3  16   1   1  84  21
+ 19    98    6   0.39   |   1  23  13   1   0   2  38   0   4  16
+  7   120    9   0.32   |   3   2   3  10   1  24   3   0  36  38
+
+숫자  80%를 담는 군집 수  10장 이상 든 군집 수  가장 큰 군집의 몫
+  0             1                   1              0.94
+  1             3                   4              0.46
+  2             2                   3              0.46
+  3             4                   6              0.56
+  4             3                   3              0.48
+  5             4                   5              0.51
+  6             2                   2              0.72
+  7             2                   3              0.55
+  8             4                   4              0.48
+  9             5                   6              0.37
+```
+
 ### 히트맵으로 섞임·쪼개짐 시각화
 
 교차표를 히트맵으로 그리면:
@@ -536,177 +368,22 @@ $$\text{Overall Purity} = \frac{\sum_k m_k}{n}$$
 - 특정 숫자 **열**이 여러 군집 **행**으로 퍼져 있으면 → 그 숫자는 쪼개짐
 - 특정 군집 **행**이 여러 숫자 **열**에 걸쳐 있으면 → 그 군집은 섞임
 
-군집 번호는 임의이므로 대표 숫자 → 순도 → 크기 순으로 정렬해 시각화하면 해석이 용이해진다.
+군집 번호는 임의이므로 대표 숫자 → 순도 순으로 정렬해 시각화하면 해석이 용이해진다.
+
+![GMM(대각 공분산, K=20)의 교차표. 군집은 대표 숫자 순서로 정렬했고, 10장 이상인 칸에만 숫자를 적었다.](images/ckt_heat.svg)
 
 ### 숫자별 상위 군집 비중(top3 share)
 
-- 상위 1~3개 비중이 높다 → 해당 숫자는 소수 군집에 집중(쪼개짐 작음)
+- 상위 1\~3개 비중이 높다 → 해당 숫자는 소수 군집에 집중(쪼개짐 작음)
 - 상위 3개 비중이 낮다 → 다양한 형태로 여러 군집에 분해(쪼개짐 큼)
+
+표를 읽어 보자. 순도 1.00인 군집이 여섯 개인데, 그 가운데 둘(15번과 16번)은 **한 장짜리**이다. 순도가 1이라고 좋은 군집이 아니다. 크기를 함께 본다. 0은 168장이 한 군집(17번)에 모여 가장 큰 군집이 94%를 담는다. 숫자 0은 가운데가 비어 있어 다른 숫자와 헷갈릴 일이 적다. 반대로 9는 80%를 담는 데 군집 다섯 개가 필요하고, 가장 큰 군집에도 37%뿐이다. 9가 흩어진 곳을 행으로 따라가면 7번 군집(9가 38장, 8이 36장, 5가 24장)과 6번 군집(8이 84장, 1이 26장, 9가 21장)이 있다. 위쪽이 둥글고 아래로 획이 내려오는 숫자들이 한데 섞였다.
 
 ::: {.callout-note}
 ## 핵심 정리
 
-GMM(BIC-best) 군집 결과는 "10개 숫자를 10개 군집으로 맞췄는가"보다, 숫자별 형태 다양성 때문에 **하나의 숫자가 여러 군집으로 분해되는 현상**과 **군집 내부에 여러 숫자가 섞이는 현상**을 함께 보여준다. 군집별 순도는 "군집이 얼마나 순수한가"를, 숫자별 분할 지표는 "숫자가 얼마나 쪼개졌는가"를, overall purity는 전체 구조 대응 수준을 한 줄로 요약한다.
+GMM(BIC-best) 군집 결과는 "10개 숫자를 10개 군집으로 맞췄는가"보다, 숫자별 형태 다양성 때문에 **하나의 숫자가 여러 군집으로 분해되는 현상**과 **군집 내부에 여러 숫자가 섞이는 현상**을 함께 보여준다. 군집별 순도는 "군집이 얼마나 순수한가"를, 숫자별 분할 지표는 "숫자가 얼마나 쪼개졌는가"를, overall purity는 전체 구조 대응 수준을 한 줄로 요약한다. 다만 이번 K=20은 늘 0인 칸이 만든 선택이므로, 교차표에서 읽은 구조도 그만큼 조심해서 받아들인다.
 :::
-
-```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-# ===== 0) 교차표(클러스터 x 실제 숫자) =====
-ct = pd.crosstab(z_bic, y, rownames=["cluster"], colnames=["digit"])
-display(ct)
-
-# ===== 1) 각 클러스터의 대표 숫자(다수결)와 순도(purity) =====
-cluster_size = ct.sum(axis=1)
-major_digit = ct.idxmax(axis=1)
-major_count = ct.max(axis=1)
-cluster_purity = (major_count / cluster_size)
-
-cluster_summary = pd.DataFrame({
-    "size": cluster_size,
-    "major_digit": major_digit,
-    "major_count": major_count,
-    "purity": cluster_purity
-}).sort_values(["purity","size"], ascending=False)
-
-print("=== Cluster summary (major digit & purity) ===")
-display(cluster_summary)
-
-# ===== 2) "한 숫자(digit)가 몇 개 클러스터로 쪼개졌는가?" =====
-# 기준 A: 그 숫자 샘플 중 80%를 설명하는 데 필요한 클러스터 개수
-# 기준 B: 그 숫자에서 표본이 일정 이상(예: >=10개) 들어있는 클러스터 개수
-threshold = 10
-cover_rate = 0.80
-
-digit_rows = []
-for d in range(10):
-    col = ct[d]
-    total = int(col.sum())
-    if total == 0:
-        continue
-    # 클러스터별로 해당 숫자 count 내림차순 정렬
-    counts_sorted = col.sort_values(ascending=False)
-
-    # (A) 상위 몇 개 클러스터가 cover_rate(예: 80%)를 커버하는가
-    cum = counts_sorted.cumsum() / total
-    k_cover = int((cum < cover_rate).sum() + 1)  # 80% 넘기는 최소 개수
-
-    # (B) 표본이 threshold 이상 들어있는 클러스터 개수(유의미한 분할 수)
-    k_ge_thr = int((counts_sorted >= threshold).sum())
-
-    # 상위 5개 클러스터 비중(어디에 몰려 있는지)
-    top5 = (counts_sorted.head(5) / total).values
-    digit_rows.append({
-        "digit": d,
-        "n_samples": total,
-        f"clusters_to_cover_{int(cover_rate*100)}%": k_cover,
-        f"clusters_with_>=_{threshold}": k_ge_thr,
-        "top1_share": top5[0] if len(top5)>0 else np.nan,
-        "top2_share": (top5[0]+top5[1]) if len(top5)>1 else np.nan,
-        "top5_share": np.sum(top5) if len(top5)>0 else np.nan,
-    })
-
-digit_split = pd.DataFrame(digit_rows).sort_values("digit")
-print("=== Digit split summary ===")
-display(digit_split)
-
-# ===== 3) 히트맵(클러스터 x 숫자)로 "쪼개짐/섞임" 시각화 =====
-# 보기 좋게: 클러스터를 대표숫자→순도→크기 순으로 정렬
-order = cluster_summary.sort_values(["major_digit","purity","size"], ascending=[True, False, False]).index
-ct_ordered = ct.loc[order]
-
-plt.figure(figsize=(10, 8))
-plt.imshow(ct_ordered.values, aspect="auto")
-plt.colorbar(label="count")
-plt.xlabel("digit (0~9)")
-plt.ylabel("cluster (ordered)")
-plt.title("GMM(BIC-best) cluster x digit counts")
-plt.xticks(ticks=np.arange(10), labels=np.arange(10))
-plt.yticks([])  # 클러스터가 많으니 y축 라벨은 생략
-plt.show()
-
-# ===== 4) (선택) "숫자별로 상위 클러스터 3개" 출력 =====
-for d in range(10):
-    s = ct[d].sort_values(ascending=False)
-    total = s.sum()
-    top3 = (s.head(3) / total).round(3)
-    print(f"digit {d}: top3 clusters shares -> {top3.to_dict()}")
-```
-```text
-digit	0	1	2	3	4	5	6	7	8	9
-cluster										
-0	2	84	4	10	2	7	7	6	19	2
-1	0	0	0	0	0	92	0	0	0	0
-2	0	0	0	0	87	0	0	0	0	0
-3	0	0	0	103	0	0	0	0	1	0
-4	0	0	0	0	3	0	0	19	0	2
-5	0	0	0	0	2	1	131	0	0	0
-6	0	26	2	14	3	16	1	1	84	21
-7	3	2	3	10	1	24	3	0	36	38
-8	0	0	0	2	2	11	0	99	0	3
-9	2	0	0	20	0	23	0	0	0	66
-10	0	0	0	0	30	0	0	4	0	11
-11	0	0	0	0	43	0	0	0	0	0
-12	0	0	0	0	0	0	0	50	0	0
-13	0	1	81	4	0	0	0	0	3	0
-14	0	4	65	19	0	6	0	0	18	15
-15	0	1	0	0	0	0	0	0	0	0
-16	0	0	1	0	0	0	0	0	0	0
-17	168	0	0	0	1	0	0	0	0	0
-18	2	41	8	0	7	0	1	0	9	6
-19	1	23	13	1	0	2	38	0	4	16
-=== Cluster summary (major digit & purity) ===
-size	major_digit	major_count	purity
-cluster				
-1	92	5	92	1.000000
-2	87	4	87	1.000000
-12	50	7	50	1.000000
-11	43	4	43	1.000000
-15	1	1	1	1.000000
-16	1	2	1	1.000000
-17	169	0	168	0.994083
-3	104	3	103	0.990385
-5	134	6	131	0.977612
-13	89	2	81	0.910112
-8	117	7	99	0.846154
-4	24	7	19	0.791667
-10	45	4	30	0.666667
-9	111	9	66	0.594595
-0	143	1	84	0.587413
-18	74	1	41	0.554054
-14	127	2	65	0.511811
-6	168	8	84	0.500000
-19	98	6	38	0.387755
-7	120	9	38	0.316667
-=== Digit split summary ===
-digit	n_samples	clusters_to_cover_80%	clusters_with_>=_10	top1_share	top2_share	top5_share
-0	0	178	1	1	0.943820	0.960674	0.994382
-1	1	182	3	4	0.461538	0.686813	0.978022
-2	2	177	2	3	0.457627	0.824859	0.966102
-3	3	183	4	6	0.562842	0.672131	0.907104
-4	4	181	3	3	0.480663	0.718232	0.939227
-5	5	182	4	5	0.505495	0.637363	0.912088
-6	6	181	2	2	0.723757	0.933702	0.994475
-7	7	179	2	3	0.553073	0.832402	0.994413
-8	8	174	4	4	0.482759	0.689655	0.954023
-9	9	180	5	6	0.366667	0.577778	0.866667
-```
-![](images/clustering_gmm_heatmap.png){fig-align="center" width="60%"}
-
-```text
-digit 0: top3 clusters shares -> {17: 0.944, 7: 0.017, 0: 0.011}
-digit 1: top3 clusters shares -> {0: 0.462, 18: 0.225, 6: 0.143}
-digit 2: top3 clusters shares -> {13: 0.458, 14: 0.367, 19: 0.073}
-digit 3: top3 clusters shares -> {3: 0.563, 9: 0.109, 14: 0.104}
-digit 4: top3 clusters shares -> {2: 0.481, 11: 0.238, 10: 0.166}
-digit 5: top3 clusters shares -> {1: 0.505, 7: 0.132, 9: 0.126}
-digit 6: top3 clusters shares -> {5: 0.724, 19: 0.21, 0: 0.039}
-digit 7: top3 clusters shares -> {8: 0.553, 12: 0.279, 4: 0.106}
-digit 8: top3 clusters shares -> {6: 0.483, 7: 0.207, 0: 0.109}
-digit 9: top3 clusters shares -> {9: 0.367, 7: 0.211, 6: 0.117}
-```
 
 ## 전통적 군집분석
 
@@ -716,17 +393,17 @@ digit 9: top3 clusters shares -> {9: 0.367, 7: 0.211, 6: 0.117}
 거리 기반 전통적 군집방법인 K-means와 계층적 군집(Ward, Complete)을 동일 데이터에서 비교한다. 비교 기준:
 
 | 지표 유형 | 지표 | 비고 |
-|-----------|------|------|
+|:------------|:-------------------|:----------------------------------------|
 | 내부 지표 | Silhouette, WSS | 정답 라벨 없이도 계산 가능 |
-| 외부 지표 | ARI, NMI | 정답 라벨이 있을 때만 사용 가능 — 여기서는 평가 목적으로만 활용 |
+| 외부 지표 | ARI, NMI, 순도 | 정답 라벨이 있을 때만 사용 가능 — 여기서는 평가 목적으로만 활용 |
 :::
 
 ### 기본 설정과 데이터 준비
 
-- 군집 알고리즘: `KMeans`, `AgglomerativeClustering`
-- 평가 지표: `silhouette_score`, `adjusted_rand_score`, `normalized_mutual_info_score`
-- `RANDOM_STATE = 42` 설정으로 결과 재현성 확보
-- 거리 기반 군집은 스케일에 민감하므로 표준화된 `X_std` 사용
+- 군집 알고리즘: `KMeans`(k-means++, 20번 시작), `AgglomerativeClustering`
+- 평가 지표: `silhouette_score`, `adjusted_rand_score`, `normalized_mutual_info_score`, 순도
+- `random_state=42`로 결과 재현성 확보
+- 원래 보고서를 따라 표준화된 `Xs` 사용
 - 군집 수 후보: $K = 2, \ldots, 20$
 
 ### WSS 계산 함수
@@ -736,7 +413,7 @@ digit 9: top3 clusters shares -> {9: 0.367, 7: 0.211, 6: 0.117}
 
 $$WSS = \sum_{k=1}^{K} \sum_{i \in C_k} \|x_i - \mu_k\|^2, \quad \mu_k \text{: 군집 } k \text{의 중심}$$
 
-K-means는 `inertia_`로 WSS를 직접 제공하지만, 계층군집은 그렇지 않다. `compute_wss(X, labels)` 함수를 만들어 **모든 방법에 동일한 WSS 정의를 적용**하면 공정한 비교가 가능하다.
+K-means는 `inertia_`로 WSS를 직접 제공하지만, 계층군집은 그렇지 않다. 준비 블록의 `wss(D, z)` 함수로 **모든 방법에 동일한 WSS 정의를 적용**하면 공정한 비교가 가능하다.
 :::
 
 ### Elbow 자동 선택 함수
@@ -744,24 +421,21 @@ K-means는 `inertia_`로 WSS를 직접 제공하지만, 계층군집은 그렇�
 ::: {.callout-note}
 ## Elbow 자동화 절차
 
-WSS 감소 곡선에서 꺾이는 지점을 찾아 적절한 $K$를 자동 선택한다.
+WSS 감소 곡선에서 꺾이는 지점을 찾아 $K$를 자동 선택한다.
 
-1. WSS 값을 0~1 범위로 정규화
-2. 1차 차분과 2차 차분 계산
-3. **2차 차분 절댓값이 가장 큰 지점을 Elbow로 선택**
+1. WSS의 1차 차분(감소량)과 2차 차분(감소량의 변화)을 계산
+2. **2차 차분 절댓값이 가장 큰 지점을 Elbow로 선택**
 
-이는 WSS 감소 속도가 급격히 완만해지는 지점을 수치적으로 탐지하는 방법이다.
+이는 WSS 감소 속도가 급격히 완만해지는 지점을 수치적으로 탐지하려는 방법이다. 그런데 **절댓값**을 쓰면 반대 방향의 꺾임, 곧 감소가 갑자기 **커지는** 곳도 고른다. 국소해 때문에 WSS가 들쭉날쭉하면 그 들쭉날쭉함이 팔꿈치로 뽑힌다. 감소가 줄어드는 쪽(2차 차분이 양수)만 보는 것이 맞다.
 :::
 
 ### K별 군집 수행 및 지표 계산
 
 각 $K(2 \sim 20)$에 대해 다음을 수행한다.
 
-**K-means**: `KMeans` 실행 → silhouette, WSS(`inertia_`), ARI, NMI 계산
+**K-means**: `KMeans` 실행 → silhouette, WSS, ARI, NMI 계산
 
-**계층군집(Ward, Complete)**: `AgglomerativeClustering` 실행 → `compute_wss`로 WSS 계산, silhouette·외부지표 동일하게 계산
-
-방법 × K 조합별 성능이 `trad_results`에 저장된다.
+**계층군집(Ward, Complete)**: `AgglomerativeClustering` 실행 → `wss`로 WSS 계산, silhouette·외부지표 동일하게 계산
 
 ### K 선택 기준 비교
 
@@ -778,250 +452,78 @@ WSS 감소 곡선에서 꺾이는 지점을 찾아 적절한 $K$를 자동 선�
 - 동일 데이터에서 여러 방법 비교
 - **내부 지표와 외부 지표의 차이** 이해
 - K 선택이 단일 기준으로 결정되지 않음을 확인
-- 이후 GMM 등 확률모형 기반 군집과의 구조적 비교 준비
+- 군집의 **크기**를 함께 보는 습관
 :::
 
 ```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-from sklearn.cluster import KMeans, AgglomerativeClustering
-from sklearn.metrics import silhouette_score, adjusted_rand_score, normalized_mutual_info_score
-
-# =========================
-# 0) 공통 설정
-# =========================
-RANDOM_STATE = 42
-
-# 동일 데이터 기준으로 비교 (권장: 표준화)
-X_use = X_std   # 필요하면 X로 변경 가능
-K_list = list(range(2, 21))
-
-# =========================
-# 1) 보조 함수: WSS(Within SS) 계산 (모든 알고리즘 공통)
-#    - k-means는 inertia_가 WSS와 동일
-#    - 계층군집도 라벨만 있으면 centroid 기반 WSS 계산 가능
-# =========================
-def compute_wss(X, labels):
-    """각 군집의 중심(평균) 기준으로 WSS = sum ||x - mu_k||^2 계산"""
-    wss = 0.0
-    for k in np.unique(labels):
-        Xk = X[labels == k]
-        mu = Xk.mean(axis=0)
-        wss += ((Xk - mu) ** 2).sum()
-    return float(wss)
-
-def elbow_k_by_second_diff(Ks, wss_values):
-    """
-    간단한 Elbow 자동화:
-    - WSS를 0~1로 정규화한 뒤
-    - 2차 차분(곡률)이 가장 큰 K를 elbow로 선택
-    """
-    Ks = np.array(Ks, dtype=float)
-    wss = np.array(wss_values, dtype=float)
-    # 단조감소가 아닐 수도 있는 수치오차 대비
-    wss = np.maximum(wss, 0)
-
-    # 정규화 (큰 값/작은 값 스케일 영향 제거)
-    wss_norm = (wss - wss.min()) / (wss.max() - wss.min() + 1e-12)
-
-    # 2차 차분
-    d1 = np.diff(wss_norm)
-    d2 = np.diff(d1)  # 길이: len(Ks)-2
-    if len(d2) == 0:
-        return int(Ks[0])
-
-    # 곡률이 가장 큰 지점(절대값 크게)
-    idx = np.argmax(np.abs(d2))
-    # d2는 K[0..] 기준으로 (K[idx+1]) 위치에 해당
-    return int(Ks[idx + 1])
-
-# =========================
-# 2) (4.2) 전통적 군집: k-means / 계층군집(Ward, Complete)
-#    - 각 K에서 silhouette, WSS, ARI, NMI 계산
-# =========================
-records = []
-
-# ---- (A) k-means ----
-for K in K_list:
-    km = KMeans(n_clusters=K, random_state=RANDOM_STATE, n_init=20)
-    z = km.fit_predict(X_use)
-    sil = silhouette_score(X_use, z, metric="euclidean")
-    wss = float(km.inertia_)  # = WSS
-    records.append({
-        "method": "KMeans",
-        "K": K,
-        "silhouette": sil,
-        "wss": wss,
-        "ARI": adjusted_rand_score(y, z),
-        "NMI": normalized_mutual_info_score(y, z)
-    })
-
-# ---- (B) Hierarchical: Ward / Complete ----
-def agglomerative_fit_predict(X, K, linkage):
-    # sklearn 버전 호환(affinity vs metric)
-    try:
-        model = AgglomerativeClustering(n_clusters=K, linkage=linkage, metric="euclidean")
-    except TypeError:
-        model = AgglomerativeClustering(n_clusters=K, linkage=linkage, affinity="euclidean")
-    return model.fit_predict(X)
-
-for K in K_list:
-    # Ward
-    z_ward = agglomerative_fit_predict(X_use, K, linkage="ward")
-    sil_ward = silhouette_score(X_use, z_ward, metric="euclidean")
-    wss_ward = compute_wss(X_use, z_ward)
-    records.append({
-        "method": "Hierarchical(Ward)",
-        "K": K,
-        "silhouette": sil_ward,
-        "wss": wss_ward,
-        "ARI": adjusted_rand_score(y, z_ward),
-        "NMI": normalized_mutual_info_score(y, z_ward)
-    })
-
-    # Complete
-    z_comp = agglomerative_fit_predict(X_use, K, linkage="complete")
-    sil_comp = silhouette_score(X_use, z_comp, metric="euclidean")
-    wss_comp = compute_wss(X_use, z_comp)
-    records.append({
-        "method": "Hierarchical(Complete)",
-        "K": K,
-        "silhouette": sil_comp,
-        "wss": wss_comp,
-        "ARI": adjusted_rand_score(y, z_comp),
-        "NMI": normalized_mutual_info_score(y, z_comp)
-    })
-
-trad_results = pd.DataFrame(records).sort_values(["method", "K"]).reset_index(drop=True)
-display(trad_results.head(10))
-
-# =========================
-# 3) K 선택: Silhouette-best + Elbow-best(자동) 각각 구하기
-# =========================
-best_rows = []
-
-for m in trad_results["method"].unique():
-    dfm = trad_results[trad_results["method"] == m].copy()
-
-    # (i) Silhouette-best
-    sil_best = dfm.loc[dfm["silhouette"].idxmax()]
-
-    # (ii) Elbow-best (WSS 곡률 기반)
-    elbowK = elbow_k_by_second_diff(dfm["K"].values, dfm["wss"].values)
-    elbow_row = dfm[dfm["K"] == elbowK].iloc[0]
-
-    best_rows.append({
-        "method": m,
-        "K_sil_best": int(sil_best["K"]),
-        "silhouette_sil_best": float(sil_best["silhouette"]),
-        "wss_sil_best": float(sil_best["wss"]),
-        "ARI_sil_best": float(sil_best["ARI"]),
-        "NMI_sil_best": float(sil_best["NMI"]),
-        "K_elbow": int(elbow_row["K"]),
-        "silhouette_elbow": float(elbow_row["silhouette"]),
-        "wss_elbow": float(elbow_row["wss"]),
-        "ARI_elbow": float(elbow_row["ARI"]),
-        "NMI_elbow": float(elbow_row["NMI"]),
-    })
-
-selection_table = pd.DataFrame(best_rows).sort_values("method").reset_index(drop=True)
-display(selection_table)
-
-# =========================
-# 4) 그래프: Elbow(WSS) / Silhouette 곡선 (방법별)
-# =========================
-methods = trad_results["method"].unique()
-
-# (A) WSS Elbow
-plt.figure(figsize=(10, 4))
-for m in methods:
-    dfm = trad_results[trad_results["method"] == m]
-    plt.plot(dfm["K"], dfm["wss"], marker="o", label=m)
-plt.xlabel("K")
-plt.ylabel("WSS (lower is better)")
-plt.title("Elbow Curve (WSS) - Traditional Clustering")
-plt.grid(True, alpha=0.3)
-plt.legend()
-plt.show()
-
-# (B) Silhouette
-plt.figure(figsize=(10, 4))
-for m in methods:
-    dfm = trad_results[trad_results["method"] == m]
-    plt.plot(dfm["K"], dfm["silhouette"], marker="o", label=m)
-plt.xlabel("K")
-plt.ylabel("Silhouette (higher is better)")
-plt.title("Silhouette Curve - Traditional Clustering")
-plt.grid(True, alpha=0.3)
-plt.legend()
-plt.show()
-
-# =========================
-# 5) GMM(BIC-best)와 동일 형식 비교표 만들기
-#    - 기존 셀에서 best_bic_row, z_bic, results(GMM AIC/BIC table)가 존재한다고 가정
-# =========================
-comparison_rows = []
-
-# (A) GMM(BIC-best) 포함 (있을 때만)
-if "best_bic_row" in globals() and "z_bic" in globals():
-    K_gmm = int(best_bic_row["K"])
-    cov_gmm = str(best_bic_row["covariance_type"])
-
-    # silhouette/WSS도 같이 계산(내부지표 통일)
-    sil_gmm = silhouette_score(X_use, z_bic, metric="euclidean")
-    wss_gmm = compute_wss(X_use, z_bic)
-
-    # AIC/BIC 값도 같이 적어두면 보고서가 깔끔함
-    aic_gmm = float(best_bic_row["aic"]) if "aic" in best_bic_row else np.nan
-    bic_gmm = float(best_bic_row["bic"]) if "bic" in best_bic_row else np.nan
-
-    comparison_rows.append({
-        "method": f"GMM(BIC-best, {cov_gmm})",
-        "K": K_gmm,
-        "silhouette": sil_gmm,
-        "wss": wss_gmm,
-        "ARI": adjusted_rand_score(y, z_bic),
-        "NMI": normalized_mutual_info_score(y, z_bic),
-        "AIC": aic_gmm,
-        "BIC": bic_gmm
-    })
-else:
-    print("⚠️ best_bic_row 또는 z_bic가 없습니다. (GMM 셀 실행 후 다시 실행하세요.)")
-
-# (B) 전통적 군집: silhouette-best 기준으로 한 줄씩 요약
-for _, row in selection_table.iterrows():
-    comparison_rows.append({
-        "method": row["method"] + " (Sil-best)",
-        "K": int(row["K_sil_best"]),
-        "silhouette": float(row["silhouette_sil_best"]),
-        "wss": float(row["wss_sil_best"]),
-        "ARI": float(row["ARI_sil_best"]),
-        "NMI": float(row["NMI_sil_best"]),
-        "AIC": np.nan,
-        "BIC": np.nan
-    })
-
-comparison = pd.DataFrame(comparison_rows)
-# 보기 좋게 정렬: 내부지표(실루엣 높은 순) 또는 ARI 높은 순
-comparison_sorted = comparison.sort_values(["ARI", "silhouette"], ascending=False).reset_index(drop=True)
-
-display(comparison_sorted)
+# k-means, ward, complete를 K = 2~20에서 (표준화한 자료)
+def elbow(w):                                   # WSS의 2차 차분이 가장 큰 곳
+    return 3 + int(np.argmax(np.abs(np.diff(w, 2))))
+how = {"KMeans": kmeans, "Ward": lambda D, K: tree(D, K, "ward"),
+       "Complete": lambda D, K: tree(D, K, "complete")}
+scan = {}
+for name, f in how.items():
+    Z = Parallel(4)(delayed(f)(Xs, K) for K in Ks)
+    scan[name] = Z, [sil(Xs, z) for z in Z], [wss(Xs, z) for z in Z]
+print("방법      기준     K  실루엣     WSS    ARI    NMI   순도  작은 군집 셋")
+for name, (Z, S, W) in scan.items():
+    for rule, K in (("실루엣", 2 + int(np.argmax(S))), ("팔꿈치", elbow(W))):
+        z = Z[K - 2]
+        print(f"{name:9s}{rule}{K:5d}{S[K - 2]:7.3f}{W[K - 2]:9.0f}{ari(y, z):7.3f}"
+              f"{nmi(y, z):7.3f}{purity(z):7.3f}  {np.sort(np.bincount(z))[:3]}")
 ```
 
-이 절에서는 표준화된 digits 데이터(X_std)를 대상으로 전통적 군집방법 세 가지(KMeans, Hierarchical(Ward), Hierarchical(Complete))를 적용했을 때의 성능 지표를 해석한다. 비교는 내부 지표(silhouette, WSS)와 외부 지표(ARI, NMI)를 함께 사용한다. 내부 지표는 실제 라벨이 없는 일반적 군집 상황에서도 사용 가능한 반면, 외부 지표는 digits처럼 정답 라벨이 존재하는 데이터에서만 계산 가능하므로 여기서는 평가 목적의 참고값으로 이해한다.
+```{.default}
+방법      기준     K  실루엣     WSS    ARI    NMI   순도  작은 군집 셋
+KMeans   실루엣   15  0.158    59534  0.568  0.688  0.715  [1 1 5]
+KMeans   팔꿈치   18  0.155    57001  0.524  0.683  0.727  [ 1  1 10]
+Ward     실루엣   20  0.153    54003  0.688  0.795  0.840  [1 1 2]
+Ward     팔꿈치    3  0.092    95529  0.276  0.493  0.295  [514 529 754]
+Complete 실루엣    2  0.784   106721  0.000  0.002  0.102  [   2 1795]
+Complete 팔꿈치   13  0.317    89979  0.000  0.037  0.121  [1 1 1]
+```
+
+![(a) WSS는 K가 늘수록 줄기만 한다. (b) 실루엣. Complete만 K=2\~4에서 0.7을 넘는다. (c) 숫자와의 일치도. 점선은 K=10이다.](images/ckt_curves.svg)
+
+표의 마지막 열을 먼저 보자. 가장 작은 군집 셋의 크기이다. KMeans(K=15)의 두 군집은 **한 장짜리**이고, Ward(K=20)에도 한 장짜리가 둘 있다. Complete(K=2)는 1,795장과 2장이다. 원래 보고서에는 이 열이 없었다. 이 열 하나가 아래 해석을 거의 다 바꾼다.
+
+이 절의 원래 보고서는 표준화된 digits 데이터를 대상으로 전통적 군집방법 세 가지를 적용했을 때의 성능 지표를 해석한다. 비교는 내부 지표(silhouette, WSS)와 외부 지표(ARI, NMI)를 함께 사용한다. 내부 지표는 실제 라벨이 없는 일반적 군집 상황에서도 사용 가능한 반면, 외부 지표는 정답 라벨이 존재하는 데이터에서만 계산 가능하므로 여기서는 평가 목적의 참고값으로 이해한다.
 
 ### Hierarchical(Complete) 결과 해석
+
+```python
+# complete의 두 군집: 1,795장과 2장. 그 2장은 무엇인가
+z = scan["Complete"][0][0]
+two = np.flatnonzero(z == np.bincount(z).argmin())
+print("떨어져 나간 그림", two, " 숫자", y[two])
+for i in two:
+    j = np.argsort(-np.abs(Xs[i]))[:3]
+    print(f"그림 {i}: 표준화 값이 가장 큰 칸 {j}, 그 값 {Xs[i, j].round(1)},"
+          f" 원래 값 {X[i, j]}")
+for j in (56, 48):
+    print(f"칸 {j}: 0이 아닌 그림 {(X[:, j] > 0).sum()}장, 표준편차 {X[:, j].std():.3f}")
+d = (Xs ** 2).sum(1)
+print(f"원점에서의 제곱거리: 그 두 장 {d[two].round(0)}, 가운데값 {np.median(d):.1f}")
+```
+
+```{.default}
+떨어져 나간 그림 [502 988]  숫자 [2 4]
+그림 502: 표준화 값이 가장 큰 칸 [56 48 49], 그 값 [42.4 14.7  8.8], 원래 값 [ 1.  3. 16.]
+그림 988: 표준화 값이 가장 큰 칸 [48 31 40], 그 값 [39.1 21.2 13.7], 원래 값 [8. 1. 2.]
+칸 56: 0이 아닌 그림 1장, 표준편차 0.024
+칸 48: 0이 아닌 그림 4장, 표준편차 0.204
+원점에서의 제곱거리: 그 두 장 [2142. 2338.], 가운데값 44.5
+```
 
 ::: {.callout-warning}
 ## Complete Linkage의 함정: silhouette 높음 ≠ 좋은 군집
 
-- K=2에서 silhouette **0.7844로 매우 높음** — 그러나 ARI=0.000002, NMI=0.001556으로 **거의 0**
-- Complete linkage는 "큰 덩어리 분리(전체 밝기, 획의 양 등)"는 잘 만들 수 있으나, **digits의 실제 클래스 구조와 일치하지 않는다.**
-- K를 늘려도(K=3: silhouette 0.7798, ARI≈0) 이 경향은 크게 바뀌지 않는다.
+- K=2에서 silhouette **0.784로 매우 높음** — 그러나 ARI≈0, NMI=0.002로 **거의 0**
+- 원래 보고서는 이를 "전체 밝기, 획의 양 같은 큰 덩어리를 분리했다"고 해석했다. **사실이 아니다.** 군집의 크기는 1,795장과 **2장**이다.
+- 떨어져 나간 두 장(502번, 988번)은 거의 아무도 쓰지 않는 칸(56번은 단 한 장, 48번은 네 장)에 획이 닿은 그림이다. 표준화가 그 칸의 값을 42.4와 39.1로 부풀려, 두 그림은 원점에서 제곱거리 2,142와 2,338로 나머지(가운데값 44.5)보다 50배쯤 멀어졌다.
+- 실루엣이 높은 것도 그래서이다. 두 장은 자기 군집에 가깝고 나머지와 아주 멀다. 1,795장은 상대 군집인 두 장보다 자기 군집이 훨씬 가깝다. 모두가 높은 점수를 받는다.
 
-**결론**: 내부 지표(silhouette)가 높더라도 외부 지표(ARI/NMI)가 0에 가까운 경우는, 데이터의 다른 요인(크기/강도/밀도)에 의해 단순 분리만 된 상황으로 해석해야 한다. 외부 지표를 반드시 함께 확인해야 한다.
+**결론**: 실루엣은 **이상치 몇 개를 떼어 낸 나눔**에 아주 높은 점수를 준다. 군집의 크기를 보지 않고 실루엣만 보면, 이상치 탐지 결과를 군집 구조로 보고하게 된다. complete linkage는 가장 먼 점까지의 거리로 무리를 재므로 이런 점에 특히 약하다.
 :::
 
 ### Hierarchical(Ward) 결과 해석
@@ -1029,11 +531,12 @@ display(comparison_sorted)
 ::: {.callout-note}
 ## Ward: 내부 지표는 낮지만 외부 지표는 최강
 
-- Silhouette-best K=20, silhouette=**0.1528(낮음)** — 그러나 ARI=**0.6881**, NMI=**0.7950(매우 높음)**
-- digits 데이터는 고차원(64차원)이고 클래스 간 경계가 "단순 거리"만으로 설명되기 어렵기 때문에, 실제 클래스와의 대응이 좋더라도 silhouette는 높게 나오지 않을 수 있다.
-- Elbow-best(K=3): silhouette=0.0916, ARI=0.2761, NMI=0.4934 — Sil-best 대비 크게 떨어짐 → elbow 자동 선택이 너무 작은 K를 제안할 수 있음
+- Silhouette-best K=20, silhouette=**0.153(낮음)** — 그러나 ARI=**0.688**, NMI=**0.795(높음)**
+- 숫자처럼 고차원이고 경계가 매끈하지 않은 자료에서는, 숫자와 잘 맞는 나눔이라도 실루엣이 높게 나오지 않는다.
+- 그런데 K=20은 살펴본 범위의 끝이고, 그림 (b)에서 ward의 실루엣은 K=10 이후 0.13\~0.15 사이에서 거의 평평하다. 0.150과 0.153의 차이로 K를 고른 셈이다.
+- Elbow-best(K=3): silhouette=0.092, ARI=0.276 — 2차 차분이 가장 큰 곳이 곡선의 맨 앞이었다. 처음 몇 번의 병합에서 WSS가 크게 줄어드는 것은 거의 언제나 그렇다.
 
-**결론**: "군집 품질을 무엇으로 정의하느냐"에 따라 해석이 달라지는 전형적인 사례.
+**결론**: "군집 품질을 무엇으로 정의하느냐"에 따라 해석이 달라지는 전형적인 사례이다. 그리고 실루엣 곡선이 평평할 때는 최댓값이 아니라 곡선 전체를 보고해야 한다.
 :::
 
 ### KMeans 결과 해석
@@ -1041,11 +544,11 @@ display(comparison_sorted)
 ::: {.callout-tip}
 ## KMeans: 안정적인 베이스라인
 
-- Sil-best K=15, silhouette=0.1583 / ARI=0.5683, NMI=0.6882 — Ward보다 외부 지표 낮음
-- 구형 군집·동분산 가정 때문에 digits의 복잡한 변형(필기체 다양성, 숫자 간 모양 유사성)을 완전히 반영하기 어렵다.
-- Elbow-best(K=18): silhouette=0.1555, ARI=0.5241 → Sil-best와 큰 차이 없음 — KMeans는 WSS 기반 목적함수와 정합성이 높은 편
+- Sil-best K=15, silhouette=0.158 / ARI=0.568, NMI=0.688 — Ward보다 외부 지표 낮음
+- 군집 크기를 보면 **한 장짜리가 둘** 있다. 표준화가 만든 먼 그림들이 중심을 하나씩 차지했다. [군집 2장](clustering_method.qmd)에서 본 "먼 점 하나가 중심을 가져가는" 일이다.
+- Elbow-best(K=18): ARI 0.524. 그림 (c)에서 K=18의 ARI만 0.52로 움푹 꺼지는데, 바로 그 K가 절댓값을 쓰는 팔꿈치 규칙에 뽑혔다. 국소해가 만든 들쭉날쭉함이 팔꿈치로 보고된 것이다.
 
-**결론**: 전반적으로 안정적이며, 이후 임베딩 기반 방법과 비교하는 기준선으로 적합.
+**결론**: k-means는 단순한 기준선으로 쓸 만하다. 다만 이 자료에서는 표준화 때문에 그 기준선부터 손해를 보고 있다(8절).
 :::
 
 ### 전통적 방법 간 종합 비교
@@ -1053,61 +556,32 @@ display(comparison_sorted)
 ::: {.callout-important}
 ## 세 방법 한눈 비교
 
-| 방법 | K(Sil-best) | silhouette | ARI | NMI | 특징 |
-|------|------------|-----------|-----|-----|------|
-| Hierarchical(Ward) | 20 | 0.153 | **0.688** | **0.795** | 외부 지표 최강, 내부 지표 낮음 |
-| KMeans | 15 | 0.158 | 0.568 | 0.688 | 안정적 베이스라인 |
-| Hierarchical(Complete) | 2 | **0.784** | ≈0 | ≈0 | 내부 지표 높음 ≠ 유의미한 군집 |
+| 방법 | K(Sil-best) | silhouette | ARI | NMI | 가장 작은 군집 | 특징 |
+|:---------------------|:----:|:----:|:----:|:----:|:----:|:----------------------|
+| Hierarchical(Ward) | 20 | 0.153 | **0.688** | **0.795** | 1장 | 외부 지표 최고, 범위의 끝 |
+| KMeans | 15 | 0.158 | 0.568 | 0.688 | 1장 | 기준선 |
+| Hierarchical(Complete) | 2 | **0.784** | ≈0 | ≈0 | 2장 | 그림 두 장을 떼어 냄 |
 
 digits 데이터에서 전통적 군집만 놓고 보면:
+
 - **실제 라벨 구조를 가장 잘 반영**: Ward → KMeans 순
 - **Complete linkage**: 내부 지표만 보고 선택하면 잘못된 결론 도출 위험
+- 세 방법 모두 **한두 장짜리 군집**을 만들었다. 표준화한 자료의 먼 그림들 때문이다.
 :::
-
-```text
-
-method	K	silhouette	wss	ARI	NMI
-0	Hierarchical(Complete)	2	0.784424	106721.094913	0.000002	0.001556
-1	Hierarchical(Complete)	3	0.779755	105134.196220	0.000002	0.002223
-2	Hierarchical(Complete)	4	0.733223	102725.043083	-0.000002	0.003753
-3	Hierarchical(Complete)	5	0.430919	98680.223906	0.000290	0.020400
-4	Hierarchical(Complete)	6	0.432321	97196.179621	0.000353	0.023599
-5	Hierarchical(Complete)	7	0.433767	95458.376649	0.000352	0.026290
-6	Hierarchical(Complete)	8	0.433629	94923.776923	0.000353	0.026916
-7	Hierarchical(Complete)	9	0.384715	93599.700879	0.000311	0.027731
-8	Hierarchical(Complete)	10	0.385738	91939.649024	0.000298	0.031561
-9	Hierarchical(Complete)	11	0.386541	91283.712892	0.000289	0.032888
-method	K_sil_best	silhouette_sil_best	wss_sil_best	ARI_sil_best	NMI_sil_best	K_elbow	silhouette_elbow	wss_elbow	ARI_elbow	NMI_elbow
-0	Hierarchical(Complete)	2	0.784424	106721.094913	0.000002	0.001556	13	0.317344	89979.315231	0.000289	0.036864
-1	Hierarchical(Ward)	20	0.152754	54003.237083	0.688082	0.794962	3	0.091561	95529.286988	0.276093	0.493419
-2	KMeans	15	0.158307	59534.498937	0.568326	0.688241	18	0.155479	57000.786005	0.524090	0.683195
-```
-
-![](images/clustering_tradition_wss.png){fig-align="center" width="60%"}
-
-![](images/clustering_tradition_silhouette.png){fig-align="center" width="60%"}
-
-```text
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	Hierarchical(Ward) (Sil-best)	20	0.152754	54003.237083	0.688082	0.794962	NaN	NaN
-1	KMeans (Sil-best)	15	0.158307	59534.498937	0.568326	0.688241	NaN	NaN
-2	GMM(BIC-best, diag)	20	0.093540	62457.729652	0.437694	0.596951	-232769.805429	-218601.104675
-3	Hierarchical(Complete) (Sil-best)	2	0.784424	106721.094913	0.000002	0.001556	NaN	NaN
-```
 
 ## 표현기반 군집 (PCA + Clustering)
 
 ::: {.callout-note}
 ## 이 절의 구조
 
-원자료 $X$(64차원 픽셀 벡터)를 그대로 군집화하지 않고, 먼저 차원을 줄인 뒤 그 표현 공간에서 군집을 수행한다. **PCA 임베딩 + KMeans/GMM**으로 구성된다. 결과는 기존 비교표 `comparison_sorted`에 동일한 형식으로 추가된다.
+원자료 $X$(64차원 픽셀 벡터)를 그대로 군집화하지 않고, 먼저 차원을 줄인 뒤 그 표현 공간에서 군집을 수행한다. **PCA 임베딩 + KMeans/GMM**으로 구성된다.
 :::
 
 ### 공통 설정
 
-- 기준 공간: `X_std` (표준화 데이터)
+- 기준 공간: `Xs` (표준화 데이터, 원래 보고서의 선택)
 - 군집 수 후보: $K = 2, \ldots, 20$
-- PCA 차원 수: `dims = [2, 10, 20]` — 극단적으로 낮음 / 중간 / 상대적으로 큰 차원
+- PCA 차원 수: $q = 2, 10, 20$ — 극단적으로 낮음 / 중간 / 상대적으로 큰 차원
 
 ### PCA 임베딩 생성과 설명력(EV)
 
@@ -1116,12 +590,12 @@ method	K	silhouette	wss	ARI	NMI	AIC	BIC
 
 $$Z = \text{PCA}_q(X_\text{std}), \quad EV(q) = \sum_{j=1}^{q} \text{EVR}_j$$
 
-EV는 "$q$차원으로 줄였을 때 원래 데이터 변동을 얼마나 보존했는가"를 요약하는 값이다. `method` 문자열에 EV를 포함시켜, 동일한 $q$라도 데이터 보존 정도를 함께 확인한다.
+EV는 "$q$차원으로 줄였을 때 원래 데이터 변동을 얼마나 보존했는가"를 요약하는 값이다. 표준화한 자료에서는 64칸 모두의 분산이 1이므로(늘 0인 세 칸은 0), EV는 **칸마다 같은 무게를 준** 변동의 몫이다.
 :::
 
 ### PCA + KMeans
 
-$Z$ 공간에서 KMeans 수행 → 각 K에서 silhouette, WSS, ARI, NMI 계산 → **silhouette 최대 K 선택**.
+$Z$ 공간에서 KMeans 수행 → 각 K에서 silhouette, ARI, NMI 계산 → **silhouette 최대 K 선택**.
 
 ::: {.callout-caution}
 ## PCA 차원 수와 성능의 트레이드오프
@@ -1129,213 +603,86 @@ $Z$ 공간에서 KMeans 수행 → 각 K에서 silhouette, WSS, ARI, NMI 계산 
 - $q$가 너무 작으면(2D): 군집이 단순화되어 silhouette는 높아지지만 실제 클래스 구조(ARI/NMI)와의 대응은 나빠질 수 있다.
 - $q$가 커지면: 정보 보존이 늘어 ARI/NMI가 좋아질 가능성이 있지만, silhouette는 반드시 함께 증가하지는 않는다.
 
-**silhouette는 $Z$ 공간에서 계산됨** — 원공간 분리도가 아닌 PCA 압축 공간에서의 분리도이다.
+**silhouette는 $Z$ 공간에서 계산됨** — 원공간 분리도가 아닌 PCA 압축 공간에서의 분리도이다. 차원을 버리면 실루엣은 저절로 오르므로, $q$가 다른 결과의 실루엣끼리는 견줄 수 없다.
 :::
 
 ### PCA + GMM (BIC 기반 모델 선택)
 
-- covariance_type 4종 × K=2~20 조합을 모두 탐색 → **BIC 최소 조합 선택**
+- covariance_type 4종 × K=2\~20 조합을 모두 탐색 → **BIC 최소 조합 선택**
 - BIC는 모델 복잡도를 벌점으로 부과 → "설명력 대비 적절한 복잡도"의 모델 선택
-- BIC-best 결과 = "군집 수"와 "군집 모양 가정"을 **동시에 최적화**한 결과
+- BIC-best 결과 = "군집 수"와 "군집 모양 가정"을 **동시에** 고른 결과
+- PCA 점수에는 늘 0인 방향이 없으므로, 2절과 같은 BIC의 폭주가 일어나지 않는다
 
 ::: {.callout-tip}
 ## 표현기반 군집 핵심 관찰 포인트
 
 1. **저차원($q$ 낮음)**: 시각화·분리도는 좋아 보이나 실제 클래스 구조와의 대응 보장 없음
 2. **PCA+GMM**: BIC 기반으로 모델 복잡도를 제어 — 단순히 K만 바꾸는 방식보다 "모델 선택"의 성격이 강함
-3. **비교표 통합**: 전통 방법 / GMM / PCA 기반 방법이 같은 기준으로 비교됨
+3. **비교의 기준**: 실루엣은 각자의 공간에서 잰 값과 같은 공간(64칸)에서 잰 값을 함께 적는다
 :::
 
 ```python
-import numpy as np
-import pandas as pd
-
-from sklearn.decomposition import PCA
-from sklearn.cluster import KMeans
-from sklearn.mixture import GaussianMixture
-from sklearn.metrics import silhouette_score, adjusted_rand_score, normalized_mutual_info_score
-
-# =========================
-# 공통 설정
-# =========================
-RANDOM_STATE = 42
-X_use = X_std                 # 동일 비교 기준(권장: 표준화)
-K_list = list(range(2, 21))
-dims = [2, 10, 20]
-cov_types = ["spherical", "diag", "tied", "full"]
-
-# GMM 옵션(앞에서 사용한 것과 동일하게)
-N_INIT = 10
-MAX_ITER = 500
-REG_COVAR = 1e-6
-
-# 혹시 compute_wss 함수가 없으면 재정의
-def compute_wss(X, labels):
-    wss = 0.0
-    for k in np.unique(labels):
-        Xk = X[labels == k]
-        mu = Xk.mean(axis=0)
-        wss += ((Xk - mu) ** 2).sum()
-    return float(wss)
-
-# =========================
-# (A) 기존 comparison_sorted가 없으면 생성(안전장치)
-# =========================
-if "comparison_sorted" not in globals():
-    comparison_sorted = pd.DataFrame(columns=["method","K","silhouette","wss","ARI","NMI","AIC","BIC"])
-
-# =========================
-# (B) PCA + KMeans / PCA + GMM(BIC) 결과 생성 후 comparison_sorted에 추가
-# =========================
-new_rows = []
-
-for q in dims:
-    # 1) PCA 임베딩
-    pca = PCA(n_components=q, random_state=RANDOM_STATE)
-    Z = pca.fit_transform(X_use)
-    evr = pca.explained_variance_ratio_.sum()
-
-    # -------------------------
-    # 2) PCA + KMeans : Silhouette-best K 선택
-    # -------------------------
-    km_records = []
-    for K in K_list:
-        km = KMeans(n_clusters=K, random_state=RANDOM_STATE, n_init=20)
-        z_km = km.fit_predict(Z)
-
-        km_records.append({
-            "K": K,
-            "silhouette": silhouette_score(Z, z_km, metric="euclidean"),
-            "wss": float(km.inertia_),  # PCA 공간에서의 WSS
-            "ARI": adjusted_rand_score(y, z_km),
-            "NMI": normalized_mutual_info_score(y, z_km),
-        })
-
-    km_df = pd.DataFrame(km_records)
-    km_best = km_df.loc[km_df["silhouette"].idxmax()]
-
-    new_rows.append({
-        "method": f"PCA({q}D, EV={evr:.3f}) + KMeans (Sil-best)",
-        "K": int(km_best["K"]),
-        "silhouette": float(km_best["silhouette"]),
-        "wss": float(km_best["wss"]),
-        "ARI": float(km_best["ARI"]),
-        "NMI": float(km_best["NMI"]),
-        "AIC": np.nan,
-        "BIC": np.nan
-    })
-
-    # -------------------------
-    # 3) PCA + GMM : (cov_type, K) 중 BIC 최소 선택
-    # -------------------------
-    gmm_records = []
-    for cov in cov_types:
-        for K in K_list:
-            gmm = GaussianMixture(
-                n_components=K,
-                covariance_type=cov,
-                random_state=RANDOM_STATE,
-                n_init=N_INIT,
-                max_iter=MAX_ITER,
-                reg_covar=REG_COVAR,
-                init_params="kmeans"
-            )
-            gmm.fit(Z)
-
-            gmm_records.append({
-                "covariance_type": cov,
-                "K": K,
-                "AIC": gmm.aic(Z),
-                "BIC": gmm.bic(Z),
-            })
-
-    gmm_df = pd.DataFrame(gmm_records)
-    best = gmm_df.loc[gmm_df["BIC"].idxmin()]
-    bestK = int(best["K"])
-    bestCov = str(best["covariance_type"])
-
-    # 선택된 설정으로 재학습 후 라벨 산출
-    gmm_best = GaussianMixture(
-        n_components=bestK,
-        covariance_type=bestCov,
-        random_state=RANDOM_STATE,
-        n_init=N_INIT,
-        max_iter=MAX_ITER,
-        reg_covar=REG_COVAR,
-        init_params="kmeans"
-    ).fit(Z)
-
-    z_gmm = gmm_best.predict(Z)
-
-    new_rows.append({
-        "method": f"PCA({q}D, EV={evr:.3f}) + GMM(BIC-best, {bestCov})",
-        "K": bestK,
-        "silhouette": silhouette_score(Z, z_gmm, metric="euclidean"),
-        "wss": compute_wss(Z, z_gmm),
-        "ARI": adjusted_rand_score(y, z_gmm),
-        "NMI": normalized_mutual_info_score(y, z_gmm),
-        "AIC": float(best["AIC"]),
-        "BIC": float(best["BIC"])
-    })
-
-# =========================
-# (C) comparison_sorted에 행 추가 + 재정렬
-# =========================
-new_df = pd.DataFrame(new_rows)
-
-comparison_sorted = (
-    pd.concat([comparison_sorted, new_df], ignore_index=True)
-      .sort_values(["ARI", "silhouette"], ascending=False)
-      .reset_index(drop=True)
-)
-
-display(new_df)              # 이번에 추가된 행만 확인
-display(comparison_sorted)   # 전체 비교표(전통적 + GMM + PCA기반 확장)
+# PCA 2, 10, 20차원 + k-means(실루엣이 고른 K), + GMM(BIC가 고른 구조와 K)
+def fit(D, kind, K):
+    return GMM(K, covariance_type=kind, n_init=10, max_iter=500,
+               random_state=42).fit(D)
+kinds = ("spherical", "diag", "tied", "full")
+print("q   설명분산   방법      K   실루엣(q차원)  실루엣(64칸)   ARI    NMI")
+pca = {}
+for q in (2, 10, 20):
+    P = PCA(q, random_state=42).fit(Xs)
+    D = P.transform(Xs)
+    Z = [kmeans(D, K) for K in Ks]
+    S = [sil(D, z) for z in Z]
+    z = Z[int(np.argmax(S))]
+    jobs = [(c, K) for c in kinds for K in Ks]
+    G = Parallel(4)(delayed(fit)(D, c, K) for c, K in jobs)
+    b = int(np.argmin([m.bic(D) for m in G]))
+    g = G[b].predict(D)
+    pca[q] = D, z, g
+    for name, l in (("k-means", z), (f"GMM {jobs[b][0]}", g)):
+        ev = P.explained_variance_ratio_.sum()
+        print(f"{q:2d}{ev:9.3f}   {name:13s}{l.max() + 1:3d}"
+              f"{sil(D, l):11.3f}{sil(Xs, l):13.3f}{ari(y, l):9.3f}{nmi(y, l):7.3f}")
 ```
+
+```{.default}
+q   설명분산   방법      K   실루엣(q차원)  실루엣(64칸)   ARI    NMI
+ 2    0.216   k-means        8      0.392        0.068    0.331  0.473
+ 2    0.216   GMM full       4      0.371        0.079    0.200  0.436
+10    0.589   k-means       12      0.287        0.153    0.538  0.670
+10    0.589   GMM full      13      0.251        0.139    0.565  0.708
+20    0.793   k-means       15      0.222        0.159    0.551  0.682
+20    0.793   GMM full      11      0.193        0.135    0.546  0.698
+```
+
+![(a) 첫 두 주성분 평면의 숫자들. 숫자 이름은 각 숫자의 가운데값 자리이다. (b) 같은 평면에서 k-means로 나눈 여덟 무리.](images/ckt_pca.svg)
+
 ### 표현기반 군집 결과 해석
 
 ::: {.callout-important}
 ## PCA 차원별 성능 요약
 
-| PCA 차원 | EV | silhouette | ARI | NMI | 특징 |
-|----------|-----|-----------|-----|-----|------|
-| 2D | 0.216 | 0.37~0.39 (높음) | 0.20~0.33 (낮음) | 0.44~0.47 | 과압축 → "보기 좋은 분리" ≠ 정답 일치 |
-| **10D** | 0.589 | 0.25~0.29 | **0.54~0.56** | **0.67~0.71** | **내부·외부 균형 최적** |
-| 20D | 0.793 | 0.19~0.22 | 0.55 | 0.68~0.70 | 정보 보존 ↑, 성능 이득은 미미 |
+| PCA 차원 | EV | silhouette($q$차원) | silhouette(64칸) | ARI | NMI |
+|:--------:|:----:|:-----:|:-----:|:-----:|:-----:|
+| 2D | 0.216 | 0.37\~0.39 | 0.07\~0.08 | 0.20\~0.33 | 0.44\~0.47 |
+| **10D** | 0.589 | 0.25\~0.29 | 0.14\~0.15 | **0.54\~0.57** | **0.67\~0.71** |
+| 20D | 0.793 | 0.19\~0.22 | 0.14\~0.16 | 0.55 | 0.68\~0.70 |
 
-10차원에서 이미 군집에 유리한 핵심 변동을 상당히 포착한다. 20차원으로 늘리면 노이즈·필기체 차이까지 함께 담겨 군집 경계가 다소 흐릴 수 있다.
+10차원에서 이미 군집에 유리한 핵심 변동을 상당히 포착한다. 20차원으로 늘려도 ARI는 거의 그대로이다.
 :::
+
+두 실루엣 열을 견주어 보자. 2차원의 실루엣은 자기 공간에서 0.39로 가장 높지만, 같은 나눔을 64칸에서 재면 0.07로 가장 낮다. 그림 (a)를 보면 까닭이 보인다. 첫 두 주성분 평면에서는 0, 2, 4, 6, 7이 가장자리에 자리를 잡지만 1, 5, 8, 9, 3은 가운데에 겹쳐 있다. 이 평면을 여덟 조각으로 자르면(그림 b) 조각들은 또렷하지만 숫자와는 맞지 않는다. **보기 좋게 갈라지는 것과 맞게 갈라지는 것은 다르다.** 원래 보고서가 "10D가 내부·외부 균형 최적"이라고 한 것도 서로 다른 공간의 실루엣을 견준 말이라 근거가 약하다. 같은 64칸에서 재면 10차원과 20차원은 비슷하다.
 
 ::: {.callout-note}
 ## KMeans vs GMM (동일 PCA 차원)
 
-- **10차원**: GMM이 KMeans보다 ARI/NMI가 약간 더 높다 — 타원형 분포·군집별 분산 차이를 더 잘 반영
+- **10차원**: GMM이 KMeans보다 ARI/NMI가 약간 더 높다(0.565 대 0.538) — 타원형 분포·군집별 분산 차이를 더 잘 반영
 - **2차원**: 두 방법 모두 외부지표 낮음 — 모델 선택의 이득보다 **차원 축소 정보 손실이 더 지배적**
+- K도 다르다. 10차원에서 k-means는 12, GMM은 13을 골랐다. K가 다르면 ARI의 차이 0.03을 방법의 차이로만 읽을 수 없다.
 
-digits 형태 기반 데이터에서는 **10차원 내외에서 GMM 또는 KMeans를 비교하는 전략**이 합리적이다. 이후 오토인코더/DEC류 방법을 도입하면 선형 PCA가 담지 못한 비선형 구조까지 반영 가능하다.
+digits 같은 형태 자료에서는 **10차원 내외에서 GMM 또는 KMeans를 비교하는 전략**이 합리적이다. 8절에서 원래 화소의 PCA 10차원에 GMM을 쓰면 ARI가 0.75로 크게 오른다.
 :::
-
-```text
-
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	PCA(2D, EV=0.216) + KMeans (Sil-best)	8	0.392024	3563.424744	0.331101	0.472753	NaN	NaN
-1	PCA(2D, EV=0.216) + GMM(BIC-best, full)	4	0.370952	8414.589706	0.199783	0.436065	16308.982097	16435.341197
-2	PCA(10D, EV=0.589) + KMeans (Sil-best)	12	0.287190	23293.872256	0.538087	0.669544	NaN	NaN
-3	PCA(10D, EV=0.589) + GMM(BIC-best, full)	13	0.251226	25275.837661	0.564898	0.707620	50025.756510	54734.006431
-4	PCA(20D, EV=0.793) + KMeans (Sil-best)	15	0.222177	37368.974559	0.551132	0.681702	NaN	NaN
-5	PCA(20D, EV=0.793) + GMM(BIC-best, full)	11	0.193245	47099.997586	0.545944	0.697619	61251.650935	75206.090607
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	Hierarchical(Ward) (Sil-best)	20	0.152754	54003.237083	0.688082	0.794962	NaN	NaN
-1	KMeans (Sil-best)	15	0.158307	59534.498937	0.568326	0.688241	NaN	NaN
-2	PCA(10D, EV=0.589) + GMM(BIC-best, full)	13	0.251226	25275.837661	0.564898	0.707620	50025.756510	54734.006431
-3	PCA(20D, EV=0.793) + KMeans (Sil-best)	15	0.222177	37368.974559	0.551132	0.681702	NaN	NaN
-4	PCA(20D, EV=0.793) + GMM(BIC-best, full)	11	0.193245	47099.997586	0.545944	0.697619	61251.650935	75206.090607
-5	PCA(10D, EV=0.589) + KMeans (Sil-best)	12	0.287190	23293.872256	0.538087	0.669544	NaN	NaN
-6	GMM(BIC-best, diag)	20	0.093540	62457.729652	0.437694	0.596951	-232769.805429	-218601.104675
-7	PCA(2D, EV=0.216) + KMeans (Sil-best)	8	0.392024	3563.424744	0.331101	0.472753	NaN	NaN
-8	PCA(2D, EV=0.216) + GMM(BIC-best, full)	4	0.370952	8414.589706	0.199783	0.436065	16308.982097	16435.341197
-9	Hierarchical(Complete) (Sil-best)	2	0.784424	106721.094913	0.000002	0.001556	NaN	NaN
-```
 
 ## 오토인코더 기반 표현 군집 (Deep Clustering 개념 실험)
 
@@ -1344,33 +691,33 @@ method	K	silhouette	wss	ARI	NMI	AIC	BIC
 
 원자료 $X$를 직접 군집화하지 않고, 신경망 기반 오토인코더(AutoEncoder)로 **잠재표현(latent representation)**을 학습한 뒤 그 잠재공간에서 군집을 수행한다.
 
-$$\text{입력층} \to \text{인코더} \to \underbrace{\text{잠재공간(} Z, q\text{차원)}}_{\text{군집 수행}} \to \text{디코더} \to \text{복원출력}$$
+$$\text{입력층(64)} \to \text{인코더(32)} \to \underbrace{\text{잠재공간 } Z\ (q=10)}_{\text{군집 수행}} \to \text{디코더(32)} \to \text{복원출력(64)}$$
 
-학습 목적: $\min_{\theta} \sum_{i=1}^{n} \|x_i - \hat{x}_i\|^2$
+학습 목적: $\min_{\theta,\phi} \frac{1}{np}\sum_{i=1}^{n} \|x_i - \hat{x}_i\|^2$ (화소 값을 16으로 나누어 0\~1로 맞춘 뒤)
 
-PCA와 달리 **비선형 변환**이므로, 데이터의 복잡한 곡선형 구조를 더 잘 포착할 가능성이 있다.
+PCA와 달리 **비선형 변환**이므로, 데이터의 복잡한 곡선형 구조를 더 잘 포착할 **가능성**이 있다. 가능성이 실제가 되려면 충분히 학습되어야 한다.
 :::
+
+원래 보고서는 TensorFlow로 짰지만 이 장은 앞의 노트들처럼 PyTorch로 다시 짰다. 구조(64→32→10→32→64)와 학습 설정(Adam, 학습률 0.001, 배치 128, 50 epoch)은 같게 두었다. 원래 보고서는 결과를 한 번만 돌렸으므로 이번에는 씨앗을 다섯 개로 바꾸어 흔들림도 본다.
 
 ### 잠재표현(Z) 추출
 
 학습 완료 후 인코더 부분만 사용:
 
-$$Z = \text{Encoder}(X_\text{std})$$
+$$Z = \text{Encoder}(X/16)$$
 
 이 $Z$는 원자료의 비선형 구조가 반영된 임베딩이다.
 
 ### 잠재공간에서의 군집
 
-**AutoEncoder + KMeans**: K=2~20에서 silhouette 최대 K 선택
-
-**AutoEncoder + GMM**: covariance_type × K 조합 → BIC 최소 선택
+**AutoEncoder + KMeans**: K=2\~20에서 silhouette 최대 K 선택. 실루엣은 잠재공간에서 잰다.
 
 ::: {.callout-caution}
 ## 재구성 최적화 ≠ 군집 최적화
 
 | 방법 | 목적 | 잠재공간 구조 |
-|------|------|--------------|
-| PCA | 분산 최대화 | 선형 변환 |
+|:-------------|:-------------------|:--------------|
+| PCA | 분산 최대화 = 재구성 오차 최소화 | 선형 변환 |
 | AutoEncoder | **복원 오차 최소화** | 비선형 변환 |
 
 오토인코더 잠재공간은 "군집하기 좋은 공간"이 된다는 보장이 없다. PCA에서 잘 분리되지 않던 구조가 더 명확해질 수도 있고, 반대로 복원 위주 학습 때문에 군집 분리가 뚜렷하지 않을 수도 있다.
@@ -1380,139 +727,58 @@ $$Z = \text{Encoder}(X_\text{std})$$
 ## 지표 해석 관점
 
 | 지표 | 의미 |
-|------|------|
+|:-------------|:----------------------------------|
 | **silhouette** | 잠재공간에서 군집 간 분리도 |
 | **ARI, NMI** | 실제 숫자 구조와의 일치도 |
 
 - ARI가 높다 → 잠재표현이 실제 클래스 구조를 잘 반영
 - silhouette 높고 ARI 낮다 → 잠재공간에서 **다른 요인**(밝기, 획 두께)에 의해 분리된 가능성
+- 잠재공간의 실루엣은 그 공간에서만 뜻이 있다. 화소 공간이나 PCA 공간의 실루엣과 견주지 않는다.
 :::
 
 ```python
-# =========================
-# Deep clustering (개념 실험): AutoEncoder 임베딩 + KMeans
-#  - 임베딩 공간에서 KMeans를 수행하고 Silhouette-best K를 선택
-#  - 결과를 comparison_sorted에 행(row)로 추가
-# =========================
+# 오토인코더(64 -> 32 -> 10 -> 32 -> 64) + k-means, 씨앗 5개
+import torch
+from torch import nn
+torch.set_num_threads(2)
+T = torch.tensor(X / 16, dtype=torch.float32)            # 0~1로 맞춘다
+def net(*s):
+    L = [m for a, b in zip(s, s[1:]) for m in (nn.Linear(a, b), nn.ReLU())]
+    return nn.Sequential(*L[:-1])
+def autoencoder(seed, epochs=50):
+    torch.manual_seed(seed)
+    enc, dec = net(64, 32, 10), nn.Sequential(net(10, 32, 64), nn.Sigmoid())
+    opt = torch.optim.Adam([*enc.parameters(), *dec.parameters()], 1e-3)
+    for _ in range(epochs):
+        for i in torch.randperm(len(T)).split(128):
+            opt.zero_grad()
+            ((dec(enc(T[i])) - T[i]) ** 2).mean().backward()
+            opt.step()
+    return enc(T).detach().numpy(), ((dec(enc(T)) - T) ** 2).mean().item()
+print("씨앗   MSE    실루엣이 고른 K  실루엣    ARI    NMI   순도   K=10의 ARI")
+ae = {}
+for s in range(5):
+    E, mse = autoencoder(s)
+    Z = [KMeans(K, n_init=20, random_state=42).fit_predict(E) for K in Ks]
+    S = [sil(E, z) for z in Z]
+    k = int(np.argmax(S))
+    ae[s] = E, Z[k]
+    z = Z[k]
+    print(f"{s:3d}{mse:9.4f}{k + 2:12d}{S[k]:12.3f}{ari(y, z):7.3f}{nmi(y, z):7.3f}"
+          f"{purity(z):7.3f}{ari(y, Z[8]):10.3f}")
+P = PCA(10).fit(X / 16)
+back = P.inverse_transform(P.transform(X / 16))
+print(f"같은 10차원 PCA의 MSE {((back - X / 16) ** 2).mean():.4f}")
+```
 
-import numpy as np
-import pandas as pd
-
-from sklearn.preprocessing import MinMaxScaler
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score, adjusted_rand_score, normalized_mutual_info_score
-
-import tensorflow as tf
-from tensorflow import keras
-from tensorflow.keras import layers
-
-# ---- 재현성 ----
-RANDOM_STATE = 42
-np.random.seed(RANDOM_STATE)
-tf.random.set_seed(RANDOM_STATE)
-
-# ---- 안전장치: comparison_sorted가 없으면 생성 ----
-if "comparison_sorted" not in globals():
-    comparison_sorted = pd.DataFrame(columns=["method","K","silhouette","wss","ARI","NMI","AIC","BIC"])
-
-# ---- WSS 계산 함수(임베딩 공간) ----
-def compute_wss(X, labels):
-    wss = 0.0
-    for k in np.unique(labels):
-        Xk = X[labels == k]
-        mu = Xk.mean(axis=0)
-        wss += ((Xk - mu) ** 2).sum()
-    return float(wss)
-
-# =========================
-# 1) 오토인코더 학습용 데이터 준비
-#   - NN은 보통 0~1 스케일이 안정적이므로 MinMaxScaler를 사용
-# =========================
-scaler_nn = MinMaxScaler()
-X_nn = scaler_nn.fit_transform(X).astype("float32")  # X: 원자료(0~16)
-
-# =========================
-# 2) 오토인코더 모델 정의/학습
-# =========================
-latent_dim = 10      # 임베딩 차원(원하면 2, 10, 20 등 바꿔 실험 가능)
-hidden_dim = 32      # 은닉층 크기(간단 구조)
-
-inputs = keras.Input(shape=(X_nn.shape[1],))
-h = layers.Dense(hidden_dim, activation="relu")(inputs)
-z = layers.Dense(latent_dim, activation="linear", name="latent")(h)
-
-h2 = layers.Dense(hidden_dim, activation="relu")(z)
-outputs = layers.Dense(X_nn.shape[1], activation="sigmoid")(h2)
-
-autoencoder = keras.Model(inputs, outputs, name="autoencoder")
-encoder = keras.Model(inputs, z, name="encoder")
-
-autoencoder.compile(optimizer=keras.optimizers.Adam(1e-3), loss="mse")
-
-early = keras.callbacks.EarlyStopping(
-    monitor="val_loss", patience=5, restore_best_weights=True
-)
-
-history = autoencoder.fit(
-    X_nn, X_nn,
-    epochs=50,
-    batch_size=128,
-    validation_split=0.2,
-    callbacks=[early],
-    verbose=0
-)
-
-final_val = float(np.min(history.history["val_loss"]))
-print(f"[AE] latent_dim={latent_dim}, best val_loss={final_val:.6f}")
-
-# 임베딩 추출
-Z_ae = encoder.predict(X_nn, verbose=0)  # (n, latent_dim)
-
-# =========================
-# 3) 임베딩 공간에서 KMeans 수행 → Silhouette-best K 선택
-# =========================
-K_list = list(range(2, 21))
-km_records = []
-
-for K in K_list:
-    km = KMeans(n_clusters=K, random_state=RANDOM_STATE, n_init=20)
-    z_km = km.fit_predict(Z_ae)
-
-    km_records.append({
-        "K": K,
-        "silhouette": silhouette_score(Z_ae, z_km, metric="euclidean"),
-        "wss": float(km.inertia_),  # 임베딩 공간에서의 WSS
-        "ARI": adjusted_rand_score(y, z_km),
-        "NMI": normalized_mutual_info_score(y, z_km),
-    })
-
-km_df = pd.DataFrame(km_records)
-km_best = km_df.loc[km_df["silhouette"].idxmax()]
-
-new_row = {
-    "method": f"AutoEncoder({latent_dim}D, val_loss={final_val:.4g}) + KMeans (Sil-best)",
-    "K": int(km_best["K"]),
-    "silhouette": float(km_best["silhouette"]),
-    "wss": float(km_best["wss"]),
-    "ARI": float(km_best["ARI"]),
-    "NMI": float(km_best["NMI"]),
-    "AIC": np.nan,
-    "BIC": np.nan
-}
-
-new_df = pd.DataFrame([new_row])
-display(new_df)
-
-# =========================
-# 4) comparison_sorted에 행 추가 + 재정렬
-# =========================
-comparison_sorted = (
-    pd.concat([comparison_sorted, new_df], ignore_index=True)
-      .sort_values(["ARI", "silhouette"], ascending=False)
-      .reset_index(drop=True)
-)
-
-display(comparison_sorted)
+```{.default}
+씨앗   MSE    실루엣이 고른 K  실루엣    ARI    NMI   순도   K=10의 ARI
+  0   0.0274           9       0.306  0.528  0.647  0.685     0.525
+  1   0.0281           9       0.286  0.524  0.628  0.683     0.551
+  2   0.0277           9       0.281  0.517  0.636  0.675     0.544
+  3   0.0292           9       0.279  0.491  0.614  0.669     0.513
+  4   0.0264           9       0.291  0.508  0.636  0.673     0.514
+같은 10차원 PCA의 MSE 0.0192
 ```
 
 ### 오토인코더 임베딩 + KMeans 결과 해석
@@ -1520,38 +786,20 @@ display(comparison_sorted)
 ::: {.callout-note}
 ## AE+KMeans 결과 핵심
 
-- **best val_loss=0.024130**: 재구성 품질은 확보되었으나, "재구성에 좋은 표현" ≠ "군집에 좋은 표현"
-- **최적 K=9, silhouette=0.2807**: PCA(10D)+KMeans(0.2872)와 비슷한 내부지표 수준
-- **ARI=0.5977, NMI=0.7012**: PCA(10D)+KMeans(ARI=0.5381)보다 분명히 개선
+- **재구성 MSE 0.026\~0.029**: 같은 10차원의 PCA(0.019)보다 **나쁘다.** 50 epoch로는 오토인코더가 PCA만큼도 되살리지 못했다.
+- **실루엣이 고른 K는 다섯 번 모두 9**, 잠재공간의 실루엣은 0.28\~0.31
+- **ARI 0.49\~0.53, NMI 0.61\~0.65**: PCA(10D)+KMeans(ARI 0.538)와 비슷하거나 조금 낮다. 원래 보고서의 한 번 돌린 결과(ARI 0.598)는 이 범위보다 높았다.
 
-비선형 표현이 digits의 형태 변동을 더 잘 정리한 덕분에 정답 라벨과의 정합성(ARI)이 상승하였다.
+원래 보고서는 "비선형 표현이 형태 변동을 더 잘 정리해 ARI가 분명히 개선되었다"고 적었다. 다섯 번 돌려 보면 그렇게 말할 수 없다. 재구성조차 PCA보다 못한 표현이 군집에 더 좋을 까닭도 없다. **신경망의 결과는 씨앗을 바꾸어 여러 번 돌린 범위로 보고한다.**
 :::
 
 ::: {.callout-caution}
 ## K=9 선택의 의미
 
-digits의 실제 클래스는 10개인데 최적 K=9로 선택된 것은, 필기체 변형이 큰 숫자쌍(1↔7, 3↔8, 4↔9 등)이 임베딩 공간에서 충분히 분리되지 못하고 하나의 군집으로 합쳐졌을 가능성을 시사한다. **cluster×digit 교차표**에서 어느 숫자가 합쳐졌는지 확인하는 것이 해석의 핵심이다.
+digits의 실제 숫자는 10개인데 K=9가 선택된 것은, 형태가 비슷한 숫자쌍이 잠재공간에서 충분히 분리되지 못하고 하나의 군집으로 합쳐졌을 가능성을 시사한다. 7절의 교차표에서 확인하면 374장짜리 군집에 3이 154장, 9가 134장 섞였고, 264장짜리 군집에 1이 103장, 8이 87장 섞였다. **cluster×digit 교차표**에서 어느 숫자가 합쳐졌는지 확인하는 것이 해석의 핵심이다.
 
-전통적 방법 중 Hierarchical(Ward)는 ARI=0.6881로 여전히 최고 성능이다. AE+KMeans는 PCA 기반 대비 성능을 유의미하게 끌어올렸으나, DEC류처럼 임베딩 학습과 군집 목적을 동시에 최적화하면 추가 개선 여지가 있다.
+다섯 번 모두 같은 K를 골랐다는 것은 이 선택이 씨앗에 흔들리지 않는다는 뜻이다. 그러나 안정적이라고 옳은 것은 아니다. 표 마지막 열처럼 K=10으로 고정해도 ARI는 0.51\~0.55로 거의 같다.
 :::
-
-```text
-[AE] latent_dim=10, best val_loss=0.024130
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	AutoEncoder(10D, val_loss=0.02413) + KMeans (S...	9	0.280719	21491.103516	0.597681	0.70121	NaN	NaN
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	Hierarchical(Ward) (Sil-best)	20	0.152754	54003.237083	0.688082	0.794962	NaN	NaN
-1	AutoEncoder(10D, val_loss=0.02413) + KMeans (S...	9	0.280719	21491.103516	0.597681	0.701210	NaN	NaN
-2	KMeans (Sil-best)	15	0.158307	59534.498937	0.568326	0.688241	NaN	NaN
-3	PCA(10D, EV=0.589) + GMM(BIC-best, full)	13	0.251226	25275.837661	0.564898	0.707620	50025.756510	54734.006431
-4	PCA(20D, EV=0.793) + KMeans (Sil-best)	15	0.222177	37368.974559	0.551132	0.681702	NaN	NaN
-5	PCA(20D, EV=0.793) + GMM(BIC-best, full)	11	0.193245	47099.997586	0.545944	0.697619	61251.650935	75206.090607
-6	PCA(10D, EV=0.589) + KMeans (Sil-best)	12	0.287190	23293.872256	0.538087	0.669544	NaN	NaN
-7	GMM(BIC-best, diag)	20	0.093540	62457.729652	0.437694	0.596951	-232769.805429	-218601.104675
-8	PCA(2D, EV=0.216) + KMeans (Sil-best)	8	0.392024	3563.424744	0.331101	0.472753	NaN	NaN
-9	PCA(2D, EV=0.216) + GMM(BIC-best, full)	4	0.370952	8414.589706	0.199783	0.436065	16308.982097	16435.341197
-10	Hierarchical(Complete) (Sil-best)	2	0.784424	106721.094913	0.000002	0.001556	NaN	NaN
-```
 
 ## Deep Clustering: AE 임베딩 + KL(군집) 동시 최적화 (DEC 개념 실험)
 
@@ -1559,7 +807,7 @@ method	K	silhouette	wss	ARI	NMI	AIC	BIC
 ## AE+KMeans vs DEC: 핵심 차이
 
 | 방식 | 특징 |
-|------|------|
+|:----------------|:----------------------------------------------------|
 | AE + KMeans | AE로 임베딩 학습(MSE) → **고정된 Z** 위에서 KMeans 수행 |
 | **DEC류** | 임베딩 학습 + 군집 목적을 **동시에 최적화** → Z 공간 자체가 군집에 유리하도록 조정 |
 
@@ -1573,826 +821,612 @@ AE+KMeans에서 Z는 "군집을 위해" 학습된 것이 아니라 "입력 복�
 
 1. AE를 재구성 손실(MSE)로 **사전학습(pretrain)** → 초기 임베딩 $Z_0$
 2. $Z_0$에서 KMeans로 초기 군집 중심 $\mu_k$ 생성
-3. Student-t 기반 **soft assignment** $q_{ik}$ 정의
-4. $q_{ik}$를 sharpen한 **target distribution** $p_{ik}$ 생성
+3. Student-t 기반 **soft assignment** $q_{ik}\propto(1+\lVert z_i-\mu_k\rVert^2)^{-1}$ 정의
+4. $q_{ik}$를 sharpen한 **target distribution** $p_{ik}\propto q_{ik}^2/f_k$ 생성($f_k=\sum_i q_{ik}$)
 5. $KL(P \| Q) + \gamma \cdot MSE$를 최소화 → encoder와 군집 중심을 **함께 업데이트**
 6. 라벨 변화율이 `tol` 미만이면 조기 종료
 
-임베딩 공간 자체가 군집 구조를 더 잘 드러내도록 학습 과정에서 조정된다.
+임베딩 공간 자체가 군집 구조를 더 잘 드러내도록 학습 과정에서 조정된다. 원래 DEC(Xie 외 2016)는 5단계에서 재구성 항을 빼지만($\gamma=0$), 재구성을 함께 두면 표현이 무너지는 것을 막을 수 있다(IDEC).
 :::
 
+원래 보고서의 학습 고리에는 눈여겨볼 점이 둘 있었다. 첫째, 한 epoch마다 **전체 자료로 기울기를 한 번만** 계산했다. 사전학습은 한 epoch에 미니배치 15번씩 50 epoch, 곧 750걸음을 걸었는데, DEC 단계는 한 epoch에 한 걸음이다. 둘째, 라벨 변화율을 처음 계산할 때 비교 대상인 "이전 라벨"이 같은 모형의 출력이었으므로 첫 epoch의 변화율은 **반드시 0**이다. 그 뒤로도 학습률 0.001로 몇 걸음 걸어서는 배정이 거의 바뀌지 않아, 6 epoch에서 "수렴"으로 멈추었다. 같은 구조(64→64→10)를 그대로 옮겨, 한 걸음씩 여섯 번과 미니배치로 60 epoch를 견주어 보자.
+
 ```python
-# ============================================================
-# Deep clustering (DEC 개념 실험): AE 임베딩 + KL(군집) 동시 최적화
-#  - AE 사전학습(pretrain) 후
-#  - 임베딩에서 K를 Silhouette-best로 선택
-#  - DEC(soft assignment q, target p)로 KL(P||Q) + gamma*MSE 재구성 손실 최적화
-#  - 최종 결과를 comparison_sorted에 행(row) 추가
-# ============================================================
-
-import numpy as np
-import pandas as pd
-
-from sklearn.preprocessing import MinMaxScaler
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score, adjusted_rand_score, normalized_mutual_info_score
-
-import tensorflow as tf
-from tensorflow import keras
-from tensorflow.keras import layers
-
-# -------------------------
-# 재현성
-# -------------------------
-RANDOM_STATE = 42
-np.random.seed(RANDOM_STATE)
-tf.random.set_seed(RANDOM_STATE)
-
-# -------------------------
-# 안전장치: 비교표 없으면 생성
-# -------------------------
-if "comparison_sorted" not in globals():
-    comparison_sorted = pd.DataFrame(columns=["method","K","silhouette","wss","ARI","NMI","AIC","BIC"])
-
-def compute_wss(X, labels):
-    wss = 0.0
-    for k in np.unique(labels):
-        Xk = X[labels == k]
-        mu = Xk.mean(axis=0)
-        wss += ((Xk - mu) ** 2).sum()
-    return float(wss)
-
-# ============================================================
-# 1) 데이터 준비 (NN용 0~1 스케일)
-# ============================================================
-scaler_nn = MinMaxScaler()
-X_nn = scaler_nn.fit_transform(X).astype("float32")
-
-n, p = X_nn.shape
-print("X_nn shape:", X_nn.shape)
-
-# ============================================================
-# 2) AutoEncoder 사전학습(Pretrain)
-# ============================================================
-latent_dim = 10
-hidden_dim = 64
-
-inp = keras.Input(shape=(p,))
-h1 = layers.Dense(hidden_dim, activation="relu")(inp)
-z  = layers.Dense(latent_dim, activation="linear", name="latent")(h1)
-
-h2 = layers.Dense(hidden_dim, activation="relu")(z)
-out = layers.Dense(p, activation="sigmoid")(h2)
-
-autoencoder = keras.Model(inp, out, name="AE")
-encoder = keras.Model(inp, z, name="Encoder")
-
-# decoder는 encoder 출력을 받아 복원하는 모델로 따로 만든다
-z_in = keras.Input(shape=(latent_dim,))
-dh = layers.Dense(hidden_dim, activation="relu")(z_in)
-dout = layers.Dense(p, activation="sigmoid")(dh)
-decoder = keras.Model(z_in, dout, name="Decoder")
-
-autoencoder.compile(optimizer=keras.optimizers.Adam(1e-3), loss="mse")
-early = keras.callbacks.EarlyStopping(monitor="val_loss", patience=5, restore_best_weights=True)
-
-hist = autoencoder.fit(
-    X_nn, X_nn,
-    epochs=50, batch_size=128,
-    validation_split=0.2,
-    callbacks=[early],
-    verbose=0
-)
-best_val = float(np.min(hist.history["val_loss"]))
-print(f"[Pretrain AE] latent_dim={latent_dim}, best val_loss={best_val:.6f}")
-
-Z0 = encoder.predict(X_nn, verbose=0)  # (n, latent_dim)
-
-# ============================================================
-# 3) K 선택: 임베딩 Z0에서 Silhouette-best
-# ============================================================
-K_list = list(range(2, 21))
-sil_list = []
-
-for K in K_list:
-    km = KMeans(n_clusters=K, random_state=RANDOM_STATE, n_init=20)
-    labels = km.fit_predict(Z0)
-    sil = silhouette_score(Z0, labels, metric="euclidean")
-    sil_list.append(sil)
-
-K_best = int(K_list[int(np.argmax(sil_list))])
-print(f"[K selection on embedding] K_best={K_best}, best silhouette={max(sil_list):.4f}")
-
-# 초기 군집 중심 (kmeans)
-km_init = KMeans(n_clusters=K_best, random_state=RANDOM_STATE, n_init=20)
-init_labels = km_init.fit_predict(Z0)
-init_centers = km_init.cluster_centers_.astype("float32")
-
-# ============================================================
-# 4) DEC 핵심: soft assignment q, target p, KL(P||Q) 최소화
-#    + (옵션) 재구성 손실을 섞어 붕괴(collapse) 방지
-# ============================================================
-class ClusteringLayer(layers.Layer):
-    """
-    Student-t 기반 soft assignment layer.
-    q_ik ∝ (1 + ||z_i - μ_k||^2 / α)^(-(α+1)/2)
-    """
-    def __init__(self, n_clusters, init_centers, alpha=1.0, **kwargs):
-        super().__init__(**kwargs)
-        self.n_clusters = n_clusters
-        self.alpha = alpha
-        self.init_centers = init_centers
-
-    def build(self, input_shape):
-        self.clusters = self.add_weight(
-            shape=(self.n_clusters, int(input_shape[-1])),
-            initializer=keras.initializers.Constant(self.init_centers),
-            trainable=True,
-            name="cluster_centers"
-        )
-
-    def call(self, inputs):
-        # inputs: (n, latent_dim)
-        # dist: (n, K)
-        dist = tf.reduce_sum(tf.square(tf.expand_dims(inputs, axis=1) - self.clusters), axis=2)
-        q = 1.0 / (1.0 + dist / self.alpha)
-        q = tf.pow(q, (self.alpha + 1.0) / 2.0)
-        q = q / tf.reduce_sum(q, axis=1, keepdims=True)
-        return q
-
-def target_distribution(q):
-    # p_ik = (q_ik^2 / f_k) / sum_j (q_ij^2 / f_j)
-    weight = q**2 / tf.reduce_sum(q, axis=0, keepdims=True)
-    p = weight / tf.reduce_sum(weight, axis=1, keepdims=True)
-    return p
-
-# DEC 모델(encoder + clustering + decoder)
-clust_layer = ClusteringLayer(K_best, init_centers, alpha=1.0, name="clustering")(encoder(inp))
-recon = decoder(encoder(inp))
-dec_model = keras.Model(inp, [clust_layer, recon], name="DEC_like")
-
-# 학습 설정
-gamma = 1.0   # 재구성 손실 가중치(0이면 순수 DEC, 0.5~2 정도로 실험 가능)
-optimizer = keras.optimizers.Adam(1e-3)
-
-# KL loss (P||Q)
-kld = keras.losses.KLDivergence()
-mse = keras.losses.MeanSquaredError()
-
-# 학습 루프
-epochs = 60
-update_interval = 1   # 매 epoch마다 target p 업데이트
-tol = 1e-3            # 라벨 변화율이 tol 미만이면 조기 종료
-
-# 초기 q, p
-q0, xhat0 = dec_model.predict(X_nn, verbose=0)
-p0 = target_distribution(tf.constant(q0)).numpy()
-
-prev_labels = q0.argmax(axis=1)
-print("[DEC] start training...")
-
-for epoch in range(1, epochs + 1):
-    # (1) p 업데이트
-    if epoch % update_interval == 0:
-        q, _ = dec_model.predict(X_nn, verbose=0)
-        p = target_distribution(tf.constant(q)).numpy()
-
-        curr_labels = q.argmax(axis=1)
-        delta = np.mean(curr_labels != prev_labels)
-        prev_labels = curr_labels
-
-        if epoch % 10 == 0 or epoch == 1:
-            print(f"  epoch={epoch:02d}, label_change={delta:.4f}")
-
-        if delta < tol and epoch > 5:
-            print(f"  early stop at epoch={epoch}, label_change={delta:.4f}")
-            break
-
-    # (2) 한 번의 full-batch gradient step
-    with tf.GradientTape() as tape:
-        q_pred, x_hat = dec_model(X_nn, training=True)
-        loss_kl = kld(p, q_pred)
-        loss_rec = mse(X_nn, x_hat)
-        loss = loss_kl + gamma * loss_rec
-
-    grads = tape.gradient(loss, dec_model.trainable_weights)
-    optimizer.apply_gradients(zip(grads, dec_model.trainable_weights))
-
-print("[DEC] training done.")
-
-# ============================================================
-# 5) 최종 결과 평가 + comparison_sorted에 추가
-# ============================================================
-q_final, xhat_final = dec_model.predict(X_nn, verbose=0)
-z_final = encoder.predict(X_nn, verbose=0)
-labels_final = q_final.argmax(axis=1)
-
-sil_dec = silhouette_score(z_final, labels_final, metric="euclidean")
-wss_dec = compute_wss(z_final, labels_final)
-ari_dec = adjusted_rand_score(y, labels_final)
-nmi_dec = normalized_mutual_info_score(y, labels_final)
-
-new_row = {
-    "method": f"DEC-like(AE{latent_dim}D, K={K_best}, gamma={gamma}, val={best_val:.4g})",
-    "K": int(K_best),
-    "silhouette": float(sil_dec),
-    "wss": float(wss_dec),
-    "ARI": float(ari_dec),
-    "NMI": float(nmi_dec),
-    "AIC": np.nan,
-    "BIC": np.nan
-}
-new_df = pd.DataFrame([new_row])
-display(new_df)
-
-comparison_sorted = (
-    pd.concat([comparison_sorted, new_df], ignore_index=True)
-      .sort_values(["ARI", "silhouette"], ascending=False)
-      .reset_index(drop=True)
-)
-display(comparison_sorted)
+# 원래 노트의 DEC: 한 epoch에 전체 자료로 한 걸음만, 6 epoch에서 멈춤
+import copy, torch
+from torch import nn
+torch.set_num_threads(2)
+T = torch.tensor(X / 16, dtype=torch.float32)
+def net(*s):
+    L = [m for a, b in zip(s, s[1:]) for m in (nn.Linear(a, b), nn.ReLU())]
+    return nn.Sequential(*L[:-1])
+def soft(h, m):
+    q = 1 / (1 + torch.cdist(h, m) ** 2)
+    return q / q.sum(1, keepdim=True)
+def sharpen(q):
+    p = q ** 2 / q.sum(0)
+    return (p / p.sum(1, keepdim=True)).detach()
+def run(seed, steps_per_epoch, epochs, gamma=1.0, K=9):
+    torch.manual_seed(seed)
+    enc, dec = net(64, 64, 10), nn.Sequential(net(10, 64, 64), nn.Sigmoid())
+    opt = torch.optim.Adam([*enc.parameters(), *dec.parameters()], 1e-3)
+    for _ in range(50):                                  # 사전학습
+        for i in torch.randperm(len(T)).split(128):
+            opt.zero_grad()
+            ((dec(enc(T[i])) - T[i]) ** 2).mean().backward()
+            opt.step()
+    km = KMeans(K, n_init=20, random_state=42).fit(enc(T).detach().numpy())
+    m = nn.Parameter(torch.tensor(km.cluster_centers_, dtype=torch.float32))
+    opt = torch.optim.Adam([*enc.parameters(), *dec.parameters(), m], 1e-3)
+    start, moved = km.labels_, []
+    for e in range(epochs):
+        P = sharpen(soft(enc(T), m))
+        for i in (torch.randperm(len(T)).split(128) if steps_per_epoch > 1
+                  else [torch.arange(len(T))]):
+            q = soft(enc(T[i]), m)
+            kl = (P[i] * (P[i] / q).log()).sum(1).mean()
+            loss = kl + gamma * ((dec(enc(T[i])) - T[i]) ** 2).mean()
+            opt.zero_grad(); loss.backward(); opt.step()
+        moved.append((soft(enc(T), m).argmax(1).numpy() != start).mean())
+    end = soft(enc(T), m).argmax(1).numpy()
+    return ari(y, start), ari(y, end), moved
+print("설정                         처음 ARI  끝 ARI   처음 배정에서 바뀐 비율")
+for name, spe, ep in (("원래: 전체 한 걸음 x 6     ", 1, 6),
+                      ("미니배치 15걸음 x 60 epoch", 15, 60)):
+    for s in range(3):
+        a, b, mv = run(s, spe, ep)
+        print(f"{name}{a:9.3f}{b:9.3f}       {mv[-1]:.3f}")
 ```
+
+```{.default}
+설정                         처음 ARI  끝 ARI   처음 배정에서 바뀐 비율
+원래: 전체 한 걸음 x 6         0.559    0.562       0.011
+원래: 전체 한 걸음 x 6         0.573    0.574       0.009
+원래: 전체 한 걸음 x 6         0.562    0.564       0.014
+미니배치 15걸음 x 60 epoch    0.559    0.602       0.093
+미니배치 15걸음 x 60 epoch    0.573    0.588       0.089
+미니배치 15걸음 x 60 epoch    0.562    0.559       0.121
+```
+
 ### DEC 결과 해석
 
 ::: {.callout-warning}
 ## DEC-like 결과: 빠른 수렴과 제한적 성능 향상
 
-**학습 로그**: epoch=1에서 label_change=0.0000 → epoch=6에서 조기 종료. 하드 라벨이 전혀 바뀌지 않았다는 뜻으로, KL 기반 최적화가 군집 배정을 실질적으로 재배치하지 못하고 빠르게 고정점에 도달했음을 나타낸다.
+**원래 보고서의 학습 로그**: epoch 1에서 label_change=0.0000 → epoch 6에서 조기 종료. 원래 보고서는 "KL 기반 최적화가 빠르게 고정점에 도달했다"고 해석했다. **그렇지 않다.** 첫 epoch의 0은 계산 방식 때문에 언제나 나오는 값이고, 여섯 걸음 동안 배정은 1% 남짓만 바뀌었다. 수렴한 것이 아니라 **거의 출발하지 않았다.** 위 표의 첫 세 줄에서 처음과 끝의 ARI가 0.003 이내로 같은 것이 그 증거이다.
 
-**원인 가능성**: gamma(재구성 손실 가중치)=1.0이 상대적으로 커서 임베딩이 군집 목적 방향으로 충분히 움직이지 못했을 수 있다.
+**제대로 걸었을 때**: 미니배치로 60 epoch(900걸음)를 걸으면 배정의 9\~12%가 바뀐다. ARI는 씨앗에 따라 0.559→0.602, 0.573→0.588로 오르기도 하고 0.562→0.559로 그대로이기도 하다. 군집 목적을 함께 배우는 효과는 이 자료에서 **있어도 작고, 씨앗에 따라 다르다.** [군집 2장](clustering_method.qmd)의 실험(K=10, 숫자 0.65→0.69)과 같은 결론이다.
 
-**최종 지표**: silhouette=0.2522, ARI=0.5657, NMI=0.6926
-
-- AE+KMeans(ARI=0.5977)보다 낮음 — "동시 최적화"의 효과가 제한적
-- PCA(10D)+GMM(ARI=0.5649)과는 유사한 수준
-
-WSS가 AE+KMeans보다 커진 것(29944 vs 21491)은 DEC 학습 후 임베딩 공간 스케일이 달라졌기 때문이며, silhouette·외부지표와 함께 보조적으로만 해석해야 한다.
+원래 보고서의 최종 지표(ARI 0.566)를 AE+KMeans(0.598)와 견준 것도 의미가 약하다. 두 결과는 다른 오토인코더에서 나왔고, DEC는 출발점에서 거의 움직이지 않았으니, 그 차이는 두 오토인코더의 차이이다.
 :::
 
 ::: {.callout-tip}
 ## DEC 성능 개선을 위한 조정 방향
 
-- `gamma` 줄이기 → KL 항의 영향력 증가
-- `update_interval` 크게(예: 5~10 epoch) → p 업데이트 노이즈 감소
-- `tol` 더 작게 → 조기 종료 방지
+- **걸음 수를 충분히** — 미니배치로 나누거나 epoch를 늘려 기울기 단계를 수백 번 이상 둔다. 가장 먼저 고칠 것이다.
+- **변화율의 기준을 바로** — "이전 라벨"은 이전 epoch의 라벨로 두고, 첫 epoch에서는 조기 종료를 판단하지 않는다.
+- `gamma` 조정 → 작게 하면 KL 항의 영향력이 커지지만 표현이 무너질 위험도 커진다
+- `update_interval` 크게(예: 5\~10 epoch) → 목표 $p$를 덜 자주 바꾸어 학습을 안정시킨다
 
-"군집 목적을 같이 최적화하면 무조건 좋아진다"가 아니라, **초기화·손실 가중치·target 업데이트 전략이 성능에 민감하다**는 점이 이번 실험의 핵심 교훈이다.
+"군집 목적을 같이 최적화하면 무조건 좋아진다"가 아니라, **초기화·손실 가중치·학습 걸음 수가 성능에 민감하다**는 점이 이번 실험의 핵심 교훈이다. 무엇보다 "수렴했다"는 로그를 믿기 전에, 실제로 무엇이 얼마나 바뀌었는지 잰다.
 :::
-
-```text
-X_nn shape: (1797, 64)
-[Pretrain AE] latent_dim=10, best val_loss=0.018878
-[K selection on embedding] K_best=9, best silhouette=0.2455
-[DEC] start training...
-  epoch=01, label_change=0.0000
-  early stop at epoch=6, label_change=0.0000
-[DEC] training done.
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	DEC-like(AE10D, K=9, gamma=1.0, val=0.01888)	9	0.252209	29944.263672	0.565679	0.692584	NaN	NaN
-method	K	silhouette	wss	ARI	NMI	AIC	BIC
-0	Hierarchical(Ward) (Sil-best)	20	0.152754	54003.237083	0.688082	0.794962	NaN	NaN
-1	AutoEncoder(10D, val_loss=0.02413) + KMeans (S...	9	0.280719	21491.103516	0.597681	0.701210	NaN	NaN
-2	KMeans (Sil-best)	15	0.158307	59534.498937	0.568326	0.688241	NaN	NaN
-3	DEC-like(AE10D, K=9, gamma=1.0, val=0.01888)	9	0.252209	29944.263672	0.565679	0.692584	NaN	NaN
-4	PCA(10D, EV=0.589) + GMM(BIC-best, full)	13	0.251226	25275.837661	0.564898	0.707620	50025.756510	54734.006431
-5	PCA(20D, EV=0.793) + KMeans (Sil-best)	15	0.222177	37368.974559	0.551132	0.681702	NaN	NaN
-6	PCA(20D, EV=0.793) + GMM(BIC-best, full)	11	0.193245	47099.997586	0.545944	0.697619	61251.650935	75206.090607
-7	PCA(10D, EV=0.589) + KMeans (Sil-best)	12	0.287190	23293.872256	0.538087	0.669544	NaN	NaN
-8	GMM(BIC-best, diag)	20	0.093540	62457.729652	0.437694	0.596951	-232769.805429	-218601.104675
-9	PCA(2D, EV=0.216) + KMeans (Sil-best)	8	0.392024	3563.424744	0.331101	0.472753	NaN	NaN
-10	PCA(2D, EV=0.216) + GMM(BIC-best, full)	4	0.370952	8414.589706	0.199783	0.436065	16308.982097	16435.341197
-11	Hierarchical(Complete) (Sil-best)	2	0.784424	106721.094913	0.000002	0.001556	NaN	NaN
-```
 
 ## 최종 보고서: 상위 방법 비교 및 시각화
 
 ::: {.callout-note}
 ## 이 절의 구조
 
-비교표 `comparison_sorted`에서 ARI 상위 3개 방법을 자동 선정하고, 각 방법에 대해 교차표·대표숫자·대표이미지를 생성하는 자동 리포팅 셀이다.
+원래 보고서는 모든 결과를 한 표(`comparison_sorted`)에 모아 ARI 순서로 정렬하고, 상위 3개 방법의 교차표와 대표 이미지를 자동으로 만들었다. 이 절에서는 그 세 방법의 교차표를 다시 읽고, 그 비교 방식 자체를 따져 본다.
 
-**전제 변수**: `X`, `X_std`, `y`, `images`, `comparison_sorted`
+**전제 변수**: 앞 절들에서 만든 `scan`(전통적 군집), `ae`(오토인코더)
 :::
 
 ### 주요 함수 설명
 
-**`get_labels_by_method`**: method 문자열을 해석하여 군집 라벨을 재생성한다.
+원래 보고서의 자동 리포팅 셀은 세 함수로 이루어졌다.
 
-| method 유형 | 처리 방식 |
-|------------|-----------|
-| `GMM(BIC-best, …)` | 기존 `z_bic` 재사용 |
-| `KMeans`, `Hierarchical` | `X_base`에서 동일 설정으로 재학습 |
-| `PCA(qD, …)` | PCA 변환 후 +KMeans 또는 +GMM 재생성 |
-| `AutoEncoder(…)` | `Z_ae` 재사용 또는 AE 재학습 |
-| `DEC-like` | `labels_final` 재사용 |
+| 함수 | 하는 일 |
+|:------------------------|:----------------------------------------------------|
+| `get_labels_by_method` | 표에 적힌 방법 이름(문자열)을 해석해 군집 라벨을 다시 만든다 |
+| `cluster_report` | 교차표, 대표 숫자(다수결), 순도, ARI/NMI, 실루엣/WSS를 출력한다 |
+| `plot_representatives` | 군집마다 중심에 가장 가까운 그림 한 장을 보여 준다 |
 
-**`cluster_report`**: 교차표 + 대표숫자(다수결) + 순도 + ARI/NMI + silhouette/WSS 출력
-
-**`plot_representatives`**: 각 군집별로 centroid에 가장 가까운 표본을 선정해 8×8 흑백 이미지로 시각화
+방법 이름을 정규식으로 다시 읽어 라벨을 재생성하는 방식은 편리하지만 위험하다. 이름에 적히지 않은 설정(씨앗, 정규화 방식)이 바뀌면 표의 숫자와 다른 라벨이 만들어진다. 실제로 원래 셀은 오토인코더를 다시 학습하는 분기를 가지고 있어, 세션이 바뀌면 표의 ARI와 교차표의 ARI가 달라질 수 있었다. **라벨은 다시 만들지 말고, 처음 만들 때 저장해 둔다.** 아래 코드는 앞에서 저장한 라벨을 그대로 쓴다.
 
 ::: {.callout-tip}
 ## Overall Purity의 역할
 
-클러스터를 다수결로 라벨링했을 때의 전체 정확도에 해당하는 직관적 단일 요약 지표이다. ARI/NMI와 함께 제시하면 군집 성능 해석에 균형을 제공한다.
+클러스터를 다수결로 라벨링했을 때의 전체 정확도에 해당하는 직관적 단일 요약 지표이다. ARI/NMI와 함께 제시하면 해석에 도움이 된다. 그러나 $K$가 클수록 저절로 오르므로, **K가 다른 방법을 순도로 줄 세우면 K가 큰 방법이 이긴다.**
 :::
 
-
 ```python
-# ============================================================
-# 보고서용 자동 요약:
-# - ARI 상위 3개 방법 선택
-# - 각 방법별 "cluster x true digit" 교차표 + 대표숫자 + purity
-# - 각 클러스터 대표 이미지(centroid에 가장 가까운 표본) 시각화
-# ============================================================
-
-import re
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-from sklearn.cluster import KMeans, AgglomerativeClustering
-from sklearn.decomposition import PCA
-from sklearn.mixture import GaussianMixture
-from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, silhouette_score
-from sklearn.preprocessing import MinMaxScaler
-
-# ----------------------------
-# 공통 설정
-# ----------------------------
-RANDOM_STATE = 42
-np.random.seed(RANDOM_STATE)
-
-# 비교의 기준 공간(전통적/모델기반/PCA기반이 주로 사용했던 공간)
-X_base = X_std   # silhouette, WSS 등을 공정하게 맞추기 위해 표준화 공간을 기본으로 둔다
-
-def compute_wss(Xmat, labels):
-    wss = 0.0
-    for k in np.unique(labels):
-        Xk = Xmat[labels == k]
-        mu = Xk.mean(axis=0)
-        wss += ((Xk - mu) ** 2).sum()
-    return float(wss)
-
-def agglomerative_fit_predict(Xmat, K, linkage):
-    try:
-        model = AgglomerativeClustering(n_clusters=K, linkage=linkage, metric="euclidean")
-    except TypeError:
-        model = AgglomerativeClustering(n_clusters=K, linkage=linkage, affinity="euclidean")
-    return model.fit_predict(Xmat)
-
-# ----------------------------
-# method 문자열을 보고 라벨을 재생성(가능하면 기존 변수를 활용)
-# ----------------------------
-def get_labels_by_method(method_name, K):
-    method_name = str(method_name)
-
-    # (1) GMM(BIC-best, ...) : 가능하면 기존 z_bic 재사용
-    if method_name.startswith("GMM(BIC-best") and ("z_bic" in globals()):
-        if len(z_bic) == len(y):
-            return np.asarray(z_bic)
-
-    # (2) 전통적: KMeans / Hierarchical
-    if method_name.startswith("KMeans"):
-        km = KMeans(n_clusters=int(K), random_state=RANDOM_STATE, n_init=20)
-        return km.fit_predict(X_base)
-
-    if method_name.startswith("Hierarchical(Ward)"):
-        return agglomerative_fit_predict(X_base, int(K), linkage="ward")
-
-    if method_name.startswith("Hierarchical(Complete)"):
-        return agglomerative_fit_predict(X_base, int(K), linkage="complete")
-
-    # (3) PCA 기반: "PCA(10D, EV=...) + KMeans ..." 혹은 "+ GMM(...)" 파싱
-    if method_name.startswith("PCA("):
-        m = re.search(r"PCA\((\d+)D", method_name)
-        q = int(m.group(1)) if m else 10
-        Z = PCA(n_components=q, random_state=RANDOM_STATE).fit_transform(X_base)
-
-        if "+ KMeans" in method_name:
-            km = KMeans(n_clusters=int(K), random_state=RANDOM_STATE, n_init=20)
-            return km.fit_predict(Z)
-
-        if "+ GMM" in method_name:
-            # covariance_type 파싱 (있으면 사용, 없으면 'full')
-            cov = "full"
-            m2 = re.search(r"GMM\(BIC-best,\s*([a-z]+)\)", method_name)
-            if m2:
-                cov = m2.group(1)
-
-            gmm = GaussianMixture(
-                n_components=int(K),
-                covariance_type=cov,
-                random_state=RANDOM_STATE,
-                n_init=10,
-                max_iter=500,
-                reg_covar=1e-6,
-                init_params="kmeans"
-            ).fit(Z)
-            return gmm.predict(Z)
-
-    # (4) AutoEncoder 임베딩 + KMeans
-    #     - 이미 Z_ae가 있으면 재사용, 없으면 간단 AE를 재학습(필요시)
-    if method_name.startswith("AutoEncoder(") and "+ KMeans" in method_name:
-        # latent_dim 파싱
-        m = re.search(r"AutoEncoder\((\d+)D", method_name)
-        latent_dim = int(m.group(1)) if m else 10
-
-        if "Z_ae" in globals() and Z_ae.shape[0] == len(y) and Z_ae.shape[1] == latent_dim:
-            Z = Z_ae
-        else:
-            # 간단 AE 재학습(빠르게): digits 규모라 부담 적음
-            import tensorflow as tf
-            from tensorflow import keras
-            from tensorflow.keras import layers
-            tf.random.set_seed(RANDOM_STATE)
-
-            scaler_nn = MinMaxScaler()
-            X_nn = scaler_nn.fit_transform(X).astype("float32")
-            p = X_nn.shape[1]
-
-            hidden_dim = 32
-            inputs = keras.Input(shape=(p,))
-            h = layers.Dense(hidden_dim, activation="relu")(inputs)
-            z = layers.Dense(latent_dim, activation="linear")(h)
-            h2 = layers.Dense(hidden_dim, activation="relu")(z)
-            outputs = layers.Dense(p, activation="sigmoid")(h2)
-
-            ae = keras.Model(inputs, outputs)
-            enc = keras.Model(inputs, z)
-
-            ae.compile(optimizer=keras.optimizers.Adam(1e-3), loss="mse")
-            early = keras.callbacks.EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True)
-
-            ae.fit(X_nn, X_nn, epochs=30, batch_size=128, validation_split=0.2, callbacks=[early], verbose=0)
-            Z = enc.predict(X_nn, verbose=0)
-
-        km = KMeans(n_clusters=int(K), random_state=RANDOM_STATE, n_init=20)
-        return km.fit_predict(Z)
-
-    # (5) DEC-like 결과(이미 계산되어 있으면 재사용)
-    if method_name.startswith("DEC-like") and ("labels_final" in globals()):
-        if len(labels_final) == len(y):
-            return np.asarray(labels_final)
-
-    # 여기까지 왔다면 재생성 불가
-    return None
-
-# ----------------------------
-# cluster x digit 교차표 + 대표숫자(다수결) + purity 계산
-# ----------------------------
-def cluster_report(labels, title, X_for_wss=None, Z_for_sil=None):
-    labels = np.asarray(labels)
-    K = len(np.unique(labels))
-    n = len(labels)
-
-    # 교차표: rows=cluster, cols=true digit
-    ct = pd.crosstab(labels, y, rownames=["cluster"], colnames=["true_digit"])
-
-    # 대표 숫자(다수결) 및 purity
-    major_digit = ct.idxmax(axis=1)
-    major_count = ct.max(axis=1)
-    cluster_size = ct.sum(axis=1)
-    cluster_purity = (major_count / cluster_size).rename("cluster_purity")
-
-    ct_ext = ct.copy()
-    ct_ext["major_digit"] = major_digit
-    ct_ext["cluster_size"] = cluster_size
-    ct_ext["cluster_purity"] = cluster_purity
-
-    overall_purity = float(major_count.sum() / n)
-
-    # 내부/외부 지표
-    ari = adjusted_rand_score(y, labels)
-    nmi = normalized_mutual_info_score(y, labels)
-
-    sil = np.nan
-    wss = np.nan
-    if Z_for_sil is not None:
-        try:
-            sil = float(silhouette_score(Z_for_sil, labels, metric="euclidean"))
-        except Exception:
-            sil = np.nan
-    if X_for_wss is not None:
-        wss = float(compute_wss(X_for_wss, labels))
-
-    print(f"\n=== {title} ===")
-    print(f"K={K}, overall_purity(majority vote)={overall_purity:.4f}, ARI={ari:.4f}, NMI={nmi:.4f}, silhouette={sil:.4f}, WSS={wss:.1f}")
-    display(ct_ext.sort_values(["cluster_purity","cluster_size"], ascending=False))
-
-    return ct_ext, overall_purity, ari, nmi, sil, wss
-
-# ----------------------------
-# 대표 이미지(각 cluster의 centroid에 가장 가까운 표본 1개)
-# ----------------------------
-def plot_representatives(labels, method_title, X_ref=None, max_clusters=20, ncols=10):
-    labels = np.asarray(labels)
-    clusters = np.unique(labels)
-    K = len(clusters)
-
-    if X_ref is None:
-        X_ref = X  # 원공간에서 대표를 뽑는 것이 직관적이다
-
-    # 너무 많으면 일부만
-    show_clusters = clusters[:max_clusters]
-    n_show = len(show_clusters)
-    nrows = int(np.ceil(n_show / ncols))
-
-    reps = []
-    for c in show_clusters:
-        idxs = np.where(labels == c)[0]
-        Xc = X_ref[idxs]
-        mu = Xc.mean(axis=0)
-        dist = ((Xc - mu) ** 2).sum(axis=1)
-        rep_idx = idxs[np.argmin(dist)]
-        reps.append(rep_idx)
-
-    plt.figure(figsize=(1.2*ncols, 1.2*nrows))
-    for i, rep_idx in enumerate(reps):
-        ax = plt.subplot(nrows, ncols, i+1)
-        ax.imshow(images[rep_idx], cmap="gray")
-        ax.set_title(f"cl={show_clusters[i]}\ny={y[rep_idx]}", fontsize=8)
-        ax.axis("off")
-    plt.suptitle(f"Representatives (up to {max_clusters} clusters): {method_title}", y=1.02)
-    plt.tight_layout()
-    plt.show()
-
-    if K > max_clusters:
-        print(f"※ 클러스터가 {K}개라서 대표 이미지는 처음 {max_clusters}개 클러스터만 표시했다.")
-
-# ============================================================
-# 1) Top-3 선택 (ARI 우선, 동률이면 NMI)
-# ============================================================
-top3 = (comparison_sorted
-        .sort_values(["ARI","NMI","silhouette"], ascending=False)
-        .head(3)
-        .reset_index(drop=True))
-
-print("=== Top-3 methods (by ARI/NMI) ===")
-display(top3[["method","K","ARI","NMI","silhouette","wss","AIC","BIC"]])
-
-# ============================================================
-# 2) 각 방법별 보고서 생성
-# ============================================================
-summary_rows = []
-
-for i, row in top3.iterrows():
-    method = row["method"]
-    K = int(row["K"])
-
-    labels = get_labels_by_method(method, K)
-    if labels is None:
-        print(f"\n⚠️ '{method}' 은(는) 현재 세션에서 라벨을 재구성할 수 없다. (해당 셀들을 먼저 실행한 뒤 다시 시도)")
-        continue
-
-    # silhouette/WSS를 공정하게 계산하려면 "그 방법이 군집을 수행한 공간"이 필요하나
-    # 여기서는 보고서 일관성을 위해:
-    # - 전통/모델(GMM): X_base에서 silhouette/WSS
-    # - PCA/AE/DEC: 해당 임베딩(Z)이 있으면 그 Z에서 silhouette 계산
-    Z_for_sil = None
-    X_for_wss = None
-
-    if method.startswith("PCA("):
-        q = int(re.search(r"PCA\((\d+)D", method).group(1))
-        Z_for_sil = PCA(n_components=q, random_state=RANDOM_STATE).fit_transform(X_base)
-        X_for_wss = Z_for_sil
-
-    elif method.startswith("AutoEncoder("):
-        if "Z_ae" in globals() and len(Z_ae) == len(y):
-            Z_for_sil = Z_ae
-            X_for_wss = Z_ae
-        else:
-            Z_for_sil = None
-            X_for_wss = X_base
-
-    elif method.startswith("DEC-like"):
-        if "z_final" in globals() and len(z_final) == len(y):
-            Z_for_sil = z_final
-            X_for_wss = z_final
-        else:
-            Z_for_sil = None
-            X_for_wss = X_base
-
-    else:
-        Z_for_sil = X_base
-        X_for_wss = X_base
-
-    ct_ext, purity, ari, nmi, sil, wss = cluster_report(
-        labels, title=method, X_for_wss=X_for_wss, Z_for_sil=Z_for_sil
-    )
-
-    # 대표 이미지(원공간에서 대표를 뽑아 시각적으로 해석)
-    plot_representatives(labels, method_title=method, X_ref=X, max_clusters=20, ncols=10)
-
-    summary_rows.append({
-        "method": method,
-        "K": len(np.unique(labels)),
-        "purity(majority)": purity,
-        "ARI": ari,
-        "NMI": nmi,
-        "silhouette": sil,
-        "WSS": wss
-    })
-
-print("\n=== Top-3 summary table ===")
-summary_df = pd.DataFrame(summary_rows).sort_values(["ARI","NMI"], ascending=False).reset_index(drop=True)
-display(summary_df)
+# 세 결과의 교차표: 가장 크게 섞인 군집 셋
+def mixed(z, title):
+    ct = table(z)
+    print(f"{title}: K={len(ct)}, 순도 {purity(z):.3f}, ARI {ari(y, z):.3f}")
+    for k in np.argsort(ct.max(1) / ct.sum(1))[:3]:
+        top = [d for d in np.argsort(-ct[k]) if ct[k, d] > 0][:3]
+        print(f"   {ct[k].sum():4d}장 =", ", ".join(f"{d}: {ct[k, d]}" for d in top))
+mixed(scan["Ward"][0][18], "ward, 표준화, K=20")
+mixed(ae[0][1], "오토인코더 + k-means")
+mixed(scan["KMeans"][0][13], "k-means, 표준화, K=15")
 ```
+
+```{.default}
+ward, 표준화, K=20: K=20, 순도 0.840, ARI 0.688
+      8장 = 8: 3, 2: 2, 3: 2
+      2장 = 1: 1, 4: 1
+    319장 = 3: 168, 9: 135, 5: 12
+오토인코더 + k-means: K=9, 순도 0.685, ARI 0.528
+    264장 = 1: 103, 8: 87, 7: 38
+    374장 = 3: 154, 9: 134, 5: 37
+    103장 = 1: 51, 9: 23, 8: 16
+k-means, 표준화, K=15: K=15, 순도 0.715, ARI 0.568
+      5장 = 8: 2, 1: 1, 2: 1
+    366장 = 3: 153, 9: 144, 8: 46
+    222장 = 1: 98, 8: 95, 2: 12
+```
+
 ### 군집 결과 해석: 교차표 읽는 법
 
 ::: {.callout-important}
 ## ARI/NMI 기준 상위 3개 방법
 
 | 방법 | K | ARI | NMI | purity |
-|------|---|-----|-----|--------|
-| Hierarchical(Ward) | 20 | **0.688** | **0.795** | **0.840** |
-| AutoEncoder(10D) + KMeans | 9 | 0.598 | 0.701 | 0.717 |
-| KMeans(원공간) | 15 | 0.568 | 0.688 | 0.715 |
+|:-----------------------------|:---:|:-----:|:-----:|:------:|
+| Hierarchical(Ward), 표준화 | 20 | **0.688** | **0.795** | **0.840** |
+| AutoEncoder(10D) + KMeans | 9 | 0.598 (다시 돌리면 0.49\~0.53) | 0.701 | 0.717 |
+| KMeans, 표준화 | 15 | 0.568 | 0.688 | 0.715 |
 
 교차표에서 핵심은 두 가지다:
+
 - **순도(purity)**: 어떤 클러스터가 거의 한 숫자만 담고 있는가
 - **분할/혼합**: 어떤 숫자가 여러 클러스터로 쪼개졌는가, 또는 여러 숫자가 한 클러스터에 섞였는가
+
+그리고 이 표에는 근본적인 문제가 있다. **K가 20, 9, 15로 모두 다르다.** K가 큰 방법은 순도와 NMI에서 저절로 유리하고, K=9는 숫자 하나를 반드시 다른 숫자와 합쳐야 한다. 방법의 차이와 K의 차이가 뒤섞여 있다. 공정하게 견주려면 K를 같게 두어야 한다(8절).
 :::
 
 ### Hierarchical(Ward), K=20
 
-전체 purity가 0.84로 가장 높다. 교차표를 보면 "거의 완전 순수" 클러스터가 여럿 있다.
+전체 purity가 0.84로 가장 높다. 교차표를 보면 "거의 완전 순수" 클러스터가 여럿 있다. 0만 모인 178장, 7만 모인 151장, 2만 모인 107장의 군집이 있고, 6(167/168), 4(160/164), 5(136/140)도 거의 단독이다.
 
-- 0만 모인 클러스터(178개)
-- 7만 모인 클러스터(151개)
-- 2만 모인 클러스터(107개)
-- 6이 거의 단독(167/168)
-- 4가 거의 단독(160/164)
-- 5가 거의 단독(136/140)
+즉, Ward는 숫자 정답과 잘 맞는 군집을 많이 만들어낸다. 대신 K=20이라는 점이 의미하는 바는, 숫자 10개를 20개로 나눴다는 것이다. 같은 숫자라도 필기체가 여러 유형이면 여러 클러스터로 쪼개졌을 가능성이 크다(과분할). 그런데 20개 가운데 **일곱 개는 14장 이하**이고, 그중 다섯 개는 1\~3장이다. 과분할이라기보다 **표준화한 자료의 먼 그림들을 떼어 낸** 것이다. 숫자의 유형이 20개라는 이야기가 아니다.
 
-즉, Ward는 숫자 정답과 잘 맞는 군집을 많이 만들어낸다. 대신 K=20이라는 점이 의미하는 바는, 숫자 10개를 20개로 나눴다는 것이다. 같은 숫자라도 필기체가 여러 유형이면 여러 클러스터로 쪼개졌을 가능성이 크다(과분할). 실제로 작은 클러스터(크기 1~3짜리)가 여러 개 보이는데, 이는 "특이한 형태의 샘플"을 별도 군집으로 떼어낸 결과로 해석할 수 있다.
+혼합이 큰 클러스터도 있다. 319장짜리 군집에는 3이 168장, 9가 135장 섞여 있다. 3과 9는 오른쪽에 둥근 획이 두 번 지나가고, 9의 위쪽 고리가 덜 닫히면 3과 거의 같아진다.
 
-또한 혼합이 큰 클러스터도 있다. 대표적으로 cluster 0은 3과 9가 크게 섞여 있다(3이 168, 9가 135). 이는 3과 9가 모양이 비슷해지는 경우(닫히는 정도, 획의 굵기/기울기 등) 거리 기반에서 한 덩어리로 가까워지기 때문이라고 볼 수 있다.
+silhouette가 낮은 이유(0.153)는 "라벨과는 잘 맞지만, 거리 구조 관점에서 군집 간 경계가 아주 선명하진 않다"는 뜻이다. 숫자들은 떨어진 섬이 아니라 이어진 땅 위의 동네에 가깝다.
 
-silhouette가 낮은 이유(0.153)는 "라벨과는 잘 맞지만, 거리 구조 관점에서 군집 간 경계가 아주 선명하진 않다" 혹은 "K를 크게 잡아 미세 차이를 나누다 보니 군집 간 분리가 더 좋아지지 않는다" 정도로 이해하면 된다.
+![군집마다의 평균 그림(크기 순). 위: 원래 화소, ward, K=10. 아래 두 줄: 표준화, ward, K=20. 아래쪽의 마지막 줄은 대부분 몇 장짜리 군집이다.](images/ckt_reps.svg)
 
-```text
-=== Top-3 methods (by ARI/NMI) ===
-method	K	ARI	NMI	silhouette	wss	AIC	BIC
-0	Hierarchical(Ward) (Sil-best)	20	0.688082	0.794962	0.152754	54003.237083	NaN	NaN
-1	AutoEncoder(10D, val_loss=0.02413) + KMeans (S...	9	0.597681	0.701210	0.280719	21491.103516	NaN	NaN
-2	KMeans (Sil-best)	15	0.568326	0.688241	0.158307	59534.498937	NaN	NaN
-
-=== Hierarchical(Ward) (Sil-best) ===
-K=20, overall_purity(majority vote)=0.8397, ARI=0.6881, NMI=0.7950, silhouette=0.1528, WSS=54003.2
-true_digit	0	1	2	3	4	5	6	7	8	9	major_digit	cluster_size	cluster_purity
-cluster													
-11	178	0	0	0	0	0	0	0	0	0	0	178	1.000000
-9	0	0	0	0	0	0	0	151	0	0	7	151	1.000000
-6	0	0	107	0	0	0	0	0	0	0	2	107	1.000000
-16	0	0	0	0	3	0	0	0	0	0	4	3	1.000000
-18	0	0	0	0	3	0	0	0	0	0	4	3	1.000000
-12	0	0	0	0	1	0	0	0	0	0	4	1	1.000000
-14	0	0	1	0	0	0	0	0	0	0	2	1	1.000000
-8	0	0	0	0	0	1	167	0	0	0	6	168	0.994048
-4	0	4	0	0	160	0	0	0	0	0	4	164	0.975610
-7	0	0	0	0	0	136	0	0	1	3	5	140	0.971429
-19	0	0	0	0	0	32	0	1	0	0	5	33	0.969697
-15	0	0	0	0	0	0	13	0	0	1	6	14	0.928571
-17	0	94	6	0	0	0	1	0	7	0	1	108	0.870370
-3	0	1	9	11	4	0	0	0	160	21	8	206	0.776699
-5	0	55	0	0	0	0	0	1	1	17	1	74	0.743243
-1	0	0	0	0	9	0	0	25	0	3	7	37	0.675676
-2	0	27	51	2	0	0	0	0	0	0	2	80	0.637500
-0	0	0	1	168	0	12	0	1	2	135	3	319	0.526646
-10	0	1	0	0	1	0	0	0	0	0	1	2	0.500000
-13	0	0	2	2	0	1	0	0	3	0	8	8	0.375000
-```
-이 대표 이미지 결과는 Hierarchical(Ward) 방법이 숫자를 단순히 0~9의 10개 범주로 묶은 것이 아니라, 같은 숫자 안에서도 필기 스타일의 차이를 세분화하여 여러 개의 군집으로 분해했음을 보여준다. 
-
-일부 클러스터는 0, 2, 4, 6처럼 거의 한 숫자만을 담는 전형적인 형태로 나타나 매우 높은 순도를 시각적으로 확인할 수 있는 반면, 3과 9처럼 형태가 유사한 숫자는 서로 다른 클러스터에서 반복 등장하거나 다소 애매한 대표 이미지를 보이기도 한다. 
-
-이는 Ward가 군집 내 분산을 최소화하는 방식으로 작동하면서 숫자 내부의 획 구조, 기울기, 닫힘 여부 등의 미세한 차이까지 반영했기 때문이며, 그 결과 ARI와 purity는 높게 나타났지만 군집 수가 20개로 늘어나 과분할된 구조를 형성했음을 시사한다.
-
-![](images/clustering_compare_ward.png){fig-align="center" width="100%"}
+대표 그림을 보면 ward(K=20)가 숫자를 단순히 10개 범주로 묶은 것이 아니라는 점이 드러난다. 앞쪽의 큰 군집은 0, 2, 4, 6처럼 또렷한 평균 그림을 보이지만, 맨 아래 줄의 군집들은 대부분 몇 장짜리이고 평균 그림도 획이 가장자리로 치우쳐 있다. 위쪽 줄과 견주면 차이가 크다. 원래 화소로 K=10에 나눈 ward의 평균 그림은 대부분 숫자 하나로 읽히고, 3과 9가 겹친 첫 그림만 흐릿하다.
 
 ### AutoEncoder(10D) 임베딩 + KMeans, K=9
 
-이 방법은 먼저 오토인코더가 64차원 픽셀을 10차원 임베딩으로 압축(재구성 손실 최소화)하고, 그 임베딩에서 KMeans를 수행한 것이다. 결과에서 가장 눈에 띄는 건 silhouette가 0.281로 가장 높다는 점이다. 즉, 임베딩 공간에서는 군집이 더 "깔끔하게" 갈라졌다는 뜻이다.
+이 방법은 먼저 오토인코더가 64칸을 10차원 임베딩으로 압축하고, 그 임베딩에서 KMeans를 수행한 것이다. 원래 보고서는 "silhouette가 0.281로 가장 높으므로 임베딩 공간에서 군집이 더 깔끔하게 갈라졌다"고 적었다. 그러나 이 실루엣은 **잠재공간에서** 잰 값이고, 다른 방법의 실루엣은 표준화한 64칸에서 잰 값이다. 자가 다르니 "가장 높다"는 말이 성립하지 않는다.
 
-교차표를 보면 순수도가 높은 클러스터가 몇 개 존재한다.
+원래 보고서의 교차표에서는 0, 6, 4 중심의 군집이 순도 0.96 이상, 5와 7 중심의 군집이 0.85 안팎으로 순수했다. 반면 K=9라서 숫자 10종을 완전히 1:1로 나눌 수 없다. 이번에 다시 돌린 결과에서는 374장짜리 군집에 3(154장)과 9(134장)가, 264장짜리 군집에 1(103장)과 8(87장)이 섞였다. 원래 보고서의 결과(3과 9가 368장, 1과 8이 253장)와 같은 짝이다. 씨앗이 바뀌어도 **어느 숫자끼리 합쳐지는가**는 그대로였다.
 
-- 0 중심 클러스터(176/181)
-- 6 중심 클러스터(176/182)
-- 4 중심 클러스터(161/167)
-- 5 중심 클러스터(159/180)
-- 7 중심 클러스터(157/185)
-
-반면, K=9라서 숫자 10종을 완전히 1:1로 나눌 수 없다. 그래서 몇 개 숫자는 합쳐지거나, 어떤 클러스터는 크게 섞인다.
-
-- cluster 3은 3(160)과 9(140)이 같이 많고, 8(40)도 섞인다.
-- cluster 5는 1(106)과 8(107)이 같이 많다.
-
-이 현상은 "임베딩이 숫자 분리 목적이 아니라 재구성 목적"으로 학습되었기 때문에 자연스럽다. 즉, 비슷한 윤곽을 갖는 숫자쌍(3-9, 1-8)이 임베딩 공간에서도 가까워져 하나의 군집으로 묶이기 쉽다.
-
-```text
-=== AutoEncoder(10D, val_loss=0.02413) + KMeans (Sil-best) ===
-K=9, overall_purity(majority vote)=0.7173, ARI=0.5977, NMI=0.7012, silhouette=0.2807, WSS=21491.1
-true_digit	0	1	2	3	4	5	6	7	8	9	major_digit	cluster_size	cluster_purity
-cluster													
-7	176	0	1	0	0	1	1	0	1	1	0	181	0.972376
-4	0	2	0	0	0	1	176	0	3	0	6	182	0.967033
-1	2	0	0	0	161	1	1	0	2	0	4	167	0.964072
-2	0	1	0	3	2	159	0	0	8	7	5	180	0.883333
-8	0	0	1	7	9	0	0	157	5	6	7	185	0.848649
-0	0	25	145	4	0	0	0	0	2	1	2	177	0.819209
-6	0	48	3	2	6	0	0	17	6	22	1	104	0.461538
-3	0	0	8	160	0	20	0	0	40	140	3	368	0.434783
-5	0	106	19	7	3	0	3	5	107	3	8	253	0.422925
-```
-
-이 결과는 AutoEncoder(10차원 임베딩)에서 학습된 표현 공간에 KMeans를 적용했을 때 얻어진 각 클러스터의 대표 이미지이다. 전반적으로 0, 4, 6 등은 비교적 전형적인 형태로 또렷하게 분리되어 나타나며, 이는 오토인코더가 픽셀의 노이즈를 줄이고 숫자의 핵심 구조를 요약한 덕분에 같은 숫자들이 임베딩 공간에서 더 가까워졌음을 시사한다. 
-
-그러나 일부 클러스터에서는 3과 9처럼 형태가 유사한 숫자들이 인접하게 배치되거나, 획의 굵기·기울기 차이에 따라 경계가 다소 모호한 대표 이미지도 관찰된다. 특히 K=9로 선택되었기 때문에 10개의 숫자 중 일부는 하나의 군집으로 통합될 가능성이 구조적으로 존재하며, 이는 purity와 ARI가 Ward 방법보다 다소 낮게 나타난 이유와 연결된다. 
-
-즉, 이 결과는 표현 학습을 통해 군집 간 분리도는 개선되었지만, 군집 수 선택의 영향으로 일부 숫자 통합 현상이 함께 나타난 사례로 해석할 수 있다.
-
-![](images/clustering_compare_autoencorder.png){fig-align="center" width="100%"}
+이 현상은 "임베딩이 숫자 분리 목적이 아니라 재구성 목적"으로 학습되었기 때문에 자연스럽다. 비슷한 윤곽을 갖는 숫자쌍이 임베딩 공간에서도 가까워져 하나의 군집으로 묶이기 쉽다. 그런데 8절에서 보듯 원래 화소의 ward도 3과 9를 합친다. 이 짝은 오토인코더의 탓이 아니라 이 자료의 성질에 가깝다.
 
 ### KMeans(원공간), K=15
 
-원공간(표준화된 픽셀)에서 바로 KMeans를 돌린 결과는 간단한 베이스라인이다. 일부 숫자는 매우 깨끗하게 잡힌다.
+원공간(표준화된 픽셀)에서 바로 KMeans를 돌린 결과는 간단한 베이스라인이다. 일부 숫자는 매우 깨끗하게 잡힌다. 4(154/155), 0(177/179), 6(173/176)의 군집이 그렇다. 그러나 몇 개 큰 클러스터는 여러 숫자가 섞인다. 222장짜리 군집에 1(98장)과 8(95장)이, 366장짜리 군집에 3(153장)과 9(144장)가 비슷한 규모로 섞였다. 그리고 15개 가운데 **둘은 한 장짜리**, 하나는 다섯 장짜리이다.
 
-- 4 중심 클러스터(154/155)
-- 0 중심 클러스터(177/179)
-- 6 중심 클러스터(173/176)
-
-그러나 몇 개 큰 클러스터는 여러 숫자가 섞인다.
-
-- cluster 1은 1(98)과 8(95)이 비슷한 규모로 섞인다.
-- cluster 3은 3(153)과 9(144)가 강하게 섞인다.
-
-silhouette가 낮은 이유(0.158)는 픽셀거리의 한계 때문이다. 필기체는 조금만 이동/기울어도 픽셀공간에서는 멀어질 수 있고, 반대로 다른 숫자라도 윤곽이 비슷하면 가까워질 수 있다. 그래서 "거리 기반 분리"가 임베딩 기반보다 불리하다.
+silhouette가 낮은 이유(0.158)는 픽셀 거리의 한계 때문이다. 필기체는 조금만 이동하거나 기울어도 픽셀 공간에서는 멀어질 수 있고, 반대로 다른 숫자라도 윤곽이 비슷하면 가까워질 수 있다.
 
 **한 줄 결론**
 
-- 정답 라벨과 가장 잘 맞춘 것은 Ward(K=20)이며, 대신 군집이 많아(20개) 숫자 하나가 여러 군집으로 쪼개지는 경향이 있다.
-- 임베딩 기반(AE+KMeans)은 군집의 내부 분리(silhouette)를 가장 개선했지만, 특정 숫자쌍(3-9, 1-8 등)이 섞이는 문제가 남는다.
-- 원공간 KMeans는 가장 단순한 기준선이며, 일부 숫자는 잘 잡지만 혼합 클러스터가 상대적으로 크다.
+- 정답 라벨과 가장 잘 맞춘 것은 Ward(K=20)이지만, 20개 가운데 일곱 개가 14장 이하의 작은 군집이다.
+- 임베딩 기반(AE+KMeans)은 원래 보고서에서 두 번째였지만, 다섯 번 다시 돌리면 k-means 기준선과 비슷하다.
+- 세 방법 모두 3과 9, 1과 8을 섞는다.
 
-이 흐름에서 자연스럽게 이어지는 아이디어가 "deep clustering(DEC류)"이다. 재구성만 하던 임베딩을, 군집이 더 잘 분리되도록(soft assignment와 KL divergence 등) 목적함수에 군집 항을 추가해 함께 학습하는 방식이다.
-
-```text
-=== KMeans (Sil-best) ===
-K=15, overall_purity(majority vote)=0.7145, ARI=0.5683, NMI=0.6882, silhouette=0.1583, WSS=59534.5
-true_digit	0	1	2	3	4	5	6	7	8	9	major_digit	cluster_size	cluster_purity
-cluster													
-11	0	0	1	0	0	0	0	0	0	0	2	1	1.000000
-13	0	0	0	0	1	0	0	0	0	0	4	1	1.000000
-10	0	0	0	0	154	1	0	0	0	0	4	155	0.993548
-6	177	0	0	0	0	0	1	0	1	0	0	179	0.988827
-5	0	0	0	0	0	1	173	0	2	0	6	176	0.982955
-14	0	0	103	4	0	0	0	2	4	0	2	113	0.911504
-8	0	0	0	1	2	130	0	1	8	4	5	146	0.890411
-4	0	0	2	10	5	0	0	152	2	9	7	180	0.844444
-0	0	0	0	0	9	0	0	17	0	3	7	29	0.586207
-9	0	27	36	1	0	0	0	0	0	0	2	64	0.562500
-2	0	56	4	0	7	0	1	2	11	19	1	100	0.560000
-7	0	0	13	8	0	31	0	5	3	0	5	60	0.516667
-1	1	98	12	5	3	1	6	0	95	1	1	222	0.441441
-3	0	0	5	153	0	18	0	0	46	144	3	366	0.418033
-12	0	1	1	1	0	0	0	0	2	0	8	5	0.400000
-```
-이 결과는 원공간(64차원 픽셀 공간)에서 직접 KMeans를 적용했을 때의 각 클러스터 대표 이미지이다. 전반적으로 0, 4, 6과 같이 구조가 비교적 뚜렷한 숫자는 비교적 안정적으로 하나의 군집 중심으로 나타나지만, 1·8·3·9처럼 획 구조가 유사하거나 필기 스타일 변형이 큰 숫자들은 서로 다른 클러스터에서 반복되거나 형태가 다소 섞인 모습이 관찰된다. 
-
-특히 일부 대표 이미지는 특정 숫자의 전형적 형태라기보다는 여러 숫자의 평균적인 윤곽처럼 보이는데, 이는 픽셀 기반 유클리드 거리가 숫자의 "의미적 형태 차이"를 충분히 반영하지 못했기 때문으로 해석할 수 있다. 또한 K=15로 과분할된 상태이므로 동일 숫자가 여러 군집으로 나뉘어 나타나는 경향이 있으며, 이는 purity를 일정 수준까지 끌어올리지만 군집 간 분리도(silhouette)가 높지 않은 결과와 연결된다. 
-
-즉, 이 그림은 전통적 KMeans가 숫자의 기하학적 픽셀 유사성에는 반응하지만, 형태적 의미 구조까지 충분히 반영하지는 못하는 한계를 시각적으로 보여주는 사례라 할 수 있다.
-
-![](images/clustering_compare_kmeans.png){fig-align="center" width="100%"}
+이 흐름에서 원래 보고서는 deep clustering(DEC류)으로 나아갔다. 그러나 6절에서 보았듯 그 효과는 작다. 더 큰 개선은 더 복잡한 모형이 아니라 **더 단순한 질문**에서 나온다. 표준화를 하지 않으면 어떻게 되는가? K를 같게 두면 어떻게 되는가?
 
 ::: {.callout-note}
 ## 세 방법 한 문장 비교
 
-**Ward** → 많이 쪼개서 더 순수한 덩어리를 만들었다.
+**Ward** → 많이 쪼개서 더 순수한 덩어리를 만들었고, 늘어난 군집의 대부분은 먼 그림 몇 장이었다.
 
-**AutoEncoder+KMeans** → 표현을 바꿔서 덩어리 사이 간격을 벌렸다.
+**AutoEncoder+KMeans** → 표현을 바꿨지만, 재구성도 군집도 PCA보다 낫지 않았다.
 
-**KMeans** → 원래 픽셀 공간에서 거리로만 밀어붙인 결과다.
+**KMeans** → 원래 픽셀 공간에서 거리로만 밀어붙인 결과로, 표준화 때문에 손해를 봤다.
 :::
 
-먼저 Hierarchical(Ward)의 K=20은 숫자가 10개인데 군집이 20개라는 뜻이라, 같은 숫자라도 필기체 모양 차이를 따로 떼어내는 방향으로 작동했다. 예를 들어 9도 어떤 사람은 둥글게 쓰고 어떤 사람은 각지게 쓰는데, Ward는 이런 모양 차이를 별개의 군집으로 만들어버릴 수 있다. 그래서 purity가 0.840으로 높게 나온다. 
+원래 보고서의 마지막 문단은 세 방법의 순도를 견주며 "Ward는 과분할을 통해 라벨 정렬을 가장 잘 맞춘다"고 정리했다. 순도 0.840, 0.717, 0.715라는 숫자에서 나온 결론이다. 그러나 K가 20, 9, 15인 결과의 순도는 같은 자로 잰 것이 아니다. K=9인 방법은 숫자 하나를 다른 숫자와 반드시 합쳐야 하므로, 아무리 잘해도 순도가 1이 될 수 없다. 반대로 K=20인 방법은 한 장짜리 군집을 만들 때마다 순도 1짜리 칸을 공짜로 얻는다. **K를 함께 고른 결과끼리의 비교는 "방법"이 아니라 "방법과 K 선택 규칙의 묶음"을 견준 것이다.** 그 묶음 안에서 실루엣이 고른 K는 2절과 3절에서 보았듯 범위의 끝이거나(20), 이상치 몇 장에 끌려간 값이었다.
 
-"잘게 나누면 덜 섞인다"는 효과가 그대로 반영된 것이다. ARI와 NMI도 가장 높아서, 결과적으로 숫자 라벨과의 정렬이 가장 잘 맞는다. 다만 silhouette가 낮다는 것은, 이렇게 만들어진 20개 덩어리가 내부적으로 아주 멀리 떨어져 있다기보다는, 가까운 덩어리들을 촘촘히 나눈 형태일 수 있음을 시사한다.
+## 이 장의 확장: 라벨 없이, 공정하게 다시 고르기
 
-AutoEncoder(10D)+KMeans는 K=9로 선택됐다. silhouette를 기준으로 보면, 임베딩 공간에서 가장 "군집 간 간격이 깔끔해 보이는 K"가 9였다는 뜻이다. 여기서 중요한 직관은, 오토인코더가 픽셀을 그대로 쓰지 않고 "숫자 모양을 설명하는 핵심 요약 좌표"로 눌러 담아 주었다는 점이다. 
+원래 보고서의 두 가지 선택을 되돌려 보자. 표준화를 하지 않고(원래 화소), K를 모두 10으로 맞춘다. 숫자가 10종이라는 것을 아는 셈이지만, 여기서는 **방법끼리의 공정한 비교**가 목적이다. 실루엣도 모두 같은 공간(원래 화소)에서 잰다. [군집 2장](clustering_method.qmd)에서 본 스펙트럴 군집과 HDBSCAN도 함께 넣는다.
 
-그래서 같은 숫자는 더 가까워지고 다른 숫자는 더 멀어지면서 silhouette가 가장 높게(0.281) 나온다. 그런데 K가 9라서 10개 숫자 중 일부는 합쳐질 수밖에 없다. 이 합쳐짐이 purity를 0.717 수준으로 제한하고, ARI도 Ward만큼 올라가지 못하게 만든다. 즉, 이 결과는 "표현 학습의 이득"과 "K 선택(과소분할)의 손해"가 같이 들어 있는 결과다.
-
-KMeans는 원공간에서 K=15로 선택되었다. 숫자 10개보다 더 많이 쪼개졌기 때문에 purity가 0.715로 AE+KMeans와 비슷하게 보이지만, 의미는 다르다. 
-
-AE+KMeans의 0.715는 "임베딩이 어느 정도 의미를 잡았는데 K가 작아 합쳐진 탓"이 섞인 값이고, KMeans의 0.715는 "원공간 거리로 애매한 구조를 쪼개서 순도를 올린 탓"이 섞인 값이다. ARI/NMI가 AE+KMeans보다 낮은 것은, 원공간 거리 기반 군집이 숫자 의미를 반영하는 데 한계가 있다는 신호로 해석할 수 있다.
-
-최종적으로, 이 비교표가 주는 메시지는 다음과 같다. Ward는 과분할을 통해 라벨 정렬을 가장 잘 맞추는 방법이고, AutoEncoder+KMeans는 표현을 바꿔 군집 구조(내부 분리도)를 가장 선명하게 만들지만 K가 9로 선택되며 일부 숫자 합쳐짐을 감수한다. KMeans는 전통적 기준선으로서, 임베딩을 쓰면 무엇이 좋아지는지 보여주는 비교 대상으로 적합하다.
-
-```text
-=== Top-3 summary table ===
-method	K	purity(majority)	ARI	NMI	silhouette	WSS
-0	Hierarchical(Ward) (Sil-best)	20	0.839733	0.688082	0.794962	0.152754	54003.237083
-1	AutoEncoder(10D, val_loss=0.02413) + KMeans (S...	9	0.717307	0.597681	0.701210	0.280719	21491.074219
-2	KMeans (Sil-best)	15	0.714524	0.568326	0.688241	0.158307	59534.498937
+```python
+# 공정한 비교: K를 10으로 고정하고, 원래 화소와 표준화를 견준다
+from sklearn.cluster import SpectralClustering, HDBSCAN
+def gmm_pca(D, K):
+    P = PCA(10, random_state=42).fit_transform(D)
+    return GMM(K, covariance_type="full", n_init=10, random_state=42).fit_predict(P)
+def spectral(D, K):
+    return SpectralClustering(K, affinity="nearest_neighbors", n_neighbors=10,
+                              random_state=42).fit_predict(D)
+methods = {"k-means": kmeans, "ward": lambda D, K: tree(D, K, "ward"),
+           "average": lambda D, K: tree(D, K, "average"),
+           "complete": lambda D, K: tree(D, K, "complete"),
+           "PCA 10 + GMM": gmm_pca, "spectral": spectral}
+res = {}
+print("방법            원래 화소: ARI  순도  실루엣    표준화: ARI  순도  실루엣*")
+for name, f in methods.items():
+    a, b = f(X, 10), f(Xs, 10)
+    res[name] = a, b
+    print(f"{name:14s}{ari(y, a):13.3f}{purity(a):6.2f}{sil(X, a):7.3f}"
+          f"{ari(y, b):14.3f}{purity(b):6.2f}{sil(X, b):7.3f}")
+h = HDBSCAN(min_cluster_size=15, copy=True).fit_predict(PCA(10).fit_transform(X))
+print(f"HDBSCAN(PCA 10) 군집 {h.max() + 1}개, 잡음 {(h < 0).mean():.0%},"
+      f" 잡음을 뺀 ARI {ari(y[h >= 0], h[h >= 0]):.3f}")
 ```
+
+```{.default}
+방법            원래 화소: ARI  순도  실루엣    표준화: ARI  순도  실루엣*
+k-means               0.669  0.79  0.182         0.478  0.63  0.162
+ward                  0.794  0.86  0.178         0.664  0.76  0.154
+average               0.514  0.61  0.147         0.000  0.11 -0.125
+complete              0.429  0.59  0.119         0.000  0.12 -0.124
+PCA 10 + GMM          0.746  0.85  0.174         0.544  0.70  0.149
+spectral              0.756  0.82  0.183         0.707  0.80  0.180
+HDBSCAN(PCA 10) 군집 7개, 잡음 44%, 잡음을 뺀 ARI 0.651
+```
+
+![K=10으로 맞춘 여섯 방법의 ARI. 파랑은 원래 화소, 주황은 표준화한 자료. 표준화한 average와 complete는 0이다.](images/ckt_fair.svg)
+
+모든 방법에서 원래 화소가 이긴다. ward는 0.664에서 0.794로, k-means는 0.478에서 0.669로, PCA 10 + GMM은 0.544에서 0.746으로 올랐다. 표준화한 average와 complete는 ARI가 0이고 실루엣이 음수이다. 먼 그림 몇 장을 떼어 내느라 열 자리를 거의 다 썼다. 원래 보고서에서 가장 좋았던 결과(ward, 표준화, K=20의 0.688)보다 **K를 절반으로 줄인 ward(0.794)가 낫다.** 원래 결론을 바꾼 것은 새로운 알고리즘이 아니라 전처리 한 줄이다.
+
+HDBSCAN은 일곱 군집을 찾고 그림의 44%를 잡음으로 돌렸다. 남은 56%에서는 ARI가 0.651이다. 숫자들이 떨어진 섬이 아니라 이어진 땅이라, 밀도로 자를 만한 빈틈이 많지 않다는 뜻이다.
+
+그렇다면 정답을 모르는 실제 문제에서 우리는 원래 화소를 고를 수 있었을까? 라벨 없이 쓸 수 있는 근거 두 가지를 재 보자.
+
+```python
+# 라벨 없이 고르기: 실루엣은 ARI를 따라가는가, 그리고 안정성
+from scipy.stats import spearmanr
+S = [sil(X, z) for a in res.values() for z in a]
+A = [ari(y, z) for a in res.values() for z in a]
+print(f"후보 12개: 실루엣(원래 화소 공간)과 ARI의 순위상관 {spearmanr(S, A)[0]:.2f}")
+g = np.random.default_rng(0)
+def stable(D, f, B=20):
+    out = []
+    for _ in range(B):
+        i, j = (np.sort(g.permutation(len(D))[:1400]) for _ in range(2))
+        both = np.intersect1d(i, j)
+        a, b = f(D[i], 10), f(D[j], 10)
+        out.append(ari(a[np.searchsorted(i, both)], b[np.searchsorted(j, both)]))
+    return np.mean(out), np.min(out)
+print("안정성(1,400장을 두 번 뽑아 겹치는 그림의 일치도, 20번)")
+for name in ("k-means", "ward"):
+    for sp, D in (("원래 화소", X), ("표준화", Xs)):
+        m, lo = stable(D, methods[name])
+        print(f"  {name:8s}{sp:6s}  평균 {m:.2f}  최저 {lo:.2f}")
+mixed(res["ward"][0], "ward, 원래 화소, K=10")
+```
+
+```{.default}
+후보 12개: 실루엣(원래 화소 공간)과 ARI의 순위상관 0.87
+안정성(1,400장을 두 번 뽑아 겹치는 그림의 일치도, 20번)
+  k-means 원래 화소   평균 0.94  최저 0.76
+  k-means 표준화     평균 0.77  최저 0.67
+  ward    원래 화소   평균 0.84  최저 0.69
+  ward    표준화     평균 0.69  최저 0.50
+ward, 원래 화소, K=10: K=10, 순도 0.862, ARI 0.794
+    317장 = 3: 169, 9: 145, 5: 2
+     80장 = 1: 59, 9: 20, 8: 1
+    197장 = 2: 166, 1: 27, 8: 4
+```
+
+두 가지가 보인다. 첫째, **같은 공간에서 재고 K가 같으면** 실루엣은 ARI를 꽤 잘 따라간다. 후보 12개의 순위상관이 0.87이다. 실루엣이 쓸모없는 것이 아니라, 원래 보고서처럼 공간과 K가 다른 결과를 견줄 때 쓸모가 없었다. 둘째, 원래 화소의 군집이 더 **안정적**이다. 1,400장을 두 번 뽑아 따로 나누면 k-means는 원래 화소에서 평균 0.94, 표준화에서 0.77로 일치한다. 표준화한 자료에서는 어느 먼 그림이 뽑히느냐에 따라 군집이 바뀌기 때문이다. 라벨 없이도 "원래 화소가 낫다"고 말할 근거가 있었던 셈이다.
+
+마지막 줄은 원래 화소의 ward에서도 3과 9(317장), 1과 9, 2와 1이 섞인다는 것을 보여 준다. 실습문제 12에서 보듯 3과 9만 떼어 놓으면 k-means로도 거의 완벽하게 갈린다(ARI 0.90). 열 숫자를 한꺼번에 열 무리로 나누면, 쓰는 법이 다양한 숫자(여기서는 1이 두 군집에 걸쳤다)에 자리를 내주고 3과 9는 한 자리에 합쳐졌다. **섞였다고 해서 구별할 수 없는 것은 아니다.**
+
+**최근의 흐름.** 지금 이런 그림을 묶는다면 화소 위에서 바로 군집하기보다, 대규모 자료로 미리 학습한 모형(DINOv2, CLIP 같은)의 임베딩을 꺼내 그 위에서 k-means나 HDBSCAN을 돌리는 것이 첫걸음이다. 그림을 조금 돌리거나 옮겨도 같은 그림이라는 것을 이미 배운 표현이라, 화소의 거리가 놓치는 "같은 모양"을 잡아 준다. 다만 8×8의 작은 그림은 그런 모형이 본 그림과 너무 달라 그대로 쓰기 어렵고, 어떤 모형의 임베딩을 쓰느냐가 곧 거리의 선택이 된다는 점은 변하지 않는다. 이 장에서 본 것처럼 결과는 언제나 **같은 K, 같은 공간, 여러 씨앗**에서 단순한 기준선과 견준다.
+
+::: {.callout-note icon=false title="실무 순서: 군집 분석 보고서를 다시 읽을 때"}
+1. 결과표를 만든 코드가 남아 있고, 다시 돌리면 같은 숫자가 나오는지 확인한다.
+2. 전처리의 까닭을 묻는다. 단위가 같은 자료를 표준화하지 않았는가? 거의 변하지 않는 변수가 있는가?
+3. 모든 결과에 **군집의 크기**를 붙인다. 한두 개짜리 군집이 있으면 이상치를 먼저 본다.
+4. 고른 K가 살펴본 범위의 끝이면 범위를 넓힌다. BIC가 음수로 끝없이 줄면 늘 같은 값인 변수를 의심한다.
+5. 실루엣은 같은 공간, 같은 K에서만 견준다. 곡선이 평평하면 최댓값 대신 곡선을 보인다.
+6. 신경망은 씨앗을 여러 개로 바꾸어 범위를 적는다. "수렴"했다는 로그는 실제로 바뀐 양으로 확인한다.
+7. 방법끼리는 K를 맞추어 견주고, 그다음에 K를 고른다.
+8. 교차표에서 섞이는 짝을 찾고, 그 짝만 떼어 다시 나누어 본다.
+:::
+
+::: {.callout-tip icon=false title="보고 점검표"}
+- [ ] 결과표마다 그것을 만든 코드와 난수 씨앗이 있는가
+- [ ] 표준화 여부와 그 까닭을 적었는가
+- [ ] 군집의 크기, 특히 가장 작은 군집들의 크기를 보였는가
+- [ ] 고른 K가 탐색 범위의 끝이 아닌지 확인했는가
+- [ ] 실루엣을 잰 공간을 적었는가
+- [ ] K가 다른 결과를 순도나 NMI로 줄 세우지 않았는가
+- [ ] 신경망 결과를 여러 번 돌린 범위로 적었는가
+- [ ] 라벨로 고른 설정을 "라벨 없이 고른 것"처럼 쓰지 않았는가
+:::
+
+::: {.callout-note icon=false title="이 장의 정리"}
+- 다시 돌려서 같은 숫자가 나온다고 결론이 옳은 것은 아니다. 숫자는 맞았고 해석이 틀렸다.
+- 단위가 같은 화소를 표준화하면 거의 늘 0인 칸이 42배로 부풀어, 그림 몇 장이 군집을 차지한다.
+- 실루엣 0.78은 그림 두 장을 떼어 낸 나눔이었다. 군집의 크기를 언제나 함께 본다.
+- GMM의 BIC가 음수로 끝없이 줄어든 것은 늘 0인 칸의 분산이 0으로 줄었기 때문이다.
+- 오토인코더는 50 epoch로 PCA만큼도 재구성하지 못했고, 군집도 낫지 않았다. DEC는 여섯 걸음 만에 멈춰 거의 움직이지 않았다.
+- K가 다른 결과의 순도와 NMI는 같은 자로 잰 것이 아니다.
+- 원래 화소, K=10이면 ward의 ARI는 0.794로 원래 보고서의 최고(0.688)보다 높고, 라벨 없이도 안정성으로 이 선택을 지지할 수 있다.
+:::
+
+
+## 실습문제 {.unnumbered}
+
+::: {.callout-note icon=false}
+## 문제 1. 순도와 K
+
+그림 100장(숫자 A 50장, B 50장)을 나누었다.
+
+1) 두 군집 $\{A\ 40, B\ 10\}$, $\{A\ 10, B\ 40\}$의 순도를 구하여라.
+2) 1)의 두 군집을 각각 둘로 다시 나누어 $\{A\ 40\}$, $\{B\ 10\}$, $\{A\ 10\}$, $\{B\ 40\}$이 되었다. 순도는? 이 결과가 1)보다 "좋은 군집"인가?
+3) 그림마다 혼자 한 군집이면 순도는? 이로부터 순도를 쓸 때의 규칙을 적어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) $(40+40)/100=0.80$.
+
+2) 네 군집이 모두 순수하므로 1.00이다. 같은 숫자가 두 군집에 나뉘었다는 사실은 순도에 드러나지 않는다. K가 커졌으니 오른 것이지 나눔이 나아졌다는 증거는 아니다.
+
+3) 1.00이다. 순도는 K가 같은 결과끼리만 견준다. K가 다르면 ARI처럼 우연을 보정한 지표를 함께 보고, 숫자마다 몇 군집으로 쪼개졌는지도 보인다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. 표준화가 부풀리는 칸
+
+어떤 칸은 1,797장 가운데 한 장에서만 1이고 나머지는 0이다.
+
+1) 이 칸의 평균과 표준편차(모집단 공식)를 구하고, 그 한 장의 표준화 값을 구하여라.
+2) 다른 칸들의 표준화 값은 대부분 $-2$\~$2$ 사이이다. 그 한 장과 나머지의 제곱거리에 이 칸이 보태는 몫을 어림하여라.
+3) 본문에서 complete linkage가 1,795장과 2장으로 나눈 까닭을 설명하여라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) 평균은 $1/1797=0.000556$, 분산은 $p(1-p)=0.000556$이므로 표준편차는 0.0236이다. 표준화 값은 $(1-0.000556)/0.0236=42.4$이다. 본문의 56번 칸이 바로 이 경우이다.
+
+2) 나머지 그림의 그 칸 값은 거의 0이므로 차이는 약 42.4, 제곱하면 약 1,796이다. 보통 그림이 64칸 전체에서 원점(평균)까지 갖는 제곱거리의 가운데값이 44.5였으니, 이 한 칸이 보통 그림 마흔 장 몫의 거리를 혼자 만든다.
+
+3) complete linkage는 두 무리의 거리를 가장 먼 두 점으로 잰다. 다른 모든 그림과 아주 먼 두 장은 마지막까지 어디에도 붙지 않고, K=2에서 따로 남는다. 원래 화소에서는 이 칸의 값이 0과 1의 차이일 뿐이라 이런 일이 생기지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3. 음수인 BIC
+
+분산이 $\sigma^2$인 정규분포에서 평균 위치의 로그밀도는 $-\tfrac12\log(2\pi\sigma^2)$이다.
+
+1) $\sigma^2=1$과 $\sigma^2=10^{-6}$에서 이 값을 구하여라.
+2) 1,797장이 모두 0인 칸 하나가 대각 GMM의 로그우도에 보태는 양을 어림하고, BIC가 음수가 되는 까닭을 설명하여라.
+3) 이 문제를 피하는 방법을 두 가지 적어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) $-0.919$와 $+5.99$이다. 분산이 작으면 밀도가 1보다 커져 로그밀도가 양수가 된다.
+
+2) 그 칸의 분산은 `reg_covar`인 $10^{-6}$까지 줄고, 관측치마다 약 6을 보태 모두 $1797\times5.99\approx10{,}760$을 보탠다. $-2\ell$에서는 약 21,500이 빠진다. 성분마다 늘 0인 칸이 수십 개씩 생기면(본문에서 468쌍) 로그우도는 수십만이 되어 BIC가 음수가 된다. K를 늘릴수록 그런 칸이 늘어 BIC는 계속 줄어든다.
+
+3) 변하지 않거나 거의 변하지 않는 칸을 빼고 적합한다. PCA로 차원을 줄여 분산이 있는 방향만 남긴 뒤 적합한다. `reg_covar`를 자료의 단위에 맞게 키우는 것도 방법이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. 범위의 끝
+
+어떤 기준이 $K=2,\ldots,20$ 가운데 20을 골랐다.
+
+1) 이 결과를 보고서에 어떻게 적어야 하는가?
+2) 범위를 40까지 넓혔더니 다시 40을 골랐다. 무엇을 의심하는가?
+3) 실루엣이 K=10\~20에서 0.13\~0.15로 평평할 때 "실루엣이 고른 K=20"이라고 적는 것의 문제는?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) "탐색 범위의 끝에서 최솟값을 냈으므로 K를 정하지 못했다"고 적고 범위를 넓혀 다시 본다. 20을 답으로 적지 않는다.
+
+2) 기준이 K와 함께 끝없이 좋아지는 구조적 까닭을 의심한다. 본문의 GMM에서는 늘 0인 칸이 그 까닭이었다. 치우친 분포를 정규 성분으로 덮을 때도 그렇다([군집 1장](clustering_intro.qmd)).
+
+3) 0.150과 0.153의 차이는 씨앗이나 표본에 따라 쉽게 뒤집힌다. 곡선을 함께 보이고, "10 이상에서는 실루엣이 K를 가려내지 못한다"고 적는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. 실루엣을 잰 공간
+
+다음 세 결과의 실루엣이 주어졌다.
+
+| 결과 | 실루엣 | 잰 공간 |
+|:-----|:----:|:----|
+| PCA 2차원 + k-means(K=8) | 0.392 | PCA 2차원 |
+| 오토인코더 + k-means(K=9) | 0.306 | 잠재 10차원 |
+| ward, 표준화(K=20) | 0.153 | 표준화한 64칸 |
+
+1) "PCA 2차원이 가장 잘 갈라졌다"는 결론의 문제를 적어라.
+2) 같은 PCA 2차원 결과를 64칸에서 재면 0.068이다. 이 차이는 무엇을 말하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) 세 값은 서로 다른 공간에서 잰 것이라 같은 자가 아니다. 차원을 버리면 남은 공간에서 거리가 또렷해져 실루엣은 저절로 오른다. K도 8, 9, 20으로 달라 견줄 수 없다.
+
+2) 2차원 평면에서는 또렷하게 갈라지지만, 64칸 전체에서 보면 같은 군집의 그림들이 다른 군집의 그림보다 그다지 가깝지 않다. 버린 62개 방향에 군집을 흐리는 변동이 많다는 뜻이다. ARI도 0.331로 낮았다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. 교차표 읽기
+
+다음은 어떤 K=4 결과의 교차표이다(숫자 1, 3, 8, 9 각 100장).
+
+| 군집 | 1 | 3 | 8 | 9 |
+|:----:|:---:|:---:|:---:|:---:|
+| A | 90 | 0 | 5 | 0 |
+| B | 10 | 55 | 10 | 50 |
+| C | 0 | 45 | 0 | 0 |
+| D | 0 | 0 | 85 | 50 |
+
+1) 군집마다 대표 숫자와 순도, 전체 순도를 구하여라.
+2) 숫자마다 80%를 담는 데 필요한 군집 수를 구하여라.
+3) 어떤 숫자가 섞이고 어떤 숫자가 쪼개졌는가? 3은 왜 두 군집에 나뉘었을까 짐작해 보라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) A는 1, $90/95=0.95$. B는 3, $55/125=0.44$. C는 3, $45/45=1.00$. D는 8, $85/135=0.63$. 전체 순도는 $(90+55+45+85)/400=0.69$이다.
+
+2) 1은 A 하나(90%), 3은 B와 C 둘(55%+45%), 8은 D 하나(85%), 9는 B와 D 둘(50%+50%)이다.
+
+3) 9는 B와 D에 반씩 섞였고, 3은 B와 C로 쪼개졌다. 9는 대표 숫자인 군집이 하나도 없어 다수결로는 한 장도 맞히지 못한다. 3이 둘로 나뉜 것은 쓰는 법이 두 가지(위가 둥근 3과 각진 3 같은)이고, 그 가운데 한 가지가 9와 닮았기 때문일 수 있다. 대표 그림을 보고 확인한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. 순도, ARI, NMI
+
+같은 자료에서 결과 P(K=10)는 ARI 0.79, NMI 0.85, 순도 0.86이고, 결과 Q(K=20)는 ARI 0.69, NMI 0.80, 순도 0.84이다.
+
+1) 어느 결과가 숫자를 더 잘 되찾았는가? 지표 셋의 의견이 같은가?
+2) Q의 K를 100으로 늘리면 세 지표는 각각 어떻게 될 것으로 짐작하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) 세 지표 모두 P가 높다. K가 작은데도 순도와 NMI까지 높으니 P가 낫다고 말할 근거가 강하다. 반대로 K가 큰 쪽이 순도와 NMI만 높았다면 K의 덕일 수 있다.
+
+2) 순도는 오른다. 군집이 작아질수록 한 숫자만 담기 쉽다. NMI도 보통 오르거나 크게 떨어지지 않는다. 우연한 일치를 보정하지 않기 때문이다. ARI는 대개 떨어진다. 같은 숫자의 그림들이 다른 군집으로 흩어지면 "같은 무리에 든 짝"이 줄기 때문이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. DEC의 학습 고리
+
+어떤 DEC 코드는 epoch마다 다음을 한다. (가) 모형으로 $q$를 계산하고 라벨을 정한다. (나) 직전에 저장한 라벨과의 변화율이 0.001보다 작고 epoch가 5보다 크면 멈춘다. (다) 전체 자료로 기울기를 한 번 계산해 학습률 0.001로 한 걸음 간다. 처음 저장한 라벨은 학습 전 모형의 출력이다.
+
+1) 첫 epoch의 변화율은 얼마인가? 왜 그런가?
+2) 이 코드가 6 epoch에서 멈췄다면 실제로 걸은 걸음은 몇 번인가? "빠르게 수렴했다"고 해석해도 되는가?
+3) 고칠 점을 두 가지 적어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) 0이다. 학습 전 모형의 라벨을 저장한 뒤 아무 학습도 하지 않은 같은 모형으로 다시 라벨을 정했으니 같을 수밖에 없다.
+
+2) (다)는 epoch마다 한 번이므로 다섯 번이다(여섯째 epoch는 걷기 전에 멈춤). 사전학습이 수백 걸음이었던 것에 비하면 거의 출발하지 않은 것이다. 본문에서 이런 설정의 배정은 1% 남짓만 바뀌었다.
+
+3) 미니배치로 나누거나 epoch를 늘려 걸음 수를 수백 이상으로 늘린다. 변화율은 이전 epoch의 라벨과 견주고 처음 몇 epoch에는 멈추지 않게 한다. 결과는 씨앗을 바꾸어 여러 번 보고한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. 공정한 비교 설계
+
+다섯 가지 방법을 견주려 한다. 다음 설계의 문제를 찾고 고쳐라.
+
+> 방법마다 K=2\~20에서 실루엣이 가장 큰 K를 고르고, 그 결과를 ARI 순서로 줄 세워 1등 방법을 쓴다. 실루엣은 방법마다 그 방법이 군집한 공간에서 잰다.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1. **K와 방법이 섞인다.** 1등은 방법이 좋아서일 수도, 실루엣이 우연히 좋은 K를 골라서일 수도 있다. 먼저 K를 같게 두고 방법을 견준다.
+2. **실루엣의 자가 다르다.** 공간이 다르면 실루엣으로 K를 고르는 규칙의 성질도 달라진다. 견줄 때는 같은 공간에서 잰 실루엣을 함께 적는다.
+3. **ARI로 고르면 라벨을 쓴 것이다.** 정답이 있는 연습 자료에서만 할 수 있는 일이다. 실제 문제에 쓸 규칙이라면 실루엣(같은 공간), 안정성처럼 라벨 없이 계산하는 근거로 고르고, ARI는 그 규칙이 맞았는지 확인하는 데만 쓴다.
+4. **군집의 크기와 씨앗**: 결과마다 가장 작은 군집의 크기, 신경망이면 여러 씨앗의 범위를 함께 적는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. 안정성으로 고르기
+
+원래 화소와 표준화 자료에서 k-means(K=10)를 1,400장씩 두 번 뽑아 돌렸더니, 겹치는 그림의 일치도(ARI)가 평균 0.94와 0.77이었다.
+
+1) 이 결과만으로 원래 화소를 골라도 되는가?
+2) 안정성이 높지만 틀린 군집의 예를 [군집 1장](clustering_intro.qmd)에서 찾아 적어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1) 좋은 근거이지만 충분하지는 않다. 표준화한 자료가 불안정한 까닭(먼 그림 몇 장이 뽑히느냐에 따라 중심이 바뀜)을 확인했다는 점까지 함께 적으면 설득력이 커진다. 단위가 같은 화소를 표준화할 까닭이 없다는 사전 판단, 실루엣(같은 공간)이 같은 방향을 가리킨다는 점도 덧붙인다.
+
+2) 편의점 자료에서 K=2와 3의 안정성은 0.99와 0.98로 K=4(1.00)와 거의 같았다. 가장 다른 유형을 갈라놓는 일은 언제나 되풀이되기 때문이다. 안정성은 나쁜 선택을 떨어뜨리는 데는 좋지만, 안정적이라고 옳은 것은 아니다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. 보고서 읽기
+
+다음 보고서에서 문제점을 네 가지 이상 찾고 고쳐라.
+
+> 고객 행동 지표 64개를 표준화하여 k-means, ward, GMM, 오토인코더 + k-means를 적용하였다. GMM은 BIC가 K=30(탐색 범위 2\~30)에서 최소(−51만)로, 고객이 30개 세그먼트로 나뉨을 확인하였다. 오토인코더(한 번 학습)의 실루엣이 0.41로 가장 높아 최종 모형으로 채택하였다. 이 모형의 군집 가운데 하나는 고객 3명이었으나 VIP 세그먼트로 해석하였다.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+1. **BIC가 범위의 끝**이고 음수이다. 거의 늘 0인 지표(쓰지 않는 기능의 사용 횟수 같은)가 있는지, 그 분산이 0으로 줄었는지 확인한다. "30개 세그먼트"라는 결론은 낼 수 없다.
+2. **실루엣의 공간**: 오토인코더의 실루엣은 잠재공간에서 잰 것이라 다른 방법과 견줄 수 없다. 같은 공간에서 다시 잰다.
+3. **한 번 학습**: 씨앗을 바꾸어 여러 번 돌리고 범위를 적는다.
+4. **3명짜리 군집**: 표준화가 부풀린 드문 지표 때문에 떨어져 나간 고객일 수 있다. 이상치로 보고 따로 살핀다. VIP라고 부르려면 군집에 쓰지 않은 변수(구매액 등)로 확인한다.
+5. **표준화**: 지표의 단위가 다르면 필요하지만, 거의 변하지 않는 지표는 빼거나 변환한 뒤에 한다.
+6. **K의 비교**: 방법마다 K가 다르면 먼저 K를 맞추어 견준다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12. Python 실습: 3과 9만 떼어 놓으면
+
+본문의 거의 모든 결과에서 3과 9가 한 군집에 섞였다. 3과 9의 그림만 골라(363장) 원래 화소에서 k-means, ward, PCA 10차원 + GMM, 스펙트럴 군집으로 둘로 나누고 ARI를 구하여라. 라벨을 써서 로지스틱 회귀의 교차검증 정확도도 구하여라. 3과 9는 구별할 수 없는 숫자인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+```python
+# 3과 9만: 군집으로는 갈리는가, 라벨이 있으면 갈리는가
+from sklearn.cluster import SpectralClustering
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+keep = np.isin(y, [3, 9])
+D, t = X[keep], y[keep]
+print("그림", len(t), "장  (3:", (t == 3).sum(), " 9:", (t == 9).sum(), ")")
+P = PCA(10, random_state=42).fit_transform(D)
+labs = {"k-means": KMeans(2, n_init=20, random_state=42).fit_predict(D),
+        "ward": AgglomerativeClustering(2, linkage="ward").fit_predict(D),
+        "PCA 10 + GMM": GMM(2, n_init=10, random_state=42).fit_predict(P),
+        "spectral": SpectralClustering(2, affinity="nearest_neighbors",
+                                       random_state=42).fit_predict(D)}
+for name, z in labs.items():
+    print(f"{name:13s} ARI {ari(t, z):6.3f}   군집 크기 {np.bincount(z)}")
+acc = cross_val_score(LogisticRegression(max_iter=2000), D, t, cv=5)
+print(f"로지스틱 회귀(라벨 사용) 5겹 교차검증 정확도 {acc.mean():.3f}")
+m3, m9 = D[t == 3].mean(0), D[t == 9].mean(0)
+print("두 평균 그림의 차이가 가장 큰 칸", np.argsort(-np.abs(m3 - m9))[:4],
+      " 차이", np.sort(np.abs(m3 - m9))[::-1][:4].round(1))
+within = np.mean([np.linalg.norm(D[t == k] - D[t == k].mean(0), axis=1).mean()
+                  for k in (3, 9)])
+print(f"같은 숫자 안에서 평균까지의 거리 {within:.1f},"
+      f" 두 평균 그림 사이의 거리 {np.linalg.norm(m3 - m9):.1f}")
+```
+
+```{.default}
+그림 363 장  (3: 183  9: 180 )
+k-means       ARI  0.903   군집 크기 [185 178]
+ward          ARI  0.821   군집 크기 [191 172]
+PCA 10 + GMM  ARI  0.000   군집 크기 [ 84 279]
+spectral      ARI  0.027   군집 크기 [334  29]
+로지스틱 회귀(라벨 사용) 5겹 교차검증 정확도 0.986
+두 평균 그림의 차이가 가장 큰 칸 [26 18 29 36]  차이 [9.  8.8 8.5 7. ]
+같은 숫자 안에서 평균까지의 거리 25.7, 두 평균 그림 사이의 거리 21.1
+```
+
+k-means는 ARI 0.903, ward는 0.821로 3과 9를 거의 갈라놓았다. 열 숫자를 함께 나눌 때 섞였던 두 숫자가, 둘만 남기면 거리만으로도 갈린다. **섞였다는 것은 구별할 수 없다는 뜻이 아니라, 그 K와 그 경쟁 속에서 합치는 편이 목적함수에 유리했다는 뜻이다.** 라벨을 쓰면 정확도가 0.986이니 두 숫자의 차이는 분명히 있다. 평균 그림의 차이가 가장 큰 칸(26, 18, 29, 36번)은 가운데 줄과 왼쪽 위로, 9의 닫힌 고리가 지나가는 자리이다.
+
+PCA 10 + GMM(0.000)과 스펙트럴(0.027)은 실패했다. 크기를 보면 84장과 279장, 334장과 29장이다. 둘 다 숫자가 아니라 다른 구조(글씨가 가는 그림과 굵은 그림, 몇 장의 별난 그림)를 먼저 잡았다. 같은 숫자 안에서 평균까지의 거리(25.7)가 두 평균 사이의 거리(21.1)보다 크다는 것을 떠올리면 놀랍지 않다. 두 숫자는 겹친 두 구름이고, 어느 방향으로 자르느냐는 방법의 가정이 정한다. k-means가 이긴 것은 두 무리의 크기가 비슷하고 퍼짐도 비슷했기 때문이다. 다른 짝, 다른 비율에서는 순위가 바뀔 수 있다.
+:::
