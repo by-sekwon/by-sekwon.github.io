@@ -8,7 +8,7 @@
 
 <meta name="author" content="권세혁">
 
-<title>MLDL 비지도학습 – 권세혁HOME</title>
+<title>MLDL. 4. 비지도학습: 분산, 거리, 혼합모형 – 권세혁HOME</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -20,6 +20,41 @@ ul.task-list li input[type="checkbox"] {
   width: 0.8em;
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
 </style>
 
@@ -116,19 +151,15 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="../../styles.css">
-<meta property="og:title" content="MLDL 비지도학습 – 권세혁HOME">
+<meta property="og:title" content="MLDL. 4. 비지도학습: 분산, 거리, 혼합모형 – 권세혁HOME">
 <meta property="og:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta property="og:image" content="https://by-sekwon.github.io/notes/mldl_intro/images/mldl_unsupervised_pca.png">
+<meta property="og:image" content="https://by-sekwon.github.io/notes/mldl_intro/images/usc_pca.svg">
 <meta property="og:site_name" content="권세혁HOME">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image:height" content="720">
-<meta property="og:image:width" content="960">
-<meta name="twitter:title" content="MLDL 비지도학습 – 권세혁HOME">
+<meta name="twitter:title" content="MLDL. 4. 비지도학습: 분산, 거리, 혼합모형 – 권세혁HOME">
 <meta name="twitter:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
-<meta name="twitter:image" content="https://by-sekwon.github.io/notes/mldl_intro/images/mldl_unsupervised_pca.png">
+<meta name="twitter:image" content="https://by-sekwon.github.io/notes/mldl_intro/images/usc_pca.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image-height" content="720">
-<meta name="twitter:image-width" content="960">
 </head>
 
 <body class="nav-sidebar docked nav-fixed quarto-light">
@@ -582,6 +613,8 @@ window.Quarto = {
   <li><a href="#k-means는-gmm의-특수한-경우" id="toc-k-means는-gmm의-특수한-경우" class="nav-link" data-scroll-target="#k-means는-gmm의-특수한-경우"><span class="header-section-number">4.4</span> K-means는 GMM의 특수한 경우</a></li>
   <li><a href="#언제-gmm이-더-적합한가" id="toc-언제-gmm이-더-적합한가" class="nav-link" data-scroll-target="#언제-gmm이-더-적합한가"><span class="header-section-number">4.5</span> 언제 GMM이 더 적합한가</a></li>
   </ul></li>
+  <li><a href="#이-장의-확장-비지도학습의-검증과-최근-발전" id="toc-이-장의-확장-비지도학습의-검증과-최근-발전" class="nav-link" data-scroll-target="#이-장의-확장-비지도학습의-검증과-최근-발전"><span class="header-section-number">5</span> 이 장의 확장: 비지도학습의 검증과 최근 발전</a></li>
+  <li><a href="#실습문제" id="toc-실습문제" class="nav-link" data-scroll-target="#실습문제">실습문제</a></li>
   </ul>
 </nav>
     </div>
@@ -590,7 +623,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../notes/mldl_intro/mldl_concepts.html">【머신·딥러닝 개념】</a></li><li class="breadcrumb-item"><a href="../../notes/mldl_intro/mldl_unsupervised.html">4️⃣ 비지도학습</a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">MLDL 비지도학습</h1>
+<h1 class="title">MLDL. 4. 비지도학습: 분산, 거리, 혼합모형</h1>
 </div>
 
 
@@ -613,6 +646,78 @@ window.Quarto = {
 </header>
 
 
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장에서 배우는 것">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장에서 배우는 것
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>PCA의 세 얼굴(분산 최대화, 재구성 오차 최소화, 확률모형)이 같은 해를 주는 이유</li>
+<li>분산이 큰 방향이 <strong>중요한</strong> 방향이라는 보장은 없고, 순수한 잡음도 주성분을 만들어 낸다는 점</li>
+<li>K-means가 최대화하는 것은 혼합모형의 우도가 <strong>아니며</strong>, 그래서 겹친 군집에서는 중심이 치우친다는 점</li>
+<li>표준화가 군집을 살리는 경우와 망치는 경우, 거리 집중 현상의 정확한 조건</li>
+<li>GMM과 EM: 유도, 단조성, 우도가 무한대로 가는 문제, BIC로 군집 수 고르기</li>
+<li>군집 결과를 검정할 때의 <strong>이중 사용</strong> 문제와 올바른 검증 방법</li>
+<li>HDBSCAN, UMAP, 자기지도학습과 임베딩 등 비지도학습의 최근 발전</li>
+</ul>
+</div>
+</div>
+<p>비지도학습(unsupervised learning)에는 정답 <span class="math inline">\(Y\)</span>가 없다. 그래서 지도학습과 결정적으로 다른 점이 하나 있다. 결과가 맞았는지 <strong>채점할 수 없다</strong>. 어떤 자료를 넣어도 PCA는 주성분을, K-means는 <span class="math inline">\(K\)</span>개의 군집을 내놓는다. 군집이 전혀 없는 자료라도 마찬가지이다. 따라서 이 분야에서는 알고리즘을 돌리는 일보다 “무엇을 구조라고 정의했는가”와 “그 구조가 정말 있는가”를 묻는 일이 더 중요하다.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 28%">
+<col style="width: 29%">
+<col style="width: 27%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">방법</th>
+<th style="text-align: left;">“구조”의 정의</th>
+<th style="text-align: left;">최적화하는 것</th>
+<th style="text-align: left;">대응하는 확률모형</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">PCA</td>
+<td style="text-align: left;">분산이 큰 직교 방향</td>
+<td style="text-align: left;">투영한 분산(재구성 오차)</td>
+<td style="text-align: left;">확률적 PCA(등분산 잡음)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">K-means</td>
+<td style="text-align: left;">평균 주위의 밀집</td>
+<td style="text-align: left;">군집 내 제곱합</td>
+<td style="text-align: left;">등분산 구형 정규(확정 할당)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">GMM</td>
+<td style="text-align: left;">정규분포 하나하나</td>
+<td style="text-align: left;">주변우도</td>
+<td style="text-align: left;">정규 혼합모형</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">밀도 기반(HDBSCAN)</td>
+<td style="text-align: left;">낮은 밀도로 분리된 높은 밀도</td>
+<td style="text-align: left;">계층의 안정성</td>
+<td style="text-align: left;">밀도의 등위집합(비모수)</td>
+</tr>
+</tbody>
+</table>
+<p>주성분분석과 군집분석의 계산 절차, 연결법, 군집 수 지표는 다변량분석의 <a href="../../notes/mda/mda_pca.html">주성분분석</a>과 <a href="../../notes/mda/mda_cluster.html">군집분석</a> 노트에서 자세히 다루었다. 이 장은 그 방법들이 <strong>어떤 가정 위에 서 있는가</strong>에 집중한다. 수치는 모두 모의실험이며 코드를 순서대로 실행하면 재현된다.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 이 장의 모든 코드에 공통인 준비</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.cluster <span class="im">import</span> KMeans</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.mixture <span class="im">import</span> GaussianMixture</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> adjusted_rand_score <span class="im">as</span> ari</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">4</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <section id="pca는-차원축소가-아니라-분산-모형이다" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="pca는-차원축소가-아니라-분산-모형이다"><span class="header-section-number">1</span> PCA는 차원축소가 아니라 분산 모형이다</h2>
 <p>비지도학습은 반응변수 <span class="math inline">\(Y\)</span>가 주어지지 않은 상태에서 데이터 자체의 구조를 요약하는 방법론이다. 그중 주성분분석(PCA)은 흔히 차원축소 기법으로 소개되지만, 통계적 관점에서 PCA의 본질은 차원을 줄이는 데 있지 않다. PCA는 공분산 구조를 가장 효율적으로 설명하는 방향을 찾는 분산 기반 모형이다.</p>
@@ -649,14 +754,14 @@ PCA 핵심 재정의
 </tr>
 <tr class="even">
 <td><strong>확률</strong></td>
-<td>잠재변수 모형의 근사</td>
+<td>잠재변수 모형(확률적 PCA)의 최대우도 해</td>
 </tr>
 </tbody>
 </table>
-<p><span class="math display">\[w_1 = \arg\max_{\|w\|=1} w^\top S w \quad \Rightarrow \quad \text{분산이 최대인 방향 = 신호 보존 최대 방향}\]</span></p>
+<p><span class="math display">\[w_1 = \arg\max_{\|w\|=1} w^\top S w \quad \Rightarrow \quad \text{분산이 최대인 방향 = 재구성 오차가 최소인 방향}\]</span></p>
 </div>
 </div>
-<p>PCA의 목적은 차원 축소가 아니라 분산 구조의 요약이다. <br> 분산 최대화는 신호를 가장 잘 보존하는 방향을 찾는 과정이다. <br> 주성분은 공분산 행렬의 고유벡터이며, 고유값은 각 방향이 설명하는 분산이다. <br> PCA는 비지도학습의 대표적인 분산 기반 모형이다.</p>
+<p>PCA의 목적은 차원 축소가 아니라 분산 구조의 요약이다. <br> 분산 최대화는 원자료를 제곱오차로 가장 잘 복원하는 방향을 찾는 과정이다. 그 방향이 곧 “신호”인지는 잡음의 구조에 달려 있다. <br> 주성분은 공분산 행렬의 고유벡터이며, 고유값은 각 방향이 설명하는 분산이다. <br> PCA는 비지도학습의 대표적인 분산 기반 모형이다.</p>
 <section id="pca-목적에-대한-오해" class="level3" data-number="1.1">
 <h3 data-number="1.1" class="anchored" data-anchor-id="pca-목적에-대한-오해"><span class="header-section-number">1.1</span> PCA 목적에 대한 오해</h3>
 <section id="차원축소-기법이라는-오해" class="level4" data-number="1.1.1">
@@ -667,6 +772,7 @@ PCA 핵심 재정의
 <section id="pca가-답하려는-질문" class="level4" data-number="1.1.2">
 <h4 data-number="1.1.2" class="anchored" data-anchor-id="pca가-답하려는-질문"><span class="header-section-number">1.1.2</span> PCA가 답하려는 질문</h4>
 <p>PCA는 다음과 같은 질문에 답한다. 데이터는 어떤 방향으로 가장 많이 퍼져 있는가, 여러 변수 간의 상관 구조는 어떤 축으로 요약될 수 있는가, 정보 손실을 최소화하면서 변동성을 표현하려면 어떤 좌표계가 적절한가. 이 관점에서 PCA는 새로운 변수를 만드는 문제가 아니라, 좌표계를 회전시키는 문제로 이해하는 것이 정확하다.</p>
+<p>다만 “차원축소가 아니다”라는 말은 강조를 위한 표현이다. 회전만 하고 <span class="math inline">\(p\)</span>개 성분을 모두 쓰면 잃는 것도 얻는 것도 없다. 실제 이득은 앞의 몇 성분만 남길 때 생긴다. 정확히 말하면 <strong>회전이 방법이고, 분산의 배분이 기준이며, 축소는 그 활용</strong>이다.</p>
 </section>
 </section>
 <section id="분산-최대화의-통계적-의미" class="level3" data-number="1.2">
@@ -674,28 +780,36 @@ PCA 핵심 재정의
 <section id="첫-번째-주성분의-정의" class="level4" data-number="1.2.1">
 <h4 data-number="1.2.1" class="anchored" data-anchor-id="첫-번째-주성분의-정의"><span class="header-section-number">1.2.1</span> 첫 번째 주성분의 정의</h4>
 <p>중심화된 데이터 행렬 <span class="math inline">\(X\)</span>에 대해, 첫 번째 주성분 방향 <span class="math inline">\(w_{1}\)</span>은 다음 최적화 문제의 해로 정의된다.</p>
-<p><span class="math inline">\(w_{1} = \arg\max_{\parallel w \parallel = 1}w^{\top}Sw,S = \frac{1}{n}X^{\top}X\)</span>, 여기서 <span class="math inline">\(S\)</span>는 표본 공분산 행렬이다. 즉, 첫 번째 주성분은 해당 방향으로 투영했을 때 분산이 최대가 되도록 하는 방향이다.</p>
+<p><span class="math display">\[w_{1} = \arg\max_{\lVert w \rVert = 1}w^{\top}Sw,\qquad S = \frac{1}{n}X^{\top}X\]</span></p>
+<p>여기서 <span class="math inline">\(S\)</span>는 표본 공분산 행렬이다(<span class="math inline">\(n\)</span> 대신 <span class="math inline">\(n-1\)</span>로 나누어도 방향은 같고 고유값만 <span class="math inline">\(n/(n-1)\)</span>배가 된다). 즉, 첫 번째 주성분은 해당 방향으로 투영했을 때 분산이 최대가 되도록 하는 방향이다.</p>
+<p>풀이는 라그랑주 승수 한 줄이다. <span class="math inline">\(w^\top Sw-\lambda(w^\top w-1)\)</span>을 미분하면 <span class="math inline">\(Sw=\lambda w\)</span>이므로 해는 고유벡터이고, 그때의 분산은 <span class="math inline">\(w^\top Sw=\lambda\)</span>이다. 따라서 <strong>가장 큰 고유값의 고유벡터</strong>가 첫 주성분이다. 둘째 주성분은 <span class="math inline">\(w_1\)</span>에 직교한다는 조건을 더해 같은 문제를 푼 것이다.</p>
 <p><strong>왜 분산을 최대화하는가</strong></p>
-<p>분산은 통계적으로 데이터가 얼마나 넓게 퍼져 있는지를 나타내며, 관측값 간 차이의 크기와 구조적 신호의 크기를 반영한다. 노이즈가 평균적으로 균등하게 분포한다고 가정하면, 분산이 큰 방향일수록 신호 대비 노이즈 비율이 큰 방향으로 해석할 수 있다. 이러한 이유로 PCA는 신호를 가장 잘 보존하는 방향을 찾는 절차로 이해된다.</p>
+<p>분산은 통계적으로 데이터가 얼마나 넓게 퍼져 있는지를 나타내며, 관측값 간 차이의 크기와 구조적 신호의 크기를 반영한다. 노이즈의 분산이 <strong>모든 방향에서 같다면</strong>(공분산이 <span class="math inline">\(\sigma^2I\)</span>), 어느 방향의 분산이든 “신호의 분산 <span class="math inline">\(+\,\sigma^2\)</span>”이므로 분산이 큰 방향이 곧 신호 대 잡음비가 큰 방향이다. 이 조건 아래에서 PCA는 신호를 가장 잘 보존하는 방향을 찾는 절차로 이해된다. 변수마다 잡음의 크기가 다르면 이 논리는 무너지고, 고유분산을 변수마다 따로 두는 <a href="../../notes/mda/mda_factor.html">요인분석</a>이 맞는 모형이다.</p>
 </section>
 <section id="최소제곱-관점에서의-동치성" class="level4" data-number="1.2.2">
 <h4 data-number="1.2.2" class="anchored" data-anchor-id="최소제곱-관점에서의-동치성"><span class="header-section-number">1.2.2</span> 최소제곱 관점에서의 동치성</h4>
 <p>PCA는 다음과 같은 최소제곱 문제와도 동치이다.</p>
-<p><span class="math display">\[\min_{\text{rank}(Z) = k} \parallel X - Z \parallel_{F}^{2}\]</span></p>
-<p>즉, PCA는 최소제곱 의미에서 원래 데이터를 가장 잘 근사하는 저차원 표현을 제공한다. 이 역시 차원을 줄이기 위한 기법이라기보다, 분산 설명력을 최적화하는 문제로 해석하는 것이 적절하다.</p>
+<p><span class="math display">\[\min_{\text{rank}(M) \le k} \lVert X - M \rVert_{F}^{2}=n\sum_{j=k+1}^{p}\lambda_j\]</span></p>
+<p>즉, PCA는 최소제곱 의미에서 원래 데이터를 가장 잘 근사하는 저차원 표현을 제공한다(에카르트-영 정리, 해는 특이값 분해를 앞의 <span class="math inline">\(k\)</span>개에서 자른 <span class="math inline">\(M=XW_kW_k^\top\)</span>). 두 문제가 같은 까닭은 피타고라스 정리이다. 점마다</p>
+<p><span class="math display">\[\lVert x_i\rVert^2=\lVert W_k^\top x_i\rVert^2+\lVert x_i-W_kW_k^\top x_i\rVert^2\]</span></p>
+<p>이고 왼쪽은 자료가 정하는 값이므로, 투영의 크기(분산)를 키우는 것과 잔차를 줄이는 것은 같은 일이다. 이 역시 차원을 줄이기 위한 기법이라기보다, 분산 설명력을 최적화하는 문제로 해석하는 것이 적절하다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="images/mldl_unsupervised_pca.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:100.0%"></p>
+<p><img src="images/usc_pca.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>PCA의 과정. (a) 중심화한 뒤 공분산 행렬의 고유벡터를 구한다. (b) 첫 축에 내린 수선의 제곱합이 최소가 된다. (c) 축을 돌리면 상관이 사라지고 분산이 한 축에 모인다.</figcaption>
 </figure>
 </div>
+<p>회귀직선과 혼동하기 쉽다. 회귀는 <span class="math inline">\(y\)</span> 방향의 <strong>수직 거리</strong>를, PCA는 직선에 내린 <strong>수선의 거리</strong>를 줄인다. 회귀에서는 <span class="math inline">\(x\)</span>와 <span class="math inline">\(y\)</span>의 역할이 다르지만 PCA에서는 모든 변수가 대등하다.</p>
 </section>
 </section>
 <section id="공분산-구조와-주성분" class="level3" data-number="1.3">
 <h3 data-number="1.3" class="anchored" data-anchor-id="공분산-구조와-주성분"><span class="header-section-number">1.3</span> 공분산 구조와 주성분</h3>
 <section id="공분산-행렬의-고유분해" class="level4" data-number="1.3.1">
 <h4 data-number="1.3.1" class="anchored" data-anchor-id="공분산-행렬의-고유분해"><span class="header-section-number">1.3.1</span> 공분산 행렬의 고유분해</h4>
-<p>공분산 행렬 S는 다음과 같이 고유분해된다.</p>
-<p><span class="math inline">\(S = V\Lambda V^{\top}\)</span>, 여기서 V의 열벡터는 주성분 방향에 해당하는 고유벡터이며, <span class="math inline">\(\Lambda\)</span>의 대각 원소는 각 방향이 설명하는 분산 크기인 고유값이다. 고유값이 클수록 해당 주성분이 설명하는 변동성의 비중이 크다.</p>
+<p>공분산 행렬 <span class="math inline">\(S\)</span>는 다음과 같이 고유분해된다.</p>
+<p><span class="math display">\[S = V\Lambda V^{\top}\]</span></p>
+<p>여기서 <span class="math inline">\(V\)</span>의 열벡터는 주성분 방향에 해당하는 고유벡터이며, <span class="math inline">\(\Lambda\)</span>의 대각 원소는 각 방향이 설명하는 분산 크기인 고유값이다. 고유값이 클수록 해당 주성분이 설명하는 변동성의 비중이 크다.</p>
+<p>실제 계산은 <span class="math inline">\(S\)</span>를 만들지 않고 중심화한 <span class="math inline">\(X\)</span>의 특이값 분해 <span class="math inline">\(X=UDV^\top\)</span>로 한다. <span class="math inline">\(\lambda_j=d_j^2/n\)</span>이고 주성분 점수는 <span class="math inline">\(UD\)</span>이다. <span class="math inline">\(X^\top X\)</span>를 만들면 조건수가 제곱되어 작은 고유값의 정밀도가 떨어지기 때문이다. 고유벡터의 <strong>부호는 정해지지 않으며</strong>, 고유값이 같거나 비슷하면 방향 자체도 불안정하다. 소프트웨어마다 부호가 다른 것은 오류가 아니다.</p>
 </section>
 <section id="주성분-점수의-의미" class="level4" data-number="1.3.2">
 <h4 data-number="1.3.2" class="anchored" data-anchor-id="주성분-점수의-의미"><span class="header-section-number">1.3.2</span> 주성분 점수의 의미</h4>
@@ -705,8 +819,28 @@ PCA 핵심 재정의
 </section>
 <section id="설명분산비율의-통계적-해석" class="level4" data-number="1.3.3">
 <h4 data-number="1.3.3" class="anchored" data-anchor-id="설명분산비율의-통계적-해석"><span class="header-section-number">1.3.3</span> 설명분산비율의 통계적 해석</h4>
-<p><span class="math inline">\(\text{Explained Variance Ratio}_{j} = \frac{\lambda_{j}}{\sum_{k = 1}^{p}\lambda_{k}}\)</span></p>
-<p>설명분산비율은 전체 변동성 중에서 특정 주성분이 차지하는 비중을 나타낸다. 이는 단순한 비율이 아니라, 데이터 구조 중 특정 방향이 가지는 상대적 중요도를 나타내는 통계적 지표로 해석된다.</p>
+<p><span class="math display">\[\text{Explained Variance Ratio}_{j} = \frac{\lambda_{j}}{\sum_{k = 1}^{p}\lambda_{k}}\]</span></p>
+<p>설명분산비율은 전체 변동성 중에서 특정 주성분이 차지하는 비중을 나타낸다. 이는 데이터 구조 중 특정 방향이 가지는 <strong>변동의 몫</strong>을 나타내는 지표이다. “중요도”로 읽고 싶어지지만 분석 목적에서의 중요도와는 다르다. 뒤의 한계 절에서 설명분산비율이 5%인 성분이 유일하게 중요한 예를 본다.</p>
+<p><strong>잡음도 스크리 그림을 그린다.</strong> 비율을 읽을 때는 기준선이 필요하다. 아무 구조가 없는 자료, 곧 서로 독립이고 분산이 모두 1인 변수 50개를 생각하자. 참 고유값은 모두 1이다.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 구조가 전혀 없는 순수 잡음의 고유값 (모든 참 고유값은 1)</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> <span class="dv">50</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"   n   최대 고유값  최소 고유값  이론 상한   1보다 큰 개수   앞 5개의 비율"</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> (<span class="dv">100</span>, <span class="dv">500</span>, <span class="dv">5000</span>):</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> rng.standard_normal((n, p))</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    lam <span class="op">=</span> np.linalg.eigvalsh(np.cov(X.T))[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    edge <span class="op">=</span> (<span class="dv">1</span> <span class="op">+</span> np.sqrt(p <span class="op">/</span> n)) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>n<span class="sc">:5d}{</span>lam[<span class="dv">0</span>]<span class="sc">:11.2f}{</span>lam[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:12.2f}{</span>edge<span class="sc">:12.2f}</span><span class="ss">"</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>(lam <span class="op">&gt;</span> <span class="dv">1</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:12d}{</span>lam[:<span class="dv">5</span>]<span class="sc">.</span><span class="bu">sum</span>() <span class="op">/</span> lam<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:16.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>   n   최대 고유값  최소 고유값  이론 상한   1보다 큰 개수   앞 5개의 비율</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  100       2.63        0.10        2.91          21           0.245</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  500       1.71        0.45        1.73          24           0.158</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a> 5000       1.19        0.83        1.21          24           0.117</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>표본 고유값은 1 주위로 넓게 퍼진다. <span class="math inline">\(n=100\)</span>이면 최대 고유값이 2.6이고 앞의 다섯 성분이 분산의 25%(균등하다면 10%)를 “설명”한다. 이 퍼짐의 한계가 <strong>마르첸코-파스투르 법칙</strong>의 상한 <span class="math inline">\((1+\sqrt{p/n})^2\)</span>이다(잡음 분산 1). 여기에서 세 가지를 배운다.</p>
+<ul>
+<li>“고유값이 1보다 크면 남긴다”는 카이저 규칙은 순수 잡음에서 21~24개를 남긴다. 표본 변동을 무시한 규칙이기 때문이다.</li>
+<li>더 나은 기준은 <strong>평행분석</strong>(parallel analysis)이다. 같은 크기의 잡음 자료(또는 각 열을 따로 뒤섞은 자료)에서 나온 고유값보다 큰 성분만 남긴다.</li>
+<li><span class="math inline">\(p\)</span>가 <span class="math inline">\(n\)</span>에 견줄 만하면 큰 고유값은 부풀고 작은 고유값은 줄어들며, 신호가 약하면 표본 주성분의 방향이 참 방향과 거의 무관해질 수도 있다.</li>
+</ul>
 </section>
 </section>
 <section id="pca를-분산-모형으로-다시-보기" class="level3" data-number="1.4">
@@ -714,21 +848,48 @@ PCA 핵심 재정의
 <section id="암묵적-확률모형" class="level4" data-number="1.4.1">
 <h4 data-number="1.4.1" class="anchored" data-anchor-id="암묵적-확률모형"><span class="header-section-number">1.4.1</span> 암묵적 확률모형</h4>
 <p>PCA는 다음과 같은 확률적 해석을 갖는다.</p>
-<p><span class="math display">\[X = ZW^{\top} + \varepsilon,\varepsilon \sim \mathcal{N}(0,\sigma^{2}I)\]</span></p>
-<p>여기서 Z는 저차원 잠재변수, W는 적재행렬(loadings), <span class="math inline">\(\varepsilon\)</span>는 등분산 잡음이다. 이는 확률적 요인모형의 특수한 형태로 볼 수 있다.</p>
+<p><span class="math display">\[x = Wz + \mu+\varepsilon,\qquad z\sim\mathcal N(0,I_k),\quad \varepsilon \sim \mathcal{N}(0,\sigma^{2}I_p)\]</span></p>
+<p>여기서 <span class="math inline">\(z\)</span>는 저차원 잠재변수, <span class="math inline">\(W\)</span>는 적재행렬(loadings), <span class="math inline">\(\varepsilon\)</span>는 등분산 잡음이다. 이 모형을 <strong>확률적 PCA</strong>(PPCA, Tipping-Bishop 1999)라 하며, 변수마다 잡음 분산이 다른 요인모형에서 분산을 모두 같게 둔 특수한 형태이다. <span class="math inline">\(z\)</span>를 적분해 없애면 <span class="math inline">\(x\sim\mathcal N(\mu,\,WW^\top+\sigma^2I)\)</span>이고, 최대우도 해가 닫힌 꼴로 나온다.</p>
+<p><span class="math display">\[\hat\sigma^2=\frac{1}{p-k}\sum_{j=k+1}^p\lambda_j,\qquad \hat W=V_k(\Lambda_k-\hat\sigma^2I)^{1/2}Q\]</span></p>
+<p><span class="math inline">\(Q\)</span>는 임의의 <span class="math inline">\(k\times k\)</span> 직교행렬이다. 잡음 분산은 <strong>버린 고유값의 평균</strong>이고, <span class="math inline">\(\hat W\)</span>의 열이 만드는 공간은 앞의 <span class="math inline">\(k\)</span>개 주성분이 만드는 공간과 같다. <span class="math inline">\(\sigma^2\to0\)</span>이면 보통의 PCA가 된다.</p>
+<p>확률모형으로 바꾸어 얻는 이득은 실질적이다. 우도가 생기므로 <span class="math inline">\(k\)</span>를 BIC나 교차검증으로 고를 수 있고, 결측값을 EM으로 처리할 수 있으며, 새 관측치가 이 모형에서 얼마나 이상한지 확률로 말할 수 있다. 반대로 <span class="math inline">\(Q\)</span>가 정해지지 않는다는 사실은 <strong>적재값에 이름을 붙이는 해석이 유일하지 않다</strong>는 경고이기도 하다.</p>
 </section>
 <section id="비지도학습에서-pca의-위치" class="level4" data-number="1.4.2">
 <h4 data-number="1.4.2" class="anchored" data-anchor-id="비지도학습에서-pca의-위치"><span class="header-section-number">1.4.2</span> 비지도학습에서 PCA의 위치</h4>
-<p>이러한 관점에서 PCA는 단순한 전처리 기법이 아니라, 분산 구조를 통해 데이터의 잠재적 구조를 요약하는 비지도 확률모형에 해당한다. PCA는 라벨 없이도 데이터의 주요 변동 패턴을 포착하는 대표적인 분산 기반 학습 방법이다.</p>
+<p>이러한 관점에서 PCA는 단순한 전처리 기법이 아니라, 분산 구조를 통해 데이터의 잠재적 구조를 요약하는 비지도 확률모형으로 볼 수 있다. 확률모형을 <strong>가정해야</strong> 쓸 수 있다는 뜻은 아니다. 분산 최대화와 최소제곱 해석에는 정규성이 필요 없다. PCA는 라벨 없이도 데이터의 주요 변동 패턴을 포착하는 대표적인 분산 기반 학습 방법이다.</p>
 </section>
 </section>
 <section id="pca의-한계-언제-쓰면-안-되는가" class="level3" data-number="1.5">
 <h3 data-number="1.5" class="anchored" data-anchor-id="pca의-한계-언제-쓰면-안-되는가"><span class="header-section-number">1.5</span> PCA의 한계: 언제 쓰면 안 되는가</h3>
 <p>PCA는 강력한 도구이지만, 모든 데이터 분석 상황에 적합한 방법은 아니다. PCA에 대한 대표적인 오해는 분산이 크면 곧 유용한 정보가 많다고 믿는 것이다. 그러나 분산이 크다는 사실 자체가 분석 목적에 직접적으로 연결되는 것은 아니다.</p>
 <p>첫째, PCA는 반응변수를 전혀 고려하지 않는다. 예측이나 분류를 목적으로 하는 문제에서, 반응변수와 무관한 방향의 분산이 크게 나타날 수 있다. 이 경우 PCA는 예측에 도움이 되지 않는 방향을 우선적으로 선택할 수 있다.</p>
-<p>둘째, PCA는 스케일에 민감하다. 변수 간 단위나 분산 차이가 크면, 분산이 큰 변수의 영향이 과도하게 반영된다. 이는 표준화 여부가 PCA 결과에 결정적인 영향을 미친다는 것을 의미한다.</p>
-<p>셋째, PCA는 이상치에 취약하다. 분산 기반 방법이므로, 소수의 극단값이 주성분 방향을 왜곡할 수 있다.</p>
+<p>모의실험으로 확인해 보자. 두 집단이 <span class="math inline">\(x_2\)</span>에서만 갈리고, 집단과 무관한 <span class="math inline">\(x_1\)</span>의 분산이 훨씬 크다.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 분산이 큰 방향과 집단을 가르는 방향이 다른 자료</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">1000</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">2</span>, n)                         <span class="co"># 분석할 때는 모르는 집단</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> np.c_[rng.normal(<span class="dv">0</span>, <span class="dv">5</span>, n), <span class="dv">2</span> <span class="op">*</span> g <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.5</span>, n)]</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> X <span class="op">-</span> X.mean(axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>lam, V <span class="op">=</span> np.linalg.eigh(X.T <span class="op">@</span> X <span class="op">/</span> n)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>lam, V <span class="op">=</span> lam[::<span class="op">-</span><span class="dv">1</span>], V[:, ::<span class="op">-</span><span class="dv">1</span>]                    <span class="co"># 고유값이 큰 순서로</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Z <span class="op">=</span> X <span class="op">@</span> V</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2</span>):</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> <span class="bu">abs</span>(Z[g <span class="op">==</span> <span class="dv">1</span>, j].mean() <span class="op">-</span> Z[g <span class="op">==</span> <span class="dv">0</span>, j].mean())</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    r2 <span class="op">=</span> np.corrcoef(Z[:, j], g)[<span class="dv">0</span>, <span class="dv">1</span>] <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"PC</span><span class="sc">{</span>j<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">: 설명분산비율 </span><span class="sc">{</span>lam[j]<span class="op">/</span>lam<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:.3f}</span><span class="ss">"</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"   집단 평균 차이 </span><span class="sc">{</span>gap<span class="sc">:.2f}</span><span class="ss">   집단과의 R² </span><span class="sc">{</span>r2<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>PC1: 설명분산비율 0.954   집단 평균 차이 0.08   집단과의 R² 0.000</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>PC2: 설명분산비율 0.046   집단 평균 차이 2.00   집단과의 R² 0.813</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>첫 주성분은 분산의 95%를 설명하지만 집단에 관한 정보는 0이다. “95%를 설명하니 한 개만 남기자”고 하면 유일하게 쓸모 있는 5%를 버린다. 예측이 목적이면 주성분의 개수를 설명분산비율이 아니라 <strong>검증 오차</strong>로 고르고, 반응변수를 함께 쓰는 부분최소제곱(PLS)이나 정규화 회귀와 비교해야 한다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_pcalimit.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>(a) 집단의 차이는 분산이 작은 둘째 축에 있다. (b) 참 고유값이 모두 1인 순수 잡음의 표본 고유값. 표본이 작을수록 구조가 있는 것처럼 보인다.</figcaption>
+</figure>
+</div>
+<p>둘째, PCA는 스케일에 민감하다. 변수 간 단위나 분산 차이가 크면, 분산이 큰 변수의 영향이 과도하게 반영된다. 이는 표준화 여부가 PCA 결과에 결정적인 영향을 미친다는 것을 의미한다. 표준화한 뒤의 PCA는 공분산행렬이 아니라 <strong>상관행렬</strong>의 고유분해이며, 둘은 서로 변환되지 않는 다른 분석이다. 단위가 다르면 상관행렬을 쓰고, 단위가 같고 분산의 차이 자체가 정보이면(스펙트럼, 같은 척도의 문항, 수익률) 공분산행렬을 쓴다.</p>
+<p>셋째, PCA는 이상치에 취약하다. 분산 기반 방법이므로, 소수의 극단값이 주성분 방향을 왜곡할 수 있다. 의심되면 강건 공분산(MCD)에 기초한 PCA나, 자료를 “저차원 + 드문 큰 오차”로 분해하는 로버스트 PCA와 비교한다.</p>
 <p>넷째, PCA는 선형 구조만을 포착한다. 비선형 구조가 지배적인 데이터에서는 주요 패턴을 충분히 설명하지 못할 수 있다.</p>
+<p>다섯째, 주성분은 모든 변수의 선형결합이라 이름을 붙이기 어렵다. 적재값을 0으로 만드는 희소 PCA, 음수를 금지해 “부품의 합”으로 읽게 하는 비음수 행렬분해(NMF)가 대안이다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -753,22 +914,23 @@ PCA를 쓰면 안 되는 4가지 상황
 <tbody>
 <tr class="odd">
 <td><strong>반응변수 Y와 무관한 분산이 큰 경우</strong></td>
-<td>예측과 무관한 방향을 우선 선택</td>
+<td>예측과 무관한 방향을 우선 선택 → 검증 오차로 개수 선택, PLS</td>
 </tr>
 <tr class="even">
 <td><strong>변수 간 스케일 차이가 큰 경우</strong></td>
-<td>분산이 큰 변수가 결과를 지배</td>
+<td>분산이 큰 변수가 결과를 지배 → 표준화(상관행렬)</td>
 </tr>
 <tr class="odd">
 <td><strong>이상치가 존재하는 경우</strong></td>
-<td>소수 극단값이 주성분 방향 왜곡</td>
+<td>소수 극단값이 주성분 방향 왜곡 → 강건 PCA</td>
 </tr>
 <tr class="even">
 <td><strong>비선형 구조가 지배적인 경우</strong></td>
-<td>선형 주성분으로 패턴 포착 불가</td>
+<td>선형 주성분으로 패턴 포착 불가 → 커널 PCA, 오토인코더, UMAP</td>
 </tr>
 </tbody>
 </table>
+<p>“쓰면 안 된다”보다 “그대로 쓰면 안 된다”가 정확하다. 화살표 뒤가 처방이다.</p>
 </div>
 </div>
 <p>이러한 이유로 PCA는 정보를 자동으로 걸러주는 도구가 아니라, 분산 구조를 요약하는 도구로 이해되어야 한다. PCA를 사용할 때에는 분석 목적, 변수의 의미, 분산 구조가 문제 설정과 부합하는지를 먼저 점검하는 것이 필수적이다.</p>
@@ -776,7 +938,7 @@ PCA를 쓰면 안 되는 4가지 상황
 </section>
 <section id="k-means는-왜-평균을-쓰는가" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="k-means는-왜-평균을-쓰는가"><span class="header-section-number">2</span> K-means는 왜 평균을 쓰는가</h2>
-<p>K-means는 가장 널리 사용되는 군집화 알고리즘 중 하나이다. 그러나 K-means는 단순히 비슷한 점들을 묶는 방법이 아니라, 군집 내 분산을 최소화하는 통계적 모형으로 이해하는 것이 정확하다. K-means에서 군집은 거리의 유사성으로 정의되지 않고, 평균을 중심으로 한 분산 구조로 정의된다.</p>
+<p>K-means는 가장 널리 사용되는 군집화 알고리즘 중 하나이다. 그러나 K-means는 단순히 비슷한 점들을 묶는 방법이 아니라, 군집 내 분산을 최소화하는 통계적 모형으로 이해하는 것이 정확하다. K-means에서 군집은 점과 점 사이의 거리가 아니라, 평균을 중심으로 한 분산 구조로 정의된다.</p>
 <p>이 장에서는 K-means의 목적함수 구조를 통해 왜 평균이 군집 중심이 되는지를 설명하고, 거리 기반 분할이 어떤 통계적 가정을 전제로 하는지를 살펴본다. 이를 통해 K-means가 어떤 데이터 구조에서 잘 작동하며, 어떤 상황에서는 실패할 수밖에 없는지를 명확히 한다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -810,50 +972,164 @@ K-means 핵심 재정의
 </tr>
 <tr class="even">
 <td><strong>확률</strong></td>
-<td>단순화된 정규 혼합모형</td>
+<td>정규 혼합모형의 <strong>분류우도</strong>(소속도 모수로 추정)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>암묵적 가정</strong>: 구형 군집 + 동일 분산 <span class="math inline">\(\Sigma_k = \sigma^2 I\)</span> + 결정적 할당</p>
+<p><strong>암묵적 가정</strong>: 구형 군집 + 동일 분산 <span class="math inline">\(\Sigma_k = \sigma^2 I\)</span> + 비슷한 크기 + 결정적 할당</p>
 </div>
 </div>
-<p>K-means는 거리 기반 군집 알고리즘이 아니라 분산 최소화 모형이다. <br> 평균은 제곱거리 손실을 최소화하는 최적의 대표값이다. <br> K-means는 구형 군집, 동일 분산, 변수 동등성이라는 가정을 전제한다. <br> 따라서 K-means의 성능은 데이터의 분산 구조와 거리 가정에 강하게 의존한다.</p>
+<p>K-means는 거리로 할당하지만, 그 바탕은 분산 최소화이다. <br> 평균은 제곱거리 손실을 최소화하는 최적의 대표값이다. <br> K-means는 구형 군집, 동일 분산, 변수 동등성이라는 가정을 전제한다. <br> 따라서 K-means의 성능은 데이터의 분산 구조와 거리 가정에 강하게 의존한다.</p>
 <section id="k-means-목적함수의-구조" class="level3" data-number="2.1">
 <h3 data-number="2.1" class="anchored" data-anchor-id="k-means-목적함수의-구조"><span class="header-section-number">2.1</span> K-means 목적함수의 구조</h3>
 <section id="기본-설정" class="level4" data-number="2.1.1">
 <h4 data-number="2.1.1" class="anchored" data-anchor-id="기본-설정"><span class="header-section-number">2.1.1</span> 기본 설정</h4>
 <p>관측치 <span class="math inline">\(x_{1},\ldots,x_{n} \in \mathbb{R}^{p}\)</span>가 주어졌을 때, K-means는 데이터를 K개의 군집 <span class="math inline">\(C_{1},\ldots,C_{K}\)</span>로 분할하고 각 군집의 중심 <span class="math inline">\(\mu_{k}\)</span>를 추정한다. K-means의 목적함수는 다음과 같다.</p>
-<p><span class="math display">\[\min_{\{ C_{k}\},\{\mu_{k}\}}\overset{K}{\sum_{k = 1}}\sum_{i \in C_{k}} \parallel x_{i} - \mu_{k} \parallel^{2}\]</span></p>
+<p><span class="math display">\[\min_{\{ C_{k}\},\{\mu_{k}\}}\sum_{k=1}^{K}\sum_{i \in C_{k}} \lVert x_{i} - \mu_{k} \rVert^{2}\]</span></p>
 <p>이 식은 군집 내 제곱거리의 합(WCSS, within-cluster sum of squares)을 최소화하는 문제이다.</p>
+<p>중심을 쓰지 않고도 같은 값을 적을 수 있다. <span class="math inline">\(\sum_{i\in C}\lVert x_i-\bar x_C\rVert^2=\frac{1}{2\lvert C\rvert}\sum_{i,j\in C}\lVert x_i-x_j\rVert^2\)</span>이므로, WCSS는 군집 안 <strong>점들 사이의 제곱거리</strong>를 크기로 나누어 더한 것이기도 하다. “평균 주위의 분산”과 “서로 가까움”은 제곱거리에서는 같은 말이다.</p>
+<p><strong>알고리즘과 지역 최적해.</strong> 모든 분할을 비교하는 것은 불가능하다(이 문제는 NP-난해이다). 로이드 알고리즘은 두 단계를 번갈아 한다.</p>
+<ol type="1">
+<li><strong>할당</strong>: 중심을 고정하고 각 점을 가장 가까운 중심에 배정한다.</li>
+<li><strong>갱신</strong>: 배정을 고정하고 각 중심을 그 군집의 평균으로 바꾼다.</li>
+</ol>
+<p>두 단계 모두 WCSS를 늘리지 않고 분할의 수가 유한하므로 반드시 멈춘다. 그러나 멈춘 곳이 <strong>전역 최적해라는 보장은 없다</strong>.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_kmeans.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>로이드 알고리즘. 나쁜 초기값에서 시작해 할당과 갱신을 되풀이하면 WCSS가 단조롭게 줄어든다. 배경색은 보로노이 영역, X는 중심이다.</figcaption>
+</figure>
+</div>
+<p>초기값의 영향을 재어 보자. 군집 9개가 뚜렷이 떨어진 쉬운 자료이다.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 초기값: 군집 9개가 뚜렷한 자료에서 최선의 해에 도달하는 비율</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>c <span class="op">=</span> np.array([(i, j) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>) <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]) <span class="op">*</span> <span class="fl">6.0</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> np.vstack([m <span class="op">+</span> rng.standard_normal((<span class="dv">50</span>, <span class="dv">2</span>)) <span class="cf">for</span> m <span class="kw">in</span> c])</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>best <span class="op">=</span> KMeans(<span class="dv">9</span>, n_init<span class="op">=</span><span class="dv">100</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit(X).inertia_</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"최선의 WCSS: </span><span class="sc">{</span>best<span class="sc">:.0f}</span><span class="ss">"</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> init <span class="kw">in</span> (<span class="st">"random"</span>, <span class="st">"k-means++"</span>):</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.array([KMeans(<span class="dv">9</span>, init<span class="op">=</span>init, n_init<span class="op">=</span><span class="dv">1</span>, random_state<span class="op">=</span>s).fit(X).inertia_</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>                  <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">300</span>)])</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    hit <span class="op">=</span> (w <span class="op">&lt;</span> <span class="fl">1.001</span> <span class="op">*</span> best).mean()</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>init<span class="sc">:10s}</span><span class="ss"> 한 번에 성공 </span><span class="sc">{</span>hit<span class="sc">:.2f}</span><span class="ss">"</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"   10번 중 한 번이라도 </span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> (<span class="dv">1</span> <span class="op">-</span> hit) <span class="op">**</span> <span class="dv">10</span><span class="sc">:.3f}</span><span class="ss">"</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"   최악의 WCSS </span><span class="sc">{</span>w<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.0f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>최선의 WCSS: 886</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>random     한 번에 성공 0.33   10번 중 한 번이라도 0.982   최악의 WCSS 2719</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>k-means++  한 번에 성공 0.94   10번 중 한 번이라도 1.000   최악의 WCSS 1754</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>무작위 초기값은 세 번에 두 번꼴로 틀린 해에서 멈춘다. <strong>k-means++</strong>(Arthur-Vassilvitskii 2007)는 이미 고른 중심에서 먼 점을 거리 제곱에 비례한 확률로 다음 중심으로 뽑는다. 여기에 여러 번의 시작을 더하면 대부분 해결된다. scikit-learn은 k-means++를 쓰면 기본 시작 횟수(<code>n_init</code>)가 1이므로 10 이상으로 직접 지정하는 것이 안전하다.</p>
 </section>
 <section id="목적함수의-통계적-해석" class="level4" data-number="2.1.2">
 <h4 data-number="2.1.2" class="anchored" data-anchor-id="목적함수의-통계적-해석"><span class="header-section-number">2.1.2</span> 목적함수의 통계적 해석</h4>
-<p>이 목적함수는 본질적으로 각 군집 내부의 변동성을 최소화하는 것을 목표로 한다. 군집 간 분리는 직접적으로 고려되지 않으며, “같은 군집”이란 평균 주변에 밀집해 있는 관측치들의 집합으로 정의된다. 즉, K-means에서 군집은 기하학적 경계가 아니라 분산 구조에 의해 규정된다.</p>
+<p>이 목적함수는 본질적으로 각 군집 내부의 변동성을 최소화하는 것을 목표로 한다. 군집 간 분리는 목적함수에 직접 나타나지 않으며(뒤에서 보듯 자동으로 따라온다), “같은 군집”이란 평균 주변에 밀집해 있는 관측치들의 집합으로 정의된다. 즉, K-means에서 군집은 기하학적 경계가 아니라 분산 구조에 의해 규정된다.</p>
 </section>
 </section>
 <section id="평균-중심의-통계적-의미" class="level3" data-number="2.2">
 <h3 data-number="2.2" class="anchored" data-anchor-id="평균-중심의-통계적-의미"><span class="header-section-number">2.2</span> 평균 중심의 통계적 의미</h3>
 <section id="왜-중심은-평균인가" class="level4" data-number="2.2.1">
 <h4 data-number="2.2.1" class="anchored" data-anchor-id="왜-중심은-평균인가"><span class="header-section-number">2.2.1</span> 왜 중심은 ’평균’인가</h4>
-<p>군집 C_k가 고정되어 있다고 가정하고 다음 문제를 고려하자.</p>
-<p><span class="math display">\[\min_{\mu}\sum_{i \in C_{k}} \parallel x_{i} - \mu \parallel^{2}\]</span></p>
-<p>이 문제의 해는 잘 알려져 있듯이 표본 평균 <span class="math inline">\({\widehat{\mu}}_{k} = \frac{1}{|C_{k}|}\sum_{i \in C_{k}}x_{i}\)</span>이다. 즉, 제곱거리 손실을 최소화하는 대표값은 평균이며, 이는 평균제곱오차(MSE)를 최소화하는 추정량의 성질과 동일한 논리이다.</p>
+<p>군집 <span class="math inline">\(C_k\)</span>가 고정되어 있다고 가정하고 다음 문제를 고려하자.</p>
+<p><span class="math display">\[\min_{\mu}\sum_{i \in C_{k}} \lVert x_{i} - \mu \rVert^{2}\]</span></p>
+<p>이 문제의 해는 잘 알려져 있듯이 표본 평균 <span class="math inline">\({\widehat{\mu}}_{k} = \frac{1}{\lvert C_{k}\rvert}\sum_{i \in C_{k}}x_{i}\)</span>이다. <span class="math inline">\(\sum\lVert x_i-\mu\rVert^2=\sum\lVert x_i-\bar x\rVert^2+\lvert C_k\rvert\,\lVert\bar x-\mu\rVert^2\)</span>로 나누어 보면 둘째 항이 0이 되는 <span class="math inline">\(\mu=\bar x\)</span>가 해임이 바로 보인다. 즉, 제곱거리 손실을 최소화하는 대표값은 평균이며, 이는 평균제곱오차(MSE)를 최소화하는 추정량의 성질과 동일한 논리이다.</p>
+<p>그러므로 “왜 평균인가”의 답은 “제곱거리를 택했기 때문”이다. 손실을 바꾸면 대표값도 바뀐다.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 36%">
+<col style="width: 33%">
+<col style="width: 30%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">거리(손실)</th>
+<th style="text-align: left;">최적의 대표값</th>
+<th style="text-align: left;">알고리즘</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">유클리드 거리의 제곱</td>
+<td style="text-align: left;">평균</td>
+<td style="text-align: left;">K-means</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">맨해튼 거리</td>
+<td style="text-align: left;">변수별 중앙값</td>
+<td style="text-align: left;">K-medians</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">임의의 비유사성</td>
+<td style="text-align: left;">관측치 가운데 하나(medoid)</td>
+<td style="text-align: left;">K-medoids(PAM)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">코사인(길이 1로 정규화한 벡터)</td>
+<td style="text-align: left;">평균 방향</td>
+<td style="text-align: left;">구면 K-means</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">범주 불일치 개수</td>
+<td style="text-align: left;">변수별 최빈값</td>
+<td style="text-align: left;">K-modes</td>
+</tr>
+</tbody>
+</table>
+<p>“K-means에 맨해튼 거리를 넣는다”는 말은 그래서 조심해야 한다. 할당만 맨해튼으로 바꾸고 갱신은 평균으로 하면 두 단계가 서로 다른 목적함수를 줄이게 되어 수렴이 보장되지 않는다.</p>
 </section>
 <section id="평균-최우도-추정량" class="level4" data-number="2.2.2">
 <h4 data-number="2.2.2" class="anchored" data-anchor-id="평균-최우도-추정량"><span class="header-section-number">2.2.2</span> 평균 = 최우도 추정량</h4>
 <p>확률모형 관점에서 보면, K-means는 다음 가정을 암묵적으로 포함한다.</p>
-<p><span class="math inline">\(x_{i} \mid z_{i} = k \sim \mathcal{N}(\mu_{k},\sigma^{2}I)\)</span>.</p>
-<p>확률모형 관점에서 보면 K-means는 다음과 같은 가정을 암묵적으로 포함한다. 각 군집은 평균이 <span class="math inline">\(\mu_{k}\)</span>인 정규분포에서 생성되며, 모든 군집은 동일한 분산을 갖고, 변수 간 공분산은 0이다. 즉, 공분산 행렬은 구형 구조를 갖는다.</p>
-<p>이 가정하에서 K-means의 목적함수는 분산을 고정한 정규 혼합모형의 최대우도추정 문제와 대응된다. 이때 평균은 각 군집의 최우도 추정량이 된다.</p>
+<p><span class="math display">\[x_{i} \mid z_{i} = k \sim \mathcal{N}(\mu_{k},\sigma^{2}I)\]</span></p>
+<p>각 군집은 평균이 <span class="math inline">\(\mu_{k}\)</span>인 정규분포에서 생성되며, 모든 군집은 동일한 분산을 갖고, 변수 간 공분산은 0이다. 즉, 공분산 행렬은 구형 구조를 갖는다.</p>
+<p>이 가정하에서 소속 <span class="math inline">\(z_i\)</span>까지 <strong>모수로 보고</strong> 함께 최대화하면</p>
+<p><span class="math display">\[\max_{z,\mu}\sum_{i=1}^n\log\mathcal N(x_i\mid\mu_{z_i},\sigma^2I)\iff\min_{z,\mu}\sum_{i=1}^n\lVert x_i-\mu_{z_i}\rVert^2\]</span></p>
+<p>이므로 K-means의 목적함수와 정확히 일치한다. 이를 <strong>분류우도</strong>(classification likelihood)라 한다. 이때 평균은 소속이 주어졌을 때 각 군집의 최우도 추정량이 된다.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 혼합모형의 최대우도추정과 같지 않다">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: 혼합모형의 최대우도추정과 같지 않다
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>흔히 “K-means는 정규 혼합모형의 최대우도추정”이라고 하지만 정확하지 않다. 혼합모형의 우도는 소속을 <strong>합으로 없앤</strong> 주변우도 <span class="math inline">\(\prod_i\sum_k\pi_k\mathcal N(x_i\mid\mu_k,\sigma^2I)\)</span>이다. 분류우도는 관측치마다 모수 <span class="math inline">\(z_i\)</span>가 하나씩 붙어, 표본이 늘면 모수도 늘어난다. 그래서 최대우도의 일치성이 성립하지 않으며, 군집이 겹치면 <strong>표본이 아무리 많아도</strong> 중심이 참 평균으로 가지 않는다.</p>
+</div>
+</div>
+<p>참 평균이 <span class="math inline">\(\pm1\)</span>, 표준편차가 1인 두 정규분포를 섞은 자료 20만 개로 확인한다.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 겹친 두 정규분포(참 평균 -1과 1, 표준편차 1): 자료가 아무리 많아도</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">200_000</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">2</span>, n)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> (<span class="dv">2</span> <span class="op">*</span> z <span class="op">-</span> <span class="dv">1</span> <span class="op">+</span> rng.standard_normal(n))[:, <span class="va">None</span>]</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>km <span class="op">=</span> KMeans(<span class="dv">2</span>, n_init<span class="op">=</span><span class="dv">5</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit(x)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>gm <span class="op">=</span> GaussianMixture(<span class="dv">2</span>, tol<span class="op">=</span><span class="fl">1e-7</span>, max_iter<span class="op">=</span><span class="dv">5000</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit(x)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"K-means 중심:"</span>, np.sort(km.cluster_centers_.ravel()).<span class="bu">round</span>(<span class="dv">3</span>))</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"GMM 평균    :"</span>, np.sort(gm.means_.ravel()).<span class="bu">round</span>(<span class="dv">3</span>))</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co"># 군집이 하나뿐인 정규분포를 둘로 나누면</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>x1 <span class="op">=</span> rng.standard_normal((n, <span class="dv">1</span>))</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>km1 <span class="op">=</span> KMeans(<span class="dv">2</span>, n_init<span class="op">=</span><span class="dv">5</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit(x1)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"군집이 없는 자료의 중심:"</span>, np.sort(km1.cluster_centers_.ravel()).<span class="bu">round</span>(<span class="dv">3</span>))</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>tss <span class="op">=</span> ((x1 <span class="op">-</span> x1.mean()) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>()</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"군집 내 제곱합의 감소율: </span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> km1<span class="sc">.</span>inertia_ <span class="op">/</span> tss<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>K-means 중심: [-1.16   1.166]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>GMM 평균    : [-1.006  0.983]</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>군집이 없는 자료의 중심: [-0.793  0.802]</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>군집 내 제곱합의 감소율: 0.638</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<ul>
+<li>K-means의 중심은 <span class="math inline">\(\pm1.17\)</span>로 바깥으로 밀려난다. 0을 넘어온 상대 군집의 점을 자기 것으로 세고, 넘어간 자기 점은 잃기 때문이다. 이론값은 <span class="math inline">\(\mathbb E\lvert X\rvert=1.167\)</span>이다. 정규 혼합모형은 참값을 되찾는다.</li>
+<li><strong>군집이 하나뿐인 자료</strong>도 둘로 나누면 제곱합이 64%(<span class="math inline">\(=2/\pi\)</span>) 줄어든다. “WCSS가 크게 줄었다”는 군집의 증거가 아니다.</li>
+<li>군집이 멀리 떨어져 있으면 이 치우침은 무시할 만하다. 겹칠수록 커진다.</li>
+</ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_kmbias.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>(a) 겹친 두 군집에서 K-means의 중심(빨강)은 참 평균(초록)보다 바깥에 놓인다. (b) 정규분포 하나를 둘로 나누어도 WCSS는 64% 줄어든다.</figcaption>
+</figure>
+</div>
 </section>
 <section id="평균-중심의-한계" class="level4" data-number="2.2.3">
 <h4 data-number="2.2.3" class="anchored" data-anchor-id="평균-중심의-한계"><span class="header-section-number">2.2.3</span> 평균 중심의 한계</h4>
 <p>평균은 이상치에 민감하며, 비대칭 분포에 취약하고, 구형 구조의 군집을 선호한다. 따라서 평균을 중심으로 하는 K-means는 특정한 데이터 구조에 최적화된 방법이다.</p>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/mldl_unsupervised_kmeans.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:100.0%"></p>
-</figure>
-</div>
 </section>
 </section>
 <section id="거리-기반-분할의-가정" class="level3" data-number="2.3">
@@ -861,17 +1137,18 @@ K-means 핵심 재정의
 <section id="거리란-무엇을-의미하는가" class="level4" data-number="2.3.1">
 <h4 data-number="2.3.1" class="anchored" data-anchor-id="거리란-무엇을-의미하는가"><span class="header-section-number">2.3.1</span> 거리란 무엇을 의미하는가</h4>
 <p>K-means에서 사용하는 거리는 일반적으로 유클리드 거리이다.</p>
-<p><span class="math display">\[\parallel x_{i} - \mu_{k} \parallel^{2} = (x_{i} - \mu_{k})^{\top}(x_{i} - \mu_{k})\]</span></p>
+<p><span class="math display">\[\lVert x_{i} - \mu_{k} \rVert^{2} = (x_{i} - \mu_{k})^{\top}(x_{i} - \mu_{k})\]</span></p>
 <p>이 선택은 변수의 스케일이 동일하며, 모든 변수가 동일한 중요도를 갖고, 방향성보다는 크기 차이가 중요하다는 가정을 전제한다. 즉, 거리의 선택 자체가 이미 강한 통계적 가정을 내포한다.</p>
 </section>
 <section id="거리-기반-분할의-결과적-성질" class="level4" data-number="2.3.2">
 <h4 data-number="2.3.2" class="anchored" data-anchor-id="거리-기반-분할의-결과적-성질"><span class="header-section-number">2.3.2</span> 거리 기반 분할의 결과적 성질</h4>
-<p>유클리드 거리와 평균 중심의 결합은 군집 경계를 선형적인 Voronoi 분할로 만들며, 군집의 형태를 구형으로 제한한다. 또한 분산이 큰 방향이 군집 형성에 우선적으로 반영된다. 이 점에서 K-means의 사고방식은 PCA의 분산 중심 사고와 직접적으로 연결된다.</p>
+<p>유클리드 거리와 평균 중심의 결합은 군집 경계를 선형적인 Voronoi 분할로 만든다. 두 중심에서 같은 거리인 점의 집합은 <span class="math inline">\(2(\mu_2-\mu_1)^\top x=\lVert\mu_2\rVert^2-\lVert\mu_1\rVert^2\)</span>, 곧 초평면이기 때문이다. 따라서 군집의 영역은 언제나 <strong>볼록 다면체</strong>이다. 흔히 “구형으로 제한된다”고 하는데, 영역의 모양이 구라는 뜻이 아니라 구형이고 크기가 비슷한 군집일 때 잘 맞는다는 뜻이다. 초승달처럼 볼록하지 않은 군집은 원리적으로 분리할 수 없다.</p>
+<p>또한 분산이 큰 방향이 군집 형성에 우선적으로 반영된다. 이 점에서 K-means의 사고방식은 PCA의 분산 중심 사고와 직접적으로 연결된다. 실제로 K-means의 소속 행렬을 연속값으로 완화하면 그 해는 앞의 <span class="math inline">\(K-1\)</span>개 주성분이 만드는 공간으로 주어진다(Ding-He 2004). 행렬로 쓰면 둘 다 <span class="math inline">\(X\approx ZM\)</span>이라는 저계수 근사이고, <span class="math inline">\(Z\)</span>의 행이 “하나만 1”이면 K-means, 제약이 없으면 PCA이다.</p>
 </section>
 <section id="거리-기반-분할의-통계적-해석" class="level4" data-number="2.3.3">
 <h4 data-number="2.3.3" class="anchored" data-anchor-id="거리-기반-분할의-통계적-해석"><span class="header-section-number">2.3.3</span> 거리 기반 분할의 통계적 해석</h4>
 <p>K-means의 군집 할당은 가장 가까운 중심을 선택하는 규칙에 의해 이루어진다.</p>
-<p><span class="math display">\[\text{assign}x_{i} \rightarrow \arg\min_{k} \parallel x_{i} - \mu_{k} \parallel^{2}\]</span></p>
+<p><span class="math display">\[\hat z_{i} = \arg\min_{k} \lVert x_{i} - \mu_{k} \rVert^{2}\]</span></p>
 <p>이는 확률적 할당이 아닌 결정적 분할이다. 즉, 관측치의 소속에 대한 불확실성은 모델에 포함되지 않는다.</p>
 </section>
 </section>
@@ -880,19 +1157,20 @@ K-means 핵심 재정의
 <section id="전체-분산의-분해" class="level4" data-number="2.4.1">
 <h4 data-number="2.4.1" class="anchored" data-anchor-id="전체-분산의-분해"><span class="header-section-number">2.4.1</span> 전체 분산의 분해</h4>
 <p>K-means는 다음과 같은 분산 분해를 암묵적으로 수행한다.</p>
-<p><span class="math display">\[\text{Total Variance} = \text{Between-cluster Variance} + \text{Within-cluster Variance}\]</span></p>
-<p>K-means는 이 중 군집 내 분산을 최소화하는 방식으로 군집을 정의한다. 군집 간 분산을 직접적으로 최대화하지는 않지만, 전체 분산이 고정되어 있을 때 군집 내 분산을 줄이는 것은 결과적으로 군집 간 분산을 증가시키는 효과를 갖는다.</p>
+<p><span class="math display">\[\underbrace{\sum_{i}\lVert x_i-\bar x\rVert^2}_{\text{전체}} = \underbrace{\sum_k\lvert C_k\rvert\,\lVert\bar x_k-\bar x\rVert^2}_{\text{군집 간}} + \underbrace{\sum_k\sum_{i\in C_k}\lVert x_i-\bar x_k\rVert^2}_{\text{군집 내}}\]</span></p>
+<p>일원배치 분산분석의 제곱합 분해와 같은 식이다. K-means는 이 중 군집 내 제곱합을 최소화하는 방식으로 군집을 정의한다. 전체 제곱합은 자료가 정하는 상수이므로, 군집 내를 최소화하는 것과 군집 간을 최대화하는 것은 <strong>정확히 같은 문제</strong>이다.</p>
+<p>다만 분산분석과는 결정적인 차이가 있다. 분산분석은 집단이 <strong>미리</strong> 정해져 있지만, K-means는 <span class="math inline">\(F\)</span>비를 가장 크게 만드는 집단을 자료에서 찾아낸다. 그래서 K-means로 얻은 군집에 분산분석을 적용한 p값은 아무 의미가 없다. 이 문제는 마지막 절에서 수치로 확인한다.</p>
 </section>
 <section id="비지도학습에서의-k-means의-위치" class="level4" data-number="2.4.2">
 <h4 data-number="2.4.2" class="anchored" data-anchor-id="비지도학습에서의-k-means의-위치"><span class="header-section-number">2.4.2</span> 비지도학습에서의 K-means의 위치</h4>
-<p>이러한 관점에서 K-means는 거리 기반 군집 알고리즘이라기보다, 평균과 분산 구조를 이용해 데이터를 요약하는 비지도 분산 모형으로 이해하는 것이 적절하다.</p>
+<p>이러한 관점에서 K-means는 거리 기반 군집 알고리즘이라기보다, 평균과 분산 구조를 이용해 데이터를 요약하는 비지도 분산 모형으로 이해하는 것이 적절하다. 군집이 실제로 존재하지 않아도 이 요약은 쓸모가 있다. 자료를 대표점 <span class="math inline">\(K\)</span>개로 압축하는 <strong>벡터 양자화</strong>가 그 예로, 이미지 압축과 임베딩 검색의 색인에 쓰인다. “자연스러운 집단의 발견”과 “편리한 구획 나누기”를 구분해 보고하면 된다.</p>
 </section>
 </section>
 <section id="k-means가-실패하는-데이터-구조" class="level3" data-number="2.5">
 <h3 data-number="2.5" class="anchored" data-anchor-id="k-means가-실패하는-데이터-구조"><span class="header-section-number">2.5</span> K-means가 실패하는 데이터 구조</h3>
 <p>K-means는 강력하고 계산 효율적인 방법이지만, 그 성능은 전제된 가정이 데이터 구조와 얼마나 잘 부합하는지에 따라 결정된다. 이러한 가정이 깨지는 경우 K-means는 구조적으로 실패할 수밖에 없다.</p>
 <p>첫째, 군집이 구형이 아닌 경우이다. 길게 늘어진 형태나 비선형 구조를 가진 군집에서는 평균 중심과 유클리드 거리가 실제 구조를 반영하지 못한다.</p>
-<p>둘째, 군집별 분산이 크게 다른 경우이다. 분산이 큰 군집은 여러 개로 쪼개지고, 분산이 작은 군집은 다른 군집에 흡수될 수 있다.</p>
+<p>둘째, 군집별 분산이 크게 다른 경우이다. 분산이 큰 군집은 여러 개로 쪼개지고, 분산이 작은 군집은 다른 군집에 흡수될 수 있다. 관측치 수가 크게 다른 때에도 같은 일이 생긴다. 큰 군집을 둘로 쪼개는 편이 작은 군집 둘을 구분하는 것보다 제곱합을 더 많이 줄이기 때문이다.</p>
 <p>셋째, 이상치가 존재하는 경우이다. 소수의 극단값이 평균을 크게 이동시켜 군집 구조 전체를 왜곡할 수 있다.</p>
 <p>넷째, 변수 간 중요도가 서로 다른 경우이다. 모든 변수가 동일한 중요도를 가진다는 가정이 성립하지 않으면, 거리 기반 분할은 의미를 잃는다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled">
@@ -919,19 +1197,19 @@ K-means가 구조적으로 실패하는 4가지 상황
 <tbody>
 <tr class="odd">
 <td><strong>비구형 군집 (길게 늘어진 형태)</strong></td>
-<td>유클리드 거리가 실제 구조 반영 못함</td>
+<td>유클리드 거리가 실제 구조 반영 못함 → GMM, 스펙트럴, HDBSCAN</td>
 </tr>
 <tr class="even">
-<td><strong>군집별 분산 크게 다름</strong></td>
-<td>분산 큰 군집 쪼개짐, 작은 군집 흡수됨</td>
+<td><strong>군집별 분산·크기 크게 다름</strong></td>
+<td>분산 큰 군집 쪼개짐, 작은 군집 흡수됨 → GMM</td>
 </tr>
 <tr class="odd">
 <td><strong>이상치 존재</strong></td>
-<td>극단값이 평균 중심을 왜곡</td>
+<td>극단값이 평균 중심을 왜곡 → K-medoids, 절사 K-means, HDBSCAN</td>
 </tr>
 <tr class="even">
 <td><strong>변수 간 중요도 다름</strong></td>
-<td>동일 가중 거리 기반 분할 의미 없음</td>
+<td>동일 가중 거리 기반 분할 의미 없음 → 변수 선택, 가중 거리</td>
 </tr>
 </tbody>
 </table>
@@ -947,7 +1225,7 @@ K-means가 구조적으로 실패하는 4가지 상황
 <ul>
 <li>거리 척도는 데이터 구조에 대한 강한 가정을 내포한다.</li>
 <li>스케일과 분포 문제는 거리 기반 분석을 쉽게 왜곡한다.</li>
-<li>고차원에서는 거리 개념 자체가 붕괴한다.</li>
+<li>고차원에서는 잡음 변수가 쌓일수록 거리의 변별력이 떨어진다(거리 집중).</li>
 <li>따라서 거리·유사도는 계산 도구가 아니라 통계적 선택이다.</li>
 </ul>
 <section id="거리-척도가-내포하는-가정" class="level3" data-number="3.1">
@@ -955,12 +1233,25 @@ K-means가 구조적으로 실패하는 4가지 상황
 <section id="거리는-무엇을-같다고-정의하는가" class="level4" data-number="3.1.1">
 <h4 data-number="3.1.1" class="anchored" data-anchor-id="거리는-무엇을-같다고-정의하는가"><span class="header-section-number">3.1.1</span> 거리는 무엇을 “같다”고 정의하는가</h4>
 <p>두 관측치 <span class="math inline">\(x,x' \in \mathbb{R}^{p}\)</span> 사이의 거리를 정의한다는 것은, 어떤 차이를 중요하게 보고 어떤 차이를 무시할 것인지를 결정하는 행위이다. 즉, 거리 척도는 관측치 간 유사성에 대한 명시적인 정의를 포함한다.</p>
-<p>예를 들어 유클리드 거리 <span class="math inline">\(d(x,x') = \parallel x - x' \parallel_{2}\)</span>는 다음과 같은 가정을 전제한다. 각 변수는 동일한 단위와 중요도를 가지며, 변수 간 차이는 제곱되어 누적되고, 변수 간 상관 구조는 고려되지 않는다. 이처럼 거리 척도는 결코 중립적인 도구가 아니라, 데이터 생성 구조에 대한 강한 가정이다.</p>
+<p>예를 들어 유클리드 거리 <span class="math inline">\(d(x,x') = \lVert x - x' \rVert_{2}\)</span>는 다음과 같은 가정을 전제한다. 각 변수는 동일한 단위와 중요도를 가지며, 변수 간 차이는 제곱되어 누적되고, 변수 간 상관 구조는 고려되지 않는다. 이처럼 거리 척도는 결코 중립적인 도구가 아니라, 데이터 생성 구조에 대한 강한 가정이다.</p>
 </section>
 <section id="자주-쓰이는-거리들의-암묵적-가정" class="level4" data-number="3.1.2">
 <h4 data-number="3.1.2" class="anchored" data-anchor-id="자주-쓰이는-거리들의-암묵적-가정"><span class="header-section-number">3.1.2</span> 자주 쓰이는 거리들의 암묵적 가정</h4>
 <p>유클리드 거리는 정규분포와 동일 분산 가정과 밀접하게 연결되어 있으며, 평균과 분산이 데이터를 대표할 수 있을 때 적합하다. 반면 마할라노비스 거리는 변수 간 상관 구조를 고려하지만, 공분산 추정의 안정성을 전제로 한다. 코사인 유사도는 크기보다 방향을 중시하며, 문서나 고차원 희소 데이터에 적합하다.</p>
 <p>이처럼 거리 선택은 단순한 계산 방식의 문제가 아니라, 데이터 구조에 대한 해석의 선택이다.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_dist.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>빨간 점에서 “같은 거리”인 점들의 모양. 유클리드는 원, 맨해튼은 마름모, 코사인은 방향만 보는 부채꼴, 마할라노비스는 상관을 따라 기운 타원이다.</figcaption>
+</figure>
+</div>
+<p>서로 다른 거리처럼 보이지만 연결되어 있다.</p>
+<ul>
+<li><strong>마할라노비스 거리</strong> <span class="math inline">\(\sqrt{(x-x')^\top\Sigma^{-1}(x-x')}\)</span>는 자료를 <span class="math inline">\(\Sigma^{-1/2}\)</span>로 변환(백색화)한 뒤의 유클리드 거리이다. 변수별 표준화는 그 가운데 상관을 무시한 특수한 경우이다.</li>
+<li><strong>코사인과 유클리드</strong>는 벡터의 길이를 1로 맞추면 <span class="math inline">\(\lVert u-v\rVert^2=2(1-\cos\theta)\)</span>로 순서가 완전히 같다. 임베딩을 정규화한 뒤 K-means를 쓰는 것이 이 때문에 정당하다.</li>
+<li><span class="math inline">\(1-\cos\theta\)</span>는 삼각부등식을 만족하지 않아 엄밀한 의미의 거리가 아니다(실습문제 7). 거리의 공리를 요구하는 색인 알고리즘에서는 각도나 정규화 유클리드 거리를 쓴다.</li>
+<li>연속형과 범주형이 섞여 있으면 변수마다 0~1로 맞춘 차이를 평균하는 <strong>가워(Gower) 거리</strong>를 쓴다.</li>
+</ul>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1015,8 +1306,8 @@ K-means가 구조적으로 실패하는 4가지 상황
 <h3 data-number="3.2" class="anchored" data-anchor-id="스케일과-분포-문제"><span class="header-section-number">3.2</span> 스케일과 분포 문제</h3>
 <section id="스케일-문제" class="level4" data-number="3.2.1">
 <h4 data-number="3.2.1" class="anchored" data-anchor-id="스케일-문제"><span class="header-section-number">3.2.1</span> 스케일 문제</h4>
-<p>변수들의 스케일이 다를 경우, <span class="math inline">\(x = (\text{나이},\text{소득},\text{거리})\)</span> 유클리드 거리에서 분산이 큰 변수 하나가 전체 거리를 지배하게 된다. 이로 인해 의미 없는 변수가 과도하게 반영되고, 군집 구조가 왜곡되며, 결과 해석이 어려워진다.</p>
-<p>이러한 이유로 거리 기반 방법에서는 변수 표준화가 선택 사항이 아니라 전제 조건에 가깝다.</p>
+<p><span class="math inline">\(x = (\text{나이},\text{소득},\text{거리})\)</span>처럼 변수들의 스케일이 다를 경우, 유클리드 거리에서 분산이 큰 변수 하나가 전체 거리를 지배하게 된다. 이로 인해 의미 없는 변수가 과도하게 반영되고, 군집 구조가 왜곡되며, 결과 해석이 어려워진다.</p>
+<p>이러한 이유로 단위가 다른 변수를 섞는 거리 기반 방법에서는 변수 표준화가 선택 사항이 아니라 전제 조건에 가깝다.</p>
 </section>
 <section id="분포-문제" class="level4" data-number="3.2.2">
 <h4 data-number="3.2.2" class="anchored" data-anchor-id="분포-문제"><span class="header-section-number">3.2.2</span> 분포 문제</h4>
@@ -1024,25 +1315,80 @@ K-means가 구조적으로 실패하는 4가지 상황
 </section>
 <section id="표준화의-한계" class="level4" data-number="3.2.3">
 <h4 data-number="3.2.3" class="anchored" data-anchor-id="표준화의-한계"><span class="header-section-number">3.2.3</span> 표준화의 한계</h4>
-<p>표준화는 스케일 문제를 완화하지만, 분포의 형태, 변수 간 상관성, 그리고 이상치의 영향까지 해결하지는 못한다. 즉, 표준화는 필요조건이지 충분조건이 아니다.</p>
+<p>표준화는 스케일 문제를 완화하지만, 분포의 형태, 변수 간 상관성, 그리고 이상치의 영향까지 해결하지는 못한다. 즉, 표준화는 단위가 다를 때의 출발점이지 충분조건이 아니다.</p>
+<p>그리고 <strong>언제나 이로운 것도 아니다</strong>. 군집을 가르는 변수는 군집 간 차이 때문에 전체 분산이 크다. 그 변수를 전체 표준편차로 나누면 군집의 간격이 줄고, 정보 없는 변수는 상대적으로 커진다.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 표준화가 돕는 자료와 해치는 자료</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compare(name, X, g):</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> (X <span class="op">-</span> X.mean(axis<span class="op">=</span><span class="dv">0</span>)) <span class="op">/</span> X.std(axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    fit <span class="op">=</span> <span class="kw">lambda</span> A: ari(g, KMeans(<span class="dv">2</span>, n_init<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit_predict(A))</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">  원자료 ARI </span><span class="sc">{</span>fit(X)<span class="sc">:.2f}</span><span class="ss">   표준화 ARI </span><span class="sc">{</span>fit(Z)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">600</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">2</span>, n)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>e <span class="op">=</span> rng.standard_normal((n, <span class="dv">20</span>))</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>A <span class="op">=</span> np.c_[<span class="dv">4</span> <span class="op">*</span> g <span class="op">+</span> e[:, <span class="dv">0</span>], <span class="dv">1000</span> <span class="op">*</span> e[:, <span class="dv">1</span>]]        <span class="co"># 정보 없는 변수의 단위가 큼</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>B <span class="op">=</span> np.c_[<span class="dv">4</span> <span class="op">*</span> g <span class="op">+</span> e[:, <span class="dv">0</span>], e[:, <span class="dv">1</span>:]]              <span class="co"># 단위가 같고 한 변수만 갈라짐</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>compare(<span class="st">"(가) 단위가 다른 두 변수      "</span>, A, g)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>compare(<span class="st">"(나) 단위가 같은 스무 변수    "</span>, B, g)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>(가) 단위가 다른 두 변수        원자료 ARI -0.00   표준화 ARI 0.94</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>(나) 단위가 같은 스무 변수      원자료 ARI 0.94   표준화 ARI 0.02</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>(가)는 교과서의 예이다. 정보 없는 변수의 단위가 1000배 크므로 표준화해야 군집이 보인다. (나)는 반대이다. 단위가 같은 스무 변수 가운데 하나만 군집을 가르는데, 표준화하자 거의 완벽하던 결과(0.94)가 우연 수준(0.02)으로 무너졌다. 규칙은 이렇게 정리된다.</p>
+<ul>
+<li>단위가 다르면 표준화한다. 이상치가 있으면 중앙값과 사분위범위로 한다.</li>
+<li>단위가 같고 분산의 차이에 의미가 있으면 원자료와 표준화한 결과를 <strong>모두</strong> 본다.</li>
+<li>결과가 크게 다르면 그 사실을 보고한다. 군집이 척도의 선택에 의존한다는 뜻이다.</li>
+</ul>
+<p>(ARI는 두 분할의 일치도를 우연을 빼고 잰 값으로, 1이면 완전 일치, 0이면 우연 수준이다.)</p>
 </section>
 </section>
 <section id="고차원-공간에서의-거리-붕괴" class="level3" data-number="3.3">
 <h3 data-number="3.3" class="anchored" data-anchor-id="고차원-공간에서의-거리-붕괴"><span class="header-section-number">3.3</span> 고차원 공간에서의 거리 붕괴</h3>
 <section id="거리-붕괴-현상" class="level4" data-number="3.3.1">
 <h4 data-number="3.3.1" class="anchored" data-anchor-id="거리-붕괴-현상"><span class="header-section-number">3.3.1</span> 거리 붕괴 현상</h4>
-<p>차원이 증가할수록 관측치 간 거리 분포는 다음과 같은 성질을 갖는다.</p>
+<p>변수들이 서로 독립이고 같은 분포를 따르는 것과 비슷한 상황이면, 차원이 증가할수록 관측치 간 거리 분포는 다음과 같은 성질을 갖는다(Beyer 외 1999, 확률수렴).</p>
 <p><span class="math display">\[\frac{\max_{i}d(x,x_{i}) - \min_{i}d(x,x_{i})}{\min_{i}d(x,x_{i})} \longrightarrow 0\]</span></p>
-<p>즉, 가장 가까운 점과 가장 먼 점 사이의 상대적 거리 차이가 거의 사라진다. 이를 거리 붕괴(distance concentration) 현상이라고 한다.</p>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="images/mldl_unsupervised_dimension.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:100.0%"></p>
-</figure>
-</div>
+<p>즉, 가장 가까운 점과 가장 먼 점 사이의 상대적 거리 차이가 거의 사라진다. 이를 거리 붕괴 또는 거리 집중(distance concentration) 현상이라고 한다.</p>
 </section>
 <section id="통계적-직관" class="level4" data-number="3.3.2">
 <h4 data-number="3.3.2" class="anchored" data-anchor-id="통계적-직관"><span class="header-section-number">3.3.2</span> 통계적 직관</h4>
-<p>차원이 커질수록 각 차원의 작은 오차가 누적되며, 거리의 분포는 점점 좁아진다. 이로 인해 “가깝다”는 개념 자체가 통계적으로 무의미해진다. 이는 계산상의 문제가 아니라 확률적 현상이다.</p>
+<p>거리의 제곱은 <span class="math inline">\(p\)</span>개 항의 합 <span class="math inline">\(\sum_{j=1}^p(x_j-x_j')^2\)</span>이다. 항들이 독립이면 큰 수의 법칙으로 <span class="math inline">\(d^2/p\)</span>가 상수에 가까워진다. 표준정규 자료라면 <span class="math inline">\(d^2\)</span>의 평균은 <span class="math inline">\(2p\)</span>, 표준편차는 <span class="math inline">\(\sqrt{8p}\)</span>이므로 상대적인 변동은 <span class="math inline">\(\sqrt{2/p}\)</span>로 줄어든다. 거리 <span class="math inline">\(d\)</span> 자체로 보면 평균은 <span class="math inline">\(\sqrt{2p}\)</span>로 커지는데 표준편차는 약 1로 <strong>그대로</strong>이다. 분포가 좁아지는 것이 아니라 평균이 멀리 달아나서 상대적 차이가 사라지는 것이다. 이는 계산상의 문제가 아니라 확률적 현상이다.</p>
+<p>그렇다면 고차원에서는 이웃이라는 개념을 버려야 할까? 이미지와 문장의 임베딩은 수백~수천 차원인데도 최근접 이웃 검색이 잘 작동한다. 차이는 <strong>늘어나는 차원에 무엇이 들어 있는가</strong>에 있다.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 차원과 거리: 상대적 차이는 줄지만, 구조가 있으면 이웃은 살아 있다</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nn_acc(shift, p, n<span class="op">=</span><span class="dv">400</span>):</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> np.repeat([<span class="dv">0</span>, <span class="dv">1</span>], n <span class="op">//</span> <span class="dv">2</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> rng.standard_normal((n, p)) <span class="op">+</span> np.outer(g, shift)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> ((X[:, <span class="va">None</span>] <span class="op">-</span> X[<span class="va">None</span>]) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">2</span>) <span class="cf">if</span> p <span class="op">&lt;=</span> <span class="dv">100</span> <span class="cf">else</span> <span class="op">\</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        (X<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>)[:, <span class="va">None</span>] <span class="op">+</span> (X<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> X <span class="op">@</span> X.T</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    np.fill_diagonal(D, np.inf)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (g[D.argmin(axis<span class="op">=</span><span class="dv">1</span>)] <span class="op">==</span> g).mean()</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"  차원  (최대-최소)/최소   거리의 평균  표준편차"</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>      <span class="st">"   이웃 일치: 신호 2개   신호 전체"</span>)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> p <span class="kw">in</span> (<span class="dv">2</span>, <span class="dv">10</span>, <span class="dv">100</span>, <span class="dv">1000</span>):</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.linalg.norm(rng.standard_normal((<span class="dv">1000</span>, p))</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>                       <span class="op">-</span> rng.standard_normal(p), axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    two <span class="op">=</span> np.r_[<span class="fl">2.0</span>, <span class="fl">2.0</span>, np.zeros(p <span class="op">-</span> <span class="dv">2</span>)]        <span class="co"># 두 변수만 집단을 가름</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.mean([nn_acc(two, p) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)])</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> np.mean([nn_acc(np.full(p, <span class="fl">0.5</span>), p) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)])</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>p<span class="sc">:6d}{</span>(d.<span class="bu">max</span>() <span class="op">-</span> d.<span class="bu">min</span>()) <span class="op">/</span> d<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:14.2f}{</span>d<span class="sc">.</span>mean()<span class="sc">:15.2f}</span><span class="ss">"</span></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>d<span class="sc">.</span>std()<span class="sc">:10.2f}{</span>a<span class="sc">:17.2f}{</span>b<span class="sc">:14.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>  차원  (최대-최소)/최소   거리의 평균  표준편차   이웃 일치: 신호 2개   신호 전체</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>     2        157.15           1.42      0.70             0.87          0.53</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    10          2.51           4.19      0.82             0.85          0.68</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>   100          0.43          14.52      0.81             0.71          0.93</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  1000          0.14          44.97      0.85             0.58          1.00</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_conc.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>(a) 두 점 사이의 거리. 차원이 커지면 평균은 커지지만 폭은 그대로이다. (b) 최근접 이웃이 같은 집단일 확률. 늘어난 차원이 잡음이면 떨어지고, 약한 신호라도 담고 있으면 올라간다.</figcaption>
+</figure>
+</div>
+<ul>
+<li>앞의 세 열은 구조 없는 자료이다. 상대적 차이가 157에서 0.14로 줄고, 표준편차는 0.7~0.85에 머문다.</li>
+<li>집단 정보가 두 변수에만 있으면 잡음 차원이 쌓일수록 이웃이 우연 수준(0.5)으로 떨어진다.</li>
+<li>모든 변수가 약한 신호(평균 차이 0.5)를 가지면 차원이 <strong>늘수록 좋아진다</strong>. 신호의 제곱거리는 <span class="math inline">\(p\)</span>에 비례하고, 그 흔들림은 <span class="math inline">\(\sqrt p\)</span>에 비례하기 때문이다.</li>
+</ul>
+<p>그러므로 “고차원이라 거리를 못 쓴다”가 아니라 “<strong>정보 없는 차원</strong>이 많아 거리를 못 쓴다”가 정확하다. 실제 자료는 변수들이 강하게 얽혀 실질적인 차원(내재 차원)이 훨씬 낮은 경우가 많다.</p>
 </section>
 <section id="거리-붕괴가-초래하는-결과" class="level4" data-number="3.3.3">
 <h4 data-number="3.3.3" class="anchored" data-anchor-id="거리-붕괴가-초래하는-결과"><span class="header-section-number">3.3.3</span> 거리 붕괴가 초래하는 결과</h4>
@@ -1059,6 +1405,10 @@ K-means가 구조적으로 실패하는 4가지 상황
 <p><span class="math display">\[\frac{\max_i d(x, x_i) - \min_i d(x, x_i)}{\min_i d(x, x_i)} \to 0 \quad \text{(차원 } p \to \infty\text{)}\]</span></p>
 <p><strong>결과</strong>: 모든 점이 비슷한 거리에 위치 → “가깝다”는 개념이 무의미해짐</p>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>영향</th>
@@ -1068,27 +1418,29 @@ K-means가 구조적으로 실패하는 4가지 상황
 <tbody>
 <tr class="odd">
 <td>최근접 이웃</td>
-<td>의미 상실</td>
+<td>변별력 저하, 일부 점이 수많은 점의 이웃이 되는 허브 현상</td>
 </tr>
 <tr class="even">
 <td>K-means 군집화</td>
-<td>품질 급격히 저하</td>
+<td>품질 저하, 초기값에 따라 결과가 달라짐</td>
 </tr>
 <tr class="odd">
 <td>이상치 탐지</td>
-<td>거리 기반 탐지 실패</td>
+<td>거리 기반 점수의 차이가 작아짐</td>
 </tr>
 </tbody>
 </table>
+<p><strong>조건</strong>: 늘어나는 차원이 잡음일 때의 이야기이다. 신호가 여러 변수에 퍼져 있거나 내재 차원이 낮으면 거리는 고차원에서도 쓸모가 있다.</p>
 </div>
 </div>
-<p>이러한 현상은 최근접 이웃의 의미 상실, K-means 군집 품질 저하, 거리 기반 이상치 탐지의 실패로 이어진다. 즉, 고차원 공간에서는 거리 자체가 정보를 충분히 담지 못한다.</p>
+<p>이러한 현상은 최근접 이웃의 의미 상실, K-means 군집 품질 저하, 거리 기반 이상치 탐지의 실패로 이어질 수 있다. 즉, 잡음이 지배하는 고차원 공간에서는 거리 자체가 정보를 충분히 담지 못한다.</p>
 </section>
 </section>
 <section id="거리유사도-사용의-통계적-교훈" class="level3" data-number="3.4">
 <h3 data-number="3.4" class="anchored" data-anchor-id="거리유사도-사용의-통계적-교훈"><span class="header-section-number">3.4</span> 거리·유사도 사용의 통계적 교훈</h3>
-<p>거리 기반 방법이 의미 있으려면 차원이 충분히 낮고, 변수의 스케일과 분포가 안정적이며, 선택한 거리 정의가 문제 구조와 일치해야 한다. 이 중 하나라도 어긋나면 결과는 쉽게 왜곡된다.</p>
+<p>거리 기반 방법이 의미 있으려면 잡음 차원이 적고, 변수의 스케일과 분포가 안정적이며, 선택한 거리 정의가 문제 구조와 일치해야 한다. 이 중 하나라도 어긋나면 결과는 쉽게 왜곡된다.</p>
 <p>이러한 한계를 인식하면, 거리 자체를 개선하기보다는 다음과 같은 대안적 사고로 이어지게 된다. 차원 축소나 표현 학습을 통해 의미 있는 저차원 공간을 먼저 구성하거나, 확률 기반 유사도를 사용하는 방법, 또는 순위나 이웃 관계를 중심으로 한 분석으로 관점을 전환하는 것이다.</p>
+<p>최근의 답은 대부분 첫째, 곧 <strong>표현학습</strong>이다. 원자료의 픽셀이나 단어 빈도 위에서 거리를 재는 대신, 의미가 비슷하면 가깝도록 <strong>학습된</strong> 공간으로 옮긴 다음 거리를 잰다. 거리를 고르는 문제가 표현을 고르는 문제로 바뀐 셈이다(마지막 절).</p>
 </section>
 <section id="거리유사도-사용을-위한-점검-질문" class="level3" data-number="3.5">
 <h3 data-number="3.5" class="anchored" data-anchor-id="거리유사도-사용을-위한-점검-질문"><span class="header-section-number">3.5</span> 거리·유사도 사용을 위한 점검 질문</h3>
@@ -1120,32 +1472,87 @@ K-means가 구조적으로 실패하는 4가지 상황
 <p>GMM은 다음과 같은 생성 모형을 가정한다. 각 관측치 <span class="math inline">\(x_{i}\)</span>에 대해 잠재변수 <span class="math inline">\(Z_{i}\)</span>가 먼저 생성되며, <span class="math inline">\(Z_{i} = k\)</span>일 확률은 <span class="math inline">\(\pi_{k}\)</span>이다. 이후 <span class="math inline">\(Z_{i}\)</span>가 주어졌을 때 관측치는 다음 분포에서 생성된다.</p>
 <p><span class="math display">\[X_{i} \mid Z_{i} = k \sim \mathcal{N}(\mu_{k},\Sigma_{k})\]</span></p>
 <p>따라서 주변 분포는 다음과 같은 혼합분포 형태를 갖는다.</p>
-<p><span class="math display">\[p(x_{i}) = \overset{K}{\sum_{k = 1}}\pi_{k}\mathcal{N}(x_{i} \mid \mu_{k},\Sigma_{k})\]</span></p>
+<p><span class="math display">\[p(x_{i}) = \sum_{k=1}^{K}\pi_{k}\,\mathcal{N}(x_{i} \mid \mu_{k},\Sigma_{k}),\qquad \pi_k\ge0,\ \sum_k\pi_k=1\]</span></p>
 <p>이 관점에서 군집은 중심점이 아니라, 평균과 공분산을 가진 확률분포로 정의된다.</p>
 </section>
 <section id="확률적-군집의-의미" class="level4" data-number="4.2.2">
 <h4 data-number="4.2.2" class="anchored" data-anchor-id="확률적-군집의-의미"><span class="header-section-number">4.2.2</span> 확률적 군집의 의미</h4>
-<p>GMM에서의 군집은 서로 겹칠 수 있으며, 하나의 관측치는 여러 군집에 부분적으로 속할 수 있다. 이는 군집 경계가 명확하지 않은 현실 데이터의 구조를 보다 자연스럽게 반영한다.</p>
+<p>GMM에서의 군집은 서로 겹칠 수 있으며, 하나의 관측치는 여러 군집에 부분적으로 속할 수 있다. 엄밀히는 “여러 군집에 조금씩 속한다”가 아니라 “한 군집에서 나왔지만 <strong>어느 것인지 모른다</strong>”는 뜻이다. 생성 모형에서 <span class="math inline">\(Z_i\)</span>는 값을 하나만 갖고, 책임도는 그에 대한 사후확률이다. 정말로 여러 집단의 성질을 나누어 갖는 자료(한 문서의 여러 주제)에는 혼합소속 모형(LDA)이 맞는다. 이는 군집 경계가 명확하지 않은 현실 데이터의 구조를 보다 자연스럽게 반영한다.</p>
 </section>
 </section>
 <section id="em-알고리즘의-통계적-의미" class="level3" data-number="4.3">
 <h3 data-number="4.3" class="anchored" data-anchor-id="em-알고리즘의-통계적-의미"><span class="header-section-number">4.3</span> EM 알고리즘의 통계적 의미</h3>
 <section id="e-step-책임도의-기대값" class="level4" data-number="4.3.1">
 <h4 data-number="4.3.1" class="anchored" data-anchor-id="e-step-책임도의-기대값"><span class="header-section-number">4.3.1</span> E-step: 책임도의 기대값</h4>
-<p>GMM의 학습은 직접적인 최대우도추정이 어렵기 때문에 EM 알고리즘을 사용한다. E-step에서는 현재 파라미터 값 하에서 각 관측치가 군집 k에서 생성되었을 확률을 계산한다.</p>
+<p>GMM의 로그우도는 <span class="math inline">\(\ell(\theta)=\sum_i\log\sum_k\pi_k\mathcal N(x_i\mid\mu_k,\Sigma_k)\)</span>이다. 로그 안에 합이 있어 닫힌 해가 없다. 직접적인 최대우도추정이 어렵기 때문에 EM 알고리즘을 사용한다. 소속 <span class="math inline">\(Z_i\)</span>를 안다면 군집마다 평균과 공분산을 계산하면 끝나는 문제이므로, 모르는 소속을 그 <strong>조건부 기댓값</strong>으로 채우고 푸는 일을 되풀이한다. E-step에서는 현재 파라미터 값 하에서 각 관측치가 군집 k에서 생성되었을 확률을 계산한다.</p>
 <p><span class="math display">\[\gamma_{ik} = \mathbb{P}(Z_{i} = k \mid x_{i}) = \frac{\pi_{k}\mathcal{N}(x_{i} \mid \mu_{k},\Sigma_{k})}{\sum_{j = 1}^{K}\pi_{j}\mathcal{N}(x_{i} \mid \mu_{j},\Sigma_{j})}\]</span></p>
-<p>이 값은 책임도(responsibility)로 불리며, 관측치 x_i에 대해 군집 k가 설명하는 비중을 의미한다.</p>
+<p>이 값은 책임도(responsibility)로 불리며, 관측치 <span class="math inline">\(x_i\)</span>에 대해 군집 <span class="math inline">\(k\)</span>가 설명하는 비중을 의미한다.</p>
 </section>
 <section id="m-step-가중-최대우도추정" class="level4" data-number="4.3.2">
 <h4 data-number="4.3.2" class="anchored" data-anchor-id="m-step-가중-최대우도추정"><span class="header-section-number">4.3.2</span> M-step: 가중 최대우도추정</h4>
-<p>M-step에서는 책임도를 가중치로 사용하여 파라미터를 갱신한다. 즉, 각 군집의 평균과 공분산은 해당 군집에 대한 책임도가 높은 관측치들에 의해 더 크게 영향을 받는다.</p>
-<p>이 과정은 확률적 할당 하에서의 가중 MLE로 해석할 수 있다. EM 알고리즘은 우도를 단조 증가시키며, 확률적 군집 구조를 점진적으로 정교화한다.</p>
+<p>M-step에서는 책임도를 가중치로 사용하여 파라미터를 갱신한다. 즉, 각 군집의 평균과 공분산은 해당 군집에 대한 책임도가 높은 관측치들에 의해 더 크게 영향을 받는다. <span class="math inline">\(N_k=\sum_i\gamma_{ik}\)</span>를 군집 <span class="math inline">\(k\)</span>의 유효 관측치 수라 하면</p>
+<p><span class="math display">\[\hat\pi_k=\frac{N_k}{n},\qquad \hat\mu_k=\frac{1}{N_k}\sum_i\gamma_{ik}x_i,\qquad \hat\Sigma_k=\frac{1}{N_k}\sum_i\gamma_{ik}(x_i-\hat\mu_k)(x_i-\hat\mu_k)^\top\]</span></p>
+<p>이다. 이 과정은 확률적 할당 하에서의 가중 MLE로 해석할 수 있다. EM 알고리즘은 우도를 <strong>감소시키지 않으며</strong>, 확률적 군집 구조를 점진적으로 정교화한다.</p>
+<p><strong>왜 우도가 줄지 않는가.</strong> 임의의 분포 <span class="math inline">\(q_i(k)\)</span>에 대해 옌센 부등식을 쓰면</p>
+<p><span class="math display">\[\ell(\theta)\ \ge\ \sum_i\sum_kq_i(k)\log\frac{\pi_k\mathcal N(x_i\mid\mu_k,\Sigma_k)}{q_i(k)}\]</span></p>
+<p>이고, <span class="math inline">\(q_i(k)=\gamma_{ik}\)</span>일 때 등호가 성립한다. E 단계는 이 아래 한계를 현재 우도에 <strong>맞닿게</strong> 올리고, M 단계는 아래 한계를 <span class="math inline">\(\theta\)</span>에 대해 최대화한다. 따라서 새 우도는 옛 우도보다 작을 수 없다. 같은 부등식이 변분 오토인코더와 확산모형의 학습 목표(ELBO)에도 그대로 쓰인다.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: GMM 추정의 세 가지 함정">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+주의: GMM 추정의 세 가지 함정
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><strong>우도가 무한대로 갈 수 있다.</strong> 어느 군집의 평균을 관측치 하나에 정확히 놓고 분산을 0으로 보내면 우도가 끝없이 커진다. 공분산이 자유로운 GMM에는 전역 최대우도추정값이 존재하지 않으며, 우리가 원하는 것은 의미 있는 <strong>지역 최대</strong>이다. 소프트웨어는 공분산의 대각에 작은 값을 더해(scikit-learn의 <code>reg_covar</code>) 막는다. 관측치가 몇 개뿐인 군집이 나오면 의심한다.</li>
+<li><strong>지역 최적해</strong>에 멈춘다. 초기값을 바꾸어 여러 번 돌리고 우도가 가장 큰 해를 쓴다.</li>
+<li><strong>이름 바꾸기</strong>(label switching). 군집의 번호를 서로 바꾸어도 우도가 같다. 번호에는 의미가 없으며, 두 번의 분석을 비교할 때는 번호를 맞추거나 ARI를 쓴다.</li>
+</ol>
+</div>
+</div>
+<p><strong>군집 수와 모양 고르기: BIC.</strong> 우도는 <span class="math inline">\(K\)</span>를 늘리면 커지므로 그대로 비교할 수 없다. GMM은 확률모형이므로 <span class="math inline">\(\text{BIC}=-2\hat\ell+q\log n\)</span>을 쓸 수 있다. <span class="math inline">\(q\)</span>는 자유모수의 수로, 완전한 공분산이면 <span class="math inline">\(q=(K-1)+Kp+Kp(p+1)/2\)</span>이다. K-means의 팔꿈치 그림보다 근거가 분명하고, 군집 수와 <strong>공분산의 모양</strong>을 함께 고를 수 있다.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 크기와 방향이 다른 세 군집: K-means와 GMM, 그리고 BIC</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>sizes <span class="op">=</span> (<span class="dv">400</span>, <span class="dv">400</span>, <span class="dv">100</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>mus <span class="op">=</span> [(<span class="dv">0</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">5</span>), (<span class="dv">7</span>, <span class="fl">2.5</span>)]</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>covs <span class="op">=</span> [[[<span class="dv">9</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="fl">0.5</span>]], [[<span class="dv">9</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="fl">0.5</span>]], [[<span class="fl">0.3</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="fl">0.3</span>]]]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> np.vstack([rng.multivariate_normal(m, S, k)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>               <span class="cf">for</span> m, S, k <span class="kw">in</span> <span class="bu">zip</span>(mus, covs, sizes)])</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> np.repeat([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>], sizes)</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>km <span class="op">=</span> KMeans(<span class="dv">3</span>, n_init<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit_predict(X)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"K-means ARI </span><span class="sc">{</span>ari(g, km)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"공분산     K=1     K=2     K=3     K=4     K=5    (BIC, 작을수록 좋음)"</span>)</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ct <span class="kw">in</span> (<span class="st">"spherical"</span>, <span class="st">"diag"</span>, <span class="st">"full"</span>):</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> [GaussianMixture(k, covariance_type<span class="op">=</span>ct, n_init<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>         .fit(X).bic(X) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">6</span>)]</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>ct<span class="sc">:9s}</span><span class="ss">"</span> <span class="op">+</span> <span class="st">""</span>.join(<span class="ss">f"</span><span class="sc">{</span>v<span class="sc">:8.0f}</span><span class="ss">"</span> <span class="cf">for</span> v <span class="kw">in</span> b))</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>gm <span class="op">=</span> GaussianMixture(<span class="dv">3</span>, covariance_type<span class="op">=</span><span class="st">"diag"</span>, n_init<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit(X)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> gm.predict_proba(X).<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"GMM(diag, 3) ARI </span><span class="sc">{</span>ari(g, gm.predict(X))<span class="sc">:.2f}</span><span class="ss">"</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"   최대 책임도가 0.9 미만인 비율 </span><span class="sc">{</span>(r <span class="op">&lt;</span> <span class="fl">0.9</span>)<span class="sc">.</span>mean()<span class="sc">:.1%}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>K-means ARI 0.64</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>공분산     K=1     K=2     K=3     K=4     K=5    (BIC, 작을수록 좋음)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>spherical    9235    8863    8797    8787    8652</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>diag         9107    9114    7897    7924    7958</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>full         9113    8418    7915    7948    7987</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>GMM(diag, 3) ARI 1.00   최대 책임도가 0.9 미만인 비율 0.7%</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_gmm.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) K-means는 긴 군집의 오른쪽 끝을 잘라 작은 군집에 붙인다. (b) GMM은 모양과 크기가 다른 군집을 되찾는다. 타원은 2 표준편차이다. (c) BIC는 대각 공분산, <span class="math inline">\(K=3\)</span>을 고른다.</figcaption>
+</figure>
+</div>
+<p>공분산을 구형으로 제한하면 BIC가 <span class="math inline">\(K=5\)</span>에서도 계속 내려간다. 긴 군집을 작은 공 여러 개로 덮으려 하기 때문이다. 여기에 중요한 교훈이 있다. <strong>혼합모형의 성분 수는 군집의 수와 다를 수 있다.</strong> 군집 하나가 정규분포가 아니면 여러 성분으로 근사된다. BIC가 고르는 것은 밀도를 잘 근사하는 성분 수이므로, 해석 단계에서 겹치는 성분을 합치기도 한다(Baudry 외 2010).</p>
 </section>
 </section>
 <section id="k-means는-gmm의-특수한-경우" class="level3" data-number="4.4">
 <h3 data-number="4.4" class="anchored" data-anchor-id="k-means는-gmm의-특수한-경우"><span class="header-section-number">4.4</span> K-means는 GMM의 특수한 경우</h3>
-<p>K-means와 GMM은 전혀 다른 알고리즘처럼 보이지만, 특정 가정 하에서는 동일한 문제로 귀결된다. 모든 군집이 동일한 공분산 <span class="math inline">\(\Sigma_{k} = \sigma^{2}I\)</span>를 갖고, 혼합 비율이 동일하며, 책임도가 0 또는 1로 제한되는 경우를 생각해 보자.</p>
-<p>이 경우 GMM의 우도 최대화 문제는 각 관측치를 가장 가까운 평균에 할당하는 문제로 단순화된다. 이는 곧 K-means의 목적함수와 동일해진다.</p>
+<p>K-means와 GMM은 전혀 다른 알고리즘처럼 보이지만, 특정 가정 하에서는 동일한 문제로 귀결된다. 모든 군집이 동일한 공분산 <span class="math inline">\(\Sigma_{k} = \sigma^{2}I\)</span>를 갖는다고 하고 <span class="math inline">\(\sigma^2\)</span>을 고정된 값으로 두면 책임도는</p>
+<p><span class="math display">\[\gamma_{ik}=\frac{\pi_k\exp\{-\lVert x_i-\mu_k\rVert^2/2\sigma^2\}}{\sum_j\pi_j\exp\{-\lVert x_i-\mu_j\rVert^2/2\sigma^2\}}\]</span></p>
+<p>이다. 거리의 제곱에 대한 <strong>소프트맥스</strong>이며 <span class="math inline">\(\sigma^2\)</span>이 온도 역할을 한다. <span class="math inline">\(\sigma^2\to0\)</span>이면 가장 가까운 중심의 책임도가 1, 나머지가 0이 된다. 혼합 비율 <span class="math inline">\(\pi_k\)</span>의 영향도 사라지므로 비율이 같다는 가정은 이 극한에서 따로 필요하지 않다.</p>
+<p>이때 E 단계는 “가장 가까운 평균에 할당”, M 단계는 “할당된 점들의 평균”이 되어 로이드 알고리즘과 같아진다. <span class="math inline">\(\sigma^2\)</span>이 0이 아닌 보통의 구형 GMM과 K-means는 다르다. 앞에서 본 <span class="math inline">\(\pm1\)</span>과 <span class="math inline">\(\pm1.17\)</span>의 차이가 그것이다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1196,8 +1603,18 @@ K-means vs GMM 비교
 <td style="text-align: center;">확률로 표현</td>
 </tr>
 <tr class="even">
+<td><strong>중심의 추정</strong></td>
+<td style="text-align: center;">겹치면 바깥으로 치우침</td>
+<td style="text-align: center;">모형이 맞으면 일치추정</td>
+</tr>
+<tr class="odd">
+<td><strong>군집 수 선택</strong></td>
+<td style="text-align: center;">실루엣, 갭 통계량</td>
+<td style="text-align: center;">BIC, 교차검증 우도</td>
+</tr>
+<tr class="even">
 <td><strong>관계</strong></td>
-<td style="text-align: center;">GMM의 특수 사례 (<span class="math inline">\(\Sigma_k = \sigma^2 I\)</span>, 결정적 할당)</td>
+<td style="text-align: center;">GMM의 극한 (<span class="math inline">\(\Sigma_k = \sigma^2 I\)</span>, <span class="math inline">\(\sigma^2\to0\)</span>)</td>
 <td style="text-align: center;">K-means의 일반화</td>
 </tr>
 </tbody>
@@ -1211,10 +1628,805 @@ K-means vs GMM 비교
 <p>GMM은 다음과 같은 상황에서 특히 유리하다. 첫째, 군집마다 분산 구조가 다른 경우이다. K-means는 동일 분산을 가정하므로 이러한 차이를 반영하지 못한다.</p>
 <p>둘째, 군집이 서로 겹치는 경우이다. 거리 기반 방법은 경계를 강제로 나누지만, GMM은 겹침을 확률로 표현할 수 있다.</p>
 <p>셋째, 군집 할당의 불확실성이 중요한 문제이다. 예를 들어 위험 평가나 의사결정 문제에서는 단일 군집 할당보다 확률 정보가 더 유용하다.</p>
+<p>반대로 GMM이 불리한 때도 있다. 완전한 공분산은 군집마다 <span class="math inline">\(p(p+1)/2\)</span>개의 모수를 요구하므로 변수가 많고 표본이 적으면 추정이 무너진다. 이때는 대각 공분산, 공통 공분산, 또는 PCA로 줄인 뒤의 GMM을 쓴다. 군집이 정규분포와 거리가 멀거나 배경 잡음이 많으면 다음 절의 밀도 기반 방법이 낫다. 책임도가 0.99라고 해서 정말 확실한 것도 아니다. 그 확률은 <strong>모형이 맞다는 조건</strong> 아래의 값이다.</p>
 <p>이러한 관점에서 GMM은 단순한 군집 알고리즘이 아니라, 군집 구조에 대한 확률적 해석을 제공하는 통계적 모형으로 이해할 수 있다.</p>
-
-
 </section>
+</section>
+<section id="이-장의-확장-비지도학습의-검증과-최근-발전" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="이-장의-확장-비지도학습의-검증과-최근-발전"><span class="header-section-number">5</span> 이 장의 확장: 비지도학습의 검증과 최근 발전</h2>
+<p>네 절에서 살핀 방법은 모두 “평균과 분산”의 언어로 쓰였다. 이 절에서는 그 밖의 정의로 시야를 넓히고, 정답이 없는 상황에서 결과를 어떻게 검증하는지, 그리고 최근 몇 년 사이에 무엇이 달라졌는지 정리한다.</p>
+<p><strong>밀도로 정의하는 군집.</strong> DBSCAN(1996)은 반지름 <span class="math inline">\(\varepsilon\)</span> 안에 이웃이 일정 수 이상인 점을 핵심점으로 삼고, 서로 이어진 핵심점을 한 군집으로 묶는다. 군집의 모양을 가정하지 않고 외딴 점은 <strong>잡음</strong>으로 남긴다. 다만 <span class="math inline">\(\varepsilon\)</span> 하나로는 밀도가 다른 군집을 함께 잡지 못한다. <strong>HDBSCAN</strong>(Campello 외 2013)은 모든 <span class="math inline">\(\varepsilon\)</span>의 결과를 계층으로 엮은 뒤 넓은 범위에서 살아남는 군집을 고른다. 사용자는 최소 군집 크기만 정하면 되고, scikit-learn에는 1.3판(2023)부터 들어 있다.</p>
+<p><strong>그래프로 정의하는 군집.</strong> 스펙트럴 군집은 가까운 점끼리 이은 그래프를 만들고, 그 라플라시안 행렬의 작은 고유값에 대응하는 고유벡터 위에서 K-means를 한다. 그래프를 적은 비용으로 자르는 문제의 완화된 해이다.</p>
+<p>이들을 같은 조건에서 비교해 보자. K-means·Ward·GMM·스펙트럴에는 정답 군집 수를 알려 주었고, HDBSCAN에는 최소 군집 크기 20만 주었다.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 다섯 모양의 자료, 다섯 가지 군집 방법 (군집 수는 정답을 알려 줌)</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> make_blobs, make_moons</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.cluster <span class="im">import</span> AgglomerativeClustering, SpectralClustering, HDBSCAN</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> shapes(s):</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.random.default_rng(s)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    blob, gb <span class="op">=</span> make_blobs(<span class="dv">500</span>, centers<span class="op">=</span>[(<span class="op">-</span><span class="dv">5</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">5</span>), (<span class="dv">5</span>, <span class="dv">0</span>)],</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>                          random_state<span class="op">=</span>s)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    ell <span class="op">=</span> np.vstack([r.normal((<span class="dv">0</span>, <span class="dv">4</span> <span class="op">*</span> k), (<span class="dv">4</span>, <span class="fl">0.5</span>), (<span class="dv">170</span>, <span class="dv">2</span>))</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)])</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    var <span class="op">=</span> np.vstack([r.normal((<span class="dv">0</span>, <span class="dv">0</span>), <span class="fl">2.5</span>, (<span class="dv">400</span>, <span class="dv">2</span>)),</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>                     r.normal((<span class="dv">7</span>, <span class="dv">0</span>), <span class="fl">0.4</span>, (<span class="dv">50</span>, <span class="dv">2</span>)),</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>                     r.normal((<span class="dv">7</span>, <span class="dv">4</span>), <span class="fl">0.4</span>, (<span class="dv">50</span>, <span class="dv">2</span>))])</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    moon, gm_ <span class="op">=</span> make_moons(<span class="dv">500</span>, noise<span class="op">=</span><span class="fl">0.06</span>, random_state<span class="op">=</span>s)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    noisy <span class="op">=</span> np.vstack([blob[:<span class="dv">400</span>], r.uniform(<span class="op">-</span><span class="dv">15</span>, <span class="dv">15</span>, (<span class="dv">60</span>, <span class="dv">2</span>))])</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"구형"</span>: (blob, gb), <span class="st">"길쭉함"</span>: (ell, np.repeat([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>], <span class="dv">170</span>)),</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>            <span class="st">"크기 다름"</span>: (var, np.repeat([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>], [<span class="dv">400</span>, <span class="dv">50</span>, <span class="dv">50</span>])),</span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>            <span class="st">"초승달"</span>: (moon, gm_), <span class="st">"배경 잡음"</span>: (noisy, gb[:<span class="dv">400</span>])}</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> methods(k):</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"K-means"</span>: KMeans(k, n_init<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>            <span class="st">"Ward"</span>: AgglomerativeClustering(k),</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>            <span class="st">"GMM"</span>: GaussianMixture(k, n_init<span class="op">=</span><span class="dv">20</span>, init_params<span class="op">=</span><span class="st">"k-means++"</span>,</span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>                                   random_state<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>            <span class="st">"스펙트럴"</span>: SpectralClustering(k, affinity<span class="op">=</span><span class="st">"nearest_neighbors"</span>,</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>                                       random_state<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>            <span class="st">"HDBSCAN"</span>: HDBSCAN(min_cluster_size<span class="op">=</span><span class="dv">20</span>, copy<span class="op">=</span><span class="va">True</span>)}</span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> {}</span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>):</span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> d, (X, g) <span class="kw">in</span> shapes(s).items():</span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> m, f <span class="kw">in</span> methods(<span class="bu">len</span>(<span class="bu">set</span>(g))).items():</span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a>            lab <span class="op">=</span> f.fit_predict(X)[:<span class="bu">len</span>(g)]       <span class="co"># 배경 잡음은 채점에서 뺌</span></span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>            res.setdefault((d, m), []).append(ari(g, lab))</span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> <span class="bu">list</span>(methods(<span class="dv">2</span>))</span>
+<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"자료      "</span> <span class="op">+</span> <span class="st">""</span>.join(<span class="ss">f"</span><span class="sc">{</span>m<span class="sc">:&gt;10s}</span><span class="ss">"</span> <span class="cf">for</span> m <span class="kw">in</span> names))</span>
+<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> d <span class="kw">in</span> shapes(<span class="dv">0</span>):</span>
+<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>d<span class="sc">:8s}</span><span class="ss">"</span> <span class="op">+</span> <span class="st">""</span>.join(<span class="ss">f"</span><span class="sc">{</span>np<span class="sc">.</span>mean(res[d, m])<span class="sc">:10.2f}</span><span class="ss">"</span> <span class="cf">for</span> m <span class="kw">in</span> names))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>자료         K-means      Ward       GMM      스펙트럴   HDBSCAN</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>구형            1.00      1.00      1.00      1.00      0.98</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>길쭉함           0.34      0.30      1.00      0.99      0.74</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>크기 다름         0.25      0.33      0.90      0.93      0.58</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>초승달           0.26      0.44      0.23      1.00      0.99</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>배경 잡음         1.00      1.00      0.57      1.00      0.98</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_bench.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>다섯 자료와 다섯 방법. 숫자는 5회 평균 ARI이고, 회색 점은 HDBSCAN이 잡음으로 분류한 점이다. 색의 번호에는 의미가 없다.</figcaption>
+</figure>
+</div>
+<ul>
+<li>모든 자료에서 이기는 방법은 없다. <strong>군집의 정의가 자료의 모양과 맞으면</strong> 이긴다. GMM은 타원형에서 완벽하고 초승달에서 실패하며, 배경 잡음이 있으면 성분 하나를 넓은 잡음에 써 버린다.</li>
+<li>HDBSCAN의 낮은 점수(길쭉함, 크기 다름)는 군집의 <strong>가장자리를 잡음으로</strong> 돌렸기 때문이다. 핵심부는 바르게 나누었다. 모든 점을 배정해야 하는 문제인지에 따라 평가가 달라진다.</li>
+<li>스펙트럴이 두루 좋았던 것은 정답 <span class="math inline">\(K\)</span>를 알려 주었고 군집 사이에 틈이 있는 자료만 골랐기 때문이다. 이웃 수의 선택에 민감하고, 큰 자료에서는 계산이 무겁다.</li>
+<li>이론으로도 만능은 없다. Kleinberg(2002)는 척도 불변, 모든 분할의 가능성, 일관성이라는 세 가지 자연스러운 조건을 동시에 만족하는 군집 함수가 <strong>존재하지 않음</strong>을 증명했다.</li>
+</ul>
+<p><strong>군집은 진짜인가: 이중 사용의 함정.</strong> 흔한 보고서의 흐름은 이렇다. K-means로 고객을 나눈다. 군집별로 변수의 평균을 비교하고 t검정이나 분산분석을 한다. p값이 0.001보다 작으니 “군집이 뚜렷하게 구분된다”고 쓴다. 군집이 <strong>전혀 없는</strong> 정규분포 자료에 이 절차를 500번 적용해 보자.</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 이중 사용: 군집이 없는 자료를 나눈 뒤 같은 변수로 두 군집을 비교</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> stats</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one(n<span class="op">=</span><span class="dv">100</span>, p<span class="op">=</span><span class="dv">2</span>):</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> rng.standard_normal((n, p))               <span class="co"># 군집 없음</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    new <span class="op">=</span> rng.standard_normal(n)                  <span class="co"># 군집화에 쓰지 않은 변수</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    lab <span class="op">=</span> KMeans(<span class="dv">2</span>, n_init<span class="op">=</span><span class="dv">3</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit_predict(X)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="kw">lambda</span> v: stats.ttest_ind(v[lab <span class="op">==</span> <span class="dv">0</span>], v[lab <span class="op">==</span> <span class="dv">1</span>],</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>                                  equal_var<span class="op">=</span><span class="va">False</span>).pvalue</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">min</span>(t(X[:, <span class="dv">0</span>]), t(X[:, <span class="dv">1</span>])), t(new)</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>P <span class="op">=</span> np.array([one() <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">500</span>)])</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a><span class="co"># 두 변수 중 작은 p를 쓰므로 0.025와 비교한다(본페로니)</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"군집화에 쓴 변수로 검정:   p &lt; 0.05인 비율 </span><span class="sc">{</span>np<span class="sc">.</span>mean(P[:, <span class="dv">0</span>] <span class="op">&lt;</span> <span class="fl">0.025</span>)<span class="sc">:.3f}</span><span class="ss">"</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"   p의 중앙값 </span><span class="sc">{</span>np<span class="sc">.</span>median(P[:, <span class="dv">0</span>])<span class="sc">:.1e}</span><span class="ss">"</span>)</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"쓰지 않은 변수로 검정:     p &lt; 0.05인 비율 </span><span class="sc">{</span>np<span class="sc">.</span>mean(P[:, <span class="dv">1</span>] <span class="op">&lt;</span> <span class="fl">0.05</span>)<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>군집화에 쓴 변수로 검정:   p &lt; 0.05인 비율 1.000   p의 중앙값 7.7e-20</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>쓰지 않은 변수로 검정:     p &lt; 0.05인 비율 0.056</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_dip.svg" class="img-fluid figure-img" style="width:95.0%"></p>
+<figcaption>(a) 정규분포 하나를 K-means가 둘로 나눈 모습. (b) 군집화에 쓴 변수로 검정하면(빨강, 본페로니 보정) p값이 언제나 0에 가깝고, 쓰지 않은 변수로 검정하면(파랑) 균등하게 퍼진다.</figcaption>
+</figure>
+</div>
+<p>500번 모두 “매우 유의”하다. 자료로 가설을 만들고 <strong>같은 자료로</strong> 그 가설을 검정했기 때문이다. 이 오류를 이중 사용(double dipping)이라 한다. 군집을 한쪽 자료로 만들고 다른 쪽에 배정한 뒤 검정하는 단순 표본분할로도 풀리지 않는다. 새 점들도 같은 변수의 값에 따라 배정되므로 차이가 날 수밖에 없다. 올바른 방법은 다음과 같다.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 28%">
+<col style="width: 71%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">물음</th>
+<th style="text-align: left;">방법</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">군집이 하나보다 많은가</td>
+<td style="text-align: left;">군집 없는 자료(정규분포 등)를 만들어 같은 지표를 비교: 갭 통계량, 모수적 부트스트랩</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">결과가 안정적인가</td>
+<td style="text-align: left;">부트스트랩·부분표본으로 다시 군집화하고 ARI의 분포를 본다</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">군집에 의미가 있는가</td>
+<td style="text-align: left;">군집화에 <strong>쓰지 않은</strong> 변수(재구매율, 예후)와의 관계를 본다</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">군집 간 차이의 p값이 꼭 필요한가</td>
+<td style="text-align: left;">군집화했다는 사실을 조건으로 거는 선택적 추론(Gao 외 2024; Chen-Witten 2023)</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="업데이트: 최근의 변화">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+업데이트: 최근의 변화
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>비지도에서 자기지도로.</strong> 자료의 일부를 가리고 나머지로 맞히게 하거나(BERT, GPT의 다음 단어 예측), 같은 이미지를 두 가지로 변형해 서로 가깝게 만드는(SimCLR 2020, DINOv2 2023) 방식이다. 정답을 자료 스스로 만들어 내므로 표지가 필요 없다. 오늘날 비지도학습의 가장 큰 성과는 군집이 아니라 이렇게 얻은 <strong>표현(임베딩)</strong>이다.</li>
+<li><strong>임베딩 위의 고전적 방법.</strong> 텍스트 분석의 표준 절차가 “문장 임베딩 → 차원축소(UMAP) → HDBSCAN → 군집 이름 붙이기”로 바뀌었다(BERTopic 2022). 최근에는 이름 붙이기를 언어모형에 맡긴다. 사람이 표본을 읽어 이름이 맞는지 확인하는 절차가 필요하다.</li>
+<li><strong>코사인 유사도에 대한 재검토.</strong> 임베딩 검색(RAG)의 기본값이지만, 학습 방식에 따라 임의의 척도 변환이 허용되어 코사인 값이 유일하게 정해지지 않을 수 있음이 밝혀졌다(Steck 외 2024). 유사도 0.8이 “비슷함”을 뜻하는 보편적 기준은 없으며, 사람이 판정한 자료로 임계값을 정해야 한다.</li>
+<li><strong>t-SNE·UMAP 그림의 해석.</strong> 두 방법은 가까운 이웃을 보존하는 데 집중한다. 군집의 <strong>크기, 군집 사이의 거리, 빈틈</strong>은 원래 공간의 것을 충실히 나타내지 않으며, 조율모수에 따라 모양이 달라진다. 단세포 유전체 자료에서 왜곡이 심각하다는 비판(Chari-Pachter 2023)이 큰 논쟁을 불렀다. 탐색용 그림으로 쓰고, 결론은 원래 공간이나 PCA 공간에서 확인한다.</li>
+<li><strong>오토인코더와 희소 표현.</strong> 선형 활성화와 제곱오차를 쓰는 오토인코더는 PCA와 같은 부분공간을 찾는다. 비선형으로 넓힌 것이 딥러닝의 차원축소이다. 거꾸로 표현을 <strong>더 넓고 희소하게</strong> 펼치는 희소 오토인코더는 2023년 이후 거대언어모형의 내부 표현을 사람이 읽을 수 있는 특징으로 분해하는 도구로 쓰인다.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="실무 순서: 군집분석">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+실무 순서: 군집분석
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><strong>목적</strong>을 적는다. 자연스러운 집단의 발견인가, 관리하기 쉬운 구획 나누기인가.</li>
+<li>변수를 고른다. 관련 없는 변수를 넣는 것이 가장 흔하고 해로운 실수이다. 나중에 검증에 쓸 변수는 <strong>빼 둔다</strong>.</li>
+<li>척도를 정하고(표준화 여부), 변수가 많으면 PCA나 임베딩으로 줄인다.</li>
+<li>그림을 그려 모양을 짐작하고, 정의가 다른 방법을 둘 이상 적용한다(예: GMM과 HDBSCAN).</li>
+<li>초기값을 여러 번 바꾸고, 군집 수는 지표와 해석 가능성을 함께 보아 정한다.</li>
+<li>군집 없는 자료와 비교하고, 재표본으로 <strong>안정성</strong>을 잰다.</li>
+<li>빼 둔 변수로 외부 타당성을 확인하고, 군집의 특징은 p값 없이 요약통계로 기술한다.</li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="보고 점검표">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+보고 점검표
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul class="task-list">
+<li><label><input type="checkbox">“군집”을 무엇으로 정의했는지(분산, 확률분포, 밀도) 밝혔는가</label></li>
+<li><label><input type="checkbox">거리와 표준화의 선택, 그 이유를 적었는가</label></li>
+<li><label><input type="checkbox">초기값의 수와 난수 시드를 적었는가</label></li>
+<li><label><input type="checkbox">주성분 개수의 근거가 카이저 규칙뿐이지 않은가, 평행분석이나 검증 오차와 비교했는가</label></li>
+<li><label><input type="checkbox">설명분산비율을 “중요도”라고 쓰지 않았는가</label></li>
+<li><label><input type="checkbox">군집 수를 고른 기준과, 다른 값에서의 결과를 함께 보였는가</label></li>
+<li><label><input type="checkbox">군집화에 쓴 변수로 구한 p값을 군집의 증거로 제시하지 않았는가</label></li>
+<li><label><input type="checkbox">안정성(재표본 ARI)과 외부 변수로 검증했는가</label></li>
+<li><label><input type="checkbox">t-SNE·UMAP 그림에서 군집의 크기나 거리를 해석하지 않았는가</label></li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장의 정리">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장의 정리
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>비지도학습은 채점할 정답이 없다. 어떤 자료에도 결과를 내놓으므로 <strong>구조의 정의</strong>와 <strong>검증</strong>이 핵심이다.</li>
+<li>PCA는 분산 최대화이자 재구성 오차 최소화이며, 등분산 잡음 모형의 최대우도 해이다. 분산이 큰 방향이 중요한 방향이라는 보장은 없다.</li>
+<li>순수한 잡음의 표본 고유값도 <span class="math inline">\((1-\sqrt{p/n})^2\)</span>에서 <span class="math inline">\((1+\sqrt{p/n})^2\)</span>까지 퍼진다. 기준선 없이 스크리 그림을 읽지 않는다.</li>
+<li>K-means는 제곱거리를 택했기 때문에 평균을 쓴다. 분류우도의 최대화이며, 군집이 겹치면 중심이 바깥으로 치우친다.</li>
+<li>군집 내 제곱합의 최소화와 군집 간 제곱합의 최대화는 같은 문제이다. 군집이 없어도 제곱합은 크게 준다.</li>
+<li>거리의 선택은 모형의 선택이다. 표준화는 단위가 다를 때 필요하지만 군집을 지울 수도 있다.</li>
+<li>거리 집중은 <strong>잡음 차원</strong>의 문제이다. 신호가 여러 차원에 퍼져 있으면 고차원이 오히려 돕는다.</li>
+<li>GMM은 소속의 불확실성을 확률로 나타내고 BIC로 모양과 개수를 고른다. EM은 우도를 줄이지 않지만 지역 최대에 멈추며, 공분산이 자유로우면 우도에 상한이 없다.</li>
+<li>군집을 만든 변수로 군집을 검정하면 언제나 유의하다. 쓰지 않은 변수와 재표본으로 검증한다.</li>
+</ul>
+</div>
+</div>
+</section>
+<section id="실습문제" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="실습문제">실습문제</h2>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 1. 방법 고르기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 상황에 알맞은 방법과 그 이유를 쓰시오.</p>
+<ol type="a">
+<li>GPS 기록에서 사람들이 자주 모이는 장소를 찾는다. 모양은 제각각이고 이동 중에 찍힌 점이 많다.</li>
+<li>고객을 영업사원 8명에게 비슷한 성향끼리 나누어 맡긴다. 집단이 “자연스러운” 것일 필요는 없다.</li>
+<li>두 품종이 섞인 물고기의 길이와 무게로 품종을 추정하되, 애매한 개체는 유전자 검사로 보낸다.</li>
+<li>상관이 높은 설문 문항 30개를 몇 개의 점수로 요약한다.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-16-contents" aria-controls="callout-16" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-16" class="callout-16-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p><strong>HDBSCAN</strong>(또는 DBSCAN). 모양을 가정하지 않고, 이동 중의 점을 잡음으로 남길 수 있다.</p></li>
+<li><p><strong>K-means</strong>. 목적이 구획 나누기이므로 군집이 실재하는지는 문제가 아니다. <span class="math inline">\(K=8\)</span>이 업무로 정해져 있고, 군집마다 대표 고객(중심)을 설명하기 쉽다. 담당 인원을 고르게 해야 하면 크기 제약을 더한 변형을 쓴다.</p></li>
+<li><p><strong>GMM</strong>. 책임도가 애매한 정도를 확률로 알려 주므로 “최대 책임도가 0.9 미만이면 검사”라는 규칙을 세울 수 있다. 길이와 무게의 상관은 완전한 공분산으로 반영한다.</p></li>
+<li><p><strong>PCA</strong>(요약 점수가 목적이면) 또는 <strong>요인분석</strong>(문항 뒤의 잠재 개념을 측정하려면). 문항마다 측정오차의 크기가 다르다고 보면 요인분석이 맞다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 2. 손으로 하는 PCA
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>공분산행렬이 <span class="math inline">\(S=\begin{pmatrix}5&amp;2\\2&amp;2\end{pmatrix}\)</span>이다.</p>
+<ol type="a">
+<li>고유값, 첫 주성분 방향, 설명분산비율을 구하시오.</li>
+<li>성분 하나로 복원할 때 관측치당 평균 재구성 오차는 얼마인가? 확률적 PCA(<span class="math inline">\(k=1\)</span>)의 잡음 분산 추정값은?</li>
+<li>상관행렬로 분석하면 방향과 비율이 어떻게 달라지는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-18-contents" aria-controls="callout-18" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-18" class="callout-18-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p><span class="math inline">\((5-\lambda)(2-\lambda)-4=\lambda^2-7\lambda+6=0\)</span>에서 <span class="math inline">\(\lambda=6,\,1\)</span>이다. <span class="math inline">\((S-6I)w=0\)</span>에서 <span class="math inline">\(w_1=(2,1)^\top/\sqrt5\)</span>이다. 비율은 <span class="math inline">\(6/7=0.857\)</span>이다.</p></li>
+<li><p>버린 고유값의 합이므로 <strong>1</strong>이다. <span class="math inline">\(\hat\sigma^2\)</span>은 버린 고유값의 평균이고, 버린 것이 하나뿐이므로 역시 1이다.</p></li>
+<li><p>상관계수는 <span class="math inline">\(2/\sqrt{10}=0.632\)</span>이다. 고유값은 <span class="math inline">\(1.632\)</span>와 <span class="math inline">\(0.368\)</span>, 방향은 언제나 <span class="math inline">\((1,1)^\top/\sqrt2\)</span>, 비율은 <span class="math inline">\(0.816\)</span>이다. 변수가 둘이면 상관행렬의 PCA는 상관의 크기와 상관없이 “두 표준화 변수의 평균”을 첫 성분으로 준다. 공분산행렬에서는 분산이 큰 첫 변수에 두 배의 무게가 실렸다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 3. 몇 개의 주성분이 진짜인가
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>표준화한 변수 50개, 관측치 200개의 상관행렬에서 고유값이 큰 순서대로 <span class="math inline">\(4.1,\ 2.6,\ 1.9,\ 1.7,\ 1.5,\dots\)</span>이다.</p>
+<ol type="a">
+<li>카이저 규칙은 적어도 몇 개를 남기는가?</li>
+<li>순수 잡음의 상한과 비교하면 몇 개가 남는가?</li>
+<li>이 비교의 한계를 하나 쓰시오.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-20-contents" aria-controls="callout-20" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-20" class="callout-20-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p>1보다 큰 고유값이 적어도 5개이므로 5개 이상을 남긴다.</p></li>
+<li><p>상한은 <span class="math inline">\((1+\sqrt{50/200})^2=1.5^2=2.25\)</span>이다. 4.1과 2.6만 넘으므로 <strong>2개</strong>이다.</p></li>
+<li><p>상한은 <span class="math inline">\(n\)</span>과 <span class="math inline">\(p\)</span>가 큰 극한의 값이고 잡음이 독립·등분산이라고 가정한다. 또한 고유값의 합이 50으로 고정되어 있어, 큰 신호가 있으면 나머지(잡음)의 평균 고유값이 1보다 작아진다. 이 때문에 상한이 실제보다 조금 높게 잡혀 약한 성분을 놓칠 수 있다. 실무에서는 열을 뒤섞어 만든 자료의 고유값과 비교하는 평행분석을 쓴다. 또 이 기준은 “잡음과 구별되는가”를 말할 뿐 “분석 목적에 쓸모가 있는가”를 말하지 않는다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 4. 손으로 하는 K-means
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>자료 <span class="math inline">\(1,\,2,\,4,\,8,\,10\)</span>에 <span class="math inline">\(K=2\)</span>를 적용한다. 초기 중심은 1과 2이다.</p>
+<ol type="a">
+<li>수렴할 때까지 할당과 갱신을 하시오.</li>
+<li>전체 제곱합을 군집 간과 군집 내로 나누고 합이 맞는지 확인하시오.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-22-contents" aria-controls="callout-22" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-22" class="callout-22-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li></li>
+</ol>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">반복</th>
+<th style="text-align: center;">중심</th>
+<th style="text-align: center;">할당</th>
+<th style="text-align: center;">새 중심</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">1, 2</td>
+<td style="text-align: center;">{1}, {2, 4, 8, 10}</td>
+<td style="text-align: center;">1, 6</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">1, 6</td>
+<td style="text-align: center;">{1, 2}, {4, 8, 10}</td>
+<td style="text-align: center;">1.5, 7.33</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">1.5, 7.33</td>
+<td style="text-align: center;">{1, 2, 4}, {8, 10}</td>
+<td style="text-align: center;">2.33, 9</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">2.33, 9</td>
+<td style="text-align: center;">{1, 2, 4}, {8, 10}</td>
+<td style="text-align: center;">변화 없음</td>
+</tr>
+</tbody>
+</table>
+<ol start="2" type="a">
+<li>전체 평균은 5, 전체 제곱합은 <span class="math inline">\(16+9+1+9+25=60\)</span>이다. 군집 내는 <span class="math inline">\((1.78+0.11+2.78)+(1+1)=6.67\)</span>, 군집 간은 <span class="math inline">\(3(2.33-5)^2+2(9-5)^2=21.33+32=53.33\)</span>이고 합은 60이다. 나쁜 초기값에서 출발했지만 이 자료에서는 가장 좋은 분할에 도달했다.</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 5. 군집이 없는 자료의 팔꿈치
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li>구간 <span class="math inline">\(\lbrack0,1\rbrack\)</span>에 고르게 퍼진 많은 자료를 K-means로 나누면 WCSS가 <span class="math inline">\(K=1\)</span>일 때의 <span class="math inline">\(1/K^2\)</span>이 됨을 보이시오. 팔꿈치 그림은 어떤 모양인가?</li>
+<li>표준정규분포를 0에서 둘로 나눌 때 중심과 WCSS의 감소율을 구하시오.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-24-contents" aria-controls="callout-24" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-24" class="callout-24-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p>최적 분할은 길이 <span class="math inline">\(1/K\)</span>인 구간 <span class="math inline">\(K\)</span>개이다. 길이 <span class="math inline">\(L\)</span>인 균등분포의 분산은 <span class="math inline">\(L^2/12\)</span>이므로, 관측치당 WCSS는 <span class="math inline">\(\frac{1}{12K^2}\)</span>이고 <span class="math inline">\(K=1\)</span>일 때의 <span class="math inline">\(1/K^2\)</span>배이다. 비율은 <span class="math inline">\(1,\ 0.25,\ 0.11,\ 0.06,\ 0.04\)</span>로 <span class="math inline">\(K=2\)</span>나 <span class="math inline">\(3\)</span>에서 뚜렷하게 꺾인다. <strong>군집이 전혀 없는데도 팔꿈치가 보인다.</strong> 그래서 갭 통계량은 WCSS 자체가 아니라 균등분포 자료의 WCSS와의 차이를 본다.</p></li>
+<li><p>중심은 <span class="math inline">\(\pm\mathbb E\lvert X\rvert=\pm\sqrt{2/\pi}=\pm0.798\)</span>이다. 군집 간 제곱합(관측치당)이 <span class="math inline">\(0.798^2=2/\pi=0.637\)</span>이고 전체 분산이 1이므로 감소율은 63.7%이다. 본문의 모의실험 값 0.638과 맞는다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 6. 단위가 바꾸는 이웃
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>세 사람의 (나이, 연소득 만 원)이 A(30, 4000), B(60, 4100), C(31, 4500)이다. 나이의 표준편차는 10, 소득의 표준편차는 500이다. A에게 가장 가까운 사람을 원자료와 표준화한 자료에서 각각 찾으시오. 소득을 “억 원”으로 적으면 원자료의 답은 어떻게 되는가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-26-contents" aria-controls="callout-26" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-26" class="callout-26-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>원자료</strong>: <span class="math inline">\(d(A,B)=\sqrt{30^2+100^2}=104.4\)</span>, <span class="math inline">\(d(A,C)=\sqrt{1^2+500^2}=500.0\)</span>. 가장 가까운 사람은 B이다.</li>
+<li><strong>표준화</strong>: <span class="math inline">\(d(A,B)=\sqrt{3^2+0.2^2}=3.01\)</span>, <span class="math inline">\(d(A,C)=\sqrt{0.1^2+1^2}=1.00\)</span>. 가장 가까운 사람은 C이다.</li>
+<li><strong>억 원 단위</strong>: 소득의 차이가 0.01과 0.05가 되어 나이만 남는다. <span class="math inline">\(d(A,B)\approx30\)</span>, <span class="math inline">\(d(A,C)\approx1\)</span>로 C가 된다.</li>
+</ul>
+<p>같은 세 사람인데 단위를 적는 방식이 이웃을 바꾼다. 원자료의 거리는 사실이 아니라 단위의 산물이다. 표준화는 “각 변수에서 1 표준편차의 차이를 똑같이 중요하게 본다”는 또 하나의 가정이다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 7. 코사인과 유클리드
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li>길이가 1인 두 벡터에서 <span class="math inline">\(\lVert u-v\rVert^2=2(1-\cos\theta)\)</span>임을 보이시오.</li>
+<li><span class="math inline">\(1-\cos\theta\)</span>가 삼각부등식을 어기는 예를 0°, 45°, 90°의 세 방향으로 만드시오.</li>
+<li>길이가 다른 원래 벡터에서 두 척도의 이웃이 달라지는 예를 드시오.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-28-contents" aria-controls="callout-28" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-28" class="callout-28-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p><span class="math inline">\(\lVert u-v\rVert^2=\lVert u\rVert^2+\lVert v\rVert^2-2u^\top v=1+1-2\cos\theta\)</span>이다. 단조 관계이므로 이웃의 순서가 같다.</p></li>
+<li><p>0°와 45°, 45°와 90° 사이의 값은 각각 <span class="math inline">\(1-0.707=0.293\)</span>이고 합은 <span class="math inline">\(0.586\)</span>이다. 0°와 90° 사이는 <span class="math inline">\(1\)</span>이다. <span class="math inline">\(1&gt;0.586\)</span>이므로 삼각부등식이 깨진다.</p></li>
+<li><p><span class="math inline">\(x=(1,1)\)</span>, <span class="math inline">\(a=(10,10)\)</span>, <span class="math inline">\(b=(1,0)\)</span>이라 하자. 코사인으로는 <span class="math inline">\(a\)</span>가 <span class="math inline">\(x\)</span>와 같은 방향이어서 유사도 1, <span class="math inline">\(b\)</span>는 0.707이다. 유클리드로는 <span class="math inline">\(b\)</span>가 거리 1, <span class="math inline">\(a\)</span>는 12.7이다. 단어 빈도에서 <span class="math inline">\(a\)</span>는 같은 주제의 긴 문서이다. 문서의 길이를 무시하려면 코사인이 맞고, 구매 금액처럼 크기가 정보이면 유클리드가 맞다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 8. 거리 집중의 계산
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(x,\,x'\)</span>의 각 좌표가 독립인 표준정규분포를 따른다.</p>
+<ol type="a">
+<li><span class="math inline">\(d^2=\sum_j(x_j-x_j')^2\)</span>의 평균과 분산을 구하시오.</li>
+<li><span class="math inline">\(p=100\)</span>에서 <span class="math inline">\(d\)</span>의 평균과 표준편차를 근사하고, <span class="math inline">\(p=10000\)</span>과 비교하시오.</li>
+<li>두 집단의 평균이 변수마다 0.5씩 다르면 <span class="math inline">\(p\)</span>가 커질 때 집단은 더 잘 구분되는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-30-contents" aria-controls="callout-30" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-30" class="callout-30-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p><span class="math inline">\(x_j-x_j'\sim\mathcal N(0,2)\)</span>이므로 <span class="math inline">\(d^2/2\)</span>는 자유도 <span class="math inline">\(p\)</span>인 카이제곱분포를 따른다. 평균 <span class="math inline">\(2p\)</span>, 분산 <span class="math inline">\(4\cdot2p=8p\)</span>이다.</p></li>
+<li><p>델타 방법으로 <span class="math inline">\(\mathbb E(d)\approx\sqrt{2p}\)</span>, <span class="math inline">\(\text{sd}(d)\approx\sqrt{8p}/(2\sqrt{2p})=1\)</span>이다. <span class="math inline">\(p=100\)</span>이면 평균 14.1에 표준편차 1(7%), <span class="math inline">\(p=10000\)</span>이면 평균 141에 표준편차 1(0.7%)이다. 퍼짐은 그대로이고 비율만 줄어든다.</p></li>
+<li><p>다른 집단의 점과의 제곱거리는 평균이 <span class="math inline">\(2p+0.25p\)</span>로, 같은 집단보다 <span class="math inline">\(0.25p\)</span> 크다. 흔들림의 크기는 <span class="math inline">\(\sqrt{8p}\)</span>이므로 비는 <span class="math inline">\(0.25p/\sqrt{8p}=0.088\sqrt p\)</span>이다. <span class="math inline">\(p=100\)</span>에서 0.88, <span class="math inline">\(p=10000\)</span>에서 8.8로 커진다. <strong>신호가 있는 차원이 늘면 구분이 쉬워진다.</strong></p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 9. 책임도의 계산
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(\pi=(0.7,0.3)\)</span>, <span class="math inline">\(\mu=(0,3)\)</span>, 두 군집의 분산이 모두 1인 일차원 GMM이다.</p>
+<ol type="a">
+<li><span class="math inline">\(x=1.5\)</span>와 <span class="math inline">\(x=2\)</span>의 첫 군집 책임도를 구하시오. K-means라면 어디에 배정하는가?</li>
+<li>두 책임도가 같아지는 경계를 분산 <span class="math inline">\(\sigma^2\)</span>의 함수로 쓰고, <span class="math inline">\(\sigma^2\to0\)</span>의 극한을 K-means와 비교하시오.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-32-contents" aria-controls="callout-32" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-32" class="callout-32-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li><p><span class="math inline">\(x=1.5\)</span>에서는 두 밀도가 같으므로 책임도가 혼합 비율과 같은 0.7이다. <span class="math inline">\(x=2\)</span>에서는 <span class="math inline">\(0.7e^{-2}=0.0947\)</span>, <span class="math inline">\(0.3e^{-0.5}=0.1820\)</span>이므로 <span class="math inline">\(0.0947/0.2767=0.342\)</span>이다. K-means는 1.5를 동점으로 보고 2를 둘째 군집에 배정하며, 얼마나 애매한지는 알려 주지 않는다.</p></li>
+<li><p><span class="math inline">\(\log0.7-x^2/2\sigma^2=\log0.3-(x-3)^2/2\sigma^2\)</span>을 풀면 <span class="math inline">\(x=1.5+\dfrac{\sigma^2}{3}\log\dfrac{0.7}{0.3}\)</span>이다. <span class="math inline">\(\sigma^2=1\)</span>이면 1.78로, 큰 군집 쪽이 영역을 더 차지한다. <span class="math inline">\(\sigma^2\to0\)</span>이면 1.5가 되어 K-means의 경계와 같고 혼합 비율의 영향은 사라진다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 10. 모수의 수와 BIC
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>변수 10개, 관측치 500개에 <span class="math inline">\(K=4\)</span>인 GMM을 적합해 다음 로그우도를 얻었다.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">공분산</th>
+<th style="text-align: center;">완전(full)</th>
+<th style="text-align: center;">대각(diag)</th>
+<th style="text-align: center;">구형(spherical)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">로그우도</td>
+<td style="text-align: center;"><span class="math inline">\(-5200\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-5420\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-5900\)</span></td>
+</tr>
+</tbody>
+</table>
+<ol type="a">
+<li>자유모수의 수와 BIC를 구하고 모형을 고르시오.</li>
+<li>어떤 분석가가 초기값을 수천 번 바꾸어 로그우도 <span class="math inline">\(+300\)</span>인 완전 공분산 모형을 얻고 기뻐한다. 무엇을 의심해야 하는가?</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-34-contents" aria-controls="callout-34" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-34" class="callout-34-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="a">
+<li>혼합 비율 3개와 평균 40개는 공통이다. <span class="math inline">\(\log500=6.215\)</span>이다.</li>
+</ol>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">공분산</th>
+<th style="text-align: left;">모수의 수</th>
+<th style="text-align: center;"><span class="math inline">\(-2\hat\ell\)</span></th>
+<th style="text-align: center;">BIC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">완전</td>
+<td style="text-align: left;"><span class="math inline">\(43+4\times55=263\)</span></td>
+<td style="text-align: center;">10400</td>
+<td style="text-align: center;">12034</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">대각</td>
+<td style="text-align: left;"><span class="math inline">\(43+4\times10=83\)</span></td>
+<td style="text-align: center;">10840</td>
+<td style="text-align: center;"><strong>11356</strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">구형</td>
+<td style="text-align: left;"><span class="math inline">\(43+4=47\)</span></td>
+<td style="text-align: center;">11800</td>
+<td style="text-align: center;">12092</td>
+</tr>
+</tbody>
+</table>
+<p>대각 공분산을 고른다. 완전 공분산은 우도가 가장 크지만 모수 180개의 값을 하지 못했다.</p>
+<ol start="2" type="a">
+<li><strong>특이해</strong>이다. 관측치 몇 개뿐인 군집의 공분산이 거의 특이행렬이 되면 우도가 끝없이 커진다. 관측치 10개 이하는 10차원에서 정확히 한 초평면 위에 놓이므로 공분산의 행렬식이 0이 된다. 군집의 크기와 공분산의 최소 고유값을 확인하고, 공분산에 작은 값을 더하거나 제약을 준다.</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 11. 보고서 비평
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>“고객 3,000명을 구매액, 방문 횟수, 최근성으로 K-means(<span class="math inline">\(K=4\)</span>) 군집화하였다. 분산분석 결과 세 변수 모두 군집 간 차이가 유의하여(<span class="math inline">\(p&lt;0.001\)</span>) 네 유형의 고객이 존재함이 통계적으로 입증되었다. UMAP 그림에서도 네 덩어리가 뚜렷하며, VIP 군집이 다른 군집에서 가장 멀리 떨어져 있어 이질성이 크다.”</p>
+<p>문제점을 세 가지 이상 찾고 고쳐 보시오.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-36-contents" aria-controls="callout-36" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-36" class="callout-36-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>이중 사용</strong>: 군집을 만든 변수로 군집 차이를 검정했다. 군집이 없는 자료에서도 언제나 유의하다. 존재의 증거가 아니다.</li>
+<li><strong><span class="math inline">\(K\)</span>의 근거</strong>가 없다. 다른 <span class="math inline">\(K\)</span>의 결과, 갭 통계량이나 실루엣, 재표본 안정성을 보여야 한다.</li>
+<li><strong>척도</strong>: 표준화 여부가 없다. 구매액은 단위가 크고 오른쪽으로 치우쳐 있어, 그대로 쓰면 사실상 구매액 하나로 나눈 것이 된다. 로그 변환과 표준화를 검토한다.</li>
+<li><strong>UMAP의 거리 해석</strong>: 덩어리 사이의 거리와 크기는 원래 공간의 이질성을 뜻하지 않는다.</li>
+<li><strong>군집에 이름을 붙이고 실체로 취급</strong>했다. K-means는 연속적으로 퍼진 고객도 네 조각으로 자른다.</li>
+</ul>
+<p>고친 문장의 예: “로그 변환하고 표준화한 세 변수로 고객을 네 구획으로 나누었다. 200회 부트스트랩에서 분할의 ARI 중앙값은 ○○이었다. 군집화에 쓰지 않은 다음 분기 재구매율은 구획별로 ○○%~○○%였다. 이 구획은 마케팅 운영을 위한 것이며, 뚜렷이 분리된 고객 유형이 실재한다는 증거는 아니다.”</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 12. 파이썬 실습: EM을 직접 만들기
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>붓꽃 자료(변수 4개, 품종 3개)에 대해 완전 공분산 GMM의 EM 알고리즘을 직접 구현하시오. 로그우도가 줄지 않는지, scikit-learn의 결과와 맞는지 확인하고, 품종과의 일치도를 K-means와 비교하시오. BIC는 몇 개의 군집을 고르는가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-38-contents" aria-controls="callout-38" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-38" class="callout-38-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> multivariate_normal <span class="im">as</span> mvn</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> load_iris</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.cluster <span class="im">import</span> KMeans</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.mixture <span class="im">import</span> GaussianMixture</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> adjusted_rand_score <span class="im">as</span> ari</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>X, y <span class="op">=</span> load_iris(return_X_y<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>n, p <span class="op">=</span> X.shape</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> em(X, K, seed, ridge<span class="op">=</span><span class="fl">1e-6</span>, tol<span class="op">=</span><span class="fl">1e-8</span>, max_iter<span class="op">=</span><span class="dv">2000</span>):</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.eye(K)[KMeans(K, n_init<span class="op">=</span><span class="dv">1</span>, random_state<span class="op">=</span>seed).fit_predict(X)]</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> []</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(max_iter):</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>        Nk <span class="op">=</span> R.<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">0</span>)                                  <span class="co"># M 단계</span></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>        pi, mu <span class="op">=</span> Nk <span class="op">/</span> n, (R.T <span class="op">@</span> X) <span class="op">/</span> Nk[:, <span class="va">None</span>]</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>        S <span class="op">=</span> [(R[:, k, <span class="va">None</span>] <span class="op">*</span> (X <span class="op">-</span> mu[k])).T <span class="op">@</span> (X <span class="op">-</span> mu[k]) <span class="op">/</span> Nk[k]</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>             <span class="op">+</span> ridge <span class="op">*</span> np.eye(p) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(K)]</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>        logp <span class="op">=</span> np.column_stack([np.log(pi[k]) <span class="op">+</span> mvn.logpdf(X, mu[k], S[k])</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>                                <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(K)])         <span class="co"># E 단계</span></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> logp.<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>        ll_i <span class="op">=</span> m[:, <span class="dv">0</span>] <span class="op">+</span> np.log(np.exp(logp <span class="op">-</span> m).<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">1</span>))</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> np.exp(logp <span class="op">-</span> ll_i[:, <span class="va">None</span>])</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>        path.append(ll_i.<span class="bu">sum</span>())</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(path) <span class="op">&gt;</span> <span class="dv">1</span> <span class="kw">and</span> path[<span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> path[<span class="op">-</span><span class="dv">2</span>] <span class="op">&lt;</span> tol <span class="op">*</span> n:</span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(path), R</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>path, R <span class="op">=</span> em(X, <span class="dv">3</span>, seed<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>sk <span class="op">=</span> GaussianMixture(<span class="dv">3</span>, tol<span class="op">=</span><span class="fl">1e-8</span>, max_iter<span class="op">=</span><span class="dv">2000</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit(X)</span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"로그우도:"</span>, path[[<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">5</span>, <span class="dv">20</span>, <span class="op">-</span><span class="dv">1</span>]].<span class="bu">round</span>(<span class="dv">2</span>), <span class="ss">f" 반복 </span><span class="sc">{</span><span class="bu">len</span>(path)<span class="sc">}</span><span class="ss">회"</span>)</span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"단조 증가 여부: </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">all</span>(np.diff(path) <span class="op">&gt;</span> <span class="op">-</span><span class="fl">1e-8</span>)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"scikit-learn의 로그우도: </span><span class="sc">{</span>sk<span class="sc">.</span>score(X) <span class="op">*</span> n<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a>km <span class="op">=</span> KMeans(<span class="dv">3</span>, n_init<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">0</span>).fit_predict(X)</span>
+<span id="cb20-35"><a href="#cb20-35" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"ARI   K-means </span><span class="sc">{</span>ari(y, km)<span class="sc">:.3f}</span><span class="ss">"</span></span>
+<span id="cb20-36"><a href="#cb20-36" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"   직접 만든 GMM </span><span class="sc">{</span>ari(y, R.argmax(axis<span class="op">=</span><span class="dv">1</span>))<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb20-37"><a href="#cb20-37" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">" K   로그우도   모수 수     BIC"</span>)</span>
+<span id="cb20-38"><a href="#cb20-38" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> K <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">6</span>):</span>
+<span id="cb20-39"><a href="#cb20-39" aria-hidden="true" tabindex="-1"></a>    ll <span class="op">=</span> <span class="bu">max</span>(em(X, K, s)[<span class="dv">0</span>][<span class="op">-</span><span class="dv">1</span>] <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>))</span>
+<span id="cb20-40"><a href="#cb20-40" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> K <span class="op">-</span> <span class="dv">1</span> <span class="op">+</span> K <span class="op">*</span> p <span class="op">+</span> K <span class="op">*</span> p <span class="op">*</span> (p <span class="op">+</span> <span class="dv">1</span>) <span class="op">//</span> <span class="dv">2</span></span>
+<span id="cb20-41"><a href="#cb20-41" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>K<span class="sc">:2d}{</span>ll<span class="sc">:11.1f}{</span>q<span class="sc">:8d}{</span><span class="op">-</span><span class="dv">2</span> <span class="op">*</span> ll <span class="op">+</span> q <span class="op">*</span> np<span class="sc">.</span>log(n)<span class="sc">:11.1f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>로그우도: [-200.62 -192.85 -187.8  -180.19 -180.19]  반복 27회</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>단조 증가 여부: True</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>scikit-learn의 로그우도: -180.19</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>ARI   K-means 0.730   직접 만든 GMM 0.904</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a> K   로그우도   모수 수     BIC</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a> 1     -379.9      14      830.0</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a> 2     -214.4      29      574.0</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a> 3     -180.2      44      580.8</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a> 4     -163.1      59      621.8</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a> 5     -131.3      74      633.3</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/usc_em.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>(a) EM의 로그우도. (b) 군집 수에 따른 BIC. (c) 꽃잎의 길이와 너비. 모양은 실제 품종, 색은 GMM의 군집이다.</figcaption>
+</figure>
+</div>
+<p><strong>해석</strong></p>
+<ul>
+<li>로그우도는 한 번도 줄지 않았고, 도달한 값 <span class="math inline">\(-180.19\)</span>가 scikit-learn과 같다. 밀도를 로그로 계산하고 최댓값을 뺀 뒤 더한 것(log-sum-exp)은 지수함수의 언더플로를 막기 위해서이다.</li>
+<li>GMM의 ARI는 0.904로 K-means의 0.730보다 높다. 두 품종(versicolor, virginica)이 길쭉하고 서로 겹치기 때문이다.</li>
+<li>그런데 <strong>BIC는 3이 아니라 2를 고른다</strong>(574.0 대 580.8). 겹친 두 품종을 네 변수만으로 나눌 만큼의 증거가 충분하지 않다는 뜻이다. 품종이 셋이라는 것은 자료 밖의 지식이다. 군집의 수는 자료가 “발견”해 주는 사실이 아니라 정의와 증거의 함수임을 보여 준다.</li>
+<li><span class="math inline">\(K=5\)</span>에서도 로그우도는 계속 커진다. 벌점 없이 우도로 <span class="math inline">\(K\)</span>를 고를 수 없는 이유이다.</li>
+</ul>
+</div>
+</div>
+</div>
+
+
 </section>
 
 </main> <!-- /main -->
