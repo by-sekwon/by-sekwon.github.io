@@ -959,7 +959,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="가계동향조사가-가구를-뽑는-두-단계" class="level2">
 <h2 class="anchored" data-anchor-id="가계동향조사가-가구를-뽑는-두-단계">가계동향조사가 가구를 뽑는 두 단계</h2>
 <p>가계동향조사의 실제 과정은 이렇다. <strong>1단계</strong>에서는 전국을 지역층으로 나눈 뒤, 그 안에서 “조사구”(인구총조사를 위해 미리 나눠둔 작은 지역 단위)를 추출한다. <strong>2단계</strong>에서는 선정된 각 조사구 안에서 <strong>8가구</strong>를 뽑는다. 전국의 2천만 가구를 한 번에 무작위로 뽑는 대신, 먼저 “어느 동네인가”를 정하고, 그다음 “그 동네의 어느 집인가”를 정하는 것이다.</p>
-<div id="f415d5ff" class="cell" data-execution_count="1">
+<div id="b41355cb" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -973,7 +973,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="왜-한-번에-뽑지-않고-단계를-나눌까" class="level2">
 <h2 class="anchored" data-anchor-id="왜-한-번에-뽑지-않고-단계를-나눌까">왜 한 번에 뽑지 않고 단계를 나눌까</h2>
 <p>전국 2천만 가구 명단에서 완전히 무작위로 가구를 흩뿌려 뽑으면, 조사원은 이 집에서 저 집으로 전국을 종횡무진 돌아다녀야 한다. 현실적으로 불가능하거나, 엄청난 비용이 든다. 다단계추출은 먼저 <strong>“어디를 방문할 것인가”</strong>(조사구)를 좁힌 뒤, 그 안에서만 세부적으로 가구를 뽑는다. 이렇게 하면 조사원의 동선이 몇몇 지역에 모이게 되어, 전국을 흩어서 방문하는 것보다 훨씬 효율적이다.</p>
-<div id="83897ac2" class="cell" data-execution_count="2">
+<div id="1f49e0b2" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1128,9 +1128,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

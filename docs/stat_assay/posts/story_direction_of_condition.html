@@ -988,7 +988,7 @@ window.Quarto = {
 <section id="가상의-도시에서-세어-보기" class="level2">
 <h2 class="anchored" data-anchor-id="가상의-도시에서-세어-보기">가상의 도시에서 세어 보기</h2>
 <p>한 도시에 1만 명이 살고, 그중 범인은 1명이라고 하자. 범행 시각에 현장 근처에 있던 사람은 범인을 포함해 50명이다. 범인이 현장에 있었다고 가정하면 <span class="math inline">\(P(\text{현장}\mid\text{범인})=1\)</span>이다. 그런데 현장에 있던 50명 중 범인은 1명뿐이므로, <span class="math inline">\(P(\text{범인}\mid\text{현장})=1/50=2\%\)</span>다.</p>
-<div id="b6f0dd77" class="cell" data-execution_count="1">
+<div id="6a606cb1" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1004,7 +1004,7 @@ window.Quarto = {
 <p>두 방향을 연결하는 도구가 <strong>전확률 법칙</strong>과 베이즈 정리다. 현장에 있을 확률 <span class="math inline">\(P(\text{현장})\)</span>은 범인이 현장에 있는 경우와 범인이 아닌 사람이 현장에 있는 경우를 합친 것이다.</p>
 <p><span class="math display">\[P(\text{현장})=P(\text{현장}\mid\text{범인})P(\text{범인})+P(\text{현장}\mid\text{범인}^c)P(\text{범인}^c)\]</span></p>
 <p>이 식에 숫자를 넣으면 <span class="math inline">\(P(\text{현장})=1\times0.0001+0.005\times0.9999\approx0.0051\)</span>이고, 따라서 <span class="math inline">\(P(\text{범인}\mid\text{현장})=0.0001/0.0051\approx2\%\)</span>가 된다. 방향을 뒤집을 때 필요한 것은 전체 집단에서 범인이 얼마나 드문지, 곧 <strong>사전확률</strong>이다.</p>
-<div id="7f35a9c0" class="cell" data-execution_count="2">
+<div id="90bf3a6c" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1157,9 +1157,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

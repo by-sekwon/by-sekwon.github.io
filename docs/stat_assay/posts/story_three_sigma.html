@@ -988,7 +988,7 @@ window.Quarto = {
 <section id="정규분포에서-세-구간의-확률" class="level2">
 <h2 class="anchored" data-anchor-id="정규분포에서-세-구간의-확률">정규분포에서 세 구간의 확률</h2>
 <p>정규분포는 평균을 중심으로 대칭이다. 평균 ± 1σ 안에 들어갈 확률은 약 68.3%, ± 2σ 안에는 약 95.4%, ± 3σ 안에는 약 99.7%다. 따라서 어느 한쪽이든 3σ를 넘을 확률은 약 0.13%, 양쪽을 합하면 0.27%, 즉 약 370개 중 1개꼴이다.</p>
-<div id="949766b2" class="cell" data-execution_count="1">
+<div id="94477ca1" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1002,7 +1002,7 @@ window.Quarto = {
 <section id="이-법칙이-말해주지-않는-것" class="level2">
 <h2 class="anchored" data-anchor-id="이-법칙이-말해주지-않는-것">이 법칙이 말해주지 않는 것</h2>
 <p>68-95-99.7 법칙은 <strong>데이터가 정규분포일 때만</strong> 성립한다. 그런데 정규분포가 아닌 데이터에 이 규칙을 그대로 적용하면, 실제보다 훨씬 많은 값이 “이상치”로 잡히거나, 반대로 진짜 이상치가 정상으로 넘어간다. 아래 그림은 정규분포와 꼬리가 긴 분포(로그정규분포)에서 평균 ± 3표준편차 밖에 떨어지는 비율을 비교한 것이다.</p>
-<div id="a140991a" class="cell" data-execution_count="2">
+<div id="70149496" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1157,9 +1157,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

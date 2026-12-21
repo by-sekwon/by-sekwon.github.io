@@ -982,7 +982,7 @@ window.Quarto = {
 <section id="명-반이-다-모이기도-전에-생일이-겹친다" class="level2">
 <h2 class="anchored" data-anchor-id="명-반이-다-모이기도-전에-생일이-겹친다">23명, 반이 다 모이기도 전에 생일이 겹친다</h2>
 <p>새 학기, 새로운 반 학생들과 처음 만나는 자리에서 나는 종종 이 질문을 던진다. “이 교실에 몇 명이 있어야, 그중 두 사람의 생일이 같을 확률이 50%를 넘을까요?” 대부분의 학생들은 365일의 절반쯤인 180명 안팎을 답한다. 정답은 <strong>23명</strong>이다. 학생 23명만 모여도, 그중 생일이 겹치는 두 사람이 있을 확률이 이미 50%를 넘는다. 반 정원이 28~30명이라면 그 확률은 65~70%까지 올라간다 — 대부분의 교실에서 생일이 겹치는 학생이 있다는 뜻이다. 직관과 정면으로 충돌하는 이 결과를 <strong>생일 문제(birthday problem)</strong>라 부른다.</p>
-<div id="79739063" class="cell" data-execution_count="1">
+<div id="29222d25" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -996,7 +996,7 @@ window.Quarto = {
 <section id="질문을-잘못-알아들으면-답이-틀린다" class="level2">
 <h2 class="anchored" data-anchor-id="질문을-잘못-알아들으면-답이-틀린다">질문을 잘못 알아들으면 답이 틀린다</h2>
 <p>이 결과가 이상하게 느껴지는 이유는, 많은 사람이 이 질문을 <strong>“나와 생일이 같은 사람이 있을 확률”</strong>로 잘못 알아듣기 때문이다. 나 한 사람 기준으로 22명 중 누군가와 생일이 같을 확률은 <span class="math inline">\(22/365 \approx 6\%\)</span>로 낮은 게 맞다. 그런데 실제 질문은 <strong>“23명 중 아무 두 사람이든 생일이 같을 확률”</strong>이다. 23명이면 두 사람씩 짝지을 수 있는 경우의 수가 <span class="math inline">\(\binom{23}{2} = 253\)</span>쌍이나 된다. 253번의 “혹시 겹칠까” 기회가 있는 셈이니, 그중 하나라도 겹칠 확률은 훨씬 커진다.</p>
-<div id="be16a8a0" class="cell" data-execution_count="2">
+<div id="8a1538e3" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1127,9 +1127,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

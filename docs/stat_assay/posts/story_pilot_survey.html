@@ -963,7 +963,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <li><strong>2차 시험조사(인지면접, cognitive interviewing):</strong> 최근 3회(2010년 전후) 조사 항목을 대상으로, 응답자가 질문을 어떻게 이해하고 어떤 과정을 거쳐 답을 고르는지 직접 인터뷰하며 확인했다.</li>
 <li><strong>3차 시험조사(인터넷조사표 + 시선추적):</strong> 종이 조사표와 함께 인터넷 조사표를 테스트하고, 응답자의 눈동자 움직임을 추적하는 시선추적(eye-tracking) 실험으로 “설계자가 의도한 순서대로 응답자가 실제로 문항을 읽고 답하는지”까지 확인했다.</li>
 </ul>
-<div id="41e20740" class="cell" data-execution_count="1">
+<div id="1a1871bc" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -977,7 +977,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="반분조사는-왜-효과가-있을까" class="level2">
 <h2 class="anchored" data-anchor-id="반분조사는-왜-효과가-있을까">반분조사는 왜 효과가 있을까</h2>
 <p>반분조사(split-ballot)의 원리는 간단하다. 표본을 무작위로 둘로 나눠 한쪽에는 기존 문항을, 다른 쪽에는 수정 문항을 준다. 두 집단은 무작위로 나뉘었으므로 애초에 인구 구성이 비슷하다 — 그래서 응답 결과에 차이가 난다면, 그 차이는 응답자 집단의 차이가 아니라 <strong>문항 문구 자체의 차이</strong> 때문이라고 해석할 수 있다. 이는 지난주(좋은 설문지는 어떻게 만들어지는가) 다룬 질문 문구 효과를 실제 본조사에 쓰기 전에 미리 실험으로 검증하는 절차인 셈이다.</p>
-<div id="6972e674" class="cell" data-execution_count="2">
+<div id="53c567ae" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1128,9 +1128,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

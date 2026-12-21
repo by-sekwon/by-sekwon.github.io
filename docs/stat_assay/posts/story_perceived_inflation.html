@@ -982,7 +982,7 @@ window.Quarto = {
 <section id="물가는-2.3-올랐다는데-배춧값은-왜-이렇게-뛰었을까" class="level2">
 <h2 class="anchored" data-anchor-id="물가는-2.3-올랐다는데-배춧값은-왜-이렇게-뛰었을까">물가는 2.3% 올랐다는데, 배춧값은 왜 이렇게 뛰었을까</h2>
 <p>2024년 한 해, 국가데이터처가 발표한 전체 소비자물가지수(CPI) 상승률은 <strong>2.3%</strong>였다. 그런데 같은 해 채소·과일·생선을 모은 <strong>신선식품지수는 9.8%</strong>나 올라, 2010년(21.3%) 이후 14년 만에 가장 큰 폭으로 뛰었다. 실제 장바구니 물가로 내려가 보면 체감은 더 극적이다. 2024년 10월 배추 한 포기 평균 소매가는 9,123원으로 1년 전보다 <strong>39.8%</strong>, 11월에는 7,050원으로 <strong>61.1%</strong> 올랐다. 4인 가족 김장 비용은 41만 9,130원으로 1년 전보다 19.6% 늘었다. “물가 2.3% 상승”이라는 뉴스를 보고 장을 보러 간 사람이라면, 이 숫자와 현실 사이의 거리에 당황했을 법하다.</p>
-<div id="769ce946" class="cell" data-execution_count="1">
+<div id="fa63dd05" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1009,7 +1009,7 @@ window.Quarto = {
 <p>국가데이터처는 CPI 외에도 자주 구입하는 생필품 144개만 따로 묶은 <strong>생활물가지수</strong>를 함께 발표한다. 2026년 8월 기준 CPI는 전년동월비 3.1% 올랐는데, 생활물가지수는 3.2% 올랐다. 6월에는 그 격차가 더 벌어져 CPI 3.2%, 생활물가지수 3.4%였다. 격차는 크지 않아 보여도, 방향은 일관되게 생활물가 쪽이 더 높다 — 실제 구입 빈도가 높은 품목일수록 가격이 더 가파르게 오르는 경향이 있다는 뜻이다.</p>
 </div>
 </div>
-<div id="47544fe2" class="cell" data-execution_count="2">
+<div id="491926a1" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1161,9 +1161,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

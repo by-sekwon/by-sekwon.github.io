@@ -984,7 +984,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="여론조사-차이가-있다만이-아니라-얼마나-확실한가까지" class="level3">
 <h3 class="anchored" data-anchor-id="여론조사-차이가-있다만이-아니라-얼마나-확실한가까지">여론조사: “차이가 있다”만이 아니라 “얼마나 확실한가”까지</h3>
 <p>월요일 그래프의 문제는 축을 0에서 시작하지 않은 것만이 아니었다. 축을 0에서 시작하더라도, 표본오차를 표시하지 않으면 “5.1%포인트 차이가 통계적으로 의미 있는 차이인지”는 여전히 알 수 없다.</p>
-<div id="8562d6ab" class="cell" data-execution_count="1">
+<div id="fcceda0e" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -999,7 +999,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="코로나19-데이터-이중축을-정직하게-쓰는-법" class="level3">
 <h3 class="anchored" data-anchor-id="코로나19-데이터-이중축을-정직하게-쓰는-법">코로나19 데이터: 이중축을 “정직하게” 쓰는 법</h3>
 <p>화요일 글은 이중축 자체를 비판한 것이 아니었다. 문제는 아무 관계도 없는 두 변수(출산율, 코스피)를 이중축에 억지로 겹친 것이었다. 반대로 <strong>같은 현상의 서로 다른 두 얼굴</strong>을 이중축으로 보여주는 것은 정당한 사용법이다. 목요일에 쓴 코로나19 데이터로 예를 들면, 누적 확진자 수(전체 규모)와 하루 증가율(변화 속도)은 완전히 다른 질문에 답하지만 같은 현상에서 나온 숫자다.</p>
-<div id="f050c84c" class="cell" data-execution_count="2">
+<div id="34e8bc16" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1155,9 +1155,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

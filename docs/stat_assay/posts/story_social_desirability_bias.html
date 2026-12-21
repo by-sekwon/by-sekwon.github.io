@@ -959,7 +959,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="과거를-묻는-질문에서도-같은-일이-벌어진다" class="level2">
 <h2 class="anchored" data-anchor-id="과거를-묻는-질문에서도-같은-일이-벌어진다">과거를 묻는 질문에서도 같은 일이 벌어진다</h2>
 <p>이 편향은 미래의 의향뿐 아니라 과거의 행동을 되물을 때도 나타난다. 해외 연구(Berent 외, 2016)는 “지난 선거에서 투표하셨습니까”라는 질문에 대한 응답과 실제 투표 기록을 대조했을 때, <strong>과대응답 폭이 13~17%포인트</strong>에 달한다고 보고했다. 즉 실제로는 투표하지 않았던 사람 중 상당수가 “투표했다”고 답한다는 뜻이다.</p>
-<div id="ba60d4f3" class="cell" data-execution_count="1">
+<div id="8f59f8f9" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -973,7 +973,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="자기보고는-완벽하지-않은-검사와-같다" class="level2">
 <h2 class="anchored" data-anchor-id="자기보고는-완벽하지-않은-검사와-같다">자기보고는 “완벽하지 않은 검사”와 같다</h2>
 <p>이 현상을 10월에 다룬 검사의 민감도·특이도 언어로 다시 써보면 더 분명해진다. “투표했습니까”라는 질문을 일종의 검사로 생각해보자. 실제로 투표한 사람이 “투표했다”고 답하는 비율(민감도)은 높다. 문제는 <strong>실제로 투표하지 않은 사람 중에서도 일부가 “투표했다”고 답한다</strong>는 점이다 — 이것은 검사의 특이도가 100%가 아니라는 뜻이다. 사회적 바람직성 편향은 바로 이 “거짓 양성”을 만들어내는 힘이다.</p>
-<div id="e46645be" class="cell" data-execution_count="2">
+<div id="29eb606b" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1128,9 +1128,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

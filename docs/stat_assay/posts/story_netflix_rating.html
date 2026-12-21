@@ -952,7 +952,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="별-다섯-개가-사라진-날" class="level2">
 <h2 class="anchored" data-anchor-id="별-다섯-개가-사라진-날">별 다섯 개가 사라진 날</h2>
 <p>2017년, 넷플릭스는 오랫동안 써온 5점 별점제를 없애고 <strong>좋아요·싫어요(엄지척)</strong> 두 가지 선택지로 바꿨다. 그 전해인 2016년, 수십만 명을 대상으로 진행한 테스트에서 이 단순한 방식이 <strong>평가 참여율을 200% 끌어올렸다</strong>는 결과가 나왔기 때문이다. 그리고 지금 넷플릭스 화면에는 별점도, 좋아요 개수도 보이지 않는다. 대신 작품마다 “회원님과 97% 일치” 같은 개인화된 숫자가 붙어 있다. 이번 주 우리는 지니계수, 상대평가와 절대평가, 순위의 착시, 별점 평균의 함정을 차례로 다뤘다. 넷플릭스의 이 결정 하나에 그 네 가지 이야기가 전부 들어 있다.</p>
-<div id="d4159e30" class="cell" data-execution_count="1">
+<div id="ae908a96" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -984,7 +984,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="크라우드-평균에서-개인-맞춤-순위로" class="level2">
 <h2 class="anchored" data-anchor-id="크라우드-평균에서-개인-맞춤-순위로">크라우드 평균에서 개인 맞춤 순위로</h2>
 <p>넷플릭스가 최종적으로 도입한 건 별점을 대체할 또 다른 하나의 숫자가 아니라, <strong>사람마다 다른 숫자</strong>였다.</p>
-<div id="9676de6a" class="cell" data-execution_count="2">
+<div id="148a8208" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1122,9 +1122,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

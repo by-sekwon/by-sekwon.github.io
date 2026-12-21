@@ -987,7 +987,7 @@ window.Quarto = {
 <section id="명-100명-1000명을-조사하면" class="level2">
 <h2 class="anchored" data-anchor-id="명-100명-1000명을-조사하면">10명, 100명, 1,000명을 조사하면</h2>
 <p>실제 지지율이 45%인 가상의 상황을 만들어, 표본 크기를 10명부터 2,000명까지 늘려가며 조사했을 때 표본 지지율이 어떻게 움직이는지 시뮬레이션해보자.</p>
-<div id="830aa51a" class="cell" data-execution_count="1">
+<div id="51fd3383" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1002,7 +1002,7 @@ window.Quarto = {
 <section id="오차는-표본-수의-제곱근에-반비례해서-줄어든다" class="level2">
 <h2 class="anchored" data-anchor-id="오차는-표본-수의-제곱근에-반비례해서-줄어든다">오차는 표본 수의 제곱근에 반비례해서 줄어든다</h2>
 <p>그런데 표본을 10배 늘린다고 오차가 10배 줄어들지는 않는다. 표본오차는 표본 크기의 <strong>제곱근에 반비례</strong>한다. 그래서 오차를 절반으로 줄이려면 표본을 4배로 늘려야 한다. 한국의 여론조사가 보통 1,000명 안팎에서 멈추는 이유도 여기 있다 — 표본을 1,000명에서 4,000명으로 늘려도 오차는 겨우 절반으로 줄어들 뿐이라, 비용 대비 효과가 빠르게 떨어진다.</p>
-<div id="99299fb5" class="cell" data-execution_count="2">
+<div id="4b494b32" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1152,9 +1152,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

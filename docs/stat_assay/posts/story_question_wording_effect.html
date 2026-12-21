@@ -954,7 +954,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="논리적으로-같은-질문-응답은-다르다" class="level2">
 <h2 class="anchored" data-anchor-id="논리적으로-같은-질문-응답은-다르다">논리적으로 같은 질문, 응답은 다르다</h2>
 <p>“민주주의에 반대하는 연설을 <strong>금지(forbid)</strong>해야 한다고 생각하십니까?”와 “민주주의에 반대하는 연설을 <strong>허용(allow)</strong>하지 말아야 한다고 생각하십니까?”는 논리적으로 완전히 같은 질문이다. “금지해야 한다”는 것과 “허용하지 말아야 한다”는 것은 같은 뜻이기 때문이다. 그런데 1941년 심리학자 도널드 러그는 응답자를 둘로 나눠 한쪽에는 “금지” 문구를, 다른 쪽에는 “허용하지 말아야” 문구를 묻는 실험을 했다. 결과는 놀라웠다. “금지”에 찬성한 사람은 54%였지만, “허용하지 말아야 한다”에 찬성한 사람은 <strong>75%</strong>였다. 같은 의견을 묻는데도 단어 선택 하나가 응답을 21%포인트나 바꿔놓은 것이다.</p>
-<div id="e35ab2d1" class="cell" data-execution_count="1">
+<div id="583a3a81" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -968,7 +968,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="그런데-이-효과가-항상-나타나는-것은-아니다" class="level2">
 <h2 class="anchored" data-anchor-id="그런데-이-효과가-항상-나타나는-것은-아니다">그런데 이 효과가 항상 나타나는 것은 아니다</h2>
 <p>흥미롭게도 이 “금지/허용 비대칭”은 모든 시대, 모든 주제에서 똑같이 나타나지 않는다. 1989년 종합사회조사(GSS)에서 비슷한 실험을 반복했을 때는 “금지” 34%, “허용하지 말아야” 35%로 <strong>거의 차이가 없었다.</strong> 연구자들은 이 효과가 응답자에게 명확한 대안이 주어지지 않을 때, 그리고 질문의 주제와 시대적 맥락에 따라 커지기도 하고 사라지기도 한다고 설명한다.</p>
-<div id="ac20d8f8" class="cell" data-execution_count="2">
+<div id="9329f635" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1121,9 +1121,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

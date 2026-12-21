@@ -982,7 +982,7 @@ window.Quarto = {
 <section id="평균-혈액형이라는-질문이-성립하지-않는-이유" class="level2">
 <h2 class="anchored" data-anchor-id="평균-혈액형이라는-질문이-성립하지-않는-이유">“평균 혈액형”이라는 질문이 성립하지 않는 이유</h2>
 <p>한국인의 평균 혈액형은 무엇일까? 이상하게 들리겠지만, 이 질문에는 애초에 답이 없다. 한국갤럽조사연구소가 2023년 전국 성인 1,501명을 대상으로 조사한 결과, 한국인의 혈액형 분포는 A형 34%, O형 28%, B형 26%, AB형 11%였다. 그런데 이 네 범주를 “더해서 4로 나누는” 식의 평균 계산은 원천적으로 불가능하다. A형과 B형을 더하면 무엇이 나오는가? 이 질문 자체가 성립하지 않는다.</p>
-<div id="f13160cc" class="cell" data-execution_count="1">
+<div id="facee9a5" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1014,7 +1014,7 @@ window.Quarto = {
 <section id="평균은-계산되지만-아무도-그-시각에-있지-않다" class="level2">
 <h2 class="anchored" data-anchor-id="평균은-계산되지만-아무도-그-시각에-있지-않다">평균은 계산되지만, 아무도 그 시각에 있지 않다</h2>
 <p>그런데 최빈값이 필요한 순간이 하나 더 있다. 이번엔 숫자 자료인데도 평균이 무의미해지는 경우다. 서울의 지하철·버스는 출근 시간대와 퇴근 시간대, 하루 두 번 승객이 몰린다. 이런 “시간대별 승차 인원” 자료의 평균 시각을 계산하면 어떻게 될까?</p>
-<div id="f532780d" class="cell" data-execution_count="2">
+<div id="74309006" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1157,9 +1157,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

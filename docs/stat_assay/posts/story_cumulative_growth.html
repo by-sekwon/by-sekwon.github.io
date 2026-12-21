@@ -989,7 +989,7 @@ window.Quarto = {
 <section id="누적값은-절대-내려가지-않는다" class="level2">
 <h2 class="anchored" data-anchor-id="누적값은-절대-내려가지-않는다">누적값은 절대 내려가지 않는다</h2>
 <p>누적 관객수는 매일의 관객 수를 계속 더해나간 값이다. 오늘 관객이 단 한 명이라도 있었다면, 누적 관객수는 어제보다 조금이라도 늘어난다. <strong>절대로 줄어들 수 없다.</strong> 수학적으로 이는 매일 0 이상인 값을 계속 더하는 것이므로, 누적값의 그래프는 항상 오르거나 최소한 평평할 뿐, 결코 아래로 꺾이지 않는다.</p>
-<div id="f6cc05c5" class="cell" data-execution_count="1">
+<div id="62929749" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1004,7 +1004,7 @@ window.Quarto = {
 <section id="진짜-이야기는-기울기에-있다" class="level2">
 <h2 class="anchored" data-anchor-id="진짜-이야기는-기울기에-있다">진짜 이야기는 “기울기”에 있다</h2>
 <p>누적그래프에서 실제로 중요한 정보는 곡선의 높이가 아니라 <strong>기울기</strong>, 즉 그 구간에 하루 평균 몇 명이 새로 늘었는가다. 개봉 후 구간별로 하루 평균 관객 수를 계산해보면 다음과 같다.</p>
-<div id="b978613b" class="cell" data-execution_count="2">
+<div id="aa6d4a18" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1170,9 +1170,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

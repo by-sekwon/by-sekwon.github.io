@@ -959,7 +959,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="중복은-표본-크기를-몰래-부풀린다" class="level2">
 <h2 class="anchored" data-anchor-id="중복은-표본-크기를-몰래-부풀린다">중복은 표본 크기를 “몰래” 부풀린다</h2>
 <p>중복 집계가 위험한 이유는, 겉보기에 더 많은 데이터를 가진 것처럼 보이게 만들기 때문이다. 어떤 후보가 실제로는 1,000표를 받았는데 그중 일부 투표소 결과가 중복 입력되어 총 1,994표로 집계됐다고 하자. 이 숫자만 보면 “표본이 커서 더 믿을 만하다”고 착각하기 쉽지만, 실제로는 같은 표를 두 번 센 것일 뿐 새로운 정보가 하나도 늘지 않았다.</p>
-<div id="418a2bee" class="cell" data-execution_count="1">
+<div id="f9dc3c68" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -973,7 +973,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="고객-데이터베이스에서도-똑같은-일이-생긴다" class="level2">
 <h2 class="anchored" data-anchor-id="고객-데이터베이스에서도-똑같은-일이-생긴다">고객 데이터베이스에서도 똑같은 일이 생긴다</h2>
 <p>같은 문제가 기업의 고객 데이터베이스에서도 흔히 발생한다. 한 고객이 회원가입을 두 번 하거나, 전화번호와 이메일이 살짝 다르게 입력되어 시스템이 서로 다른 사람으로 인식하면, “활성 고객 수”나 “평균 구매액” 같은 지표가 실제보다 부풀려지거나 왜곡된다. 중복된 레코드 하나하나는 거짓이 아니라 진짜 데이터이지만, <strong>같은 실체를 여러 번 세는 순간</strong> 그 데이터는 더 이상 정직한 표본이 아니게 된다.</p>
-<div id="a543abcd" class="cell" data-execution_count="2">
+<div id="9bd2a01d" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1127,9 +1127,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

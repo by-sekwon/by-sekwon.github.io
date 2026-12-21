@@ -989,7 +989,7 @@ window.Quarto = {
 <section id="두-가지-날씨-두-개의-화살표" class="level2">
 <h2 class="anchored" data-anchor-id="두-가지-날씨-두-개의-화살표">두 가지 날씨, 두 개의 화살표</h2>
 <p>가장 간단한 예로 날씨를 “맑음”과 “비” 두 가지 상태로만 나누고, 오늘 상태에 따라 내일 상태가 어떤 확률로 바뀌는지 가정해보자. 맑은 날 다음 날에도 맑을 확률이 70%(비로 바뀔 확률 30%), 비 온 날 다음 날에도 비가 올 확률이 60%(맑음으로 바뀔 확률 40%)라고 하자. 이 네 개의 숫자가 전부다.</p>
-<div id="dae973bf" class="cell" data-execution_count="1">
+<div id="0560d9ea" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1003,7 +1003,7 @@ window.Quarto = {
 <section id="일-1000일을-시뮬레이션하면-비율이-한-곳으로-모인다" class="level2">
 <h2 class="anchored" data-anchor-id="일-1000일을-시뮬레이션하면-비율이-한-곳으로-모인다">100일, 1,000일을 시뮬레이션하면 비율이 한 곳으로 모인다</h2>
 <p>이 규칙만으로 날씨를 계속 생성해보자. 첫날이 맑든 비가 오든 상관없이, 충분히 많은 날이 지나면 맑은 날과 비 오는 날의 비율이 특정한 값으로 수렴한다. 이 값을 <strong>정상분포(stationary distribution)</strong>라 부르며, 전이확률로부터 직접 계산할 수 있다. 이 모델에서는 맑음이 약 <strong>57.1%</strong>, 비가 약 <strong>42.9%</strong>로 수렴한다.</p>
-<div id="51eefaf3" class="cell" data-execution_count="2">
+<div id="04ca2c84" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1156,9 +1156,30 @@ window.Quarto = {
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

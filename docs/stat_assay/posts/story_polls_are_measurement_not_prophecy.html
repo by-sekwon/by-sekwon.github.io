@@ -954,7 +954,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="여론조사가-틀렸다는-말-정말-그럴까" class="level2">
 <h2 class="anchored" data-anchor-id="여론조사가-틀렸다는-말-정말-그럴까">“여론조사가 틀렸다”는 말, 정말 그럴까</h2>
 <p>2016년 미국 대선 이후 “여론조사가 완전히 틀렸다”는 말이 널리 퍼졌다. 그런데 실제 숫자를 보면 이야기가 다르다. 선거 전 전국 여론조사 평균은 클린턴 후보가 약 3.1~3.3%포인트 앞선다고 봤고, 실제 전국 득표율 차이는 클린턴 <strong>2.1%포인트</strong> 우세였다. 오차는 <strong>1%포인트 안팎</strong>에 불과했다 — 이번 주 다룬 표본오차 범위 안에 충분히 들어오는 수준이다. 그런데도 트럼프 후보가 선거인단에서 승리하면서, 여론조사 전체가 “완전히 틀렸다”는 인식이 퍼졌다.</p>
-<div id="87212cce" class="cell" data-execution_count="1">
+<div id="e5b93083" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -969,7 +969,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="년-브렉시트-측정-자체가-빗나간-경우" class="level2">
 <h2 class="anchored" data-anchor-id="년-브렉시트-측정-자체가-빗나간-경우">2016년 브렉시트: 측정 자체가 빗나간 경우</h2>
 <p>반대로, 측정 자체가 빗나간 경우도 있다. 2016년 영국의 EU 탈퇴(브렉시트) 국민투표를 앞두고, 마지막 여론조사 평균은 잔류(Remain) 51%, 탈퇴(Leave) 49%로 <strong>잔류 우세</strong>를 점쳤다. 그러나 실제 결과는 탈퇴 51.9%, 잔류 48.1%로 <strong>탈퇴가 승리</strong>했다. 영국여론조사협회(BPC)가 최종 집계한 평균 오차는 약 4.3%포인트에 달했다. 이 경우는 미국 사례와 달리, 여론조사가 측정하려던 것(국민투표 결과 자체)에서 실제로 방향을 잘못 짚은 사례였다.</p>
-<div id="fdb572c2" class="cell" data-execution_count="2">
+<div id="47c3ba45" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1123,9 +1123,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

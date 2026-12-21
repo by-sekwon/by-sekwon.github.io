@@ -959,7 +959,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="젓지-않은-국은-어디서-뜨느냐에-따라-맛이-다르다" class="level2">
 <h2 class="anchored" data-anchor-id="젓지-않은-국은-어디서-뜨느냐에-따라-맛이-다르다">젓지 않은 국은 어디서 뜨느냐에 따라 맛이 다르다</h2>
 <p>그런데 이 비유가 성립하려면 조건이 하나 있다. <strong>국물이 고르게 섞여 있어야 한다.</strong> 만약 국을 젓지 않은 채 바닥에 건더기가 가라앉아 있다면, 윗부분에서 뜬 숟가락과 바닥에서 뜬 숟가락은 완전히 다른 맛을 보여준다. 숟가락(표본) 자체는 똑같이 한 숟가락인데, <strong>어디서 떴는가</strong>에 따라 “짜다”와 “싱겁다”는 정반대의 결론이 나올 수 있다.</p>
-<div id="f8c0c6f6" class="cell" data-execution_count="1">
+<div id="ec0e2fb9" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -974,7 +974,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="번-떠보면-알-수-있다" class="level2">
 <h2 class="anchored" data-anchor-id="번-떠보면-알-수-있다">100번 떠보면 알 수 있다</h2>
 <p>이 차이를 숫자로 확인해보자. 잘 저은 국과 젓지 않은 국에서 각각 100번씩 숟가락을 떠서 양념 비율을 재는 것을 시뮬레이션하면, 결과가 얼마나 다르게 흔들리는지 알 수 있다.</p>
-<div id="8d5e4daf" class="cell" data-execution_count="2">
+<div id="6dfa5316" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1128,9 +1128,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");

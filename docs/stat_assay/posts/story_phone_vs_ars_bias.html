@@ -954,7 +954,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="같은-날-다른-순서" class="level2">
 <h2 class="anchored" data-anchor-id="같은-날-다른-순서">같은 날, 다른 순서</h2>
 <p>11월 27일 글에서는 전화면접조사(응답률 약 10%)와 자동응답(ARS) 조사(응답률 1.7~7%)의 응답률 차이를 다뤘다. 그런데 응답률 차이만으로는 설명되지 않는 더 흥미로운 현상이 있다. 2026년 11월 13~14일, 한 조사기관이 전화면접과 ARS를 동시에 진행했는데, 두 조사의 <strong>1위와 2위 정당이 서로 뒤바뀌었다.</strong> 전화면접은 민주당 42.5%, 국민의힘 32.9%로 민주당이 앞섰지만, 같은 시기 ARS 조사는 국민의힘 41.7%, 민주당 39.9%로 순서가 정반대였다.</p>
-<div id="aa4a213b" class="cell" data-execution_count="1">
+<div id="312dab51" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -968,7 +968,7 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
 <section id="응답률이-아니라-누가-응답하는가가-다르다" class="level2">
 <h2 class="anchored" data-anchor-id="응답률이-아니라-누가-응답하는가가-다르다">응답률이 아니라 “누가 응답하는가”가 다르다</h2>
 <p>두 조사의 응답률이 다르다는 사실 자체는 이 역전을 직접 설명하지 못한다. 진짜 원인으로 지목되는 것은 <strong>두 방식이 서로 다른 사람들을 붙잡는다</strong>는 점이다. 전문가들은 ARS 조사에 <strong>정치적 관심도가 높은 사람들이 상대적으로 더 많이 응답</strong>하는 경향이 있다고 본다. 사람의 목소리로 질문받는 전화면접은 부담 없이 끊기 쉽지만, 자동응답 조사는 번호를 눌러 끝까지 응답하려면 그 주제에 대한 관심과 의지가 더 필요하기 때문이다. 다만 이것이 특정 정당 지지자들의 의도적인 허위 응답 때문이라는 증거가 확인된 것은 아니라는 점은 분명히 해둘 필요가 있다 — 어디까지나 <strong>누가 전화를 끝까지 받고 응답하는가</strong>의 차이라는 설명이다.</p>
-<div id="5f8a51c9" class="cell" data-execution_count="2">
+<div id="906ce6a7" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1124,9 +1124,30 @@ gtag('config', 'G-6JP0RHCH1Y', { 'anonymize_ip': true});
   function usePrintTitle() { document.title = printTitle; }
   window.addEventListener("beforeprint", usePrintTitle);
   window.addEventListener("afterprint", function () { document.title = webTitle; });
-  // 쪽마다 꼬리말에 저작권 표시와 쪽 번호 (@page 여백 상자: 크롬·엣지 131 이상)
+  // 쪽마다 머리말(왼쪽: 강의노트 표기, 오른쪽: 대제목 | 노트 제목)과 꼬리말(왼쪽: 사이트 링크, 오른쪽: 저작권·쪽 번호)
+  // @page 여백 상자는 크롬·엣지 131 이상에서 보인다. 대제목과 노트 제목은 왼쪽 메뉴의 이름에서 가져온다
+  var crumbs = [];
+  document.querySelectorAll(".quarto-secondary-nav .breadcrumb-item").forEach(function (li) {
+    var t = li.textContent.replace(/[【】]/g, "").replace(/^\s*(?:[0-9]\uFE0F?\u20E3|\uD83D\uDD1F)+\s*/, "").replace(/\|/g, "·").trim();
+    if (t) crumbs.push(t);
+  });
+  var heading = crumbs.length ? crumbs.join(" | ") : webTitle.replace(/\s+–\s+권세혁HOME\s*$/, "");
+  var box = "font-size:8pt; color:#444;";
   var foot = document.createElement("style");
-  foot.textContent = '@media print { @page { @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); font-size:8pt; color:#444; } } }';
+  foot.textContent = '.notes-site-link { display:none; } @media print {' +
+    '@page { margin-bottom:9mm;' +
+    ' @top-left { content:"한남대 권세혁교수 강의노트"; ' + box + ' }' +
+    ' @top-right { content:' + JSON.stringify(heading) + '; ' + box + ' }' +
+    // 아래 링크와 높이를 맞추려고 한 줄 올린다
+    ' @bottom-right { content:"© 2026 권세혁 · " counter(page) " / " counter(pages); ' + box + ' line-height:1; vertical-align:top; margin-top:-8pt; } }' +
+    // 여백 상자에는 링크를 넣을 수 없어 쪽마다 되풀이되는 고정 요소로 넣고, 본문은 그만큼 비운다
+    ' html body #quarto-content { padding-bottom:7mm !important; -webkit-box-decoration-break:clone; box-decoration-break:clone; }' +
+    ' .notes-site-link { display:block; position:fixed; left:0; bottom:0; font-size:8pt; line-height:1; color:#444 !important; text-decoration:none; } }';
+  var site = document.createElement("a");
+  site.className = "notes-site-link";
+  site.href = "https://by-sekwon.github.io/";
+  site.textContent = "https://by-sekwon.github.io";
+  document.body.appendChild(site);
   document.head.appendChild(foot);
   if (/\/index(\.html)?$/.test(p) || /\/$/.test(p)) return;
   var header = document.querySelector("#title-block-header") || document.querySelector("main h1");
