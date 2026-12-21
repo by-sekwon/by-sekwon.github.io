@@ -661,7 +661,9 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<p>지도학습(supervised learning)은 입력 <span class="math inline">\(X\)</span>와 정답 <span class="math inline">\(Y\)</span>가 짝지어진 자료 <span class="math inline">\(\{(x_i,y_i)\}_{i=1}^n\)</span>으로 <span class="math inline">\(X\)</span>에서 <span class="math inline">\(Y\)</span>를 예측하는 규칙을 배우는 일이다. <span class="math inline">\(Y\)</span>가 연속이면 <strong>회귀</strong>, 범주이면 <strong>분류</strong>라 부른다. 통계학 전공자에게 이 문제는 회귀분석과 판별분석으로 이미 익숙하다. 이 장은 익숙한 두 모형, 선형회귀와 로지스틱 회귀를 지도학습의 눈으로 다시 읽는다. 어떤 알고리즘이든 지도학습은 네 가지 선택으로 정해진다.</p>
+<p>동네 빵집 주인은 매일 새벽 같은 고민을 한다. 오늘 식빵을 몇 개 구울까? 적게 구우면 손님을 놓치고, 많이 구우면 저녁에 버린다. 다행히 주인에게는 공책이 있다. 지난 1년 동안의 요일, 날씨, 근처 학교의 방학 여부와 그날 팔린 식빵의 수가 적혀 있다. 이 공책에서 “토요일이고 비가 오면 대략 몇 개”라는 규칙을 찾아내는 일, 그것이 지도학습이다.</p>
+<p>말을 다듬으면 이렇다. 지도학습(supervised learning)은 입력 <span class="math inline">\(X\)</span>(요일, 날씨)와 정답 <span class="math inline">\(Y\)</span>(팔린 수)가 짝지어진 자료 <span class="math inline">\(\{(x_i,y_i)\}_{i=1}^n\)</span>으로 <span class="math inline">\(X\)</span>에서 <span class="math inline">\(Y\)</span>를 예측하는 규칙을 배우는 일이다. <span class="math inline">\(Y\)</span>가 빵의 개수처럼 연속이면 <strong>회귀</strong>, “병이 있다/없다”처럼 범주이면 <strong>분류</strong>라 부른다. 통계학 전공자에게는 회귀분석과 판별분석으로 이미 익숙한 문제이다.</p>
+<p>그래서 이 장은 새 알고리즘을 늘어놓는 대신, 익숙한 두 모형을 다시 읽는 데서 시작한다. 빵집의 문제로는 선형회귀를, 건강검진의 문제로는 로지스틱 회귀를 지도학습의 눈으로 다시 볼 것이다. 어떤 알고리즘이든 지도학습은 네 가지 선택으로 정해진다.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 17%">
@@ -698,7 +700,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>일반화·교차검증의 기초는 1장, 손실함수와 우도·정규화의 기본 대응은 2장에서 다루었다. 여기서는 그 위에서 <strong>지도학습 모형을 고르고 쓰는 데 필요한 판단</strong>을 다룬다. 모든 수치는 모의실험이며 코드는 순서대로 실행하면 재현된다.</p>
+<p>네 줄을 빵집의 말로 읽으면 “어떤 모양의 규칙 가운데서 고를까, 얼마나 틀리면 얼마나 아픈가, 공책을 얼마나 곧이곧대로 믿을까, 그래서 몇 개를 구울까”이다. 이 장의 절들은 이 네 물음을 차례로 따라간다. 일반화·교차검증의 기초는 1장, 손실함수와 우도·정규화의 기본 대응은 2장에서 다루었다. 여기서는 그 위에서 <strong>지도학습 모형을 고르고 쓰는 데 필요한 판단</strong>을 다룬다. 모든 수치는 모의실험이며 코드는 순서대로 실행하면 재현된다.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 이 장의 모든 코드에 공통인 준비</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LinearRegression, LogisticRegression</span>
@@ -708,35 +710,34 @@ window.Quarto = {
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>sigmoid <span class="op">=</span> <span class="kw">lambda</span> z: <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>z))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <section id="선형회귀-ml의-시작" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="선형회귀-ml의-시작"><span class="header-section-number">1</span> 선형회귀 ≠ ML의 시작</h2>
-<p>지도학습은 흔히 선형회귀에서 출발한다고 설명되지만, 선형회귀 자체를 머신러닝의 출발점으로 동일시하는 것은 정확하지 않다.</p>
-<p>이 장에서는 설명모형과 예측모형의 근본적인 차이를 출발점으로 삼아, 머신러닝이 회귀분석에서 출발하지만 왜 그 틀에 머물지 않는지를 살펴본다. 나아가 선형모형을 머신러닝 관점에서 어떻게 재해석할 수 있는지를 통계적 구조와 목표의 차이를 중심으로 정리한다.</p>
-<p>선형회귀는 전통적으로 설명모형의 대표적인 도구이다. 반면 머신러닝은 동일한 수학적 형태에서 출발하더라도, 목표와 철학이 본질적으로 다르다.</p>
-<p>머신러닝의 관점에서 선형회귀는 가장 단순한 예측기에 해당하며, 규제와 검증을 통해 보다 복잡한 예측 방법으로 확장된다. 따라서 “선형회귀는 ML의 시작이다”라는 표현은 형식적으로는 옳을 수 있으나, 개념적으로는 불완전한 설명이다.</p>
+<p>머신러닝 책을 펴면 첫 장이 대개 선형회귀이다. 통계학 전공자는 반가우면서도 어리둥절하다. 2학년 때 한 학기 내내 배운 그 회귀분석이 머신러닝이라면, 나는 이미 머신러닝을 할 줄 아는 것인가?</p>
+<p>반은 맞고 반은 틀리다. 식은 같다. 그러나 같은 식을 들고 <strong>다른 질문</strong>에 답하러 간다. 회귀분석 시간에는 “비가 오면 식빵이 몇 개 덜 팔리는가, 그 효과는 확실한가”를 물었다. 빵집 주인은 “그래서 오늘 몇 개를 구울까”를 묻는다. 앞의 질문에는 계수가 답이고, 뒤의 질문에는 예측값이 답이다.</p>
+<p>질문이 다르면 좋은 모형의 기준도, 다음에 할 일도 달라진다. 예측이 목적이라면 선형회귀는 <strong>가장 단순한 예측기</strong>, 곧 출발점일 뿐이다. 거기에 규제를 걸고, 검증 자료로 재고, 더 유연한 모형으로 넓혀 간다. “선형회귀는 머신러닝의 시작이다”라는 말은 식의 모양으로는 옳지만, 질문이 바뀌었다는 사실을 빠뜨린 말이다. 이 절에서는 그 바뀐 질문이 정말로 다른 답을 내놓는지를 확인한다.</p>
 <section id="설명모형과-예측모형의-차이" class="level3" data-number="1.1">
 <h3 data-number="1.1" class="anchored" data-anchor-id="설명모형과-예측모형의-차이"><span class="header-section-number">1.1</span> 설명모형과 예측모형의 차이</h3>
 <section id="설명모형-왜-그런가" class="level4" data-number="1.1.1">
 <h4 data-number="1.1.1" class="anchored" data-anchor-id="설명모형-왜-그런가"><span class="header-section-number">1.1.1</span> 설명모형: “왜 그런가?”</h4>
-<p>전통적인 선형회귀는 설명을 주목적으로 하는 모형이다. 이때 분석의 관심은 주로 다음과 같은 요소에 놓인다.</p>
+<p>먼저 회귀분석 시간의 질문이다. 어느 대학원생이 빵집의 공책을 빌려 “날씨가 빵의 판매에 주는 영향”이라는 논문을 쓴다. 논문의 결과표에서 눈이 가는 곳은 다음과 같다.</p>
 <ul>
 <li>회귀계수 <span class="math inline">\(\beta_{j}\)</span>의 부호와 크기</li>
 <li>통계적 유의성 (t-test, p-value)</li>
 <li>모형의 해석 가능성</li>
 </ul>
-<p>고전적 선형회귀는 다음과 같은 데이터 생성과정을 전제로 한다.</p>
+<p>이런 결과표에 뜻이 있으려면 공책의 숫자들이 어떻게 생겨났는지에 대한 이야기가 먼저 있어야 한다. 판매량은 요일과 날씨가 정하는 부분에 우연이 더해진 것이고, 우연은 어느 한쪽으로 치우치지 않는다는 이야기이다.</p>
 <p><span class="math display">\[Y = X\beta + \varepsilon,\qquad \mathbb{E}(\varepsilon \mid X) = 0,\qquad \text{Var}(\varepsilon \mid X) = \sigma^{2}I\]</span></p>
-<p>이 가정하에서 회귀계수 <span class="math inline">\(\beta\)</span>는 모집단 수준에서의 구조적 관계로 해석된다. 다만 “구조적”이라는 말이 곧 <strong>인과</strong>를 뜻하지는 않는다. <span class="math inline">\(\mathbb{E}(\varepsilon\mid X)=0\)</span>은 조건부 평균이 선형이라는 뜻이며, 계수를 개입의 효과로 읽으려면 누락된 교란변수가 없다는 더 강한 조건이 필요하다(1장). 즉, 회귀분석은 단순히 관측값을 맞추는 것이 아니라, 데이터 뒤에 존재하는 생성 메커니즘을 추론하기 위한 통계적 도구이다.</p>
+<p>이 이야기가 맞다면 <span class="math inline">\(\beta\)</span>는 이 공책만의 숫자가 아니라 빵집이 있는 세상의 성질이 된다. “비 오는 날은 다른 조건이 같을 때 평균 12개가 덜 팔린다”와 같은 말을 할 수 있다. 다만 “구조적”이라는 말이 곧 <strong>인과</strong>를 뜻하지는 않는다. <span class="math inline">\(\mathbb{E}(\varepsilon\mid X)=0\)</span>은 조건부 평균이 선형이라는 뜻이며, 계수를 개입의 효과로 읽으려면 누락된 교란변수가 없다는 더 강한 조건이 필요하다(1장). 비 오는 날에 가게가 할인도 했다면, 12개에는 비의 효과와 할인의 효과가 섞여 있다. 그래도 목표는 분명하다. 공책의 숫자를 잘 베끼는 것이 아니라 <strong>숫자를 낳은 장치</strong>를 알아내는 것이다.</p>
 </section>
 <section id="예측모형-얼마나-잘-맞추는가" class="level4" data-number="1.1.2">
 <h4 data-number="1.1.2" class="anchored" data-anchor-id="예측모형-얼마나-잘-맞추는가"><span class="header-section-number">1.1.2</span> 예측모형: “얼마나 잘 맞추는가?”</h4>
-<p>반면, 머신러닝에서의 지도학습은 예측을 핵심 목표로 한다. 이때 관심의 대상은 다음과 같이 달라진다.</p>
+<p>이제 주인의 질문이다. 주인은 논문에는 관심이 없다. 비의 효과가 12개이든 9개이든, 내일 새벽에 정한 개수가 저녁에 맞아떨어지면 그만이다. 그래서 눈이 가는 곳이 달라진다.</p>
 <ul>
 <li>새로운 데이터 <span class="math inline">\(x_{\text{new}}\)</span>에 대한 예측 정확도</li>
 <li>일반화 오차 (generalization error)</li>
 <li>테스트 데이터에서의 성능</li>
 </ul>
-<p>이 관점에서 중요한 것은 개별 회귀계수의 해석이 아니라, 입력 X로부터 출력 Y를 얼마나 잘 예측하는 함수 <span class="math inline">\(f\)</span> 자체의 성능이다.</p>
+<p>계수가 사라지고 규칙 <span class="math inline">\(\hat f\)</span> 하나가 남았다. 규칙은 자료를 넣으면 숫자를 내놓는 상자이다.</p>
 <p><span class="math display">\[\widehat{Y} = \hat f(X),\qquad \hat f\in\mathcal F\]</span></p>
-<p>여기서 <span class="math inline">\(f\)</span>는 함수 공간에 속하며, 반드시 선형일 필요는 없다. 머신러닝은 특정 계수의 의미보다는, 훈련 데이터에서 학습된 함수가 보지 못한 데이터에서도 얼마나 잘 작동하는가에 초점을 둔다.</p>
+<p><span class="math inline">\(\mathcal F\)</span>는 상자들이 놓인 진열장이다. 직선만 놓을 수도 있고, 나무나 신경망을 놓을 수도 있다. 주인이 상자를 고르는 기준은 속이 얼마나 읽기 쉬운지가 아니라, <strong>아직 오지 않은 날</strong>에 얼마나 잘 맞는지이다. 두 질문을 나란히 놓으면 다음과 같다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -785,7 +786,7 @@ window.Quarto = {
 </table>
 </div>
 </div>
-<p>표의 차이는 말뿐이 아니라 <strong>다른 모형을 고르게</strong> 한다. 참 모형이 변수 10개로 되어 있는데 그중 2개는 효과가 크고(계수 1) 8개는 약하다(계수 0.1)고 하자. 설명이 목적이면 10개를 모두 넣어야 옳다. 2개만 넣으면 모형이 틀렸다. 그러나 예측에서는 어떨까.</p>
+<p>목적이 다르다는 말은 흔히 듣지만, 정말로 다른 답을 내놓을까? 그렇다. 두 질문은 말뿐이 아니라 <strong>다른 모형을 고르게</strong> 한다. 참 모형이 변수 10개로 되어 있는데 그중 2개는 효과가 크고(계수 1) 8개는 약하다(계수 0.1)고 하자. 설명이 목적이면 10개를 모두 넣어야 옳다. 2개만 넣으면 모형이 틀렸다. 그러나 예측에서는 어떨까? 진실을 다 알려 주었는데도 일부러 여덟 개를 모른 척하는 편이 나을 수 있을까?</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 참 모형이 예측에서 질 수 있다: 약한 효과 8개를 넣을 것인가 뺄 것인가</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>beta <span class="op">=</span> np.r_[<span class="fl">1.0</span>, <span class="fl">1.0</span>, np.full(<span class="dv">8</span>, <span class="fl">0.1</span>)]      <span class="co"># 강한 효과 2개 + 약한 효과 8개</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>Xt <span class="op">=</span> rng.standard_normal((<span class="dv">5000</span>, <span class="dv">10</span>))</span>
@@ -811,7 +812,7 @@ window.Quarto = {
 <figcaption>참 모형과 축소 모형의 기대 테스트 MSE(500회 반복). 표본이 100개보다 적으면 틀린 모형이 더 잘 예측한다. 점선은 어떤 모형도 넘을 수 없는 잡음의 분산이다.</figcaption>
 </figure>
 </div>
-<p>표본이 100개보다 적으면 <strong>틀린 축소 모형이 참 모형보다 잘 예측한다</strong>. 계산으로 이유를 알 수 있다. 변수 8개를 빼서 생기는 편향²은 <span class="math inline">\(8\times0.1^2=0.08\)</span>이고, 넣어서 늘어나는 분산은 약 <span class="math inline">\(8\sigma^2/n=8/n\)</span>이다. 두 값이 같아지는 곳이 <span class="math inline">\(n=100\)</span>이다. 효과가 참이라는 것과 그 효과를 <strong>추정할 만큼 자료가 있다</strong>는 것은 다른 문제이다(Shmueli 2010).</p>
+<p>표본이 100개보다 적으면 <strong>틀린 축소 모형이 참 모형보다 잘 예측한다</strong>. 계산으로 이유를 알 수 있다. 변수 8개를 빼서 생기는 편향²은 <span class="math inline">\(8\times0.1^2=0.08\)</span>이고, 넣어서 늘어나는 분산은 약 <span class="math inline">\(8\sigma^2/n=8/n\)</span>이다. 두 값이 같아지는 곳이 <span class="math inline">\(n=100\)</span>이다. 효과가 참이라는 것과 그 효과를 <strong>추정할 만큼 자료가 있다</strong>는 것은 다른 문제이다(Shmueli 2010). 빵집으로 말하면 이렇다. 초승달이 뜬 날 식빵이 정말로 0.1개쯤 더 팔린다고 해도, 석 달 치 공책으로 그 효과를 추정하면 <span class="math inline">\(+3\)</span>개나 <span class="math inline">\(-2\)</span>개가 나오기 일쑤이다. 그 숫자를 믿고 굽느니 달은 못 본 것으로 하는 편이 낫다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 유의하지 않은 변수를 빼는 것과는 다르다">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -831,36 +832,35 @@ window.Quarto = {
 <h3 data-number="1.2" class="anchored" data-anchor-id="ml은-회귀에서-출발하나-회귀는-아니다"><span class="header-section-number">1.2</span> ML은 회귀에서 출발하나 회귀는 아니다</h3>
 <section id="공통-출발점-손실함수-최소화" class="level4" data-number="1.2.1">
 <h4 data-number="1.2.1" class="anchored" data-anchor-id="공통-출발점-손실함수-최소화"><span class="header-section-number">1.2.1</span> 공통 출발점: 손실함수 최소화</h4>
-<p>선형회귀와 머신러닝은 표면적으로 서로 다른 학문 영역처럼 보이지만, 수학적으로는 동일한 출발점을 공유한다. 두 방법 모두 관측된 데이터에서 예측 오차를 최소화하는 문제로 기술될 수 있다.</p>
-<p>선형회귀는 다음과 같은 제곱손실 최소화 문제로 표현된다.</p>
+<p>질문이 다르다면 두 분야는 남남일까? 공책을 펴고 규칙을 찾는 첫 동작만 보면 구별할 수 없다. 대학원생도 주인도 “공책의 숫자와 규칙이 내놓은 숫자의 차이가 되도록 작게” 하려고 한다.</p>
+<p>대학원생이 푸는 문제는 이것이다.</p>
 <p><span class="math display">\[\widehat{\beta} = \arg\min_{\beta}\sum_{i=1}^{n}(y_{i} - x_{i}^{\top}\beta)^{2}\]</span></p>
-<p>이 식은 반응변수 <span class="math inline">\(y_{i}\)</span>와 설명변수 <span class="math inline">\(x_{i}\)</span>로부터 계산된 예측값 <span class="math inline">\(x_{i}^{\top}\beta\)</span>사이의 차이를 제곱한 값을 최소화하는 최적화 문제이다. 이 관점에서 선형회귀는 통계적 추론 이전에 이미 하나의 최적화 문제로 해석될 수 있다.</p>
-<p>머신러닝 역시 기본적으로는 손실함수의 최소화를 목표로 한다. 일반적인 지도학습 문제는 다음과 같이 표현된다.</p>
+<p><span class="math inline">\(y_i\)</span>는 그날 팔린 수이고 <span class="math inline">\(x_i^\top\beta\)</span>는 규칙이 말한 수이다. 차이를 제곱해 모두 더한 값이 가장 작은 <span class="math inline">\(\beta\)</span>를 찾는다. 이 단계에서는 정규분포도 유의확률도 나오지 않는다. 회귀는 추론을 시작하기 <strong>전에</strong> 이미 하나의 최소화 문제이다.</p>
+<p>주인이 푸는 문제도 모양이 같다. 다만 두 자리가 비어 있다.</p>
 <p><span class="math display">\[\widehat{f} = \arg\min_{f \in \mathcal{F}}\frac{1}{n}\sum_{i=1}^{n}L(y_{i},f(x_{i}))\]</span></p>
-<p>여기서 <span class="math inline">\(L( \cdot , \cdot )\)</span>는 손실함수이며, <span class="math inline">\(\mathcal{F}\)</span>는 고려하는 함수 공간을 의미한다. 선형회귀는 이 일반적인 틀에서 손실함수로 제곱손실을 사용하고, 함수 공간을 선형 함수로 제한한 특수한 경우에 해당한다.</p>
-<p>이러한 이유로 선형회귀는 머신러닝의 자연스러운 출발점이 된다. 그러나 이 공통점은 손실함수 최소화라는 형식적 측면에 국한된다. 이후의 차이는 손실함수를 최소화하는 과정에서 어떤 가정을 유지하고, 어떤 제약을 완화하는가에 따라 결정된다.</p>
-<p>이 지점에서 선형회귀와 머신러닝은 같은 문제에서 출발하지만, 서로 다른 방향으로 분기하게 된다.</p>
+<p>첫 번째 빈자리는 <span class="math inline">\(L\)</span>, 곧 틀렸을 때 얼마나 아픈지를 정하는 손실함수이다. 두 번째 빈자리는 <span class="math inline">\(\mathcal F\)</span>, 곧 어떤 모양의 규칙까지 허락할지를 정하는 함수 공간이다. 앞자리에 제곱을, 뒷자리에 직선을 넣으면 대학원생의 문제가 된다. 선형회귀는 이 틀의 <strong>한 칸</strong>인 셈이다.</p>
+<p>그래서 머신러닝 책이 선형회귀로 시작한다. 빈자리를 채우는 가장 쉬운 방법이기 때문이다. 그러나 닮은 것은 여기까지이다. 두 사람은 같은 역에서 기차를 탔지만, 규칙을 찾은 <strong>다음</strong>에 무엇을 하는지에 따라 서로 다른 노선으로 갈라진다.</p>
 </section>
 <section id="결정적-분기점" class="level4" data-number="1.2.2">
 <h4 data-number="1.2.2" class="anchored" data-anchor-id="결정적-분기점"><span class="header-section-number">1.2.2</span> 결정적 분기점</h4>
-<p>전통적인 선형회귀에서는 모형 구조가 사전에 고정된다. 설명변수와 반응변수 사이의 관계는 선형으로 가정되며, 분석의 불확실성은 오차항을 통해 확률적으로 모델링된다. 이때 관심의 중심은 회귀계수 자체이며, 추정된 계수는 모집단 수준의 구조적 관계를 반영하는 것으로 해석된다. 따라서 회귀분석의 목적은 모형의 적합 그 자체보다는, 계수에 대한 추론과 해석에 놓인다.</p>
-<p>반면 머신러닝에서는 모형 구조를 고정된 전제로 두지 않는다. 함수의 형태는 데이터에 따라 유연하게 변화할 수 있으며, 오차항의 분포에 대한 명시적 가정은 필수가 아니다. 분석의 목표 역시 모수 추론이 아니라, 관측되지 않은 새로운 데이터에 대한 예측 성능에 있다. 이 관점에서 중요한 것은 특정 계수의 통계적 유의성이 아니라, 학습된 함수가 얼마나 안정적으로 일반화되는가이다.</p>
-<p>이 차이로 인해 머신러닝은 모형 해석의 명확성을 일부 포기하는 대신, 복잡한 구조와 비선형 관계를 포착할 수 있는 자유도를 확보한다.</p>
+<p>대학원생은 규칙의 모양을 먼저 정해 놓았다. 직선이다. 직선이 아닐 수도 있다는 걱정은 잔차 그림을 보며 점검할 일이지, 모양을 바꾸어 가며 찾을 일은 아니다. 모양을 고정해 두었기에 오차항에 분포를 줄 수 있고, 계수의 표준오차를 구할 수 있고, “비의 효과는 9개에서 15개 사이”라고 말할 수 있다. 적합은 시작이고 <strong>추론과 해석</strong>이 본론이다.</p>
+<p>주인은 모양에 미련이 없다. 직선이 낫다면 직선을, 구불구불한 것이 낫다면 구불구불한 것을 쓴다. 오차가 어떤 분포를 따르는지 몰라도 장사하는 데 지장이 없다. 대신 한 가지는 꼭 확인한다. 이 규칙이 공책에 없는 날에도 통하는가?</p>
+<p>모양을 풀어 준 덕분에 “비 오는 토요일은 비 오는 월요일과 다르다”와 같은 얽힌 관계까지 따라갈 수 있게 되었다. 그 대가로 “비의 효과는 몇 개”라는 한 문장을 잃었다. 얽혀 있으니 하나로 말할 수 없는 것이다.</p>
 <p><strong>회귀가 ML의 시작일 수는 있으나, ML 자체는 아닌 이유</strong></p>
-<p>선형회귀는 머신러닝의 출발점으로 활용될 수는 있으나, 그 자체로 머신러닝이라고 보기는 어렵다. 그 이유는 다음과 같다.</p>
-<p>첫째, 선형회귀는 일반화 성능을 직접적으로 최적화하지 않는다. 전통적인 회귀분석에서의 적합 기준은 주로 학습 데이터에서의 오차 최소화이며, 새로운 데이터에서의 성능은 부차적인 고려 대상이다. 엄밀히 말하면 머신러닝 알고리즘도 <strong>학습 단계에서는</strong> 훈련 손실을 최소화한다. 차이는 그다음에 있다. 머신러닝은 복잡도가 다른 여러 모형을 만들어 놓고 <strong>검증 오차로 고르는 단계</strong>를 절차 안에 넣는다. 통계학의 <span class="math inline">\(C_p\)</span>, AIC, PRESS도 같은 목적의 도구이므로, 이 구분은 절대적인 경계라기보다 관행의 차이이다.</p>
-<p>둘째, 모델 복잡도에 대한 통제가 제한적이다. 설명변수의 수가 증가하거나 변수 간 상관성이 커질 경우, 추정된 계수의 분산이 급격히 증가할 수 있다.</p>
-<p>셋째, 고차원 자료나 비선형 구조에 취약하다. 선형회귀는 구조적으로 선형 관계에 의존하므로, 복잡한 패턴을 직접적으로 학습하기 어렵다.</p>
-<p>머신러닝은 이러한 한계를 극복하기 위해 규제, 비선형 변환, 앙상블 기법, 신경망과 같은 방법들을 도입해 왔다. 이 과정에서 핵심은 특정 알고리즘이 아니라, 모델 선택과 평가를 중심으로 한 학습의 틀이다.</p>
+<p>그러면 선형회귀를 돌리는 사람은 머신러닝을 하는 것인가? 같은 식을 쓰더라도 대개는 아니라고 답하는 데에는 세 가지 까닭이 있다.</p>
+<p>첫째, <strong>새 자료에서의 성적을 묻는 단계가 없다</strong>. 고전적인 회귀분석은 가진 자료에 가장 잘 맞는 직선을 구하면 적합이 끝난다. 내일의 빵이 얼마나 맞을지는 따로 묻지 않으면 아무도 말해 주지 않는다. 엄밀히 말하면 머신러닝 알고리즘도 <strong>학습 단계에서는</strong> 훈련 손실을 최소화한다. 차이는 그다음에 있다. 머신러닝은 복잡도가 다른 여러 모형을 만들어 놓고 <strong>검증 오차로 고르는 단계</strong>를 절차 안에 넣는다. 통계학의 <span class="math inline">\(C_p\)</span>, AIC, PRESS도 같은 목적의 도구이므로, 이 구분은 절대적인 경계라기보다 관행의 차이이다.</p>
+<p>둘째, <strong>복잡도를 조절할 손잡이가 마땅치 않다</strong>. 변수를 넣거나 빼는 것이 거의 전부이다. 공책에 적힌 항목이 요일과 날씨 다섯 개일 때는 괜찮지만, 근처 행사, 검색량, 기온의 시간별 값까지 200개로 늘고 서로 닮아 있으면 계수가 자료에 따라 크게 출렁인다.</p>
+<p>셋째, <strong>휘어진 관계를 스스로 찾지 못한다</strong>. 기온이 15도일 때 빵이 가장 잘 팔리고 덥거나 추우면 덜 팔린다면, 직선은 이 산 모양을 평평하게 뭉개 버린다. 사람이 기온의 제곱을 넣어 주어야 비로소 따라간다.</p>
+<p>세 까닭을 뒤집으면 머신러닝이 해 온 일의 목록이 된다. 검증 자료로 고르고, 규제로 묶고, 비선형 변환과 나무와 신경망으로 모양을 풀어 준다. 그러니 머신러닝을 머신러닝답게 만드는 것은 특정한 알고리즘이 아니라 <strong>여러 후보를 만들어 새 자료로 고르는 틀</strong>이다. 이 틀 안에 넣으면 선형회귀도 머신러닝의 한 후보가 된다.</p>
 </section>
 <section id="선형모형의-재해석" class="level4" data-number="1.2.3">
 <h4 data-number="1.2.3" class="anchored" data-anchor-id="선형모형의-재해석"><span class="header-section-number">1.2.3</span> 선형모형의 재해석</h4>
 <p><strong>1. 선형회귀를 가장 단순한 예측기로 보기</strong></p>
-<p>머신러닝의 관점에서 선형회귀는 설명을 위한 종착점이 아니라, 예측 성능 비교를 위한 기준선 모형으로 재해석된다. 선형회귀는 함수 공간을 선형 함수로 제한한 가장 단순한 예측모형에 해당한다.</p>
-<p>복잡도 관점에서 보면, 선형회귀는 높은 편향과 낮은 분산을 갖는 모형으로 이해할 수 있으며, 이는 이후에 등장하는 보다 유연한 모델들과의 비교 기준을 제공한다. 단, “낮은 분산”은 변수 수 <span class="math inline">\(p\)</span>가 표본 수 <span class="math inline">\(n\)</span>보다 훨씬 작을 때의 이야기이다. 훈련점에서 평균한 최소제곱 예측의 분산은 <span class="math inline">\(\sigma^2p/n\)</span>이므로, <span class="math inline">\(p\)</span>가 <span class="math inline">\(n\)</span>에 가까워지면 선형회귀도 분산이 큰 모형이 된다. 정규화가 필요해지는 곳이 바로 여기이다.</p>
+<p>틀 안에 들어온 선형회귀는 무슨 역할을 할까? 육상 경기의 기준 기록과 같은 역할이다. 새로운 신발을 신고 100미터를 12초에 뛰었다는 말만으로는 신발이 좋은지 알 수 없다. 헌 신발로 12.1초였는지 14초였는지를 알아야 한다.</p>
+<p>직선밖에 그릴 줄 모르니 겨냥이 빗나가기 쉽지만(높은 편향), 공책이 조금 바뀌어도 거의 같은 직선이 나온다(낮은 분산). 고집스럽지만 변덕이 없는 비교 상대이다. 단, “낮은 분산”은 변수 수 <span class="math inline">\(p\)</span>가 표본 수 <span class="math inline">\(n\)</span>보다 훨씬 작을 때의 이야기이다. 훈련점에서 평균한 최소제곱 예측의 분산은 <span class="math inline">\(\sigma^2p/n\)</span>이므로, <span class="math inline">\(p\)</span>가 <span class="math inline">\(n\)</span>에 가까워지면 선형회귀도 분산이 큰 모형이 된다. 정규화가 필요해지는 곳이 바로 여기이다. 공책이 100일 치이고 항목이 5개라면 분산은 잡음의 5%이지만, 항목이 80개라면 80%에 이른다.</p>
 <p>기준선은 형식이 아니라 실질적인 역할을 한다. 표 형식 자료에서는 복잡한 모형이 선형모형을 조금밖에 이기지 못하는 일이 흔하며, 그 차이가 해석 가능성을 포기할 만한지 판단하려면 기준선의 성능을 알아야 한다. 범주형 문제의 기준선은 로지스틱 회귀, 그보다 더 단순한 기준선은 평균이나 최빈 범주로 예측하는 것이다.</p>
 <p><strong>2. 규제를 통한 ML적 확장</strong></p>
-<p>선형회귀는 규제를 도입하는 순간, 관심이 계수의 불편추정에서 예측 성능으로 옮겨 간다. 다만 릿지(Hoerl·Kennard 1970)와 라쏘(Tibshirani 1996)는 모두 통계학에서 나온 방법이며, 다중공선성과 변수선택이라는 통계 문제를 풀려고 만들어졌다. 규제를 포함한 목적함수는 다음과 같이 표현된다.</p>
+<p>항목이 80개인 빵집은 어떻게 해야 할까? 계수가 너무 커지지 않도록 벌점을 주면 된다. 이 순간 주인은 “계수의 불편추정”을 포기하고 “내일의 정확도”를 택한 것이다. 다만 릿지(Hoerl·Kennard 1970)와 라쏘(Tibshirani 1996)는 모두 통계학에서 나온 방법이며, 다중공선성과 변수선택이라는 통계 문제를 풀려고 만들어졌다. 규제를 포함한 목적함수는 다음과 같이 표현된다.</p>
 <p><span class="math display">\[\widehat{\beta} = \arg\min_{\beta}\left\{ \sum_{i=1}^{n}(y_{i} - x_{i}^{\top}\beta)^{2} + \lambda \sum_{j=1}^{p}\lvert\beta_j\rvert^{q} \right\}\]</span></p>
 <ul>
 <li><span class="math inline">\(q = 2\)</span>: Ridge 회귀는 계수 크기를 제어하여 분산을 감소시킨다</li>
@@ -868,15 +868,15 @@ window.Quarto = {
 <li><span class="math inline">\(q\to0\)</span>: 0이 아닌 계수의 <strong>개수</strong>를 벌하는 최적 부분집합 선택이 된다</li>
 </ul>
 <p><span class="math inline">\(q\le1\)</span>이면 계수가 정확히 0이 될 수 있고, <span class="math inline">\(q\ge1\)</span>이면 볼록 문제여서 계산이 쉽다. 두 성질을 모두 갖는 값이 <span class="math inline">\(q=1\)</span>뿐이라는 점이 라쏘가 널리 쓰이는 이유이다.</p>
-<p>이때 규제 강도 <span class="math inline">\(\lambda\)</span>는 해석의 대상이 아니라, 교차검증을 통해 선택되는 튜닝 파라미터이다. 이는 전통적 회귀분석과 머신러닝 사이의 중요한 관점 전환을 보여준다.</p>
+<p><span class="math inline">\(\lambda\)</span>가 3.7이라는 숫자에는 빵집에 대한 뜻이 없다. “비의 효과 12개”와 달리 읽을 문장이 없고, 라디오의 주파수를 맞추듯 교차검증으로 가장 잘 들리는 곳을 찾을 뿐이다. <strong>뜻을 읽는 수</strong>와 <strong>돌려서 맞추는 수</strong>가 한 모형 안에 함께 있게 된 것, 이것이 회귀분석에서 머신러닝으로 넘어오며 생긴 변화이다.</p>
 <p><strong>3. 중요한 관점 전환</strong></p>
-<p>머신러닝 관점에서 선형회귀를 사용할 때 핵심은 회귀계수의 개별적 의미가 아니다. 대신 다음과 같은 질문이 중심이 된다.</p>
+<p>그러니 같은 선형회귀를 돌려 놓고도 결과 화면에서 찾는 것이 다르다. 주인의 눈은 계수표를 지나 다음 질문으로 간다.</p>
 <ul>
 <li>이 모형은 전체 함수 공간에서 어느 수준의 복잡도를 갖는가</li>
 <li>다른 예측모형들과 비교했을 때 성능은 어떠한가</li>
 <li>교차검증을 통해 선택될 수 있는 합리적인 기준선인가</li>
 </ul>
-<p>이 관점에서 선형회귀는 설명을 위한 최종 모델이 아니라, 더 복잡한 예측모형으로 나아가기 위한 출발점이자 기준선으로 기능한다.</p>
+<p>세 질문에 답하고 나면 선형회귀는 물러나거나 남는다. 더 복잡한 모형이 확실히 이기면 물러나고, 비슷하면 남는다. 비슷한 성적이라면 읽을 수 있는 쪽이 낫기 때문이다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -925,8 +925,8 @@ window.Quarto = {
 </section>
 <section id="손실함수와-확률모형" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="손실함수와-확률모형"><span class="header-section-number">2</span> 손실함수와 확률모형</h2>
-<p>머신러닝에서 학습이란 궁극적으로 손실함수를 최소화하는 문제로 귀결된다. 그러나 손실함수는 단순한 계산 도구가 아니라, 데이터 생성 과정에 대한 암묵적인 확률 가정을 내포한다.</p>
-<p>이 장에서는 손실함수가 수행하는 통계적 역할을 정리하고, 대표적인 손실함수들이 각각 어떤 확률모형을 전제하는지를 체계적으로 살펴본다. 이를 통해 손실함수 선택이 단순한 기술적 문제가 아니라, 데이터를 어떤 확률 구조로 이해할 것인가에 대한 선택임을 분명히 한다.</p>
+<p>앞 절에서 비워 둔 두 자리 가운데 첫 번째, 손실함수를 채울 차례이다. 빵집 주인에게 “얼마나 틀리면 얼마나 아픕니까?”라고 물었다. 주인은 잠시 생각하더니 답했다. “빵이 하나 남으면 재료비 500원을 버립니다. 하나 모자라면 1,500원을 못 벌지요.” 모자라는 쪽이 세 배 아프다.</p>
+<p>그런데 우리는 습관처럼 제곱오차를 쓴다. 제곱오차는 10개 남는 것과 10개 모자라는 것을 똑같이 아파한다. 주인의 아픔과 다르다. 손실함수는 계산을 위한 부속품처럼 보이지만, 사실은 <strong>무엇을 맞힐 것인지</strong>를 정한다. 그리고 많은 경우 “오차는 이런 분포를 따른다”는 말을 소리 없이 하고 있다. 이 절에서 확인할 것을 미리 적으면 다음과 같다.</p>
 <ul>
 <li>손실함수는 단순한 계산 도구가 아니라 통계적 가정의 집합이다.</li>
 <li>ERM(경험적 위험 최소화)은 기대 위험을 표본 기반으로 근사하는 통계적 원리이다.</li>
@@ -937,31 +937,30 @@ window.Quarto = {
 <h3 data-number="2.1" class="anchored" data-anchor-id="손실함수의-역할과-의미"><span class="header-section-number">2.1</span> 손실함수의 역할과 의미</h3>
 <section id="손실함수란-무엇을-측정하는가" class="level4" data-number="2.1.1">
 <h4 data-number="2.1.1" class="anchored" data-anchor-id="손실함수란-무엇을-측정하는가"><span class="header-section-number">2.1.1</span> 손실함수란 무엇을 측정하는가</h4>
-<p>손실함수는 관측값 <span class="math inline">\(y\)</span>와 예측값 <span class="math inline">\(\hat{y}\)</span> 사이의 불일치 정도를 수치화한 함수이다. 지도학습에서의 학습 문제는 일반적으로 다음과 같이 정식화된다.</p>
+<p>80개를 예측했는데 100개가 팔릴 뻔했다면 얼마나 나쁜 일인가? 손실함수는 이 “나쁨”을 숫자 하나로 옮기는 규칙이다. 제곱으로 옮기면 400, 절댓값으로 옮기면 20, 주인의 셈으로는 3만 원이다. 학습은 이 숫자의 평균이 가장 작은 규칙을 찾는 일이다.</p>
 <p><span class="math display">\[\widehat{f} = \arg\min_{f \in \mathcal{F}}\frac{1}{n}\sum_{i=1}^{n}L(y_{i},f(x_{i})),\]</span></p>
-<p>여기서 <span class="math inline">\(L( \cdot , \cdot )\)</span>는 손실함수이며, <span class="math inline">\(\mathcal{F}\)</span>는 고려하는 함수 공간이다.</p>
-<p>이 식에서 중요한 점은 두 가지이다. 첫째, 손실함수는 모델 선택의 기준이 된다. 둘째, 손실함수는 무엇이 좋은 예측인가를 정의한다. 즉, 손실함수는 단순한 평가 지표가 아니라 학습의 목표 자체를 규정한다.</p>
+<p><span class="math inline">\(\mathcal F\)</span>는 앞에서 본 진열장이고 <span class="math inline">\(L\)</span>이 방금 말한 나쁨의 규칙이다.</p>
+<p>식을 자세히 보면 <span class="math inline">\(L\)</span>은 두 가지 일을 한꺼번에 한다. 진열장의 규칙들을 <strong>줄 세우는 기준</strong>이면서, 애초에 <strong>“좋은 예측”이 무엇인지를 정의</strong>한다. 학생을 뽑을 때 수학 점수로 줄을 세우면 수학 잘하는 학생이 뽑힌다. 기계도 마찬가지이다. 시킨 것을 잘할 뿐, 바라는 것을 알아서 해 주지는 않는다.</p>
 </section>
 <section id="손실함수와-평가지표의-차이" class="level4" data-number="2.1.2">
 <h4 data-number="2.1.2" class="anchored" data-anchor-id="손실함수와-평가지표의-차이"><span class="header-section-number">2.1.2</span> 손실함수와 평가지표의 차이</h4>
-<p>평가 지표(metric)는 학습이 끝난 후 모델의 성능을 비교하거나 보고하기 위한 수단이다. 반면 손실함수는 학습 과정에서 직접 최소화되는 대상이다. 두 개념은 밀접하게 연결되어 있지만, 목적과 역할은 다르다.</p>
-<p>통계적 관점에서 손실함수는 위험을 정의하는 핵심 요소이며, 학습 문제의 성격을 결정한다.</p>
-<p>둘이 다를 수밖에 없는 데에는 계산상의 이유도 있다. 정확도(0-1 손실)는 모수를 조금 움직여도 변하지 않다가 갑자기 뛰는 계단 함수여서 기울기로 최소화할 수 없다. 그래서 로그손실이나 힌지 손실처럼 매끄럽거나 볼록한 <strong>대리 손실</strong>(surrogate loss)을 대신 최소화한다. 로그손실·힌지·지수 손실은 모두, 함수족이 충분히 넓고 자료가 많으면 0-1 손실의 최적 분류기로도 수렴한다(Bartlett 외 2006의 <strong>분류 보정</strong> 성질). 대리 손실은 임시방편이 아니라 이론적 근거가 있는 선택이다.</p>
+<p>학습이 끝나면 또 다른 숫자가 나온다. “정확도 87%”, “평균 6개 틀림” 같은 것이다. 이것은 <strong>평가 지표</strong>(metric)이다. 손실함수는 공부하는 동안 줄여 가는 숫자이고, 평가 지표는 공부가 끝난 뒤 성적표에 적는 숫자이다. 둘이 같을 수도 있지만 다를 때가 많다. 달리기 선수가 훈련 때는 심박수를 보며 뛰지만 대회의 기록은 초로 재는 것과 같다.</p>
+<p>처음부터 성적표의 숫자로 공부하면 되지 않을까? 그러지 못하는 계산상의 이유가 있다. 정확도(0-1 손실)는 모수를 조금 움직여도 변하지 않다가 갑자기 뛰는 계단 함수여서 기울기로 최소화할 수 없다. 그래서 로그손실이나 힌지 손실처럼 매끄럽거나 볼록한 <strong>대리 손실</strong>(surrogate loss)을 대신 최소화한다. 로그손실·힌지·지수 손실은 모두, 함수족이 충분히 넓고 자료가 많으면 0-1 손실의 최적 분류기로도 수렴한다(Bartlett 외 2006의 <strong>분류 보정</strong> 성질). 대리 손실은 임시방편이 아니라 이론적 근거가 있는 선택이다.</p>
 </section>
 </section>
 <section id="경험적-위험-최소화-erm" class="level3" data-number="2.2">
 <h3 data-number="2.2" class="anchored" data-anchor-id="경험적-위험-최소화-erm"><span class="header-section-number">2.2</span> 경험적 위험 최소화 (ERM)</h3>
 <section id="기대-위험과-경험적-위험" class="level4" data-number="2.2.1">
 <h4 data-number="2.2.1" class="anchored" data-anchor-id="기대-위험과-경험적-위험"><span class="header-section-number">2.2.1</span> 기대 위험과 경험적 위험</h4>
-<p>이론적으로 이상적인 학습 목표는 모집단 분포 하에서의 평균 손실을 최소화하는 것이다.</p>
+<p>주인이 정말로 줄이고 싶은 것은 지난해의 손해가 아니라 <strong>앞으로 맞을 모든 날</strong>의 평균 손해이다. 날이 무한히 많다고 생각하고 그 평균을 적으면 기댓값이 된다.</p>
 <p><span class="math display">\[R(f) = \mathbb{E}\lbrack L(Y,f(X))\rbrack\]</span></p>
-<p>이를 기대 위험(expected risk)이라 한다. 그러나 실제로는 데이터 생성 분포를 알 수 없으므로, 다음과 같은 표본 기반 문제를 풀게 된다.</p>
+<p>이것을 기대 위험(expected risk)이라 한다. 안타깝게도 계산할 수 없다. 앞날의 분포를 아는 사람은 없기 때문이다. 손에 있는 것은 공책뿐이니, 공책에 적힌 날들의 평균으로 대신한다.</p>
 <p><span class="math display">\[\widehat{R}(f) = \frac{1}{n}\sum_{i=1}^{n}L(y_{i},f(x_{i}))\]</span></p>
-<p>이를 경험적 위험(empirical risk)이라 한다.</p>
+<p>겪어 본 날들의 평균이라는 뜻에서 경험적 위험(empirical risk)이라 한다. 모평균을 모르니 표본평균을 쓰는 것과 똑같은 발상이다.</p>
 </section>
 <section id="erm의-통계적-의미" class="level4" data-number="2.2.2">
 <h4 data-number="2.2.2" class="anchored" data-anchor-id="erm의-통계적-의미"><span class="header-section-number">2.2.2</span> ERM의 통계적 의미</h4>
-<p>경험적 위험 최소화는 다음과 같은 가정을 전제로 한다. 관측 데이터는 모집단에서 독립적이고 동일한 분포로 추출된다는 가정이다. 이 가정 아래에서 표본평균이 기대값의 일치추정량이라는 것은 가정이 아니라 <strong>큰 수의 법칙의 결과</strong>이다.</p>
+<p>대신해도 되는 까닭은 무엇일까? 공책의 날들과 앞으로의 날들이 <strong>같은 세상에서 온 서로 독립인 날들</strong>이라고 보기 때문이다. 근처에 지하철역이 새로 생긴다면 이 전제가 깨지고, 공책의 평균은 앞날을 말해 주지 못한다. 전제가 맞다면 날이 쌓일수록 겪은 평균은 진짜 평균에 다가간다. 이 가정 아래에서 표본평균이 기대값의 일치추정량이라는 것은 가정이 아니라 <strong>큰 수의 법칙의 결과</strong>이다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -977,7 +976,7 @@ ERM의 통계적 기반
 <p>→ 머신러닝이 “확률 가정 없음”처럼 보여도, ERM은 <strong>확률적 사고 위에</strong> 서 있다.</p>
 </div>
 </div>
-<p>즉, ERM은 대수의 법칙에 기반한 통계적 추론 절차이다. 머신러닝이 흔히 확률 가정을 하지 않는다고 설명되지만, ERM 자체는 이미 확률적 사고 위에 서 있다.</p>
+<p>“머신러닝은 확률 가정을 하지 않는다”는 말을 자주 듣지만, 공책으로 앞날을 말하는 순간 이미 확률의 언어를 쓰고 있다. 그런데 큰 수의 법칙이 있으니 안심해도 되는 걸까? 여기에는 놓치기 쉬운 구멍이 하나 있다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 큰 수의 법칙만으로는 부족하다">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1000,19 +999,19 @@ ERM의 통계적 기반
 <section id="대표적-손실함수의-통계적-해석" class="level3" data-number="2.3">
 <h3 data-number="2.3" class="anchored" data-anchor-id="대표적-손실함수의-통계적-해석"><span class="header-section-number">2.3</span> 대표적 손실함수의 통계적 해석</h3>
 <p><strong>1. MSE (Mean Squared Error)</strong> <span class="math inline">\(L(y,\widehat{y}) = (y - \widehat{y})^{2}\)</span></p>
-<p>MSE를 최소화하는 것은 다음 확률모형의 최대우도추정과 일치한다.</p>
+<p>가장 많이 쓰는 손실부터 보자. 차이를 제곱해 평균한다. 1개 틀리면 1, 10개 틀리면 100이므로 <strong>크게 틀리는 것을 유난히 싫어한다</strong>. 이 손실을 줄이는 일은 다음과 같이 이야기하는 사람의 최대우도추정과 같다.</p>
 <p><span class="math display">\[Y \mid X = x \sim \mathcal{N}(f(x),\sigma^{2})\]</span></p>
-<p>즉, 오차는 정규분포, 분산은 상수, 조건부 평균이 예측 목표이다. 따라서 MSE 최소화는 <strong>정규오차 가정 하의 최대우도추정(MLE)</strong>과 동치이다. 그러나 MSE를 쓰려면 정규성이 <strong>필요하다</strong>는 뜻은 아니다. 분산이 유한한 어떤 분포에서도 <span class="math inline">\(\mathbb{E}(Y-c)^2\)</span>를 최소화하는 <span class="math inline">\(c\)</span>는 평균이다. 이 점은 아래에서 따로 확인한다.</p>
+<p>“판매량은 규칙이 말한 값을 중심으로 정규분포로 흩어지고, 흩어지는 폭은 날마다 같다”는 이야기이다. 정규분포의 지수에 제곱이 들어 있으니 로그를 취하면 제곱오차가 남는다(2장). 따라서 MSE 최소화는 <strong>정규오차 가정 하의 최대우도추정(MLE)</strong>과 동치이다. 그러나 MSE를 쓰려면 정규성이 <strong>필요하다</strong>는 뜻은 아니다. 분산이 유한한 어떤 분포에서도 <span class="math inline">\(\mathbb{E}(Y-c)^2\)</span>를 최소화하는 <span class="math inline">\(c\)</span>는 평균이다. 이 점은 아래에서 따로 확인한다.</p>
 <p><strong>2. MAE (Mean Absolute Error)</strong> <span class="math inline">\(L(y,\widehat{y}) = \lvert y - \widehat{y}\rvert\)</span></p>
-<p>MAE는 다음 분포의 최대우도추정에 대응한다.</p>
+<p>제곱 대신 절댓값을 쓰면 10개 틀린 것은 1개 틀린 것보다 딱 열 배만 나쁘다. 여기에도 짝이 되는 이야기가 있다. 오차가 가운데로 뾰족하게 몰려 있되 가끔 멀리 튀는 라플라스분포이다.</p>
 <p><span class="math display">\[Y \mid X = x \sim \text{Laplace}(f(x),b)\]</span></p>
-<p>이 경우 예측 목표는 조건부 평균이 아니라 조건부 중앙값이다. 따라서 MAE는 이상치에 대해 더 강건한 성질을 갖는다.</p>
+<p>맞히려는 값도 달라진다. 다섯 날의 판매량이 40, 42, 45, 47, 200이라고 하자. 마지막 날은 근처에서 축제가 열렸다. 제곱오차를 가장 작게 하는 하나의 숫자는 평균 74.8이고, 절대오차를 가장 작게 하는 숫자는 중앙값 45이다. 74.8개를 굽는 빵집은 나흘 내내 30개쯤 버린다. 절대오차는 축제 하루에 휘둘리지 않는다. 이것을 <strong>이상치에 강건하다</strong>고 말한다.</p>
 <p><strong>3. Cross-Entropy (Log Loss)</strong></p>
-<p>이진 분류의 경우 손실함수는 다음과 같다.</p>
+<p>맞힐 것이 개수가 아니라 “병이 있다(<span class="math inline">\(y=1\)</span>)/없다(<span class="math inline">\(y=0\)</span>)”이고, 모형이 확률 <span class="math inline">\(p\)</span>를 말한다면 어떻게 벌을 줄까? 실제로 일어난 일에 모형이 <strong>얼마의 확률을 주었는지</strong>를 보면 된다.</p>
 <p><span class="math display">\[L(y,p) = - \lbrack y\log p + (1 - y)\log(1 - p)\rbrack\]</span></p>
-<p>이는 다음 확률모형과 정확히 대응된다.</p>
+<p>병이 있는 사람에게 0.9라고 했다면 벌은 <span class="math inline">\(-\log0.9=0.11\)</span>이다. 0.5였다면 0.69, 0.01이었다면 4.61이다. 자신 있게 틀릴수록 벌이 가파르게 커진다. 이 벌은 동전 던지기의 우도에서 나온다.</p>
 <p><span class="math display">\[Y \mid X = x \sim \text{Bernoulli}(p(x))\]</span></p>
-<p>즉, Cross-Entropy 최소화는 베르누이 분포에 대한 로그우도 최대화이다. 로지스틱 회귀, 신경망 분류 모두 이 구조를 공유한다.</p>
+<p>일어난 일의 확률을 곱한 것이 우도이고, 거기에 로그와 음의 부호를 붙인 것이 이 손실이다. 그러므로 Cross-Entropy를 줄이는 일은 베르누이 분포의 우도를 키우는 일과 같다. 로지스틱 회귀도, 신경망 분류기도 모두 이 손실로 배운다.</p>
 <p>이진 반응은 0과 1만 가지므로 <strong>베르누이라는 분포 자체는 가정이 아니라 사실</strong>이다. 정규·라플라스 오차와 달리 틀릴 수가 없다. 가정이 들어가는 곳은 <span class="math inline">\(p(x)\)</span>의 <strong>모양</strong>(로그 오즈가 선형인가)과 관측의 독립성이다.</p>
 <p>로그손실에는 중요한 성질이 하나 더 있다. 참 확률이 <span class="math inline">\(p\)</span>일 때 예측값 <span class="math inline">\(q\)</span>의 기대 로그손실 <span class="math inline">\(-\{p\log q+(1-p)\log(1-q)\}\)</span>는 <span class="math inline">\(q=p\)</span>에서만 최소가 된다. 이렇게 <strong>정직한 확률을 말할 때 가장 유리한</strong> 손실을 <strong>적정 점수규칙</strong>(strictly proper scoring rule)이라 한다. 브라이어 점수 <span class="math inline">\((y-q)^2\)</span>도 적정이지만, 절대오차 <span class="math inline">\(\lvert y-q\rvert\)</span>는 아니다. <span class="math inline">\(p&gt;0.5\)</span>이면 <span class="math inline">\(q=1\)</span>이라고 과장하는 편이 유리하기 때문이다. 확률을 예측할 때 절대오차를 쓰면 안 되는 이유이다(실습문제 3).</p>
 </section>
@@ -1069,9 +1068,8 @@ ERM의 통계적 기반
 </div>
 <section id="손실함수와-분포-선택" class="level4" data-number="2.4.1">
 <h4 data-number="2.4.1" class="anchored" data-anchor-id="손실함수와-분포-선택"><span class="header-section-number">2.4.1</span> 손실함수와 분포 선택</h4>
-<p>손실함수를 선택한다는 것은 단순히 계산 규칙을 정하는 것이 아니라, 데이터의 오차 구조를 어떻게 이해할 것인가를 결정하는 행위이다. 이는 오차가 어떤 분포를 따른다고 볼 것인지, 예측의 기준을 조건부 평균으로 둘 것인지, 중앙값이나 확률로 둘 것인지를 함께 선택하는 것을 의미한다.</p>
-<p>또한 손실함수에 따라 이상치에 얼마나 민감하게 반응할 것인지도 자연스럽게 결정된다. 이러한 점에서 손실함수의 선택은 통계모형에서 확률분포를 선택하는 행위와 본질적으로 동일한 의미를 갖는다.</p>
-<p>다만 이 대응을 “MSE를 쓰면 오차가 정규분포여야 한다”로 읽으면 지나치다. 두 가지를 구분해야 한다.</p>
+<p>세 손실을 표로 모았다. 손실을 고르는 순간 여러 가지가 함께 정해진다. 오차를 어떤 모양으로 보는지, 평균을 맞힐지 중앙값을 맞힐지 확률을 맞힐지, 축제 같은 별난 날에 얼마나 끌려갈지가 한꺼번에 따라온다. 통계학자가 확률분포를 고르며 하던 고민과 같은 고민이다.</p>
+<p>다만 이 짝짓기를 너무 곧이곧대로 받아들여 “제곱오차를 썼으니 오차는 반드시 정규분포여야 한다”고 읽으면 지나치다. 두 가지 질문을 구분해야 한다.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 26%">
@@ -1103,7 +1101,7 @@ ERM의 통계적 기반
 </tr>
 </tbody>
 </table>
-<p>오차가 지수분포를 따르는, 정규와 거리가 먼 자료로 확인해 보자. 참 관계는 <span class="math inline">\(y=1+2x+\varepsilon\)</span>이고 <span class="math inline">\(\varepsilon\)</span>의 평균은 1, 중앙값은 <span class="math inline">\(\log2=0.693\)</span>, 90% 분위수는 <span class="math inline">\(\log10=2.303\)</span>이다.</p>
+<p>말로는 미심쩍으니 확인해 보자. 오차가 지수분포를 따르는, 정규와 거리가 먼 자료를 만든다. 참 관계는 <span class="math inline">\(y=1+2x+\varepsilon\)</span>이고 <span class="math inline">\(\varepsilon\)</span>의 평균은 1, 중앙값은 <span class="math inline">\(\log2=0.693\)</span>, 90% 분위수는 <span class="math inline">\(\log10=2.303\)</span>이다.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 손실함수가 정하는 것: 치우친(정규가 아닌) 오차에서 무엇을 추정하는가</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> QuantileRegressor</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -1128,37 +1126,35 @@ ERM의 통계적 기반
 <figcaption>(a) 같은 자료에 세 손실을 적용하면 평균, 중앙값, 90% 분위수라는 서로 다른 직선을 얻는다. (b) 손실함수의 모양. 핀볼 손실은 과소예측과 과대예측을 다르게 벌하고, 후버 손실은 작은 오차에는 제곱, 큰 오차에는 절댓값을 쓴다.</figcaption>
 </figure>
 </div>
-<p>정규분포도 라플라스분포도 아닌 자료에서 제곱오차는 정확히 평균을, 절대오차는 정확히 중앙값을 찾았다. 손실은 분포가 아니라 <strong>질문</strong>을 정한다. 그래서 손실은 업무의 비용에서 출발해 고르는 것이 옳다. 재고가 모자랄 때의 손해가 남을 때의 9배라면, 평균이 아니라 90% 분위수를 예측하는 핀볼 손실이 맞다.</p>
+<p>정규분포도 라플라스분포도 아닌 자료에서 제곱오차는 정확히 평균을, 절대오차는 정확히 중앙값을 찾았다. 손실은 분포가 아니라 <strong>질문</strong>을 정한다. 그래서 손실은 업무의 비용에서 출발해 고르는 것이 옳다. 재고가 모자랄 때의 손해가 남을 때의 9배라면, 평균이 아니라 90% 분위수를 예측하는 핀볼 손실이 맞다. 우리 빵집은 모자랄 때의 손해가 세 배이므로 <span class="math inline">\(1500/(1500+500)=0.75\)</span>, 곧 <strong>75% 분위수</strong>를 예측해 굽는 것이 답이다. 평균만큼 구우면 이틀에 하루꼴로 빵이 모자란다.</p>
 </section>
 <section id="머신러닝은-확률-가정-없음이라는-오해" class="level4" data-number="2.4.2">
 <h4 data-number="2.4.2" class="anchored" data-anchor-id="머신러닝은-확률-가정-없음이라는-오해"><span class="header-section-number">2.4.2</span> “머신러닝은 확률 가정 없음”이라는 오해</h4>
-<p>머신러닝은 오차항의 분포를 명시적으로 기술하지 않으며, 모수의 신뢰구간을 제시하지 않는 경우가 많다. 그러나 손실함수를 통해 확률모형을 암묵적으로 채택한다.</p>
-<p>따라서 손실함수는 머신러닝에서 가장 중요한 통계적 가정이 위치하는 지점이며, 학습 알고리즘의 성격을 결정하는 핵심 요소이다.</p>
+<p>머신러닝 논문을 읽다 보면 오차항의 분포도, 계수의 신뢰구간도 보이지 않는다. 그래서 “머신러닝은 가정이 없어서 좋다”는 말이 나온다. 이제 여러분은 이 말에 되물을 수 있다. “손실은 무엇을 썼습니까?” 제곱을 썼다면 평균을 맞히기로 한 것이고, 절댓값을 썼다면 중앙값을 맞히기로 한 것이다. 가정은 없어진 것이 아니라 손실함수라는 이름의 서랍에 들어 있다.</p>
 <p>정리하면 “머신러닝은 확률 가정이 없다”는 말은 두 방향에서 틀렸다. 첫째, 자료가 같은 분포에서 독립적으로 나왔다는 가정은 언제나 있다. 둘째, 손실과 함수족을 통해 무엇을 어떤 모양으로 추정할지를 이미 정했다. 반대로 “MSE를 썼으니 정규성을 가정했다”는 말도 정확하지 않다. 예측값만 쓴다면 정규성은 필요 없고, 정규성에 기댄 <strong>구간이나 검정</strong>을 쓸 때 비로소 가정이 된다.</p>
 </section>
 </section>
 </section>
 <section id="로지스틱-회귀를-분류기로-다시-보기" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="로지스틱-회귀를-분류기로-다시-보기"><span class="header-section-number">3</span> 로지스틱 회귀를 분류기로 다시 보기</h2>
-<p>로지스틱 회귀는 오랫동안 분류 문제의 대표적인 방법으로 소개되어 왔다. 그러나 통계적 관점에서 로지스틱 회귀는 본질적으로 분류기라기보다는, 이진 반응변수에 대한 조건부 확률을 추정하는 확률모형이다. 즉, 로지스틱 회귀의 1차적 목적은 개별 관측치가 특정 범주에 속할 확률을 추정하는 데 있으며, 분류는 그 이후에 수행되는 의사결정의 결과이다.</p>
-<p>이 장에서는 로지스틱 회귀의 통계적 구조를 다시 정리하고, 확률 예측과 분류 결정을 명확히 구분하여 이해한다. 이를 통해 로지스틱 회귀 학습에서 사용되는 손실함수와, 실제 분류 성능을 평가할 때 사용하는 지표 사이에 왜 불일치가 발생하는지를 설명한다. 이러한 불일치는 모형의 결함이 아니라, 확률 추정과 의사결정이 서로 다른 단계에 속하기 때문에 발생하는 구조적 현상이다.</p>
-<p>로지스틱 회귀는 본질적으로 이진 반응변수에 대한 확률모형이며, 학습의 목적은 분류 정확도를 직접적으로 극대화하는 것이 아니라 조건부 확률을 일관되게 추정하는 데 있다. 분류는 추정된 확률값에 임계값을 적용함으로써 이루어지며, 이 임계값의 선택은 분석 목적이나 비용 구조에 따라 달라질 수 있다.</p>
-<p>이러한 관점에서 보면, 분류 성능지표와 손실함수 사이의 불일치는 자연스럽고 정상적인 결과이다. 손실함수는 확률 추정의 정확성을 평가하는 기준인 반면, 분류 성능지표는 확률값에 기반한 의사결정의 결과를 평가하기 때문이다. 따라서 로지스틱 회귀를 분류기로 이해하기 위해서는 확률모형과 분류 규칙을 명확히 분리하여 사고할 필요가 있다.</p>
-<p>이 구분을 통해 로지스틱 회귀는 단순한 분류 알고리즘이 아니라, 확률 예측을 중심으로 한 통계적 모델이라는 본래의 성격을 보다 분명하게 이해할 수 있다.</p>
+<p>빵집을 나와 건강검진센터로 가 보자. 어떤 사람의 나이, 가족력, 혈액검사 결과를 넣었더니 로지스틱 회귀가 “대장암일 확률 0.12”라고 답했다. 이 사람은 환자인가, 아닌가?</p>
+<p>컴퓨터 화면에는 대개 “정상”이라고 뜬다. 0.5보다 작기 때문이다. 그러나 의사라면 이 사람에게 내시경을 권할 것이다. 열 명에 한 명꼴로 암이라는 뜻인데, 그냥 돌려보낼 수는 없다. 모형은 둘 가운데 어느 쪽도 말하지 않았다. 모형이 말한 것은 0.12라는 <strong>확률</strong>뿐이고, 그것으로 “정상”이나 “내시경”을 정한 것은 <strong>사람의 규칙</strong>이다.</p>
+<p>로지스틱 회귀는 흔히 분류기라고 소개되지만, 이처럼 본업은 확률을 추정하는 일이다. 분류는 그 확률을 받아 든 다음 단계에서 벌어지는 의사결정이다. 비용이 달라지면 같은 확률로도 다른 결정을 내린다.</p>
+<p>두 단계를 섞으면 이상한 일들이 생긴다. 손실은 계속 좋아지는데 정확도는 꿈쩍하지 않고, 정확도가 똑같은 두 모형 가운데 하나만 돈을 벌어다 준다. 모형이 고장 난 것이 아니다. <strong>확률을 잘 말하는 능력</strong>과 <strong>결정을 잘 내리는 능력</strong>이 다른 것이고, 재는 자도 다른 것이다. 이 절에서는 두 단계를 갈라놓고 하나씩 들여다본다.</p>
 <section id="로지스틱-회귀의-통계적-구조" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="로지스틱-회귀의-통계적-구조"><span class="header-section-number">3.1</span> 로지스틱 회귀의 통계적 구조</h3>
 <section id="기본-모형" class="level4" data-number="3.1.1">
 <h4 data-number="3.1.1" class="anchored" data-anchor-id="기본-모형"><span class="header-section-number">3.1.1</span> 기본 모형</h4>
-<p>이진 반응변수 <span class="math inline">\(Y \in \{ 0,1\}\)</span>에 대해 로지스틱 회귀는 다음을 가정한다.</p>
+<p>먼저 확률을 말하는 단계이다. 나이와 검사 수치를 직선으로 더하면 마이너스 3도, 플러스 5도 나온다. 확률은 0과 1 사이여야 하니 그대로는 쓸 수 없다. 그래서 확률을 <strong>오즈</strong>(일어날 확률을 일어나지 않을 확률로 나눈 값)로 바꾸고 로그를 취한다. 확률 0.5의 로그 오즈는 0, 0.9는 약 2.2, 0.1은 약 <span class="math inline">\(-2.2\)</span>이다. 로그 오즈는 음의 무한대에서 양의 무한대까지 자유로우니 직선과 짝지을 수 있다.</p>
 <p><span class="math display">\[Y \mid X = x \sim \text{Bernoulli}(p(x)),\qquad \log\frac{p(x)}{1 - p(x)} = x^{\top}\beta\]</span></p>
-<p>즉, 반응변수는 베르누이 분포를 따르며, 설명변수는 성공확률의 로그 오즈에 선형적으로 작용한다. 이때 <span class="math inline">\(p(X) = \mathbb{P}(Y = 1 \mid X)\)</span>는 조건부 확률로 해석된다. 이 구조는 처음부터 끝까지 확률모형으로 구성되어 있으며, 로지스틱 회귀는 분류 규칙이 아니라 확률 생성 메커니즘을 명시적으로 모델링한다.</p>
+<p>사람마다 확률이 <span class="math inline">\(p(x)\)</span>인 동전을 하나씩 가지고 있고, 우리는 그 동전을 한 번 던진 결과만 보았다는 이야기이다. 나이와 검사 수치는 동전의 로그 오즈를 직선으로 움직인다. 식 어디에도 “0.5를 넘으면 환자”라는 말이 없다는 점을 눈여겨보자. 처음부터 끝까지 확률에 대한 이야기이다.</p>
 <p>계수의 해석도 여기서 나온다. 다른 변수를 고정하고 <span class="math inline">\(x_j\)</span>가 1 늘면 <strong>오즈</strong>가 <span class="math inline">\(e^{\beta_j}\)</span>배가 된다. <span class="math inline">\(e^{\beta_j}=2\)</span>이면 오즈가 두 배라는 뜻이지 확률이 두 배라는 뜻이 아니다. 확률이 0.5에서 출발하면 0.67로, 0.01에서 출발하면 0.0198로 바뀐다. 확률이 작을 때만 오즈비가 확률의 비와 비슷하다.</p>
 </section>
 <section id="학습-최대우도추정" class="level4" data-number="3.1.2">
 <h4 data-number="3.1.2" class="anchored" data-anchor-id="학습-최대우도추정"><span class="header-section-number">3.1.2</span> 학습 = 최대우도추정</h4>
-<p>로지스틱 회귀의 학습은 다음과 같은 로그우도를 최대화하는 문제로 정의된다.</p>
+<p>동전의 앞뒷면만 보고 <span class="math inline">\(\beta\)</span>를 어떻게 알아낼까? 실제로 일어난 일들이 가장 그럴듯해지도록 고르면 된다.</p>
 <p><span class="math display">\[\ell(\beta) = \sum_{i=1}^{n}\lbrack y_{i}\log p_{i} + (1 - y_{i})\log(1 - p_{i})\rbrack\]</span></p>
-<p>이는 곧 Cross-Entropy 손실을 최소화하는 문제와 동치이다. 따라서 로지스틱 회귀는 분류 정확도를 직접적으로 최적화하는 모형이 아니라, 조건부 확률 <span class="math inline">\(p(X)\)</span>를 추정하도록 설계된 확률모형이다. 로그 오즈가 정말로 <span class="math inline">\(x\)</span>의 선형함수이면 최대우도추정량은 참 확률로 수렴한다(일치성). 선형이 아니면 참 확률이 아니라, KL 거리로 가장 가까운 로지스틱 곡선으로 수렴한다(2장). 이때는 다항항·스플라인·교호작용을 넣거나 부스팅처럼 유연한 모형을 쓴다.</p>
+<p>부호를 바꾸면 앞 절에서 본 Cross-Entropy 손실이다. 학습하는 동안 모형은 몇 명을 맞혔는지 세어 본 적이 없다. 일어난 일에 준 확률을 키웠을 뿐이다. 그러니 “정확도가 낮다”고 모형을 나무라는 것은 국어 시험을 준비한 학생에게 달리기 기록을 묻는 셈이다. 로그 오즈가 정말로 <span class="math inline">\(x\)</span>의 선형함수이면 최대우도추정량은 참 확률로 수렴한다(일치성). 선형이 아니면 참 확률이 아니라, KL 거리로 가장 가까운 로지스틱 곡선으로 수렴한다(2장). 이때는 다항항·스플라인·교호작용을 넣거나 부스팅처럼 유연한 모형을 쓴다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 완전 분리">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1178,19 +1174,19 @@ ERM의 통계적 기반
 <h3 data-number="3.2" class="anchored" data-anchor-id="확률-예측과-분류-결정의-차이"><span class="header-section-number">3.2</span> 확률 예측과 분류 결정의 차이</h3>
 <section id="확률-예측-통계적-산출물" class="level4" data-number="3.2.1">
 <h4 data-number="3.2.1" class="anchored" data-anchor-id="확률-예측-통계적-산출물"><span class="header-section-number">3.2.1</span> 확률 예측: 통계적 산출물</h4>
-<p>로지스틱 회귀의 직접적인 결과는 각 관측치에 대해 추정된 조건부 확률이다.</p>
+<p>새 사람이 오면 모형은 확률 하나를 내놓는다.</p>
 <p><span class="math display">\[\widehat{p}(x) = \widehat{\mathbb{P}}(Y = 1 \mid X=x)=\frac{1}{1+\exp(-x^\top\hat\beta)}\]</span></p>
-<p>이 확률값은 단순한 분류 결과 이상의 정보를 담고 있다. 확률 예측은 개별 관측치에 대한 불확실성의 정도를 표현하며, 결정 경계 근처에 위치한 관측치가 얼마나 애매한지를 보여준다. 또한 손실이나 비용이 비대칭적인 상황에서는 위험 기반 의사결정을 가능하게 한다. 이처럼 확률 예측은 연속적이며 정보가 풍부한 통계적 산출물이다.</p>
+<p>“양성”이라는 말 한마디보다 0.51과 0.99가 훨씬 많은 것을 알려 준다. 둘 다 0.5를 넘어 양성이라 불리겠지만, 앞사람은 반반이고 뒷사람은 거의 확실하다. 병원은 0.99인 사람을 오늘 입원시키고 0.51인 사람은 검사를 한 번 더 하면 된다. 확률이 있어야 급한 순서를 정하고, 비용을 견주고, “모르겠으니 더 알아보자”는 선택도 할 수 있다. 확률을 양성/음성으로 접어 버리면 이 정보는 다시 펼 수 없다.</p>
 </section>
 <section id="분류-결정-추가-규칙의-도입" class="level4" data-number="3.2.2">
 <h4 data-number="3.2.2" class="anchored" data-anchor-id="분류-결정-추가-규칙의-도입"><span class="header-section-number">3.2.2</span> 분류 결정: 추가 규칙의 도입</h4>
-<p>분류는 확률 예측 위에 결정 규칙을 추가함으로써 이루어진다. 일반적으로는 다음과 같은 임계값 기반 규칙이 사용된다.</p>
+<p>그래도 언젠가는 정해야 한다. 내시경을 할지 말지는 둘 중 하나이다. 가장 간단한 규칙은 선을 하나 긋는 것이다.</p>
 <p><span class="math display">\[\widehat{y} = \begin{cases}
 1 &amp; \text{if } \widehat{p}(x) \geq c \\
 0 &amp; \text{otherwise}
 \end{cases}\]</span></p>
-<p>여기서 임계값 <span class="math inline">\(c\)</span>는 통계적으로 자동 결정되지 않으며, 오류 비용, 위험 선호, 문제의 목적에 따라 외생적으로 정해진다. 즉, 로지스틱 회귀는 분류기를 직접 만들어내지 않으며, 분류기는 로지스틱 회귀가 제공한 확률 예측 위에서 별도의 규칙을 통해 구성된다.</p>
-<p>이 점을 혼동할 경우, 로지스틱 회귀가 곧 분류 규칙을 학습한다고 오해하기 쉽다.</p>
+<p><span class="math inline">\(c\)</span>를 얼마로 할지는 자료가 알려 주지 않는다. 암을 놓치는 일이 얼마나 나쁜지, 내시경이 얼마나 비싸고 불편한지는 검사 수치 속에 들어 있지 않기 때문이다. 그것을 아는 사람은 의사와 환자이다. 분류기는 로지스틱 회귀 혼자 만드는 것이 아니라 <strong>모형의 확률에 사람의 규칙을 얹어</strong> 만든다.</p>
+<p>프로그램이 0.5를 기본값으로 넣어 두는 바람에 이 단계는 눈에 잘 띄지 않는다. 정하지 않았다고 생각하지만 실은 0.5로 정한 것이다. 여기서 생기는 오해를 모으면 다음과 같다.</p>
 </section>
 <section id="흔한-오해" class="level4" data-number="3.2.3">
 <h4 data-number="3.2.3" class="anchored" data-anchor-id="흔한-오해"><span class="header-section-number">3.2.3</span> 흔한 오해</h4>
@@ -1242,8 +1238,8 @@ ERM의 통계적 기반
 <h3 data-number="3.3" class="anchored" data-anchor-id="분류-성능지표와-손실함수의-불일치"><span class="header-section-number">3.3</span> 분류 성능지표와 손실함수의 불일치</h3>
 <section id="손실함수와-평가-지표의-차원-차이" class="level4" data-number="3.3.1">
 <h4 data-number="3.3.1" class="anchored" data-anchor-id="손실함수와-평가-지표의-차원-차이"><span class="header-section-number">3.3.1</span> 손실함수와 평가 지표의 차원 차이</h4>
-<p>로지스틱 회귀의 학습 과정에서 최소화되는 대상은 Cross-Entropy, 즉 로그손실이다. 이는 확률 예측의 정합성을 평가하는 손실함수이다. 반면 실제 분류 성능 평가는 정확도, Precision과 Recall, F1-score, ROC-AUC와 같은 지표를 사용한다.</p>
-<p>이 두 종류의 기준은 서로 다른 대상을 측정한다. 손실함수는 연속적인 확률 예측의 품질을 평가하는 반면, 정확도·정밀도·재현율·F1은 임계값 이후의 이산적인 결정 결과만을 평가한다. AUC는 그 사이에 있다. 임계값을 쓰지 않지만 확률의 <strong>크기</strong>도 보지 않고 <strong>순위</strong>만 본다. 따라서 평가 기준은 셋으로 나누는 것이 정확하다.</p>
+<p>단계가 둘이면 자도 둘이어야 한다. 모형은 로그손실이라는 자로 공부했다. 그런데 보고서에는 정확도, 정밀도와 재현율, F1, ROC-AUC가 적힌다. 이 자들은 같은 것을 재는가?</p>
+<p>아니다. 로그손실은 0.51을 0.49와 거의 같게 보고 0.99와는 크게 다르게 본다. 정확도는 거꾸로이다. 0.51과 0.99를 똑같이 “양성”으로 보고 0.49는 딴판으로 본다. 앞의 자는 <strong>확률의 품질</strong>을, 뒤의 자들은 선을 그은 <strong>다음의 결정</strong>만 잰다. AUC는 그 사이에 있다. 임계값을 쓰지 않지만 확률의 <strong>크기</strong>도 보지 않고 <strong>순위</strong>만 본다. 따라서 평가 기준은 셋으로 나누는 것이 정확하다.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -1278,9 +1274,8 @@ ERM의 통계적 기반
 </section>
 <section id="불일치가-발생하는-이유" class="level4" data-number="3.3.2">
 <h4 data-number="3.3.2" class="anchored" data-anchor-id="불일치가-발생하는-이유"><span class="header-section-number">3.3.2</span> 불일치가 발생하는 이유</h4>
-<p>이로 인해 다음과 같은 현상이 자연스럽게 발생할 수 있다. 로그손실은 지속적으로 개선되지만 분류 정확도는 변하지 않을 수 있으며, 반대로 정확도는 높지만 확률 예측이 심하게 왜곡된 모델도 존재할 수 있다.</p>
-<p>통계적 관점에서 보면 이는 모형의 결함이 아니라, 확률 추정과 의사결정이 서로 다른 단계에 속하기 때문에 발생하는 구조적 결과이다. 로지스틱 회귀는 확률모형으로서의 역할을 충실히 수행하고 있으며, 분류 성능은 그 위에 얹힌 결정 규칙과 평가 기준에 의해 추가적으로 결정된다.</p>
-<p>모의실험으로 확인해 보자. 참 로그 오즈가 <span class="math inline">\(z\)</span>인 자료에 세 모형을 쓴다. 첫째는 <span class="math inline">\(z\)</span>를 그대로 쓰고(보정됨), 둘째는 <span class="math inline">\(3z\)</span>로 부풀리고(과신), 셋째는 <span class="math inline">\(0.3z\)</span>로 줄인다(과소확신). 세 모형의 순위는 완전히 같다. 마지막 열은 양성을 놓치는 비용이 10, 잘못 양성으로 부르는 비용이 1일 때, 아래에서 유도할 최적 임계값 <span class="math inline">\(1/11\)</span>을 적용한 평균 비용이다.</p>
+<p>자가 다르니 눈금이 따로 노는 일이 생긴다. 어떤 사람의 확률이 0.6에서 0.9로 올라가면 로그손실은 좋아지지만, 선의 같은 쪽에 있으니 정확도는 그대로이다. 반대로 모든 사람을 0.51과 0.49로만 부르는 모형은 정확도가 높아도 확률로는 쓸모가 없다. 어느 쪽도 고장이 아니다. 서로 다른 단계를 재었을 뿐이다.</p>
+<p>얼마나 큰 차이가 날 수 있는지 모의실험으로 보자. 참 로그 오즈가 <span class="math inline">\(z\)</span>인 자료에 세 모형을 쓴다. 첫째는 <span class="math inline">\(z\)</span>를 그대로 쓰고(보정됨), 둘째는 <span class="math inline">\(3z\)</span>로 부풀리고(과신), 셋째는 <span class="math inline">\(0.3z\)</span>로 줄인다(과소확신). 세 모형의 순위는 완전히 같다. 마지막 열은 양성을 놓치는 비용이 10, 잘못 양성으로 부르는 비용이 1일 때, 아래에서 유도할 최적 임계값 <span class="math inline">\(1/11\)</span>을 적용한 평균 비용이다.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 순위와 정확도는 같은데 확률의 품질이 다른 세 모형</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">50000</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> <span class="op">-</span><span class="fl">1.5</span> <span class="op">+</span> <span class="fl">1.5</span> <span class="op">*</span> rng.standard_normal(n)       <span class="co"># 참 로그 오즈</span></span>
@@ -1364,18 +1359,18 @@ ERM의 통계적 기반
 </section>
 <section id="임계값비용-민감-분류roc-곡선" class="level3" data-number="3.4">
 <h3 data-number="3.4" class="anchored" data-anchor-id="임계값비용-민감-분류roc-곡선"><span class="header-section-number">3.4</span> 임계값·비용 민감 분류·ROC 곡선</h3>
-<p>로지스틱 회귀에서 분류는 확률 예측 이후에 수행되는 의사결정 단계이다. 따라서 분류 결과는 확률 추정의 정확성뿐만 아니라, 예측 확률에 적용되는 임계값의 선택에 의해 결정된다. 이 임계값은 통계적으로 자동 결정되는 값이 아니며, 문제의 목적과 오류 비용 구조에 따라 외생적으로 설정된다.</p>
+<p>단계를 나누었으니 이제 두 번째 단계, 선을 긋는 일만 남았다. 0.12인 사람을 돌려보낼지 말지를 감이 아니라 계산으로 정할 수 있을까? 놓칠 때의 비용과 헛걸음할 때의 비용만 알면 된다.</p>
 <section id="임계값-선택과-분류-성능의-변화" class="level4" data-number="3.4.1">
 <h4 data-number="3.4.1" class="anchored" data-anchor-id="임계값-선택과-분류-성능의-변화"><span class="header-section-number">3.4.1</span> 임계값 선택과 분류 성능의 변화</h4>
-<p>이진 분류에서 흔히 사용되는 임계값 0.5는 두 범주의 오류 비용이 동일하다는(그리고 확률이 보정되어 있다는) 강한 가정을 전제로 한다. 그러나 실제 문제에서는 이 가정이 성립하지 않는 경우가 대부분이다. 임계값을 낮추면 양성으로 분류되는 관측치가 증가하여 재현율은 높아지지만, 위양성 오류도 함께 증가한다. 반대로 임계값을 높이면 정밀도는 대체로 향상되지만, 양성을 놓칠 가능성이 커진다. 재현율은 임계값을 높이면 <strong>반드시</strong> 줄거나 그대로이지만, 정밀도는 분자와 분모가 함께 변하므로 오르내릴 수 있다.</p>
-<p>이처럼 임계값은 분류 성능지표 간의 균형을 조절하는 핵심적인 결정 변수이다.</p>
+<p>0.5에 선을 긋는다는 것은 “암을 놓치는 일과 헛걸음시키는 일이 똑같이 나쁘다”고 말하는 것이다(그리고 확률이 보정되어 있다고 믿는 것이다). 그렇게 생각하는 의사는 없을 것이다. 선을 0.1로 내리면 어떻게 될까? 임계값을 낮추면 양성으로 분류되는 관측치가 증가하여 재현율은 높아지지만, 위양성 오류도 함께 증가한다. 반대로 임계값을 높이면 정밀도는 대체로 향상되지만, 양성을 놓칠 가능성이 커진다. 재현율은 임계값을 높이면 <strong>반드시</strong> 줄거나 그대로이지만, 정밀도는 분자와 분모가 함께 변하므로 오르내릴 수 있다.</p>
+<p>그물에 비유하면 임계값은 그물코의 크기이다. 코를 촘촘하게 하면 물고기를 거의 다 잡지만 잡동사니도 함께 올라온다. 성기게 하면 깨끗하지만 놓치는 것이 많다. 어떤 코가 좋은지는 무엇을 잡으려는지에 달려 있다.</p>
 </section>
 <section id="비용-민감-분류와-최적-임계값" class="level4" data-number="3.4.2">
 <h4 data-number="3.4.2" class="anchored" data-anchor-id="비용-민감-분류와-최적-임계값"><span class="header-section-number">3.4.2</span> 비용 민감 분류와 최적 임계값</h4>
-<p>비용 민감 분류에서는 오류의 유형에 따라 서로 다른 비용을 부여한다. 양성을 놓치는 오류의 비용을 <span class="math inline">\(C_{FN}\)</span>, 음성을 잘못 양성으로 분류하는 오류의 비용을 <span class="math inline">\(C_{FP}\)</span>라고 하면, 기대 비용을 최소화하는 분류 규칙은 다음과 같이 표현될 수 있다.</p>
+<p>코의 크기를 계산으로 정해 보자. 암을 놓치는 비용을 <span class="math inline">\(C_{FN}\)</span>, 건강한 사람에게 내시경을 하는 비용을 <span class="math inline">\(C_{FP}\)</span>라 하면, 평균 비용을 가장 작게 하는 규칙은 놀랄 만큼 간단하다.</p>
 <p><span class="math display">\[\widehat{y} = 1\quad\text{if}\quad\widehat{p}(x) \geq c^*=\frac{C_{FP}}{C_{FP} + C_{FN}}\]</span></p>
 <p>유도는 한 줄이다. 양성 확률이 <span class="math inline">\(p\)</span>인 사례를 양성으로 부르면 기대 비용은 <span class="math inline">\((1-p)C_{FP}\)</span>, 음성으로 부르면 <span class="math inline">\(pC_{FN}\)</span>이다. 앞의 것이 작거나 같을 조건 <span class="math inline">\((1-p)C_{FP}\le pC_{FN}\)</span>을 <span class="math inline">\(p\)</span>에 대해 풀면 위 식이 된다. 두 비용이 같으면 <span class="math inline">\(c^*=0.5\)</span>이고, 놓치는 비용이 10배이면 <span class="math inline">\(c^*=1/11\approx0.09\)</span>이다. 암 선별검사에서 확률이 9%만 되어도 정밀검사를 권하는 것이 합리적일 수 있다는 뜻이다. 이 식에는 <strong>양성의 비율(기저율)이 들어 있지 않다</strong>. 기저율은 이미 <span class="math inline">\(p(x)\)</span> 안에 반영되어 있다.</p>
-<p>이 식은 최적의 임계값이 데이터로부터 자동 추정되는 값이 아니라, 오류 비용의 상대적 크기에 의해 결정된다는 점을 보여준다. 즉, 임계값 선택은 통계적 추정의 문제가 아니라 의사결정의 문제이다. 다만 이 공식은 <span class="math inline">\(\hat p\)</span>가 <strong>참 확률에 가까울 때</strong>에만 맞는다. 앞의 모의실험처럼 확률이 어긋나 있으면 먼저 재보정하거나 검증 자료에서 임계값을 찾아야 한다.</p>
+<p>처음의 물음에 답할 수 있게 되었다. 놓치는 비용이 헛걸음의 10배라면 선은 0.09이고, 0.12인 사람은 내시경을 받아야 한다. 이 답에서 자료가 정한 것은 0.12이고 <strong>사람이 정한 것은 10배</strong>이다. 임계값은 추정하는 것이 아니라 결정하는 것이다. 다만 이 공식은 <span class="math inline">\(\hat p\)</span>가 <strong>참 확률에 가까울 때</strong>에만 맞는다. 앞의 모의실험처럼 확률이 어긋나 있으면 먼저 재보정하거나 검증 자료에서 임계값을 찾아야 한다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled" title="업데이트: 불균형 자료에 언더샘플링·SMOTE가 꼭 필요한가">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1417,7 +1412,7 @@ ERM의 통계적 기반
 </section>
 <section id="roc-곡선의-역할" class="level4" data-number="3.4.3">
 <h4 data-number="3.4.3" class="anchored" data-anchor-id="roc-곡선의-역할"><span class="header-section-number">3.4.3</span> ROC 곡선의 역할</h4>
-<p>ROC 곡선은 임계값을 변화시키면서 얻어지는 참양성률과 위양성률의 관계를 시각화한 도구이다. ROC 곡선은 특정 임계값에서의 분류 성능을 제시하지 않으며, 가능한 모든 임계값에 대해 분류 성능이 어떻게 변화하는지를 전체적으로 보여준다.</p>
+<p>비용을 아직 정하지 못했다면 어떻게 할까? 모든 선을 다 그어 보고 결과를 한 장에 그려 두면 된다. 선을 1에서 0까지 내리면서, 진짜 환자 가운데 잡아낸 비율(참양성률)과 건강한 사람 가운데 잘못 부른 비율(위양성률)을 점으로 찍어 이은 것이 ROC 곡선이다. 한 점이 임계값 하나, 곧 그물코 하나이다.</p>
 <p>비용과 ROC 곡선은 기하로 이어진다. 양성 비율을 <span class="math inline">\(\pi\)</span>라 하면 평균 비용은 <span class="math inline">\(\pi C_{FN}(1-\text{TPR})+(1-\pi)C_{FP}\,\text{FPR}\)</span>이다. 비용이 같은 점들은 기울기가</p>
 <p><span class="math display">\[\frac{C_{FP}}{C_{FN}}\cdot\frac{1-\pi}{\pi}\]</span></p>
 <p>인 직선 위에 있으며, ROC 곡선이 이 기울기의 직선과 <strong>접하는 점</strong>이 최적 운영점이다. 양성을 놓치는 비용이 클수록 직선이 완만해져 오른쪽 위의 점(많이 잡고 오경보도 감수)을 고르게 된다.</p>
@@ -1427,66 +1422,67 @@ ERM의 통계적 기반
 <figcaption>ROC 곡선 위의 최적 운영점. 비용이 같으면 기울기 2.91의 직선이 접하는 점(<span class="math inline">\(c=0.50\)</span>), 놓치는 비용이 10배이면 기울기 0.29의 직선이 접하는 점(<span class="math inline">\(c=0.09\)</span>)이 최적이다(양성 비율 0.26).</figcaption>
 </figure>
 </div>
-<p>이 점에서 ROC 곡선은 하나의 최적 분류기를 제안하는 도구가 아니라, 임계값 선택에 따른 성능 변화의 범위를 제시하는 탐색 도구로 이해하는 것이 타당하다.</p>
+<p>ROC 곡선은 “이 모형으로 고를 수 있는 것들의 <strong>차림표</strong>”인 셈이다. 무엇을 주문할지는 비용이 정한다. 차림표만 보고 가장 좋은 음식을 가려 달라고 할 수는 없다.</p>
 </section>
 <section id="roc와-확률-예측의-관계" class="level4" data-number="3.4.4">
 <h4 data-number="3.4.4" class="anchored" data-anchor-id="roc와-확률-예측의-관계"><span class="header-section-number">3.4.4</span> ROC와 확률 예측의 관계</h4>
-<p>ROC 분석은 예측 확률의 절대적인 크기보다는, 양성과 음성을 얼마나 잘 구분하여 순위화할 수 있는지를 평가한다. 따라서 ROC-AUC는 확률 예측의 보정 상태나 정확성을 직접적으로 반영하지 않으며, 확률 예측의 분리 능력을 요약한 지표로 해석되어야 한다.</p>
+<p>차림표에는 한 가지가 빠져 있다. 확률의 <strong>값</strong>이다. 모든 사람의 확률을 절반으로 줄여도 환자가 건강한 사람보다 앞에 서는 순서는 그대로이므로 곡선도 똑같다. ROC와 그 아래 넓이(AUC)는 줄을 얼마나 잘 세우는지만 본다.</p>
 <p>AUC에는 명확한 확률적 의미가 있다. <strong>무작위로 뽑은 양성의 점수가 무작위로 뽑은 음성의 점수보다 높을 확률</strong>이며, 만-위트니 <span class="math inline">\(U\)</span> 통계량을 <span class="math inline">\(n_1n_0\)</span>으로 나눈 값과 같다. AUC 0.82는 “82% 맞힌다”가 아니라 “양성·음성 한 쌍을 주면 82%의 확률로 순서를 맞힌다”는 뜻이다. ROC·AUC와 정밀도-재현율 곡선의 자세한 비교는 5장(MLDL 평가)에서 다룬다.</p>
-<p>동일한 ROC-AUC 값을 갖는 모델이라 하더라도, 예측 확률의 해석 가능성이나 신뢰성은 크게 다를 수 있다.</p>
+<p>그러니 AUC가 같은 두 모형 가운데 하나는 “12%”를 정말 12%의 뜻으로 말하고, 다른 하나는 아무 숫자나 말하고 있을 수 있다. 확률로 비용을 따질 생각이라면 보정 곡선을 꼭 함께 보아야 한다.</p>
 </section>
 <section id="통합적-해석" class="level4" data-number="3.4.5">
 <h4 data-number="3.4.5" class="anchored" data-anchor-id="통합적-해석"><span class="header-section-number">3.4.5</span> 통합적 해석</h4>
-<p>로지스틱 회귀에서 분류 성능은 확률 예측, 임계값 선택, 오류 비용 구조가 결합된 결과이다. ROC 곡선은 이 관계를 한눈에 보여주는 도구이며, 비용 민감 분류는 ROC 곡선 위의 특정 지점을 선택하는 문제로 해석할 수 있다.</p>
-<p>이러한 관점에서 로지스틱 회귀는 단순한 분류 알고리즘이 아니라, 확률 예측을 중심으로 한 통계적 의사결정 프레임워크로 이해되어야 한다.</p>
+<p>검진센터의 일을 처음부터 다시 따라가 보자. 모형이 0.12라고 말한다(확률). 의사가 놓치는 비용을 10배로 본다(비용). 선은 0.09에 놓인다(임계값). 0.12는 선을 넘으므로 내시경을 권한다(결정). ROC 곡선 위에서는 이 선에 해당하는 점 하나를 고른 것이다.</p>
+<p>결과가 나빴다면 어느 고리가 잘못되었는지도 따질 수 있다. 확률이 틀렸는가, 비용을 잘못 매겼는가, 선을 엉뚱한 곳에 그었는가? 로지스틱 회귀를 분류기 하나로 뭉뚱그려 보면 이런 질문을 할 수 없다. <strong>확률에서 결정까지 이어지는 과정</strong>으로 보아야 고칠 수 있다.</p>
 </section>
 </section>
 </section>
 <section id="머신러닝-정규화" class="level2" data-number="4">
 <h2 data-number="4" class="anchored" data-anchor-id="머신러닝-정규화"><span class="header-section-number">4</span> 머신러닝 정규화</h2>
-<p>머신러닝에서 정규화(regularization)는 흔히 과적합을 막기 위한 기술적 장치로 소개된다. 그러나 통계적 관점에서 정규화는 단순한 테크닉이 아니라, 모형 파라미터에 대한 사전적 믿음(prior belief)을 수식으로 구현한 것으로 해석할 수 있다. 즉, 정규화는 데이터를 어떻게 해석할 것인가에 대한 통계적 선택을 명시적으로 반영한다.</p>
-<p>정규화는 단순한 과적합 방지 기법이 아니다. 이는 계수에 대한 사전적 믿음을 수식으로 표현한 것이며, L2 정규화는 정규분포 prior, L1 정규화는 Laplace 분포 prior에 대응한다. 이러한 정규화된 학습은 본질적으로 최대사후확률(MAP) 추정 문제로 이해할 수 있다. 이 관점에서 머신러닝은 확률을 배제한 통계가 아니라, 확률을 다른 언어로 표현한 통계라고 볼 수 있다.</p>
+<p>다시 빵집이다. 새로 문을 연 가게라서 공책이 열흘 치밖에 없다. 비 온 날이 하루 있었고, 하필 그날 식빵이 평소보다 40개나 덜 팔렸다. 공책만 믿으면 “비의 효과는 <span class="math inline">\(-40\)</span>개”이다. 주인은 고개를 젓는다. “비가 온다고 40개나 덜 팔리겠어요? 많아야 10개쯤이겠지요.”</p>
+<p>주인은 자료를 보기 <strong>전부터</strong> 알고 있던 것으로 자료를 누그러뜨렸다. 정규화가 하는 일이 바로 이것이다. 과적합을 막는 기술이라고 흔히 소개하지만, 그 식을 뜯어보면 “계수는 대개 크지 않을 것이다”라는 사전의 믿음이 들어 있다. L2 벌점은 그 믿음을 정규분포로, L1 벌점은 라플라스분포로 적은 것이다. 믿음과 자료를 합쳐 가장 그럴듯한 값을 고르는 일을 통계학에서는 최대사후확률(MAP) 추정이라 부른다.</p>
+<p>이 절에서는 먼저 “과적합을 막는다”는 말이 정확히 무슨 뜻인지를 따지고, 두 벌점에 담긴 믿음을 읽고, 마지막으로 그 믿음이 오차를 얼마나 줄이는지를 계산한다.</p>
 <section id="과적합을-막는다의-정확한-의미" class="level3" data-number="4.1">
 <h3 data-number="4.1" class="anchored" data-anchor-id="과적합을-막는다의-정확한-의미"><span class="header-section-number">4.1</span> “과적합을 막는다”의 정확한 의미</h3>
 <section id="과적합의-통계적-의미" class="level4" data-number="4.1.1">
 <h4 data-number="4.1.1" class="anchored" data-anchor-id="과적합의-통계적-의미"><span class="header-section-number">4.1.1</span> 과적합의 통계적 의미</h4>
-<p>과적합이란 학습 데이터에서는 손실이 매우 작지만, 새로운 데이터에서는 예측 오차가 급격히 증가하는 상태를 의미한다. 이는 추정량의 분산이 지나치게 커진 상황으로 해석할 수 있다. 즉, 데이터에 과도하게 적합된 모형은 작은 데이터 변동에도 민감하게 반응하며, 일반화 성능이 저하된다.</p>
-<p>정규화는 이러한 문제를 해결하기 위해 분산을 의도적으로 줄이는 개입이다. 일부 편향을 허용하는 대신, 전체적인 예측 안정성을 확보하는 것이 정규화의 핵심 목적이다.</p>
+<p>열흘 치 공책에서 구한 <span class="math inline">\(-40\)</span>개는 공책 안에서는 완벽하다. 비 온 날이 하루뿐이니 정확히 맞는다. 다음에 비가 온 날에는 크게 틀릴 것이다. 공책이 다른 열흘이었다면 <span class="math inline">\(-40\)</span> 대신 <span class="math inline">\(-5\)</span>나 <span class="math inline">\(+15\)</span>가 나왔을 것이다. 이렇게 <strong>자료가 조금만 바뀌어도 추정이 크게 달라지는 것</strong>, 곧 분산이 지나치게 큰 것이 과적합의 통계적인 얼굴이다.</p>
+<p>정규화는 <span class="math inline">\(-40\)</span>을 <span class="math inline">\(-12\)</span>쯤으로 끌어당긴다. 진짜 효과가 <span class="math inline">\(-15\)</span>라면 평균적으로는 조금 덜 말하게 된다(편향). 대신 어떤 열흘을 만나도 <span class="math inline">\(-14\)</span>나 <span class="math inline">\(-9\)</span> 근처에 머문다(작은 분산). 정확히 겨누되 손이 떨리는 것보다, 조금 빗겨 겨누더라도 떨리지 않는 편이 과녁에 가까울 때가 있다.</p>
 <p>여기서 “과적합을 <strong>막는다</strong>”는 표현을 정확히 해 두자. 정규화는 훈련 오차를 <strong>일부러 키우는</strong> 조치이다. 벌점이 있으면 훈련 손실은 벌점이 없을 때보다 작아질 수 없다. 이득은 훈련 오차와 테스트 오차의 <strong>간격</strong>이 줄어드는 데서 온다. 간격이 줄어든 양이 훈련 오차가 늘어난 양보다 크면 테스트 오차가 좋아지고, 그렇지 않으면 나빠진다. 정규화는 과적합을 없애는 스위치가 아니라 이 교환의 비율을 정하는 손잡이이다.</p>
 </section>
 <section id="정규화의-본질" class="level4" data-number="4.1.2">
 <h4 data-number="4.1.2" class="anchored" data-anchor-id="정규화의-본질"><span class="header-section-number">4.1.2</span> 정규화의 본질</h4>
-<p>정규화의 도입은 데이터가 말하는 것을 100% 신뢰하지 않겠다는 선언에 가깝다. 이는 회귀계수의 크기가 과도하게 커지는 것을 허용하지 않고, 불필요하게 복잡한 해를 피하며, 적당히 단순한 모형을 선호하겠다는 의미이다. 이러한 선호가 수식으로 표현된 것이 정규화 항이다.</p>
+<p>한마디로 정규화는 <strong>“자료의 말을 100% 믿지는 않겠다”</strong>는 태도이다. 큰 계수를 주장하려면 그만큼 많은 증거를 가져오라고 요구한다. 증거가 넘치면 벌점은 있으나 마나 한 것이 되고, 증거가 적으면 단순한 쪽이 이긴다.</p>
 </section>
 </section>
 <section id="l2-정규화ridge의-통계적-해석" class="level3" data-number="4.2">
 <h3 data-number="4.2" class="anchored" data-anchor-id="l2-정규화ridge의-통계적-해석"><span class="header-section-number">4.2</span> L2 정규화(Ridge)의 통계적 해석</h3>
-<p>L2 정규화를 포함한 학습 문제는 다음과 같이 표현된다.</p>
+<p>이 태도를 가장 부드럽게 적은 것이 릿지이다.</p>
 <p><span class="math display">\[\widehat{\beta} = \arg\min_{\beta}\left\{ \sum_{i=1}^{n}(y_{i} - x_{i}^{\top}\beta)^{2} + \lambda \lVert \beta \rVert_{2}^{2} \right\}\]</span></p>
-<p>이 목적함수에서 두 항은 서로 다른 역할을 수행한다. 첫 번째 항은 데이터에 대한 적합도를 나타내며, 두 번째 항은 회귀계수의 크기에 대한 제약을 의미한다.</p>
+<p>첫 항은 “공책에 맞추어라”, 둘째 항은 “큰소리치지 마라”라고 말한다. <span class="math inline">\(\lambda\)</span>는 두 목소리의 크기를 정한다. 그런데 왜 하필 제곱일까? 확률의 말로 옮기면 답이 나온다. 먼저 첫 항이다.</p>
 <section id="l2-정규화ridge의-확률모형-관점" class="level4" data-number="4.2.1">
 <h4 data-number="4.2.1" class="anchored" data-anchor-id="l2-정규화ridge의-확률모형-관점"><span class="header-section-number">4.2.1</span> L2 정규화(Ridge)의 확률모형 관점</h4>
 <p><span class="math display">\[(y_{i} - x_{i}^{\top}\beta)^{2} \leftrightarrow \varepsilon_{i} \sim \mathcal{N}(0,\sigma^{2})\]</span></p>
 <p>이제 정규화 항을 확률적으로 해석하면,</p>
 <p><span class="math display">\[\lambda\lVert \beta \rVert_{2}^{2} \leftrightarrow \beta_{j} \sim \mathcal{N}(0,\tau^{2}),\qquad \lambda=\frac{\sigma^2}{\tau^2}\]</span></p>
-<p>이다. 이는 회귀계수에 대해 평균이 0이고 분산이 제한된 정규분포 prior를 부여한 것과 동일하다. 즉, Ridge 회귀는 오차항이 정규분포를 따른다는 가정과 함께, 회귀계수 역시 0을 중심으로 분포한다는 사전적 믿음을 전제한다.</p>
+<p>이다. 제곱은 정규분포에서 왔다. 계수들이 0을 중심으로 표준편차 <span class="math inline">\(\tau\)</span>만큼 흩어져 있으리라고 미리 믿은 것이다. <span class="math inline">\(\lambda=\sigma^2/\tau^2\)</span>라는 식도 상식과 맞아떨어진다. 자료가 시끄러울수록(<span class="math inline">\(\sigma^2\)</span>이 클수록) 자료를 덜 믿고, 계수가 작으리라는 믿음이 굳을수록(<span class="math inline">\(\tau^2\)</span>이 작을수록) 더 세게 당긴다. 빵집 주인이 머릿속으로 한 일이 바로 이 저울질이다.</p>
 </section>
 <section id="결론-ridge-map-추정" class="level4" data-number="4.2.2">
 <h4 data-number="4.2.2" class="anchored" data-anchor-id="결론-ridge-map-추정"><span class="header-section-number">4.2.2</span> 결론: Ridge = MAP 추정</h4>
-<p>Ridge 회귀는 다음 문제와 동치이다.</p>
+<p>믿음과 자료를 합치면 다음 문제가 된다.</p>
 <p><span class="math display">\[{\widehat{\beta}}_{\text{MAP}} = \arg\max_{\beta}\{\log p(y \mid X,\beta) + \log p(\beta)\}\]</span></p>
-<p>즉, 정규 prior를 둔 베이즈 회귀의 최대사후확률(MAP) 추정량이다. 이러한 설정 하에서 Ridge 회귀는 정규 prior를 둔 베이즈 회귀모형의 최대사후확률 추정량과 동치이다. 따라서 Ridge 회귀는 빈번도적 기법처럼 보이지만, MAP 추정 문제로 해석할 수 있다(<span class="math inline">\(\lambda=\sigma^2/\tau^2\)</span>의 유도는 2장).</p>
+<p>자료가 말하는 그럴듯함에 미리 가진 믿음의 그럴듯함을 더해 가장 큰 곳을 찾는다. 이것이 최대사후확률(MAP) 추정이다. 그러므로 릿지는 “정규 prior를 둔 베이즈 회귀의 MAP 추정량”이라고 불러도 된다. 빈도론자의 도구처럼 보이던 것이 베이즈의 옷을 입어도 꼭 맞는 셈이다(<span class="math inline">\(\lambda=\sigma^2/\tau^2\)</span>의 유도는 2장).</p>
 <p>이 대응은 해석이지 의무가 아니다. 릿지를 쓴다고 해서 계수가 정말로 정규분포를 따른다고 믿어야 하는 것은 아니며, 빈도론적으로는 “편향을 조금 받아들여 분산을 줄이는 추정량”이라는 설명만으로 충분하다. 실제로 Hoerl·Kennard(1970)는 사전분포를 쓰지 않고, 최소제곱보다 평균제곱오차가 작은 <span class="math inline">\(\lambda&gt;0\)</span>이 <strong>언제나 존재한다</strong>는 것을 보였다. 이 성질은 이 장의 편향-분산 절에서 숫자로 확인한다.</p>
 </section>
 </section>
 <section id="l1-정규화lasso의-통계적-해석" class="level3" data-number="4.3">
 <h3 data-number="4.3" class="anchored" data-anchor-id="l1-정규화lasso의-통계적-해석"><span class="header-section-number">4.3</span> L1 정규화(Lasso)의 통계적 해석</h3>
 <p><span class="math display">\[\widehat{\beta} = \arg\min_{\beta}\left\{ \sum_{i=1}^{n}(y_{i} - x_{i}^{\top}\beta)^{2} + \lambda \lVert \beta \rVert_{1} \right\}\]</span></p>
-<p>L1 정규화의 가장 중요한 특징은 일부 회귀계수를 정확히 0으로 만들어 변수 선택 효과를 발생시킨다는 점이다. 이는 Ridge 회귀와 구별되는 Lasso의 핵심적인 성질이다.</p>
+<p>벌점을 제곱에서 절댓값으로 바꾸었을 뿐인데 결과의 모양이 달라진다. 릿지는 200개의 계수를 모두 조금씩 줄여 200개를 남긴다. 라쏘는 180개를 <strong>정확히 0으로</strong> 만들고 20개를 남기는 식이다. 어떤 항목을 공책에 계속 적어야 할지를 알려 주는 것이다. 이번에도 뒤에 숨은 믿음을 찾아보자.</p>
 <section id="확률모형-관점에서의-lasso" class="level4" data-number="4.3.1">
 <h4 data-number="4.3.1" class="anchored" data-anchor-id="확률모형-관점에서의-lasso"><span class="header-section-number">4.3.1</span> 확률모형 관점에서의 Lasso</h4>
 <p><span class="math display">\[\lVert \beta \rVert_{1} \leftrightarrow \beta_{j} \sim \text{Laplace}(0,b)\]</span></p>
-<p>Laplace 분포는 같은 분산의 정규분포에 비해 0에서 <strong>봉우리가 뾰족하고 꼬리가 두꺼운</strong> 분포이다. 이는 다음과 같은 사전 믿음을 반영한다. “대부분의 변수는 중요하지 않고, 소수만 중요할 것이다.” 뾰족한 봉우리는 작은 계수를 0으로 끌어당기고, 두꺼운 꼬리는 큰 계수가 나올 가능성을 열어 둔다. 벌점의 세기와는 <span class="math inline">\(\lambda=2\sigma^2/b\)</span>로 이어진다.</p>
+<p>Laplace 분포는 같은 분산의 정규분포에 비해 0에서 <strong>봉우리가 뾰족하고 꼬리가 두꺼운</strong> 분포이다. “대부분의 항목은 빵과 거의 상관없고, 몇 가지만 크게 상관있을 것이다”라는 믿음과 닮은 모양이다. 뾰족한 봉우리는 작은 계수를 0으로 끌어당기고, 두꺼운 꼬리는 큰 계수가 나올 가능성을 열어 둔다. 벌점의 세기와는 <span class="math inline">\(\lambda=2\sigma^2/b\)</span>로 이어진다.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="images/svc_priors.svg" class="img-fluid figure-img" style="width:95.0%"></p>
@@ -1496,7 +1492,7 @@ ERM의 통계적 기반
 </section>
 <section id="lasso의-통계적-의미" class="level4" data-number="4.3.2">
 <h4 data-number="4.3.2" class="anchored" data-anchor-id="lasso의-통계적-의미"><span class="header-section-number">4.3.2</span> Lasso의 통계적 의미</h4>
-<p>이러한 이유로 Lasso는 단순한 변수 선택 기법이 아니라, 희소성(sparsity)에 대한 강한 prior와 구조적 단순성에 대한 신념을 수식으로 구현한 결과로 이해할 수 있다.</p>
+<p>라쏘가 변수를 골라 준다고 해서 어느 변수가 중요한지를 자료가 <strong>증명</strong>한 것은 아니다. “소수만 중요하다”는 생각을 먼저 식에 넣어 두었고, 결과는 그 생각에 맞추어 나왔다. 실제로 수많은 변수가 조금씩 영향을 준다면 라쏘는 엉뚱한 단순함을 그려 낸다. 게다가 이 믿음의 해석에는 조심할 대목이 있다.</p>
 <div class="callout callout-style-default callout-warning no-icon callout-titled" title="주의: 라플라스 사전분포가 희소성을 믿는 것은 아니다">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1515,7 +1511,7 @@ ERM의 통계적 기반
 </section>
 <section id="정규화와-사전분포prior의-연결" class="level3" data-number="4.4">
 <h3 data-number="4.4" class="anchored" data-anchor-id="정규화와-사전분포prior의-연결"><span class="header-section-number">4.4</span> 정규화와 사전분포(prior)의 연결</h3>
-<p>정규화된 학습 문제는 일반적으로 다음과 같은 형태로 표현할 수 있다.</p>
+<p>릿지와 라쏘에서 본 짝짓기를 한 줄로 묶어 보자. 자료의 그럴듯함과 믿음의 그럴듯함을 더하고 부호를 바꾸면 이렇게 된다.</p>
 <p><span class="math display">\[\arg\min_{\theta}\{ - \log p(y \mid X,\theta) - \log p(\theta)\}\]</span></p>
 <div class="callout callout-style-default callout-important no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -1567,17 +1563,17 @@ ERM의 통계적 기반
 <p>→ ML의 정규화는 <strong>“prior를 다른 언어로 쓴 것”</strong></p>
 </div>
 </div>
-<p>이 구조는 정규화가 단순히 prior처럼 보이는 것이 아니라, prior를 명시적으로 쓰지 않은 베이즈 추론의 <strong>점추정</strong>에 해당함을 보여준다. 완전한 베이즈 추론은 아니다. MAP는 사후분포에서 가장 높은 한 점만 남기고 폭을 버리므로, 계수의 불확실성을 알려 주지 않는다. 또 최빈값은 모수를 변환하면 달라진다는 약점이 있다. 베이즈의 장점을 온전히 쓰려면 사후분포 전체로 예측을 평균해야 한다. 머신러닝에서는 prior라는 용어를 사용하지 않을 뿐, 정규화를 통해 모형에 대한 믿음을 명확히 반영한다.</p>
-<p>이 관점에서 정규화는 머신러닝과 베이즈 통계 사이의 연결 고리이며, 두 접근법이 서로 다른 언어를 사용해 동일한 통계적 아이디어를 표현하고 있음을 드러낸다.</p>
+<p>첫 항이 손실이고 둘째 항이 벌점이다. 머신러닝을 하는 사람은 prior라는 말을 쓰지 않아도 벌점을 고르는 순간 prior를 고른 것과 같다. 다만 베이즈의 전부가 아니라 <strong>점추정</strong>까지만 온 것이다. MAP는 사후분포에서 가장 높은 한 점만 남기고 폭을 버리므로, 계수의 불확실성을 알려 주지 않는다. 또 최빈값은 모수를 변환하면 달라진다는 약점이 있다. 베이즈의 장점을 온전히 쓰려면 사후분포 전체로 예측을 평균해야 한다. 산의 가장 높은 곳이 어디인지만 알고, 봉우리가 뾰족한지 평평한 고원인지는 모르는 것과 같다.</p>
+<p>이 짝짓기를 알아 두면 새로운 벌점을 만났을 때 할 질문이 생긴다. “이 벌점은 무엇을 믿는 것인가, 내 문제에서 그 믿음이 그럴듯한가?” 두 분야의 말을 다 아는 사람만이 할 수 있는 질문이다.</p>
 </section>
 <section id="bias-variance-관점에서의-정규화" class="level3" data-number="4.5">
 <h3 data-number="4.5" class="anchored" data-anchor-id="bias-variance-관점에서의-정규화"><span class="header-section-number">4.5</span> Bias-Variance 관점에서의 정규화</h3>
-<p>정규화의 효과는 단순히 과적합을 막는다는 표현만으로는 충분히 설명되지 않는다. 정규화는 추정량의 편향과 분산 사이의 균형을 의도적으로 조정하는 통계적 개입으로 이해하는 것이 보다 정확하다.</p>
+<p>믿음을 섞으면 답이 치우친다. 치우친 답이 정말로 더 나을 수 있을까? 불편추정량을 귀하게 여기도록 배운 통계학 전공자라면 불편한 대목이다. 숫자로 확인하자.</p>
 <section id="bias-variance-분해와-일반화-오차" class="level4" data-number="4.5.1">
 <h4 data-number="4.5.1" class="anchored" data-anchor-id="bias-variance-분해와-일반화-오차"><span class="header-section-number">4.5.1</span> Bias-Variance 분해와 일반화 오차</h4>
-<p>예측 오차는 일반적으로 편향, 분산, 그리고 제거할 수 없는 잡음으로 분해할 수 있다. 이 중 모델 선택과 학습 방법에 의해 영향을 받는 요소는 편향과 분산이다. 분산이 큰 모델은 학습 데이터의 작은 변동에도 예측 결과가 크게 달라지며, 이는 일반화 성능 저하로 이어진다. 반대로 편향이 큰 모델은 구조적으로 단순하여 복잡한 패턴을 충분히 포착하지 못한다.</p>
-<p>정규화는 이 중 분산을 줄이는 방향으로 작용한다. 회귀계수의 크기를 제한함으로써, 추정량이 데이터에 과도하게 적합되는 것을 방지하고 예측의 안정성을 높인다. 이 과정에서 일정 수준의 편향이 새롭게 도입되지만, 전체적인 일반화 오차는 오히려 감소할 수 있다.</p>
-<p>릿지에서는 두 항을 정확히 계산할 수 있다. <span class="math inline">\(A_\lambda=(X^\top X+\lambda I)^{-1}\)</span>이라 하면</p>
+<p>1장에서 보았듯이 예측 오차는 편향의 제곱, 분산, 그리고 없앨 수 없는 잡음의 합이다. 우리가 손댈 수 있는 것은 앞의 둘이다. 분산이 큰 모형은 공책의 하루만 바뀌어도 답이 달라지고, 편향이 큰 모형은 공책이 아무리 두꺼워져도 같은 곳을 틀린다.</p>
+<p>정규화는 분산을 사는 대신 편향을 낸다. 거래가 남는 장사인지는 분산이 얼마나 줄고 편향이 얼마나 느는지에 달려 있다. 고맙게도 릿지에서는 양쪽 값을 정확히 계산할 수 있다.</p>
+<p><span class="math inline">\(A_\lambda=(X^\top X+\lambda I)^{-1}\)</span>이라 하면</p>
 <p><span class="math display">\[\text{편향}=-\lambda A_\lambda\beta,\qquad \text{Var}(\hat\beta_\lambda)=\sigma^2A_\lambda X^\top XA_\lambda\]</span></p>
 <p>이다. 변수 10개가 서로 0.9의 상관을 갖는 강한 공선성 상황에서 계산하면 다음과 같다.</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 릿지의 편향²과 분산: 공선성이 강한 설계에서 정확히 계산</span></span>
@@ -1610,16 +1606,16 @@ ERM의 통계적 기반
 </section>
 <section id="정규화-강도와-bias-variance-절충" class="level4" data-number="4.5.2">
 <h4 data-number="4.5.2" class="anchored" data-anchor-id="정규화-강도와-bias-variance-절충"><span class="header-section-number">4.5.2</span> 정규화 강도와 Bias-Variance 절충</h4>
-<p>정규화의 강도는 편향과 분산의 균형을 조절하는 핵심 매개변수이다. 정규화가 약할수록 모델은 데이터에 더 자유롭게 적합되어 분산이 커지고, 정규화가 강할수록 모델은 제약을 받아 분산은 줄어들지만 편향은 증가한다.</p>
-<p>이러한 절충에서 모든 문제에 통하는 하나의 최적값은 존재하지 않는다. 주어진 문제의 최적값은 데이터의 크기, 잡음 수준, 참 계수의 크기에 따라 달라지며, 이 값들을 모르므로 이론식으로 바로 계산할 수 없다. 따라서 정규화 강도의 선택은 이론적으로 결정되기보다는, 교차검증과 같은 데이터 기반 방법을 통해 경험적으로 이루어진다.</p>
+<p>그림의 골짜기를 다시 보자. 왼쪽 비탈은 분산이, 오른쪽 비탈은 편향이 만든다. <span class="math inline">\(\lambda\)</span>를 키우는 일은 왼쪽 비탈을 내려가 오른쪽 비탈을 오르는 일이다. 바닥이 어디인지 알기만 하면 된다.</p>
+<p>문제는 바닥의 위치가 가게마다 다르다는 데 있다. 공책이 두꺼우면 왼쪽으로, 날마다의 우연이 크면 오른쪽으로, 진짜 효과가 크면 다시 왼쪽으로 옮겨 간다. 잡음의 크기도 진짜 효과도 모르니 공식으로 계산할 수 없다. 앞의 그림은 우리가 참값을 정해 놓은 모의실험이라 그릴 수 있었던 것이다. 현실에서는 안개 속에서 발로 더듬어 찾는다. 교차검증이 그 발이다.</p>
 </section>
 <section id="l2-정규화와-분산-감소" class="level4" data-number="4.5.3">
 <h4 data-number="4.5.3" class="anchored" data-anchor-id="l2-정규화와-분산-감소"><span class="header-section-number">4.5.3</span> L2 정규화와 분산 감소</h4>
-<p>L2 정규화는 회귀계수 전체를 부드럽게 축소함으로써 분산을 줄이는 효과를 가진다. 이는 계수 추정의 불확실성을 완화하고, 공선성이 존재하는 상황에서도 보다 안정적인 예측을 가능하게 한다. 이러한 특성으로 인해 L2 정규화는 예측 정확성을 중시하는 상황에서 널리 사용된다.</p>
+<p>두 벌점이 분산을 줄이는 방식은 서로 다르다. 릿지는 모두의 목소리를 고르게 낮춘다. 기온과 체감온도처럼 거의 같은 두 변수가 있으면, 최소제곱은 <span class="math inline">\(+30\)</span>과 <span class="math inline">\(-28\)</span>로 싸우게 두지만 릿지는 둘에게 1씩 나누어 준다. 어느 변수가 필요 없는지는 말해 주지 않지만 예측은 차분해진다. 그래서 예측이 목적일 때 널리 쓰인다.</p>
 </section>
 <section id="l1-정규화와-구조적-단순화" class="level4" data-number="4.5.4">
 <h4 data-number="4.5.4" class="anchored" data-anchor-id="l1-정규화와-구조적-단순화"><span class="header-section-number">4.5.4</span> L1 정규화와 구조적 단순화</h4>
-<p>L1 정규화는 일부 계수를 정확히 0으로 만들며, 모형 구조 자체를 단순화한다. 이는 단순한 분산 감소를 넘어, 모델의 자유도를 직접적으로 줄이는 효과를 갖는다. 이로 인해 L1 정규화는 고차원 문제나 변수 선택이 중요한 상황에서 강력한 도구로 작용한다.</p>
+<p>라쏘는 몇 사람만 남기고 나머지는 방에서 내보낸다. 목소리를 낮추는 데 그치지 않고 <strong>사람 수를 줄이므로</strong> 모형의 자유도가 뚝 떨어진다. 항목이 수천 개라서 무엇을 재어야 할지부터 정해야 할 때 특히 힘이 된다.</p>
 <p>대가는 큰 계수의 편향이다. 라쏘는 큰 계수에서도 같은 양을 빼므로, 정말로 중요한 변수의 효과를 늘 작게 추정한다. 이를 줄이려고 고른 변수만으로 최소제곱을 다시 하거나(relaxed lasso), 큰 계수에는 작은 벌점을 주는 적응 라쏘, 큰 계수에는 벌점이 더 늘지 않는 SCAD·MCP를 쓴다. 어느 벌점을 고를지는 참 구조에 달려 있다. 효과가 소수의 변수에 몰려 있으면 라쏘가, 많은 변수에 작게 퍼져 있으면 릿지가 대체로 낫다.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled" title="실무 규칙: 정규화 전에 할 일">
 <div class="callout-header d-flex align-content-center">
@@ -1642,7 +1638,7 @@ ERM의 통계적 기반
 </section>
 <section id="정규화의-통계적-위치" class="level4" data-number="4.5.5">
 <h4 data-number="4.5.5" class="anchored" data-anchor-id="정규화의-통계적-위치"><span class="header-section-number">4.5.5</span> 정규화의 통계적 위치</h4>
-<p>Bias-Variance 관점에서 정규화는 최적의 균형점을 찾기 위한 도구이다. 이는 정규화가 만능 해결책이 아님을 의미하며, 정규화의 효과는 데이터와 문제 설정에 따라 달라진다. 그러나 분산을 제어하고 일반화 성능을 안정화한다는 점에서, 정규화는 머신러닝 학습 과정에서 핵심적인 통계적 역할을 수행한다.</p>
+<p>정규화가 늘 이기는 것은 아니다. 공책이 10년 치이고 항목이 다섯 개라면 줄일 분산이 거의 없으니 벌점은 편향만 남긴다. 다행히 이럴 때 교차검증을 하면 <span class="math inline">\(\lambda\)</span>가 0 가까이에서 골라진다. 필요 없는 벌점은 스스로 물러나는 셈이다.</p>
 <div class="callout callout-style-default callout-tip no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1698,13 +1694,13 @@ ERM의 통계적 기반
 <p>💡 최적 <span class="math inline">\(\lambda\)</span>는 교차검증으로 데이터 기반 선택</p>
 </div>
 </div>
-<p>이러한 관점에서 정규화는 단순한 기술적 트릭이 아니라, 불확실한 데이터 환경에서 합리적인 예측을 가능하게 하는 통계적 절충의 구현으로 이해할 수 있다.</p>
+<p>처음의 빵집 주인으로 돌아가면, 정규화는 비법이 아니라 상식이다. 증거가 적을 때는 크게 말하지 않는다. 그 상식을 <span class="math inline">\(\lambda\)</span>라는 숫자로 적고, 얼마가 알맞은지를 새 자료에게 물어본다.</p>
 </section>
 </section>
 </section>
 <section id="이-장의-확장-지도학습-알고리즘의-지형과-최근-발전" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="이-장의-확장-지도학습-알고리즘의-지형과-최근-발전"><span class="header-section-number">5</span> 이 장의 확장: 지도학습 알고리즘의 지형과 최근 발전</h2>
-<p>지금까지는 선형 모형 두 개로 지도학습의 원리를 살폈다. 실무에서 쓰는 알고리즘은 대부분 이 원리에서 <strong>함수족만 넓힌</strong> 것이다. 이 절에서는 주요 계열을 같은 틀(함수족·손실·정규화)로 정리하고, 최근 2~3년의 변화를 덧붙인다.</p>
+<p>지금까지 선형 모형 두 개만으로 지도학습의 원리를 모두 만났다. 실무에서 쓰는 알고리즘의 이름은 수십 가지이지만, 대부분은 이 원리는 그대로 두고 <strong>진열장, 곧 함수족만 넓힌</strong> 것이다. 그러니 처음의 네 가지 선택을 들고 가면 낯선 이름 앞에서도 길을 잃지 않는다. 이 절에서는 주요 계열을 같은 틀(함수족·손실·정규화)로 정리하고, 최근 2~3년의 변화를 덧붙인다.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 13%">
@@ -1774,11 +1770,11 @@ ERM의 통계적 기반
 </tr>
 </tbody>
 </table>
-<p><strong>의사결정나무와 그 불안정성.</strong> 나무는 자료를 “<span class="math inline">\(x_j\le s\)</span>인가”라는 질문으로 거듭 나누고, 마지막 칸(잎)의 평균이나 다수 범주로 예측한다. 나눌 때마다 잔차제곱합(회귀)이나 지니 지수 <span class="math inline">\(\sum_kp_k(1-p_k)\)</span>(분류)를 가장 많이 줄이는 변수와 기준값을 고른다. 교호작용을 저절로 잡고 규칙이 읽기 쉽다. 그러나 첫 분할이 조금만 바뀌어도 아래 가지가 모두 달라져 <strong>분산이 크다</strong>. 이를 고치는 방법이 앙상블이며, 두 갈래로 나뉜다.</p>
-<p><strong>평균으로 분산 줄이기: 배깅과 랜덤포레스트.</strong> 부트스트랩 표본마다 깊은 나무를 키워 평균한다. 나무 하나의 분산이 <span class="math inline">\(\sigma^2\)</span>, 나무끼리의 상관이 <span class="math inline">\(\rho\)</span>이면 <span class="math inline">\(B\)</span>개 평균의 분산은</p>
+<p><strong>의사결정나무와 그 불안정성.</strong> 나무는 스무고개이다. “토요일인가?” “비가 오는가?” “방학인가?”를 차례로 묻고, 도착한 칸에 모인 날들의 평균을 답으로 내놓는다. 정확히 말하면 자료를 “<span class="math inline">\(x_j\le s\)</span>인가”라는 질문으로 거듭 나누고, 마지막 칸(잎)의 평균이나 다수 범주로 예측한다. 나눌 때마다 잔차제곱합(회귀)이나 지니 지수 <span class="math inline">\(\sum_kp_k(1-p_k)\)</span>(분류)를 가장 많이 줄이는 변수와 기준값을 고른다. 교호작용을 저절로 잡고 규칙이 읽기 쉽다. 그러나 첫 질문이 “토요일인가”에서 “주말인가”로 바뀌면 그 아래의 질문이 모두 달라진다. 첫 분할이 조금만 바뀌어도 아래 가지가 모두 달라져 <strong>분산이 크다</strong>. 이를 고치는 방법이 앙상블이며, 두 갈래로 나뉜다.</p>
+<p><strong>평균으로 분산 줄이기: 배깅과 랜덤포레스트.</strong> 변덕스러운 전문가 한 사람보다 여러 사람의 평균이 믿을 만하다. 그런데 자료가 하나뿐인데 여러 사람을 어디서 구할까? 부트스트랩으로 자료를 조금씩 다르게 만들어 나누어 주면 된다. 부트스트랩 표본마다 깊은 나무를 키워 평균하는 것이 배깅이다. 나무 하나의 분산이 <span class="math inline">\(\sigma^2\)</span>, 나무끼리의 상관이 <span class="math inline">\(\rho\)</span>이면 <span class="math inline">\(B\)</span>개 평균의 분산은</p>
 <p><span class="math display">\[\rho\sigma^2+\frac{1-\rho}{B}\sigma^2\]</span></p>
-<p>이다. 나무를 아무리 늘려도 첫 항은 남는다. 그래서 랜덤포레스트(Breiman 2001)는 분할할 때마다 변수의 일부만 후보로 삼아 <span class="math inline">\(\rho\)</span>를 낮춘다. 나무 수 <span class="math inline">\(B\)</span>를 늘린다고 과적합되지는 않으며, 부트스트랩에 뽑히지 않은 자료(약 37%)로 별도의 검증 자료 없이 오차를 추정할 수 있다(OOB 오차).</p>
-<p><strong>합으로 편향 줄이기: 부스팅.</strong> 얕은 나무로 시작해, 지금까지의 예측이 <strong>틀린 부분</strong>에 다음 나무를 적합하고 조금씩 더한다.</p>
+<p>이다. 나무를 아무리 늘려도 첫 항은 남는다. 모두 같은 신문을 읽은 사람 백 명에게 물어도 의견은 하나나 다름없는 것과 같다. 그래서 랜덤포레스트(Breiman 2001)는 분할할 때마다 변수의 일부만 후보로 삼아 <span class="math inline">\(\rho\)</span>를 낮춘다. 나무 수 <span class="math inline">\(B\)</span>를 늘린다고 과적합되지는 않으며, 부트스트랩에 뽑히지 않은 자료(약 37%)로 별도의 검증 자료 없이 오차를 추정할 수 있다(OOB 오차).</p>
+<p><strong>합으로 편향 줄이기: 부스팅.</strong> 부스팅은 여럿에게 한꺼번에 묻지 않고 <strong>이어달리기</strong>를 시킨다. 얕은 나무로 시작해, 지금까지의 예측이 <strong>틀린 부분</strong>에 다음 나무를 적합하고 조금씩 더한다. 첫 주자가 80개라고 했는데 100개였다면, 다음 주자는 100개가 아니라 모자란 20개를 맞히려고 한다.</p>
 <p><span class="math display">\[f_m(x)=f_{m-1}(x)+\eta\,h_m(x),\qquad h_m\approx-\frac{\partial L(y,f)}{\partial f}\Big|_{f=f_{m-1}}\]</span></p>
 <p>제곱오차(<span class="math inline">\(L=\frac12(y-f)^2\)</span>)이면 음의 기울기가 바로 잔차이므로 “잔차에 다시 회귀하기”가 된다. 손실만 바꾸면 로지스틱·포아송·분위수 부스팅이 된다. 모수가 아니라 <strong>함수의 공간에서 하는 경사하강법</strong>이라는 해석이 Friedman(2001)의 핵심이다. XGBoost(2016), LightGBM(2017), CatBoost(2018)는 이 생각에 2차 미분, 잎 가중치의 벌점, 빠른 분할 탐색, 범주형 변수 처리를 더한 구현이다. 랜덤포레스트와 달리 나무를 너무 많이 더하면 과적합될 수 있으므로 검증 오차로 멈춘다.</p>
 <div class="quarto-figure quarto-figure-center">
@@ -1943,10 +1939,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>다음 과제에 알맞은 손실함수와, 그 손실이 추정하는 양을 쓰시오.</p>
 <ol type="a">
-<li>지역별 주택 가격의 “전형적인” 값을 예측한다. 초고가 주택이 일부 섞여 있다.</li>
-<li>빵집의 하루 판매량을 예측해 생산량을 정한다. 모자라면 개당 1,500원, 남으면 개당 500원의 손해가 난다.</li>
-<li>보험 청구 총액의 예산을 세우기 위해 고객별 청구액을 예측한다.</li>
-<li>환자가 30일 안에 재입원할 가능성을 예측해 위험도에 따라 관리 강도를 달리한다.</li>
+<li>지역별 주택 가격의 “전형적인” 값을 예측한다. 초고가 주택이 일부 섞여 있다. (b) 빵집의 하루 판매량을 예측해 생산량을 정한다. 모자라면 개당 1,500원, 남으면 개당 500원의 손해가 난다. (c) 보험 청구 총액의 예산을 세우기 위해 고객별 청구액을 예측한다. (d) 환자가 30일 안에 재입원할 가능성을 예측해 위험도에 따라 관리 강도를 달리한다.</li>
 </ol>
 </div>
 </div>
@@ -1983,8 +1976,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>서로 상관이 없고 분산이 1인 설명변수들이 있고, 그중 <span class="math inline">\(k\)</span>개의 계수가 모두 <span class="math inline">\(\beta_w\)</span>이다. 오차분산은 <span class="math inline">\(\sigma^2\)</span>이다.</p>
 <ol type="a">
-<li><span class="math inline">\(k\)</span>개를 뺄 때 늘어나는 편향²과, 넣을 때 늘어나는 분산(근사)을 쓰시오.</li>
-<li><span class="math inline">\(\beta_w=0.2\)</span>, <span class="math inline">\(\sigma^2=2\)</span>이면 표본이 몇 개 이상일 때 넣는 것이 예측에 유리한가?</li>
+<li><span class="math inline">\(k\)</span>개를 뺄 때 늘어나는 편향²과, 넣을 때 늘어나는 분산(근사)을 쓰시오. (b) <span class="math inline">\(\beta_w=0.2\)</span>, <span class="math inline">\(\sigma^2=2\)</span>이면 표본이 몇 개 이상일 때 넣는 것이 예측에 유리한가?</li>
 </ol>
 </div>
 </div>
@@ -2053,8 +2045,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>손실이 0과 1 사이이고 후보 함수가 <span class="math inline">\(M\)</span>개일 때, 확률 0.95 이상으로 모든 후보에 대해 <span class="math inline">\(R(f)\le\hat R(f)+\sqrt{\{\log M+\log(1/0.05)\}/(2n)}\)</span>이다.</p>
 <ol type="a">
-<li><span class="math inline">\(n=1000\)</span>일 때 <span class="math inline">\(M=100\)</span>과 <span class="math inline">\(M=10^6\)</span>의 여유항을 구하시오.</li>
-<li><span class="math inline">\(M=100\)</span>에서 여유항을 0.03 이하로 하려면 <span class="math inline">\(n\)</span>은 얼마여야 하는가?</li>
+<li><span class="math inline">\(n=1000\)</span>일 때 <span class="math inline">\(M=100\)</span>과 <span class="math inline">\(M=10^6\)</span>의 여유항을 구하시오. (b) <span class="math inline">\(M=100\)</span>에서 여유항을 0.03 이하로 하려면 <span class="math inline">\(n\)</span>은 얼마여야 하는가?</li>
 </ol>
 </div>
 </div>
@@ -2154,9 +2145,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>어느 선별검사에서 환자를 놓치면 비용이 50, 건강한 사람을 정밀검사로 보내면 비용이 2이다.</p>
 <ol type="a">
-<li>최적 임계값을 구하시오.</li>
-<li>예측확률이 0.05인 사람을 정밀검사로 보내야 하는가? 두 행동의 기대 비용을 비교하시오.</li>
-<li>환자를 제대로 찾아도 치료비 5가 든다면 임계값은 어떻게 바뀌는가?</li>
+<li>최적 임계값을 구하시오. (b) 예측확률이 0.05인 사람을 정밀검사로 보내야 하는가? 두 행동의 기대 비용을 비교하시오. (c) 환자를 제대로 찾아도 치료비 5가 든다면 임계값은 어떻게 바뀌는가?</li>
 </ol>
 </div>
 </div>
@@ -2192,8 +2181,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>양성 3명의 점수가 0.9, 0.6, 0.4이고 음성 4명의 점수가 0.7, 0.3, 0.2, 0.1이다.</p>
 <ol type="a">
-<li>AUC를 구하시오.</li>
-<li>모든 점수를 세제곱하면 AUC와 로그손실은 어떻게 되는가?</li>
+<li>AUC를 구하시오. (b) 모든 점수를 세제곱하면 AUC와 로그손실은 어떻게 되는가?</li>
 </ol>
 </div>
 </div>
@@ -2258,9 +2246,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>절편 없는 단순회귀에서 <span class="math inline">\(\sum x_i^2=10\)</span>, <span class="math inline">\(\beta=1\)</span>, <span class="math inline">\(\sigma^2=4\)</span>이다. 릿지 추정량은 <span class="math inline">\(\hat\beta_\lambda=\sum x_iy_i/(10+\lambda)\)</span>이다.</p>
 <ol type="a">
-<li>편향²과 분산을 <span class="math inline">\(\lambda\)</span>의 함수로 쓰시오.</li>
-<li>평균제곱오차를 최소로 하는 <span class="math inline">\(\lambda\)</span>를 구하고, 최소제곱과 비교하시오.</li>
-<li>이 최적값을 실제 분석에서 바로 쓸 수 없는 이유는 무엇인가?</li>
+<li>편향²과 분산을 <span class="math inline">\(\lambda\)</span>의 함수로 쓰시오. (b) 평균제곱오차를 최소로 하는 <span class="math inline">\(\lambda\)</span>를 구하고, 최소제곱과 비교하시오. (c) 이 최적값을 실제 분석에서 바로 쓸 수 없는 이유는 무엇인가?</li>
 </ol>
 </div>
 </div>
@@ -2296,8 +2282,7 @@ ERM의 통계적 기반
 <div class="callout-body-container callout-body">
 <p>나무 하나의 예측 분산이 4이고 나무 사이의 상관이 <span class="math inline">\(\rho\)</span>이다.</p>
 <ol type="a">
-<li><span class="math inline">\(\rho=0.5\)</span>일 때 <span class="math inline">\(B=1,\,10,\,100\)</span>, 그리고 <span class="math inline">\(B\to\infty\)</span>에서 평균의 분산을 구하시오.</li>
-<li><span class="math inline">\(\rho\)</span>를 0.2로 낮추면 <span class="math inline">\(B\to\infty\)</span>의 분산은 얼마인가? 랜덤포레스트가 후보 변수를 제한하는 이유와 그 대가를 설명하시오.</li>
+<li><span class="math inline">\(\rho=0.5\)</span>일 때 <span class="math inline">\(B=1,\,10,\,100\)</span>, 그리고 <span class="math inline">\(B\to\infty\)</span>에서 평균의 분산을 구하시오. (b) <span class="math inline">\(\rho\)</span>를 0.2로 낮추면 <span class="math inline">\(B\to\infty\)</span>의 분산은 얼마인가? 랜덤포레스트가 후보 변수를 제한하는 이유와 그 대가를 설명하시오.</li>
 </ol>
 </div>
 </div>
