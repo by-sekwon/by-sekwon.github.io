@@ -8,7 +8,7 @@
 
 <meta name="author" content="권세혁">
 
-<title>MLDL 분류문제=판별 | 정의 – 권세혁HOME</title>
+<title>분류. 1. 분류문제의 정의: 라벨이 아니라 확률을 맞히기 – 권세혁HOME</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -20,6 +20,41 @@ ul.task-list li input[type="checkbox"] {
   width: 0.8em;
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
 </style>
 
@@ -116,12 +151,14 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="../../styles.css">
-<meta property="og:title" content="MLDL 분류문제=판별 | 정의 – 권세혁HOME">
-<meta property="og:image" content="https://by-sekwon.github.io/images/kwonse-sdv.jpg">
+<meta property="og:title" content="분류. 1. 분류문제의 정의: 라벨이 아니라 확률을 맞히기 – 권세혁HOME">
+<meta property="og:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
+<meta property="og:image" content="https://by-sekwon.github.io/notes/mldl_classification/images/cli_coding.svg">
 <meta property="og:site_name" content="권세혁HOME">
 <meta property="og:locale" content="ko_KR">
-<meta name="twitter:title" content="MLDL 분류문제=판별 | 정의 – 권세혁HOME">
-<meta name="twitter:image" content="https://by-sekwon.github.io/images/kwonse-sdv.jpg">
+<meta name="twitter:title" content="분류. 1. 분류문제의 정의: 라벨이 아니라 확률을 맞히기 – 권세혁HOME">
+<meta name="twitter:description" content="권세혁 교수의 통계 강의노트, 통계챗봇, 그리고 숫자 뒤에 숨은 이야기 ‘통계, 다르게 읽기’">
+<meta name="twitter:image" content="https://by-sekwon.github.io/notes/mldl_classification/images/cli_coding.svg">
 <meta name="twitter:card" content="summary_large_image">
 </head>
 
@@ -493,6 +530,14 @@ window.Quarto = {
   <li><a href="#분류는-손실-최소화-문제로-정식화된다" id="toc-분류는-손실-최소화-문제로-정식화된다" class="nav-link" data-scroll-target="#분류는-손실-최소화-문제로-정식화된다"><span class="header-section-number">1.7</span> 분류는 “손실 최소화 문제”로 정식화된다</a></li>
   <li><a href="#결정경계decision-boundary라는-시각" id="toc-결정경계decision-boundary라는-시각" class="nav-link" data-scroll-target="#결정경계decision-boundary라는-시각"><span class="header-section-number">1.8</span> 결정경계(Decision Boundary)라는 시각</a></li>
   </ul></li>
+  <li><a href="#이-장의-확장-확률을-제대로-쓰기-위한-세-가지-점검과-2년-사이의-변화" id="toc-이-장의-확장-확률을-제대로-쓰기-위한-세-가지-점검과-2년-사이의-변화" class="nav-link" data-scroll-target="#이-장의-확장-확률을-제대로-쓰기-위한-세-가지-점검과-2년-사이의-변화"><span class="header-section-number">2</span> 이 장의 확장: 확률을 제대로 쓰기 위한 세 가지 점검과 2년 사이의 변화</a>
+  <ul>
+  <li><a href="#균형을-맞춰-학습하면-확률이-부풀려진다" id="toc-균형을-맞춰-학습하면-확률이-부풀려진다" class="nav-link" data-scroll-target="#균형을-맞춰-학습하면-확률이-부풀려진다"><span class="header-section-number">2.1</span> 균형을 맞춰 학습하면 확률이 부풀려진다</a></li>
+  <li><a href="#정확도의-함정-기저율이-낮을수록-정확도는-아무것도-말해-주지-않는다" id="toc-정확도의-함정-기저율이-낮을수록-정확도는-아무것도-말해-주지-않는다" class="nav-link" data-scroll-target="#정확도의-함정-기저율이-낮을수록-정확도는-아무것도-말해-주지-않는다"><span class="header-section-number">2.2</span> 정확도의 함정: 기저율이 낮을수록 정확도는 아무것도 말해 주지 않는다</a></li>
+  <li><a href="#라벨-하나-대신-집합을-분류의-컨포멀-예측" id="toc-라벨-하나-대신-집합을-분류의-컨포멀-예측" class="nav-link" data-scroll-target="#라벨-하나-대신-집합을-분류의-컨포멀-예측"><span class="header-section-number">2.3</span> 라벨 하나 대신 집합을: 분류의 컨포멀 예측</a></li>
+  <li><a href="#년-사이의-변화-학습하지-않는-분류기와-확률의-귀환" id="toc-년-사이의-변화-학습하지-않는-분류기와-확률의-귀환" class="nav-link" data-scroll-target="#년-사이의-변화-학습하지-않는-분류기와-확률의-귀환"><span class="header-section-number">2.4</span> 2년 사이의 변화: 학습하지 않는 분류기와 확률의 귀환</a></li>
+  </ul></li>
+  <li><a href="#실습문제" id="toc-실습문제" class="nav-link" data-scroll-target="#실습문제">실습문제</a></li>
   </ul>
 </nav>
     </div>
@@ -501,7 +546,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../notes/mldl_classification/classification_intro.html">【머신·딥러닝 분류문제】</a></li><li class="breadcrumb-item"><a href="../../notes/mldl_classification/classification_intro.html">1️⃣ 분류문제: 정의</a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">MLDL 분류문제=판별 | 정의</h1>
+<h1 class="title">분류. 1. 분류문제의 정의: 라벨이 아니라 확률을 맞히기</h1>
 </div>
 
 
@@ -524,6 +569,124 @@ window.Quarto = {
 </header>
 
 
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장에서 배우는 것">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장에서 배우는 것
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>분류문제의 정의와 세 유형(이진, 다중, 다중라벨), 그리고 원문에 빠져 있던 네 번째 유형인 순서형 분류</li>
+<li>범주형 반응에 선형회귀를 쓰면 생기는 일: 숫자 코딩에 따라 답이 바뀌는 다중분류, [0,1]을 벗어나는 선형확률모형, 그리고 “선형회귀 분류는 LDA 분류와 같다”는 말이 정확히 언제 참인지</li>
+<li>분류의 목표가 라벨이 아니라 조건부 확률 <span class="math inline">\(p_k(x)\)</span>라는 관점, 확률이 잘 맞는지를 재는 보정(calibration)과 적절한 점수 규칙(로그손실, 브라이어 점수)</li>
+<li>분류기의 세 출력(점수, 확률, 결정)의 관계와, 점수를 확률로 바꾸는 Platt 보정</li>
+<li>손실 최소화로서의 분류: 베이즈 분류기, 베이즈 오차, 비용 민감 임계값 <span class="math inline">\(t^*=C_{FP}/(C_{FP}+C_{FN})\)</span>, scikit-learn 1.5에 들어온 <code>TunedThresholdClassifierCV</code></li>
+<li>결정경계로 본 여덟 가지 분류기와, 정확도는 비슷해도 확률과 순위가 크게 다를 수 있다는 사실</li>
+<li>균형 표본 학습이 확률을 부풀리는 현상과 사전확률 보정, 낮은 기저율에서의 정확도의 함정, 라벨 하나 대신 집합을 내놓는 컨포멀 예측</li>
+</ul>
+</div>
+</div>
+<p>카드 결제 승인 화면 뒤에서는 1초도 안 되는 사이에 판정이 하나 내려진다. 이 결제를 승인할 것인가, 막고 본인에게 확인 전화를 걸 것인가. 국내 카드사와 은행이 운영하는 이상금융거래탐지시스템(FDS)이 하루에도 셀 수 없이 되풀이하는 일이 바로 분류이다. 겉으로 보이는 출력은 “정상” 또는 “의심” 두 글자뿐이지만, 그 안에서 실제로 계산되는 것은 “이 거래가 이상거래일 확률”이다. 그리고 그 확률을 어디서 자를지는 통계가 아니라 돈이 정한다. 놓친 이상거래 한 건은 수십만 원의 손실이지만, 정상 고객에게 건 확인 전화 한 통은 몇 천 원의 비용과 약간의 짜증이다. 이 비대칭을 무시하고 “확률 0.5 넘으면 막는다”는 규칙을 쓰면, 이 장의 모의 실험에서 보듯 같은 모형으로도 비용이 2.5배가 된다.</p>
+<p>2년 전 이 노트를 쓸 때 나는 분류문제를 “라벨 예측이 아니라 조건부 확률 추정”으로 정의하고, 선형회귀가 왜 안 되는지, 베이즈 분류기와 비용 민감 임계값, 결정경계라는 시각까지 개념을 한 벌 정리했다. 그 뼈대는 지금도 옳다. 그러나 다시 읽어 보니 말로만 주장하고 숫자로 확인하지 않은 곳이 많았고, 몇 문장은 바로잡아야 했다. “선형회귀로 이진 반응을 분류한 결과는 LDA와 동일하다”는 문장은 두 클래스의 표본 크기가 같을 때만 참이다. 일반적으로는 판별 방향만 같고 절편이 다르다. 이상거래가 7.5%인 자료에서 두 분류의 일치율은 96%였다. 결정경계 표의 “신경망: 표현력 최강”도 그대로 두기 어렵다. 표현력이 크다는 것과 주어진 표본에서 경계를 잘 찾는다는 것은 다른 이야기이다. 또 지난 2년 사이에 실무 도구가 많이 바뀌었다. scikit-learn 1.5(2024년)는 비용에 맞춰 임계값을 교차검증으로 고르는 <code>TunedThresholdClassifierCV</code>를 넣었고, 다중분류 로지스틱의 기본값을 다항(softmax)으로 정리했다. 라벨 하나 대신 “참 라벨을 90% 확률로 포함하는 후보 집합”을 내놓는 컨포멀 예측이 의료, 금융 분야에서 빠르게 퍼졌다. 대규모 언어모형(LLM)에게 문장을 주고 범주를 묻는 제로샷 분류가 일상화되면서, “그 답을 얼마나 믿을 수 있는가”, 즉 보정의 문제가 다시 중심에 섰다.</p>
+<p>이 장은 원문의 순서를 따르되, 각 주장을 <strong>참 확률을 아는 모의 자료</strong>로 확인한다. 실제 자료에서는 참 <span class="math inline">\(p(x)\)</span>를 모르므로 “확률을 잘 맞혔는가”를 직접 잴 수 없다. 모의 자료에서는 그것이 가능하다.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 8%">
+<col style="width: 37%">
+<col style="width: 53%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">절</th>
+<th style="text-align: left;">주제</th>
+<th style="text-align: left;">사례에서 다시 보는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">1.1</td>
+<td style="text-align: left;">분류문제란</td>
+<td style="text-align: left;">카드 이상거래 2,000건, 참 확률을 아는 세계</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">1.2</td>
+<td style="text-align: left;">반응변수의 형태와 문제 유형</td>
+<td style="text-align: left;">이진, 다중, 다중라벨, 순서형</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">1.3</td>
+<td style="text-align: left;">왜 선형회귀는 안 되는가</td>
+<td style="text-align: left;">응급실 세 진단의 숫자 코딩 셋, 음수 확률 27.8%, LDA와의 관계</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">1.4</td>
+<td style="text-align: left;">목표: 조건부 확률 추정</td>
+<td style="text-align: left;">로그손실, 브라이어 점수, 보정 곡선</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">1.5</td>
+<td style="text-align: left;">왜 확률 추정으로 보는가</td>
+<td style="text-align: left;">같은 “이상거래” 판정 0.52와 0.99</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">1.6</td>
+<td style="text-align: left;">분류기의 출력: 점수, 확률, 결정</td>
+<td style="text-align: left;">로짓, SVM 점수, Platt 보정, 임계값 셋</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">1.7</td>
+<td style="text-align: left;">손실 최소화로서의 분류</td>
+<td style="text-align: left;">비용 0.615에서 0.249로, kNN의 훈련오차 0</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">1.8</td>
+<td style="text-align: left;">결정경계</td>
+<td style="text-align: left;">같은 자료, 여덟 분류기</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">이 장의 확장</td>
+<td style="text-align: left;">균형 표본과 사전확률 보정, 정확도의 함정, 컨포멀 예측 집합, 생성·판별 모형, LLM 분류</td>
+</tr>
+</tbody>
+</table>
+<p>이 장 전체에서 쓰는 모의 자료는 다음과 같다. 결제 한 건을 두 변수로 요약한다. <span class="math inline">\(x_1\)</span>은 결제 금액 점수(평소 대비 금액을 로그 변환해 표준화), <span class="math inline">\(x_2\)</span>는 평소 결제 장소에서 떨어진 거리 점수이다. 두 변수의 상관은 0.3이다. 이상거래일 참 확률은 <span class="math display">\[p(x)=\frac{1}{1+\exp\{-(-5.2+1.0x_1+1.4x_2+0.9x_1x_2+0.5x_2^2)\}}\]</span> 로 정했다. 금액과 거리가 <strong>함께</strong> 클 때 위험이 곱으로 커지고(상호작용), 거리 효과가 곡선이다(제곱항). 기저율은 약 7.8%이다. 실제 카드 이상거래 비율은 이보다 훨씬 낮지만(보통 0.1% 미만), 2,000건의 훈련 자료로 개념을 보이기 위해 높였다. 훈련 자료는 2,000건이고, 시험 자료는 20만 건을 뽑아 참값에 가까운 성능을 잰다. 성능을 잴 때는 관측 라벨 대신 <strong>참 확률로 계산한 기대 오분류율</strong>을 쓴다. 어떤 거래를 “이상”으로 판정했을 때 틀릴 확률은 <span class="math inline">\(1-p(x)\)</span>, “정상”으로 판정했을 때 틀릴 확률은 <span class="math inline">\(p(x)\)</span>이므로, 이를 평균하면 라벨의 우연한 변동이 빠진 오분류율을 얻는다.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 이 장의 공통 준비: 모의 카드 이상거래 자료. 참 확률 p(x)를 아는 세계</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.special <span class="im">import</span> expit</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LogisticRegression, LinearRegression</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> log_loss, brier_score_loss, roc_auc_score</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.pipeline <span class="im">import</span> make_pipeline</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> PolynomialFeatures</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> p_true(x1, x2):</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""x1: 결제 금액 점수, x2: 평소 결제 장소와의 거리 점수(둘 다 로그 후 표준화)"""</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> expit(<span class="op">-</span><span class="fl">5.2</span> <span class="op">+</span> <span class="fl">1.0</span> <span class="op">*</span> x1 <span class="op">+</span> <span class="fl">1.4</span> <span class="op">*</span> x2 <span class="op">+</span> <span class="fl">0.9</span> <span class="op">*</span> x1 <span class="op">*</span> x2 <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> x2<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> draw(n, rng):</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    x1 <span class="op">=</span> rng.normal(size<span class="op">=</span>n)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    x2 <span class="op">=</span> <span class="fl">0.3</span> <span class="op">*</span> x1 <span class="op">+</span> np.sqrt(<span class="dv">1</span> <span class="op">-</span> <span class="fl">0.3</span><span class="op">**</span><span class="dv">2</span>) <span class="op">*</span> rng.normal(size<span class="op">=</span>n)   <span class="co"># 상관 0.3</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> p_true(x1, x2)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame({<span class="st">"x1"</span>: x1, <span class="st">"x2"</span>: x2, <span class="st">"p"</span>: p,</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"y"</span>: (rng.random(n) <span class="op">&lt;</span> p).astype(<span class="bu">int</span>)})</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>tr <span class="op">=</span> draw(<span class="dv">2000</span>, np.random.default_rng(<span class="dv">1</span>))          <span class="co"># 훈련 2,000건</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>te <span class="op">=</span> draw(<span class="dv">200_000</span>, np.random.default_rng(<span class="dv">2</span>))       <span class="co"># 시험 20만 건(참값 근사용)</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>Xtr, Xte <span class="op">=</span> tr[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]], te[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]]</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>pte <span class="op">=</span> te.p.to_numpy()</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> exp_err(yh, p<span class="op">=</span>pte):            <span class="co"># 기대 오분류율: 라벨의 우연을 빼고 참 확률로 계산</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(np.mean(np.where(yh <span class="op">==</span> <span class="dv">1</span>, <span class="dv">1</span> <span class="op">-</span> p, p)))</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>bayes_err <span class="op">=</span> exp_err((pte <span class="op">&gt;=</span> <span class="fl">0.5</span>).astype(<span class="bu">int</span>))      <span class="co"># 0.5 기준 베이즈 오차</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"이상거래 비율: 훈련 </span><span class="sc">{</span>tr<span class="sc">.</span>y<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">, 시험 </span><span class="sc">{</span>te<span class="sc">.</span>y<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"베이즈 오차(0-1 손실) </span><span class="sc">{</span>bayes_err<span class="sc">:.4f}</span><span class="ss">, 늘 '정상'이라 할 때 오차 "</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span>te<span class="sc">.</span>y<span class="sc">.</span>mean()<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>이상거래 비율: 훈련 0.075, 시험 0.078</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>베이즈 오차(0-1 손실) 0.0414, 늘 '정상'이라 할 때 오차 0.0783</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>참 확률을 아는 분류기가 0.5 기준으로 판정해도 4.14%는 틀린다. 이것이 이 자료의 <strong>베이즈 오차</strong>이고, 어떤 분류기도 평균적으로 이보다 낮을 수 없다(1.7절). 반대쪽 끝에는 “모든 거래가 정상”이라고 말하는 분류기가 있다. 오차는 기저율과 같은 7.83%이다. 이 장에서 보는 모든 분류기는 이 두 숫자 사이 어딘가에 놓인다.</p>
 <section id="분류문제-정의" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="분류문제-정의"><span class="header-section-number">1</span> 분류문제 정의</h2>
 <section id="분류문제란" class="level3" data-number="1.1">
@@ -558,31 +721,41 @@ window.Quarto = {
 <td>범주형 <span class="math inline">\(Y \in \{1,\ldots,K\}\)</span></td>
 </tr>
 <tr class="even">
-<td><strong>목표</strong></td>
-<td>연속값 예측</td>
-<td>클래스 라벨 예측</td>
+<td><strong>추정 대상</strong></td>
+<td>조건부 평균 <span class="math inline">\(E(Y\mid X=x)\)</span></td>
+<td>조건부 확률 <span class="math inline">\(p_k(x)=P(Y=k\mid X=x)\)</span></td>
 </tr>
 <tr class="odd">
-<td><strong>출력</strong></td>
+<td><strong>최종 출력</strong></td>
 <td>실수값 <span class="math inline">\(\hat{y}\)</span></td>
-<td>확률 <span class="math inline">\(p_k(x)\)</span> → 라벨 <span class="math inline">\(\hat{y}\)</span></td>
+<td>확률 <span class="math inline">\(\hat p_k(x)\)</span> → 결정 규칙 → 라벨 <span class="math inline">\(\hat{y}\)</span></td>
 </tr>
 <tr class="even">
-<td><strong>손실</strong></td>
+<td><strong>학습 손실</strong></td>
 <td>MSE, MAE</td>
-<td>0-1 손실, 교차엔트로피</td>
+<td>교차엔트로피(로그손실), 힌지 손실</td>
+</tr>
+<tr class="odd">
+<td><strong>평가 손실</strong></td>
+<td>MSE, MAE, <span class="math inline">\(R^2\)</span></td>
+<td>0-1 손실(오분류율), 비용, 로그손실, 브라이어, AUC</td>
+</tr>
+<tr class="even">
+<td><strong>불확실성 표현</strong></td>
+<td>예측구간</td>
+<td>확률 자체, 예측 집합</td>
 </tr>
 </tbody>
 </table>
-<p>분류는 “라벨(label)”이라는 이산적 의사결정을 수행하지만, 본질은 <strong>조건부 확률</strong> <span class="math inline">\(P(Y=k \mid X=x)\)</span>를 추정하는 문제이다.</p>
+<p>분류는 “라벨(label)”이라는 이산적 의사결정을 수행하지만, 본질은 <strong>조건부 확률</strong> <span class="math inline">\(P(Y=k \mid X=x)\)</span>를 추정하는 문제이다. 이진 반응 <span class="math inline">\(Y\in\{0,1\}\)</span>에서는 <span class="math inline">\(E(Y\mid X=x)=P(Y=1\mid X=x)\)</span>이므로, 분류는 “평균이 곧 확률인 회귀”라고 볼 수도 있다.</p>
 </div>
 </div>
-<p>분류(Classification)는 입력변수 X를 관측했을 때, 반응변수 Y가 어떤 범주(class)에 속하는지를 예측하는 문제다. 회귀(regression)가 연속형 값을 맞추는 문제라면, 분류는 “라벨(label)”이라는 이산적 의사결정을 수행한다.</p>
-<p>분류 문제는 매우 자주 발생하며, 아마도 회귀(regression) 문제보다 더 흔할 수도 있다. 예를 들면 다음과 같다.</p>
-<p>1. 어떤 사람이 응급실에 도착했는데, 그가 보이는 증상은 세 가지 의학적 상태 중 하나로 설명될 수 있다고 하자. 이 사람은 세 가지 상태 중 어느 것을 가지고 있는가?</p>
-<p>2. 온라인 뱅킹 서비스는 사이트에서 수행되는 어떤 거래가 사기 거래인지 아닌지를 판별할 수 있어야 한다. 이를 위해 사용자의 IP 주소, 과거 거래 이력 등과 같은 정보를 근거로 판단해야 한다.</p>
-<p>3. 어떤 질병이 있는 환자들과 없는 환자들 여러 명의 DNA 서열 데이터가 주어졌을 때, 생물학자는 어떤 DNA 변이가 해로운(질병을 유발하는) 변이인지, 그리고 어떤 변이는 그렇지 않은지를 밝혀내고자 한다.</p>
-<p>회귀의 경우와 마찬가지로, 분류 상황에서도 우리는 <span class="math inline">\((x_{1},y_{1}),\ldots,(x_{n},y_{n})\)</span>과 같은 훈련 관측치(training observations)의 집합을 가지고 있으며, 이를 이용해 분류기(classifier)를 구축할 수 있다. 우리가 원하는 것은, 이 분류기가 훈련 데이터에서만 잘 작동하는 것이 아니라, 분류기를 학습시키는 데 사용되지 않았던 테스트 관측치(test observations)에 대해서도 좋은 성능을 보이는 것이다.</p>
+<p>분류(Classification)는 입력변수 <span class="math inline">\(X\)</span>를 관측했을 때, 반응변수 <span class="math inline">\(Y\)</span>가 어떤 범주(class)에 속하는지를 예측하는 문제다. 회귀(regression)가 연속형 값을 맞추는 문제라면, 분류는 “라벨(label)”이라는 이산적 의사결정을 수행한다. 통계학에서는 같은 문제를 오래전부터 <strong>판별분석</strong>(discriminant analysis)이라 불러 왔다. Fisher(1936)가 붓꽃 세 종을 꽃받침과 꽃잎의 길이, 너비로 구별하는 선형판별함수를 제안한 것이 출발점이고, 이 강의노트의 <a href="../../notes/mda/mda_discriminant.html">판별분석 장</a>이 그 전통을 다룬다. 머신러닝의 “분류”는 같은 문제를 더 유연한 모형과 예측 성능 중심의 평가로 확장한 것이다. 이 장 제목의 “분류문제=판별”이라는 등식이 그 뜻이다.</p>
+<p>분류 문제는 매우 자주 발생하며, 아마도 회귀 문제보다 더 흔할 것이다. 예를 들면 다음과 같다.</p>
+<p>1. 어떤 사람이 응급실에 도착했는데, 그가 보이는 증상은 세 가지 의학적 상태 중 하나로 설명될 수 있다고 하자. 이 사람은 세 가지 상태 중 어느 것을 가지고 있는가? 국내 응급실에서는 한국형 응급환자 분류도구(KTAS)로 환자를 다섯 단계 중증도로 나누는데, 이것은 1.2절에서 보는 순서형 분류의 예이기도 하다.</p>
+<p>2. 온라인 뱅킹 서비스는 사이트에서 수행되는 어떤 거래가 사기 거래인지 아닌지를 판별할 수 있어야 한다. 이를 위해 사용자의 IP 주소, 과거 거래 이력, 접속 기기, 결제 장소 등과 같은 정보를 근거로 판단해야 한다. 이 장의 모의 자료가 이 상황을 흉내 낸다.</p>
+<p>3. 어떤 질병이 있는 환자들과 없는 환자들 여러 명의 DNA 서열 데이터가 주어졌을 때, 생물학자는 어떤 DNA 변이가 해로운(질병을 유발하는) 변이인지, 그리고 어떤 변이는 그렇지 않은지를 밝혀내고자 한다. 여기서는 설명변수(변이)의 수가 관측치보다 훨씬 많아, <a href="../../notes/mldl_prediction/prediction_regulation.html">규제회귀</a>의 벌점이 분류에서도 필요해진다.</p>
+<p>회귀의 경우와 마찬가지로, 분류 상황에서도 우리는 <span class="math inline">\((x_{1},y_{1}),\ldots,(x_{n},y_{n})\)</span>과 같은 훈련 관측치(training observations)의 집합을 가지고 있으며, 이를 이용해 분류기(classifier)를 구축한다. 우리가 원하는 것은, 이 분류기가 훈련 데이터에서만 잘 작동하는 것이 아니라, 분류기를 학습시키는 데 사용되지 않았던 시험 관측치(test observations)에 대해서도 좋은 성능을 보이는 것이다. 1.7절에서 이웃 하나만 보는 kNN 분류기가 훈련 자료에서 오차 0을 내면서도 시험 자료에서는 오차 6.4%로 베이즈 오차보다 2%포인트 넘게 나쁜 것을 볼 것이다.</p>
 </section>
 <section id="반응변수의-형태와-문제-유형" class="level3" data-number="1.2">
 <h3 data-number="1.2" class="anchored" data-anchor-id="반응변수의-형태와-문제-유형"><span class="header-section-number">1.2</span> 반응변수의 형태와 문제 유형</h3>
@@ -607,7 +780,7 @@ window.Quarto = {
 <tr class="header">
 <th>유형</th>
 <th>반응변수</th>
-<th>출력</th>
+<th>출력층과 손실</th>
 <th>예시</th>
 </tr>
 </thead>
@@ -615,29 +788,36 @@ window.Quarto = {
 <tr class="odd">
 <td><strong>이진분류</strong></td>
 <td><span class="math inline">\(Y \in \{0,1\}\)</span></td>
-<td>sigmoid 1개</td>
-<td>스팸/정상, 질병 유/무</td>
+<td>sigmoid 1개, 이진 교차엔트로피</td>
+<td>스팸/정상, 질병 유/무, 이상거래</td>
 </tr>
 <tr class="even">
 <td><strong>다중분류</strong></td>
 <td><span class="math inline">\(Y \in \{1,\ldots,K\}\)</span></td>
-<td>softmax K개 (<span class="math inline">\(\sum=1\)</span>)</td>
+<td>softmax K개 (<span class="math inline">\(\sum=1\)</span>), 범주형 교차엔트로피</td>
 <td>붓꽃 3종, 상품 카테고리</td>
 </tr>
 <tr class="odd">
 <td><strong>다중라벨</strong></td>
 <td><span class="math inline">\(Y \in \{0,1\}^K\)</span> (여러 라벨 동시 가능)</td>
-<td>sigmoid K개 (독립)</td>
+<td>sigmoid K개 (각각), 이진 교차엔트로피의 합</td>
 <td>영화 장르, 이미지 태그</td>
+</tr>
+<tr class="even">
+<td><strong>순서형</strong></td>
+<td><span class="math inline">\(Y \in \{1&lt;2&lt;\cdots&lt;K\}\)</span></td>
+<td>누적 로짓 <span class="math inline">\(K-1\)</span>개, 순서형 로지스틱</td>
+<td>경증/중등증/중증, 신용등급, 만족도</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>분류 문제에서 반응변수 Y는 범주형이며, 일반적으로 다음과 같이 표현한다.</p>
-<p>이진분류 (Binary Classification): <span class="math inline">\(Y \in \{ 0,1\}\)</span>. 예: 스팸/정상, 합격/불합격, 질병 유/무</p>
-<p>다중분류 (Multiclass Classification): <span class="math inline">\(Y \in \{ 1,2,\ldots,K\}\)</span>. 예: 붓꽃(Iris) 3종 분류, 상품 카테고리 분류</p>
-<p>다중라벨 (Multi-label): 한 관측치가 여러 라벨을 동시에 가질 수 있음(엄밀히는 위의 “다중분류”와 다름). 예: 영화 장르(액션+코미디), 이미지 태그(사람+자전거+도로)</p>
+<p>분류 문제에서 반응변수 <span class="math inline">\(Y\)</span>는 범주형이며, 일반적으로 다음과 같이 표현한다.</p>
+<p><strong>이진분류</strong> (Binary Classification): <span class="math inline">\(Y \in \{ 0,1\}\)</span>. 예: 스팸/정상, 합격/불합격, 질병 유/무. 관례상 관심 있는 드문 쪽(이상거래, 질병)을 1, 즉 <strong>양성</strong>(positive)으로 둔다. 모형은 <span class="math inline">\(p(x)=P(Y=1\mid x)\)</span> 하나만 추정하면 된다. <span class="math inline">\(P(Y=0\mid x)=1-p(x)\)</span>이기 때문이다.</p>
+<p><strong>다중분류</strong> (Multiclass Classification): <span class="math inline">\(Y \in \{ 1,2,\ldots,K\}\)</span>. 예: 붓꽃(Iris) 3종 분류, 상품 카테고리 분류. 한 관측치는 정확히 하나의 범주에 속한다. 모형은 합이 1인 확률 벡터 <span class="math inline">\((p_1(x),\ldots,p_K(x))\)</span>를 추정한다. 다항 로지스틱 회귀와 신경망의 softmax 출력은 <span class="math display">\[p_k(x)=\frac{\exp(f_k(x))}{\sum_{j=1}^{K}\exp(f_j(x))}\]</span> 로 이 제약을 자동으로 만족시킨다. 이진분류기만 가진 방법(예: 원래의 SVM)을 다중분류에 쓰려면 문제를 쪼갠다. <strong>일대다</strong>(one-vs-rest, OvR)는 “범주 <span class="math inline">\(k\)</span> 대 나머지” 분류기 <span class="math inline">\(K\)</span>개를 만들어 점수가 가장 큰 범주를 고르고, <strong>일대일</strong>(one-vs-one, OvO)은 범주 쌍마다 분류기를 <span class="math inline">\(K(K-1)/2\)</span>개 만들어 투표한다. 두 방식 모두 각 분류기의 점수가 서로 다른 척도에 있어 확률로 바로 쓰기 어렵다는 약점이 있다. scikit-learn은 1.5판에서 <code>LogisticRegression</code>의 <code>multi_class</code> 인수를 폐기 예정으로 돌리고, 다중분류에서는 항상 다항(softmax) 모형을 적합하도록 정리했다.</p>
+<p><strong>다중라벨</strong> (Multi-label): 한 관측치가 여러 라벨을 동시에 가질 수 있다(엄밀히는 위의 “다중분류”와 다르다). 예: 영화 장르(액션+코미디), 이미지 태그(사람+자전거+도로), 뉴스 기사 주제(경제+정치). 가장 단순한 접근은 라벨마다 독립적인 이진분류기를 두는 <strong>이진 관련성</strong>(binary relevance)이다. 신경망에서는 출력층에 sigmoid를 <span class="math inline">\(K\)</span>개 두는 것이 이에 해당하며, softmax를 쓰면 안 된다(softmax는 확률의 합을 1로 강제하므로 “액션이면서 코미디”를 표현하기 어렵다). 라벨 사이의 상관(예: “공포”와 “스릴러”는 같이 붙는 경우가 많다)을 쓰려면 앞 라벨의 예측을 다음 분류기의 입력에 넣는 <strong>분류기 사슬</strong>(classifier chain)을 쓴다. 평가도 달라서, 모든 라벨을 다 맞혀야 정답으로 치는 정확 일치율(subset accuracy)과 라벨 단위로 틀린 비율인 해밍 손실(Hamming loss)이 전혀 다른 이야기를 할 수 있다.</p>
+<p><strong>순서형</strong> (Ordinal): 원문의 표에는 없었지만 실무에서 매우 흔한 네 번째 유형이다. 범주에 순서는 있으나 간격은 모른다. 응급실의 KTAS 1~5단계, 신용평가사의 신용등급, 설문의 “매우 불만~매우 만족” 5점 척도가 그렇다. 이것을 다중분류로 다루면 “3등급과 4등급이 1등급과 5등급보다 가깝다”는 정보를 버리고, 1, 2, 3, …으로 코딩해 회귀로 다루면 간격이 같다는 근거 없는 가정을 한다. 그 사이의 표준 모형이 <strong>비례 오즈 모형</strong>(proportional odds model, McCullagh 1980)이다. <span class="math display">\[\log\frac{P(Y\le j\mid x)}{P(Y&gt;j\mid x)}=\theta_j-\beta^\top x,\qquad j=1,\ldots,K-1,\quad \theta_1&lt;\cdots&lt;\theta_{K-1}\]</span> 절편 <span class="math inline">\(\theta_j\)</span>만 범주 경계마다 다르고 기울기 <span class="math inline">\(\beta\)</span>는 공통이다. 연속인 잠재변수 <span class="math inline">\(Y^*=\beta^\top x+\varepsilon\)</span>(<span class="math inline">\(\varepsilon\)</span>은 로지스틱 분포)를 문턱 <span class="math inline">\(\theta_j\)</span>로 잘라 관측한다고 보면 이 모형이 나온다. 매개변수는 <span class="math inline">\(K-1+p\)</span>개로, 다항 로지스틱의 <span class="math inline">\((K-1)(p+1)\)</span>개보다 훨씬 적다. Python에서는 <code>statsmodels</code>의 <code>OrderedModel</code>로 적합한다. 1.3절에서 원문이 든 경증, 중등증, 중증의 예가 바로 이 모형이 필요한 경우이다.</p>
 </section>
 <section id="왜-선형회귀linear-regression는-안-되는가" class="level3" data-number="1.3">
 <h3 data-number="1.3" class="anchored" data-anchor-id="왜-선형회귀linear-regression는-안-되는가"><span class="header-section-number">1.3</span> 왜 선형회귀(Linear Regression)는 안 되는가?</h3>
@@ -652,38 +832,127 @@ window.Quarto = {
 </div>
 <div class="callout-body-container callout-body">
 <ol type="1">
-<li><strong>임의적 순서 부여</strong>: Y=1(뇌졸중), Y=2(약물과다복용), Y=3(간질) — 이 순서와 간격은 아무 의미가 없지만 선형회귀는 이를 강제한다.</li>
-<li><strong>확률 범위 위반</strong>: 이진의 경우에도 <span class="math inline">\(\hat{Y}\)</span> 가 [0,1] 밖에 위치할 수 있다 (음수 또는 1 초과)</li>
-<li><strong>다중분류 불가</strong>: 3개 이상 클래스에서는 임의성 없는 보편적 수치 코딩이 존재하지 않는다.</li>
+<li><strong>임의적 순서 부여</strong>: Y=1(뇌졸중), Y=2(약물과다복용), Y=3(간질) — 이 순서와 간격은 아무 의미가 없지만 선형회귀는 이를 강제한다. 아래 모의 실험에서 같은 자료의 정확도가 숫자 배정에 따라 0.564에서 0.746까지 바뀌었다.</li>
+<li><strong>확률 범위 위반</strong>: 이진의 경우에도 <span class="math inline">\(\hat{Y}\)</span>가 [0,1] 밖에 위치할 수 있다(음수 또는 1 초과). 이상거래 모의 자료에서는 예측값의 27.8%가 음수였다.</li>
+<li><strong>다중분류 불가</strong>: 3개 이상 클래스에서는 임의성 없는 보편적 수치 코딩이 존재하지 않는다. 범주마다 0/1 지시변수를 만들어 회귀를 <span class="math inline">\(K\)</span>번 하는 방법도 있지만, 가운데 범주가 가려지는 문제(masking)가 생긴다.</li>
 </ol>
-<p><strong>예외</strong>: 이진분류에서 선형회귀 결과는 LDA와 동일한 분류 결정을 낳는 경우도 있다.</p>
+<p><strong>예외</strong>: 이진분류에서 0/1 반응의 최소제곱 계수는 LDA의 판별 방향과 비례한다. 두 클래스의 표본 크기가 같으면 0.5 기준 분류도 LDA와 똑같지만, 크기가 다르면 절편이 달라 분류가 달라진다.</p>
 </div>
 </div>
 <p>우리는 질적(범주형) 반응변수의 경우에는 선형회귀가 적절하지 않다고 말했다. 그렇다면 왜 적절하지 않은가?</p>
-<p>응급실에 온 한 환자의 증상을 바탕으로 그 환자의 의학적 상태(진단)를 예측하려 한다고 하자. 이 단순화된 예시에서는 가능한 진단이 세 가지라고 가정한다: 뇌졸중(stroke), 약물 과다복용(drug overdose), 간질 발작(epileptic seizure). 우리는 이 값들을 다음과 같이 수치형 반응변수 Y로 코딩(부호화)하는 것을 고려할 수도 있다.</p>
-<p><span class="math display">\[Y = \{\begin{matrix}
+<p>응급실에 온 한 환자의 증상을 바탕으로 그 환자의 의학적 상태(진단)를 예측하려 한다고 하자. 이 단순화된 예시에서는 가능한 진단이 세 가지라고 가정한다: 뇌졸중(stroke), 약물 과다복용(drug overdose), 간질 발작(epileptic seizure). 우리는 이 값들을 다음과 같이 수치형 반응변수 <span class="math inline">\(Y\)</span>로 코딩(부호화)하는 것을 고려할 수도 있다.</p>
+<p><span class="math display">\[Y = \begin{cases}
 1 &amp; \text{if stroke;} \\
 2 &amp; \text{if drug overdose;} \\
 3 &amp; \text{if epileptic seizure.}
-\end{matrix}\]</span></p>
-<p>이러한 코딩을 사용하면, 최소제곱법(least squares)을 이용해 예측변수 <span class="math inline">\(X_{1},\ldots,X_{p}\)</span>를 바탕으로 Y를 예측하는 선형회귀모형을 적합할 수 있을 것이다. 그러나 불행히도, 이런 코딩은 결과들 사이에 순서(order)가 존재한다는 뜻을 암묵적으로 포함한다. 즉, 약물 과다복용을 뇌졸중과 간질 발작 “사이”에 놓아버리고, 또한 뇌졸중과 약물 과다복용의 차이가 약물 과다복용과 간질 발작의 차이와 동일하다고 “요구”하게 된다. 하지만 실제로는 이것이 반드시 성립해야 할 어떤 특별한 이유가 없다.</p>
-<p>만약 반응변수의 값들이 자연스러운 순서(natural ordering)를 실제로 가지고 있다면 상황은 달라진다. 예를 들어 mild(경증), moderate(중등증), severe(중증)처럼 순서가 있고, 또한 경증과 중등증 사이의 “간격”이 중등증과 중증 사이의 “간격”과 비슷하다고 생각할 수 있다면, 1,2,3 코딩은 합리적일 수 있다. 그러나 일반적으로는, 두 개를 초과하는 수준(level)을 갖는 질적(범주형) 반응변수를 선형회귀에 바로 넣기 위해 자연스럽고(임의성이 없는) 보편적인 방식으로 수치형 반응으로 바꾸는 방법은 존재하지 않는다.</p>
+\end{cases}\]</span></p>
+<p>이러한 코딩을 사용하면, 최소제곱법(least squares)을 이용해 예측변수 <span class="math inline">\(X_{1},\ldots,X_{p}\)</span>를 바탕으로 <span class="math inline">\(Y\)</span>를 예측하는 선형회귀모형을 적합할 수 있을 것이다. 그러나 불행히도, 이런 코딩은 결과들 사이에 순서(order)가 존재한다는 뜻을 암묵적으로 포함한다. 즉, 약물 과다복용을 뇌졸중과 간질 발작 “사이”에 놓아버리고, 또한 뇌졸중과 약물 과다복용의 차이가 약물 과다복용과 간질 발작의 차이와 동일하다고 “요구”하게 된다. 하지만 실제로는 이것이 반드시 성립해야 할 어떤 특별한 이유가 없다. 숫자를 다르게 배정하면, 예컨대 간질 발작을 2로 두면, 같은 자료에서 전혀 다른 선형모형이 적합되고 다른 예측이 나온다.</p>
+<p>이것을 숫자로 확인해 보자. 증상 점수 <span class="math inline">\(s\)</span> 하나로 세 진단이 갈리는 모의 응급실 자료 3,000명을 만들었다. 점수가 낮으면 약물 과다, 높으면 간질 발작일 가능성이 크고, 뇌졸중은 가운데에서 조금 늘지만 어디서도 가장 흔한 진단이 되지 못한다(아래 그림 (a)). 세 진단에 숫자 1, 2, 3을 세 가지 방식으로 배정해 선형회귀를 적합하고, 예측값에 가장 가까운 숫자의 진단을 고른다. 비교 대상은 범주를 숫자로 바꾸지 않는 다항 로지스틱 회귀이다.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.3 범주형 반응에 선형회귀: (가) 세 진단을 1,2,3으로 코딩, (나) 0/1 이진 반응</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">7</span>)                    <span class="co"># (가) 응급실 모의 자료, 증상 점수 1개</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">3000</span><span class="op">;</span> s <span class="op">=</span> rng.normal(size<span class="op">=</span>n)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>eta <span class="op">=</span> np.c_[<span class="dv">0</span> <span class="op">*</span> s, <span class="fl">1.5</span> <span class="op">-</span> <span class="fl">2.0</span> <span class="op">*</span> s, <span class="op">-</span><span class="fl">0.5</span> <span class="op">+</span> <span class="fl">2.5</span> <span class="op">*</span> s]   <span class="co"># 뇌졸중 기준 로짓</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>P <span class="op">=</span> np.exp(eta) <span class="op">/</span> np.exp(eta).<span class="bu">sum</span>(<span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>dx <span class="op">=</span> np.array([(rng.random() <span class="op">&lt;</span> np.cumsum(p)).argmax() <span class="cf">for</span> p <span class="kw">in</span> P])  <span class="co"># 0,1,2</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [<span class="st">"뇌졸중"</span>, <span class="st">"약물 과다"</span>, <span class="st">"간질 발작"</span>]</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>S <span class="op">=</span> s[:, <span class="va">None</span>]</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> code <span class="kw">in</span> ([<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>], [<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">2</span>], [<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">3</span>]):   <span class="co"># 같은 진단, 다른 숫자 배정</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.array(code)<span class="op">;</span> fit <span class="op">=</span> LinearRegression().fit(S, c[dx])</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    pred <span class="op">=</span> np.<span class="bu">abs</span>(fit.predict(S)[:, <span class="va">None</span>] <span class="op">-</span> c[<span class="va">None</span>, :]).argmin(<span class="dv">1</span>)  <span class="co"># 가장 가까운 코드</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"코딩"</span>, <span class="bu">dict</span>(<span class="bu">zip</span>(names, code)), <span class="ss">f"정확도 </span><span class="sc">{</span>np<span class="sc">.</span>mean(pred <span class="op">==</span> dx)<span class="sc">:.3f}</span><span class="ss">"</span>,</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"기울기 </span><span class="sc">{</span>fit<span class="sc">.</span>coef_[<span class="dv">0</span>]<span class="sc">:+.2f}</span><span class="ss">"</span>)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>mn <span class="op">=</span> LogisticRegression().fit(S, dx)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"다항 로지스틱 정확도 </span><span class="sc">{</span>mn<span class="sc">.</span>score(S, dx)<span class="sc">:.3f}</span><span class="ss">"</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"(참 확률로 고르면 </span><span class="sc">{</span>np<span class="sc">.</span>mean(P.argmax(<span class="dv">1</span>) <span class="op">==</span> dx)<span class="sc">:.3f}</span><span class="ss">)"</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># (나) 0/1 선형회귀(선형확률모형)와 LDA</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.discriminant_analysis <span class="im">import</span> LinearDiscriminantAnalysis <span class="im">as</span> LDA</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>lpm <span class="op">=</span> LinearRegression().fit(Xtr, tr.y)<span class="op">;</span> f <span class="op">=</span> lpm.predict(Xte)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"선형확률모형: 예측&lt;0 </span><span class="sc">{</span>np<span class="sc">.</span>mean(f <span class="op">&lt;</span> <span class="dv">0</span>)<span class="sc">:.3f}</span><span class="ss">, &gt;1 </span><span class="sc">{</span>np<span class="sc">.</span>mean(f <span class="op">&gt;</span> <span class="dv">1</span>)<span class="sc">:.4f}</span><span class="ss">, "</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"최솟값 </span><span class="sc">{</span>f<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.2f}</span><span class="ss">, 최댓값 </span><span class="sc">{</span>f<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>f2 <span class="op">=</span> LinearRegression().fit(Xtr, <span class="dv">1</span> <span class="op">-</span> tr.y).predict(Xte)</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"코딩을 뒤집어도 0.5 기준 분류가 같은 비율"</span>,</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>      np.mean((f <span class="op">&gt;</span> <span class="fl">0.5</span>) <span class="op">==</span> (f2 <span class="op">&lt;</span> <span class="fl">0.5</span>)))</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compare(d, label):</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> LinearRegression().fit(d[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]], d.y)</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>    l <span class="op">=</span> LDA().fit(d[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]], d.y)</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>    cos <span class="op">=</span> o.coef_ <span class="op">@</span> l.coef_[<span class="dv">0</span>] <span class="op">/</span> np.linalg.norm(o.coef_) <span class="op">/</span> np.linalg.norm(l.coef_)</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>    agree <span class="op">=</span> np.mean((o.predict(Xte) <span class="op">&gt;</span> <span class="fl">0.5</span>) <span class="op">==</span> l.predict(Xte).astype(<span class="bu">bool</span>))</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>label<span class="sc">}</span><span class="ss">: 계수 방향 코사인 </span><span class="sc">{</span>cos<span class="sc">:.4f}</span><span class="ss">, 시험 분류 일치율 </span><span class="sc">{</span>agree<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  이상거래 판정 비율: 선형회귀(&gt;0.5) </span><span class="sc">{</span>np<span class="sc">.</span>mean(o.predict(Xte) <span class="op">&gt;</span> <span class="fl">0.5</span>)<span class="sc">:.4f}</span><span class="ss">, "</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"LDA </span><span class="sc">{</span>np<span class="sc">.</span>mean(l.predict(Xte))<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>compare(tr, <span class="st">"훈련 자료(이상거래 7.5%)"</span>)</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>i1 <span class="op">=</span> tr.index[tr.y <span class="op">==</span> <span class="dv">1</span>]<span class="op">;</span> i0 <span class="op">=</span> tr.index[tr.y <span class="op">==</span> <span class="dv">0</span>][:<span class="bu">len</span>(i1)]</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>compare(tr.loc[i1.append(i0)], <span class="ss">f"두 클래스 </span><span class="sc">{</span><span class="bu">len</span>(i1)<span class="sc">}</span><span class="ss">건씩"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>코딩 {'뇌졸중': 1, '약물 과다': 2, '간질 발작': 3} 정확도 0.727 기울기 +0.29</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>코딩 {'뇌졸중': 1, '약물 과다': 3, '간질 발작': 2} 정확도 0.746 기울기 -0.37</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>코딩 {'뇌졸중': 2, '약물 과다': 1, '간질 발작': 3} 정확도 0.564 기울기 +0.65</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>다항 로지스틱 정확도 0.814 (참 확률로 고르면 0.814)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>선형확률모형: 예측&lt;0 0.278, &gt;1 0.0000, 최솟값 -0.47, 최댓값 0.63</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>코딩을 뒤집어도 0.5 기준 분류가 같은 비율 1.0</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>훈련 자료(이상거래 7.5%): 계수 방향 코사인 1.0000, 시험 분류 일치율 0.9624</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  이상거래 판정 비율: 선형회귀(&gt;0.5) 0.0006, LDA 0.0383</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>두 클래스 150건씩: 계수 방향 코사인 1.0000, 시험 분류 일치율 1.0000</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  이상거래 판정 비율: 선형회귀(&gt;0.5) 0.2225, LDA 0.2225</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_coding.svg" class="img-fluid" style="width:100.0%"></p>
+<p>같은 환자, 같은 증상 점수인데 숫자 배정만 바꿨을 뿐이다. 그런데 정확도가 0.727, 0.746, 0.564로 달라지고, 기울기의 부호까지 바뀐다. 가장 나쁜 것은 증상 점수의 순서(약물 과다 &lt; 뇌졸중 &lt; 간질)에 맞춘 듯 보이는 세 번째 코딩이다. “가장 가까운 숫자” 규칙은 가운데 숫자에 배정된 진단에게 가운데 구간을 통째로 주는데, 뇌졸중은 가운데 구간에서도 다수가 아니기 때문이다. 다항 로지스틱은 숫자 배정과 무관하게 0.814를 내고, 이는 참 확률로 고르는 베이즈 분류기와 같다. 이 정확도에서는 뇌졸중을 한 번도 예측하지 않는다는 점도 눈여겨볼 만하다. 확률이 가장 큰 범주만 고르면, 늘 소수인 범주는 결정에서 사라진다. 이 문제는 1.7절의 비용 민감 분류와 2절의 예측 집합에서 다시 다룬다.</p>
+<p>만약 반응변수의 값들이 자연스러운 순서(natural ordering)를 실제로 가지고 있다면 상황은 달라진다. 예를 들어 mild(경증), moderate(중등증), severe(중증)처럼 순서가 있고, 또한 경증과 중등증 사이의 “간격”이 중등증과 중증 사이의 “간격”과 비슷하다고 생각할 수 있다면, 1, 2, 3 코딩은 합리적일 수 있다. 그러나 간격이 같다는 가정은 대개 확인할 수 없다. 순서만 믿을 수 있을 때는 1.2절의 비례 오즈 모형이 간격 가정 없이 순서 정보를 쓰는 표준 해법이다. 일반적으로는, 두 개를 초과하는 수준(level)을 갖는 질적(범주형) 반응변수를 선형회귀에 바로 넣기 위해 자연스럽고(임의성이 없는) 보편적인 방식으로 수치형 반응으로 바꾸는 방법은 존재하지 않는다.</p>
 <p>이진(two level) 질적 반응변수의 경우에는 상황이 더 낫다. 예를 들어 환자의 의학적 상태가 두 가지 가능성만 가진다고 해 보자: 뇌졸중(stroke) 또는 약물 과다복용(drug overdose). 이 경우에는 반응변수를 다음과 같이 코딩할 수 있다.</p>
-<p><span class="math display">\[Y = \{\begin{matrix}
+<p><span class="math display">\[Y = \begin{cases}
 0 &amp; \text{if stroke;} \\
 1 &amp; \text{if drug overdose.}
-\end{matrix}\]</span></p>
-<p>그런 다음 이 이진 반응변수에 대해 선형회귀를 적합하고, <span class="math inline">\(\widehat{Y} &gt; 0.5\)</span>이면 약물 과다복용으로, 그렇지 않으면 뇌졸중으로 예측할 수 있다. 또한 이진의 경우에는, 위의 코딩을 뒤집더라도(0과 1을 바꾸더라도) 선형회귀가 동일한 최종 분류 결과를 낸다는 것을 보이는 것은 어렵지 않다.</p>
+\end{cases}\]</span></p>
+<p>그런 다음 이 이진 반응변수에 대해 선형회귀를 적합하고, <span class="math inline">\(\widehat{Y} &gt; 0.5\)</span>이면 약물 과다복용으로, 그렇지 않으면 뇌졸중으로 예측할 수 있다. 또한 이진의 경우에는, 위의 코딩을 뒤집더라도(0과 1을 바꾸더라도) 선형회귀가 동일한 최종 분류 결과를 낸다는 것을 보이는 것은 어렵지 않다. 반응을 <span class="math inline">\(1-Y\)</span>로 바꾸면 최소제곱 적합값이 정확히 <span class="math inline">\(1-\widehat Y\)</span>가 되기 때문이다(절편이 있는 모형에서 상수 1은 적합값을 그대로 재현한다). 따라서 “<span class="math inline">\(\widehat Y&gt;0.5\)</span>”와 “<span class="math inline">\(1-\widehat Y&lt;0.5\)</span>”는 같은 조건이다. 위 실험의 “코딩을 뒤집어도 0.5 기준 분류가 같은 비율 1.0”이 이것이다.</p>
 <p><strong>(0/1 코딩에 대한 선형회귀의 “부분적 타당성”과 한계)</strong></p>
-<p>0/1로 코딩된 이진 반응에 대해 최소제곱 회귀를 적용하는 것이 완전히 비합리적이라고만 말할 수는 없다. 이 특별한 경우에는, 선형회귀로부터 얻는 <span class="math inline">\(X\widehat{\beta}\)</span>가 실제로는 <span class="math inline">\(\Pr(\text{drug overdose} \mid X)\)</span>의 추정치임을 보일 수 있다.</p>
-<p>하지만 선형회귀를 사용하면, 어떤 추정값들은 [0,1] 구간 밖에 위치할 수 있다. 즉, 추정된 “확률”이 음수가 되거나 1보다 커질 수 있어, 확률로 해석하기가 어렵다! 그럼에도 불구하고, 이러한 예측값들은 관측치들에 대한 순서를 제공하며, 거친 확률 추정치로 해석될 여지는 있다. 선형회귀로 이진 반응을 예측할 때 얻는 분류 결과는 선형판별분석(LDA)을 사용했을 때의 분류 결과와 동일하다는 사실이 알려져 있다.</p>
+<p>0/1로 코딩된 이진 반응에 대해 최소제곱 회귀를 적용하는 것이 완전히 비합리적이라고만 말할 수는 없다. 0/1 반응의 조건부 평균은 조건부 확률이므로(<span class="math inline">\(E(Y\mid X)=P(Y=1\mid X)\)</span>), 선형회귀로부터 얻는 <span class="math inline">\(X\widehat{\beta}\)</span>는 <span class="math inline">\(\Pr(\text{drug overdose} \mid X)\)</span>의 추정치, 정확히는 그 확률함수에 대한 최소제곱 선형 근사이다. 계량경제학에서는 이것을 <strong>선형확률모형</strong>(linear probability model, LPM)이라 부르고, 계수를 “<span class="math inline">\(x\)</span>가 1 늘 때 확률이 몇 %포인트 변하는가”로 바로 읽을 수 있다는 장점 때문에 지금도 정책 효과 분석에서 자주 쓴다. 다만 오차분산이 <span class="math inline">\(p(x)(1-p(x))\)</span>로 <span class="math inline">\(x\)</span>에 따라 달라지므로 이분산에 강건한 표준오차를 써야 한다.</p>
+<p>하지만 선형회귀를 사용하면, 어떤 추정값들은 [0,1] 구간 밖에 위치할 수 있다. 즉, 추정된 “확률”이 음수가 되거나 1보다 커질 수 있어, 확률로 해석하기가 어렵다! 이상거래 모의 자료에서 선형확률모형의 예측값은 <span class="math inline">\(-0.47\)</span>에서 <span class="math inline">\(0.63\)</span> 사이였고, 27.8%가 음수였다(위 그림 (c)). 이상거래 확률이 거의 1인 거래가 있는데도 예측의 최댓값이 0.63에 그친 것도 문제이다. 기저율이 낮은 자료에서 직선은 대다수인 0 쪽에 맞춰지고, 양 끝을 제대로 따라가지 못한다. 그럼에도 불구하고, 이러한 예측값들은 관측치들에 대한 순서를 제공하며, 거친 확률 추정치로 해석될 여지는 있다.</p>
+<p>원문은 여기서 “선형회귀로 이진 반응을 예측할 때 얻는 분류 결과는 선형판별분석(LDA)을 사용했을 때의 분류 결과와 동일하다”고 했다. 이 문장은 절반만 맞다. 정확한 결과(Hastie, Tibshirani, Friedman 『통계적 학습의 요소』 연습문제 4.2)는 다음과 같다. 반응을 두 클래스에 대해 임의의 서로 다른 두 값으로 코딩해 최소제곱 적합하면, 기울기 벡터 <span class="math inline">\(\hat\beta\)</span>는 LDA의 판별 방향 <span class="math inline">\(\hat\Sigma^{-1}(\hat\mu_1-\hat\mu_0)\)</span>에 비례한다. 즉 <strong>방향</strong>은 같다. 그러나 <strong>절편</strong>, 즉 경계를 그 방향의 어디에 놓는지는 두 클래스의 표본 크기 <span class="math inline">\(n_0, n_1\)</span>이 같을 때만 일치한다. LDA는 사전확률 <span class="math inline">\(\hat\pi_k=n_k/n\)</span>을 경계에 반영하지만, “<span class="math inline">\(\widehat Y&gt;0.5\)</span>” 규칙은 그렇지 않기 때문이다. 위 실험에서 두 방향의 코사인은 1.0000이었다. 그러나 이상거래가 7.5%인 훈련 자료에서 두 분류가 일치한 비율은 0.962였고, 두 클래스를 150건씩으로 맞추자 1.0000이 되었다. 불일치는 한쪽 방향이다. 0.5 기준 선형회귀는 시험 거래의 0.06%만 이상거래로 판정해 사실상 “늘 정상”과 같았고, LDA는 3.83%를 판정했다. 선형확률모형의 예측이 0.63을 넘지 못하니 0.5를 넘는 거래가 거의 없는 것이다. 균형 자료에서는 두 규칙 모두 22.25%를 판정해 완전히 일치한다(균형 표본에서 판정 비율이 큰 이유는 2절에서 다룬다). 원문의 명제는 “판별 방향이 같고, 클래스 크기가 같으면 분류도 같다”로 고쳐 읽어야 한다.</p>
 </section>
 <section id="목표-라벨-예측이-아니라-조건부-확률-추정" class="level3" data-number="1.4">
 <h3 data-number="1.4" class="anchored" data-anchor-id="목표-라벨-예측이-아니라-조건부-확률-추정"><span class="header-section-number">1.4</span> 목표: “라벨 예측”이 아니라 “조건부 확률” 추정</h3>
 <p>분류에서 가장 핵심적인 대상은 다음의 조건부 확률(conditional probability)이다.</p>
 <p>이진분류: <span class="math inline">\(p(x) = P(Y = 1 \mid X = x)\)</span></p>
-<p>다중분류: <span class="math inline">\(p_{k}(x) = P(Y = k \mid X = x),k = 1,\ldots,K\)</span>. 단, 반드시 <span class="math inline">\(p_{k}(x) \geq 0,\overset{K}{\sum_{k = 1}}p_{k}(x) = 1\)</span>을 만족해야 한다.</p>
-<p>결정규칙(0–1 손실 기준): <span class="math inline">\(\widehat{y}(x) = \arg\max_{k}{\widehat{p}}_{k}(x)(\text{이진이면}\mathbf{1}\{\widehat{p}(x) \geq t\})\)</span></p>
+<p>다중분류: <span class="math inline">\(p_{k}(x) = P(Y = k \mid X = x),\ k = 1,\ldots,K\)</span>. 단, 반드시 <span class="math inline">\(p_{k}(x) \geq 0,\ \sum_{k = 1}^{K}p_{k}(x) = 1\)</span>을 만족해야 한다.</p>
+<p>결정규칙(0–1 손실 기준): <span class="math inline">\(\widehat{y}(x) = \arg\max_{k}{\widehat{p}}_{k}(x)\)</span>. 이진이면 <span class="math inline">\(\widehat y(x)=\mathbf{1}\{\widehat{p}(x) \geq t\}\)</span>이고, 0–1 손실에서는 <span class="math inline">\(t=0.5\)</span>이다.</p>
+<p>확률을 추정하는 길은 크게 둘이다. 첫째는 <span class="math inline">\(p(x)\)</span>를 직접 모형화하는 <strong>판별 모형</strong>(discriminative model)이다. 로지스틱 회귀는 로그오즈 <span class="math inline">\(\log\{p(x)/(1-p(x))\}\)</span>를 <span class="math inline">\(x\)</span>의 일차식으로 두고, 신경망은 그 자리에 유연한 함수를 둔다. 둘째는 클래스별 <span class="math inline">\(x\)</span>의 분포 <span class="math inline">\(f_k(x)\)</span>와 사전확률 <span class="math inline">\(\pi_k\)</span>를 추정한 뒤 베이즈 정리로 뒤집는 <strong>생성 모형</strong>(generative model)이다. <span class="math display">\[p_k(x)=\frac{\pi_k f_k(x)}{\sum_{j}\pi_j f_j(x)}\]</span> LDA(<span class="math inline">\(f_k\)</span>가 공분산이 같은 정규분포), QDA(공분산이 다른 정규분포), 나이브 베이즈(변수들이 클래스 안에서 독립)가 여기에 속한다. 생성 모형은 분포 가정이 맞으면 적은 표본으로도 빨리 수렴하고, 가정이 틀리면 판별 모형에 밀린다(Ng &amp; Jordan 2001). 어느 쪽이든 최종 산출물은 <span class="math inline">\(\hat p_k(x)\)</span>이고, 이 절의 평가 도구는 둘 모두에 똑같이 쓰인다.</p>
+<p>그러면 확률을 “잘” 추정했는지는 어떻게 재는가? 참 <span class="math inline">\(p(x)\)</span>를 아는 모의 자료에서는 <span class="math inline">\(\lvert\hat p(x)-p(x)\rvert\)</span>의 평균을 바로 잴 수 있다. 실제 자료에서는 참 확률이 없으므로 관측 라벨 <span class="math inline">\(y\in\{0,1\}\)</span>로 잰다. 두 대표 지표는 다음과 같다. <span class="math display">\[\text{로그손실}=-\frac1n\sum_{i=1}^{n}\{y_i\log\hat p_i+(1-y_i)\log(1-\hat p_i)\},\qquad \text{브라이어 점수}=\frac1n\sum_{i=1}^{n}(\hat p_i-y_i)^2\]</span> 로그손실은 음의 베르누이 로그우도이고, 로지스틱 회귀와 신경망이 학습할 때 최소화하는 바로 그 교차엔트로피이다. 브라이어 점수는 확률 예보에 대한 MSE로, 1950년 기상학자 Brier가 강수확률 예보를 평가하려고 제안했다. 두 지표 모두 <strong>엄밀하게 적절한 점수 규칙</strong>(strictly proper scoring rule)이다. 기대 점수를 최소로 만드는 예측이 오직 참 확률뿐이라는 뜻이다. 예를 들어 브라이어 점수에서 참 확률이 <span class="math inline">\(p\)</span>일 때 <span class="math inline">\(q\)</span>를 예측하면 기대 점수는 <span class="math inline">\(p(1-q)^2+(1-p)q^2\)</span>이고, <span class="math inline">\(q\)</span>로 미분해 0으로 두면 <span class="math inline">\(q=p\)</span>가 나온다. 그래서 이 지표로 평가받는 예보자는 자기가 믿는 확률을 정직하게 말하는 것이 가장 유리하다. 반면 정확도는 0.5를 넘는지만 보고, AUC는 순서만 보므로 확률값 자체를 평가하지 못한다.</p>
+<p>또 하나의 도구는 <strong>보정 곡선</strong>(calibration curve, 신뢰도 그림)이다. 예측 확률을 구간으로 묶어, 구간마다 예측의 평균과 실제 양성 비율을 비교한다. “확률 0.1이라고 말한 거래 중 실제로 10%가 이상거래였는가?” 점들이 대각선 위에 있으면 <strong>보정이 잘 되었다</strong>(well-calibrated)고 한다.</p>
+<p>이상거래 자료에 로지스틱 회귀 두 개를 적합했다. 하나는 <span class="math inline">\(x_1, x_2\)</span>의 일차항만 넣은 흔한 모형이고, 다른 하나는 2차항과 상호작용까지 넣어 참 모형의 형태를 포함하는 모형이다.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.4 조건부 확률 추정: 참 p(x)와 로지스틱 두 가지(선형항만, 참 모형의 항)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.calibration <span class="im">import</span> calibration_curve</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>mods <span class="op">=</span> {<span class="st">"선형 로지스틱"</span>: LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>),</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"2차항 로지스틱"</span>: make_pipeline(PolynomialFeatures(<span class="dv">2</span>),</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>                                    LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>, max_iter<span class="op">=</span><span class="dv">2000</span>))}</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>P_hat <span class="op">=</span> {}</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:14s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'|p̂-p| 평균'</span><span class="sc">:&gt;10s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'로그손실'</span><span class="sc">:&gt;8s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'브라이어'</span><span class="sc">:&gt;8s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'AUC'</span><span class="sc">:&gt;6s}</span><span class="ss">"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">'참 확률 p(x)'</span><span class="sc">:14s}</span><span class="ss"> </span><span class="sc">{</span><span class="dv">0</span><span class="sc">:10.4f}</span><span class="ss"> </span><span class="sc">{</span>log_loss(te.y, te.p)<span class="sc">:8.4f}</span><span class="ss"> "</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span>brier_score_loss(te.y, te.p)<span class="sc">:8.4f}</span><span class="ss"> </span><span class="sc">{</span>roc_auc_score(te.y, te.p)<span class="sc">:6.3f}</span><span class="ss">"</span>)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, m <span class="kw">in</span> mods.items():</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> m.fit(Xtr, tr.y).predict_proba(Xte)[:, <span class="dv">1</span>]<span class="op">;</span> P_hat[k] <span class="op">=</span> p</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">:14s}</span><span class="ss"> </span><span class="sc">{</span>np<span class="sc">.</span>mean(np.<span class="bu">abs</span>(p <span class="op">-</span> te.p))<span class="sc">:10.4f}</span><span class="ss"> </span><span class="sc">{</span>log_loss(te.y, p)<span class="sc">:8.4f}</span><span class="ss"> "</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>brier_score_loss(te.y, p)<span class="sc">:8.4f}</span><span class="ss"> </span><span class="sc">{</span>roc_auc_score(te.y, p)<span class="sc">:6.3f}</span><span class="ss">"</span>)</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, p <span class="kw">in</span> P_hat.items():                          <span class="co"># 보정 곡선: 10구간</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    fr, mp <span class="op">=</span> calibration_curve(te.y, p, n_bins<span class="op">=</span><span class="dv">10</span>, strategy<span class="op">=</span><span class="st">"quantile"</span>)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(k, <span class="st">"마지막 두 구간(예측→실제):"</span>, [<span class="ss">f"</span><span class="sc">{</span>a<span class="sc">:.2f}</span><span class="ss">→</span><span class="sc">{</span>b<span class="sc">:.2f}</span><span class="ss">"</span> <span class="cf">for</span> a, b <span class="kw">in</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>                                      <span class="bu">zip</span>(mp[<span class="op">-</span><span class="dv">2</span>:], fr[<span class="op">-</span><span class="dv">2</span>:])])</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(P_hat).assign(p<span class="op">=</span>te.p, y<span class="op">=</span>te.y).iloc[:<span class="dv">50000</span>].to_csv(<span class="st">"c2_p.csv"</span>,</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>                                                               index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="co"># 같은 '이상거래' 판정이라도: 0.51과 0.99</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> P_hat[<span class="st">"2차항 로지스틱"</span>]</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> lo, hi <span class="kw">in</span> ((<span class="fl">0.5</span>, <span class="fl">0.55</span>), (<span class="fl">0.95</span>, <span class="fl">1.0</span>)):</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> (q <span class="op">&gt;=</span> lo) <span class="op">&amp;</span> (q <span class="op">&lt;</span> hi)</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"p̂ </span><span class="sc">{</span>lo<span class="sc">}</span><span class="ss">~</span><span class="sc">{</span>hi<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>m<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:5d}</span><span class="ss">건, 실제 이상거래 비율 </span><span class="sc">{</span>te<span class="sc">.</span>y[m]<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>                |p̂-p| 평균     로그손실     브라이어    AUC</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>참 확률 p(x)          0.0000   0.1124   0.0311  0.959</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>선형 로지스틱            0.0106   0.1255   0.0319  0.952</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>2차항 로지스틱           0.0026   0.1126   0.0312  0.959</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>선형 로지스틱 마지막 두 구간(예측→실제): ['0.13→0.10', '0.59→0.62']</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>2차항 로지스틱 마지막 두 구간(예측→실제): ['0.10→0.10', '0.62→0.62']</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>p̂ 0.5~0.55:   978건, 실제 이상거래 비율 0.520</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>p̂ 0.95~1.0:  3536건, 실제 이상거래 비율 0.987</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_calib.svg" class="img-fluid" style="width:100.0%"></p>
+<p>세 가지가 눈에 띈다. 첫째, 2차항 모형은 참 확률과의 평균 차이가 0.0026으로, 로그손실(0.1126)과 브라이어 점수(0.0312)가 참 확률의 값(0.1124, 0.0311)에 거의 붙었다. 둘째, 일차항 모형은 AUC가 0.952로 크게 나쁘지 않지만 확률은 체계적으로 틀린다. 그림 (a)의 로그 척도에서 보듯, 거의 안전한 거래의 확률은 과대(예측 0.0007, 실제 0.0025 근처)하고, 위험 구간에서는 과소 또는 과대가 엇갈린다(마지막 두 구간 0.13→0.10, 0.59→0.62). 상호작용과 곡선을 직선으로 펴 놓았기 때문이다. 셋째, 지표의 차이가 작아 보여도 의미는 크다. 로그손실 0.1255와 0.1126의 차이는 20만 건의 시험 자료에서 표준오차보다 훨씬 크고, 1.7절에서 임계값을 비용에 맞춰 내릴 때 바로 비용 차이로 나타난다.</p>
+<p>브라이어 점수는 세 조각으로 나뉜다(Murphy 1973). 보정 불량(reliability, 예측과 실제 비율의 어긋남), 분해능(resolution, 구간별 실제 비율이 전체 기저율에서 얼마나 벌어지는가), 불확실성(uncertainty, 기저율 자체의 <span class="math inline">\(\bar y(1-\bar y)\)</span>)이다. 좋은 확률 예측은 보정이 잘 되어 있으면서(첫째 조각이 작고) 분해능이 커야 한다(둘째 조각이 크다). 늘 기저율 7.8%를 말하는 예측은 완벽하게 보정되어 있지만 분해능이 0이라 쓸모가 없다. 즉 보정은 필요조건일 뿐이다.</p>
+<p>보정은 2년 사이 더 중요해졌다. Guo 외(2017)는 ResNet 같은 현대의 깊은 신경망이 정확도는 높아졌지만 확률은 과신(overconfident)하는 쪽으로 나빠졌음을 보였고, 소프트맥스 직전의 로짓을 하나의 상수 <span class="math inline">\(T\)</span>로 나누는 <strong>온도 조정</strong>(temperature scaling)이라는 간단한 사후 보정을 제안했다. 대규모 언어모형에서도 지시 조정(instruction tuning)과 인간 피드백 강화학습(RLHF)을 거친 모형이 사전학습만 한 모형보다 보정이 나빠지는 현상이 보고되었다(OpenAI GPT-4 기술 보고서, 2023). 확률을 출력하는 모든 분류기는 “그 확률을 믿어도 되는가”를 따로 확인해야 한다.</p>
 </section>
 <section id="왜-분류를-라벨-예측이-아니라-확률-추정으로-보는가" class="level3" data-number="1.5">
 <h3 data-number="1.5" class="anchored" data-anchor-id="왜-분류를-라벨-예측이-아니라-확률-추정으로-보는가"><span class="header-section-number">1.5</span> 왜 분류를 “라벨 예측”이 아니라 “확률 추정”으로 보는가?</h3>
@@ -698,22 +967,53 @@ window.Quarto = {
 </div>
 <div class="callout-body-container callout-body">
 <ol type="1">
-<li><strong>임계값 유연성</strong>: <span class="math inline">\(p(x) = 0.6\)</span>인 사람을 양성으로 볼지/음성으로 볼지는 비용 구조에 따라 달라진다. 확률이 있으면 <span class="math inline">\(t^*\)</span>를 자유롭게 선택 가능.</li>
-<li><strong>불확실성 표현</strong>: <span class="math inline">\(\hat{p}(x) = 0.51\)</span>과 <span class="math inline">\(\hat{p}(x) = 0.99\)</span>는 둘 다 “1로 분류”지만 의미가 전혀 다르다.</li>
-<li><strong>위험 기반 의사결정</strong>: 확률이 정확해야 기대손실 최소화, 보험요율, 리스크 컷오프 같은 작업이 가능하다 → <strong>Calibration 필수</strong></li>
+<li><strong>임계값 유연성</strong>: <span class="math inline">\(p(x) = 0.6\)</span>인 사람을 양성으로 볼지/음성으로 볼지는 비용 구조에 따라 달라진다. 확률이 있으면 <span class="math inline">\(t^*\)</span>를 자유롭게 선택 가능. 같은 모형을 다시 학습하지 않고 임계값만 바꿔 다른 업무에 쓸 수 있다.</li>
+<li><strong>불확실성 표현</strong>: <span class="math inline">\(\hat{p}(x) = 0.51\)</span>과 <span class="math inline">\(\hat{p}(x) = 0.99\)</span>는 둘 다 “1로 분류”지만 의미가 전혀 다르다. 이 장의 모의 자료에서 앞의 구간은 실제로 52%가, 뒤의 구간은 98.7%가 이상거래였다.</li>
+<li><strong>위험 기반 의사결정</strong>: 확률이 정확해야 기대손실 최소화, 보험요율, 리스크 컷오프 같은 작업이 가능하다 → <strong>Calibration 필수</strong>. 확률을 다른 확률과 곱하거나 더하는 순간(기대손실 = 확률 × 손실액) 보정 오차가 그대로 금액 오차가 된다.</li>
 </ol>
 </div>
 </div>
-<p>1. 임계값(threshold)을 상황에 맞게 바꿀 수 있다. 예를 들어 <span class="math inline">\(p(x) = 0.6\)</span>인 사람을 양성으로 볼지(치료), 음성으로 볼지(추가검사) 결정은 비용 구조에 따라 달라진다.</p>
-<p>2. 불확실성을 표현할 수 있다. <span class="math inline">\(\widehat{p}(x) = 0.51\)</span>과 <span class="math inline">\(\widehat{p}(x) = 0.99\)</span>는 둘 다 “1로 분류”될 수 있지만 의미는 전혀 다르다.</p>
-<p>3. 평가/보정(calibration) 및 위험 기반 의사결정이 가능하다. 확률이 정확해야 기대손실 최소화, 보험요율, 리스크 컷오프 같은 작업이 가능해진다.</p>
+<p>1. 임계값(threshold)을 상황에 맞게 바꿀 수 있다. 예를 들어 <span class="math inline">\(p(x) = 0.6\)</span>인 사람을 양성으로 볼지(치료), 음성으로 볼지(추가검사) 결정은 비용 구조에 따라 달라진다. 같은 이상거래 모형이라도 고액 해외 결제에는 낮은 임계값을, 소액 교통카드 결제에는 높은 임계값을 쓸 수 있다. 라벨만 출력하는 분류기는 이런 재사용이 불가능하다.</p>
+<p>2. 불확실성을 표현할 수 있다. <span class="math inline">\(\widehat{p}(x) = 0.51\)</span>과 <span class="math inline">\(\widehat{p}(x) = 0.99\)</span>는 둘 다 “1로 분류”될 수 있지만 의미는 전혀 다르다. 1.4절의 2차항 로지스틱에서 예측 확률이 0.5~0.55인 거래 978건 중 실제 이상거래는 52.0%였고, 0.95 이상인 3,536건 중에서는 98.7%였다. 앞의 거래는 동전 던지기에 가깝고 사람의 확인이 필요하지만, 뒤의 거래는 자동으로 막아도 된다. 업무 흐름을 “자동 승인 / 사람 검토 / 자동 차단”의 세 갈래로 나누는 것은 확률이 있어야만 가능하다.</p>
+<p>3. 평가/보정(calibration) 및 위험 기반 의사결정이 가능하다. 확률이 정확해야 기대손실 최소화, 보험요율, 리스크 컷오프 같은 작업이 가능해진다. 은행의 신용평가모형이 내놓는 부도확률(PD)은 바젤 규제 아래에서 대손충당금과 자기자본 계산에 그대로 들어간다. 이때 감독 당국이 보는 것은 순위(AUC)만이 아니라 등급별 예측 부도율과 실제 부도율의 일치, 즉 보정이다.</p>
 </section>
 <section id="분류기의-출력-확률-점수-결정decision" class="level3" data-number="1.6">
 <h3 data-number="1.6" class="anchored" data-anchor-id="분류기의-출력-확률-점수-결정decision"><span class="header-section-number">1.6</span> 분류기의 출력: 확률, 점수, 결정(Decision)</h3>
 <p>대부분의 분류기는 다음 세 가지 중 하나(혹은 조합)를 출력한다.</p>
-<p>1. 점수(score): 실수값 <span class="math inline">\(s(x) \in \mathbb{R}\)</span>. (예) SVM의 decision function, 신경망의 logit 등</p>
-<p>2. 확률(probability): <span class="math inline">\(p_{k}(x)\)</span> (예) 로지스틱 회귀, 소프트맥스 출력 등</p>
-<p>3. 최종 클래스(label): <span class="math inline">\(\widehat{y}(x) = \arg\max_{k}{\widehat{p}}_{k}(x)\)</span> 또는 이진분류의 경우 <span class="math inline">\(\widehat{y}(x) = \mathbf{1}\{\widehat{p}(x) \geq t\}\)</span>, 여기서 t는 임계값(threshold)이다(기본값으로 t=0.5를 쓰는 경우가 많지만, 최선은 아니다)이다.</p>
+<p>1. 점수(score): 실수값 <span class="math inline">\(s(x) \in \mathbb{R}\)</span>. (예) SVM의 decision function, 신경망의 logit, 부스팅의 가법 점수 등. 점수는 <strong>순서</strong>만 의미가 있다. 점수가 클수록 양성일 가능성이 크다는 것은 알 수 있지만, 점수 2.0이 확률로 얼마인지는 알 수 없다.</p>
+<p>2. 확률(probability): <span class="math inline">\(p_{k}(x)\)</span> (예) 로지스틱 회귀, 소프트맥스 출력 등. 점수에 단조 증가 함수를 씌워 [0,1]로 보낸 것이다. 로지스틱 회귀에서는 점수가 로그오즈이고 확률은 <span class="math inline">\(p=1/(1+e^{-s})\)</span>이다. 다만 [0,1] 안의 숫자라고 해서 보정된 확률은 아니다. 랜덤 포레스트의 “확률”(나무들의 투표 비율)이나 나이브 베이즈의 사후확률은 [0,1] 안에 있지만, 각각 가운데로 몰리거나 양 끝으로 쏠리는 경향이 알려져 있다(Niculescu-Mizil &amp; Caruana 2005).</p>
+<p>3. 최종 클래스(label): <span class="math inline">\(\widehat{y}(x) = \arg\max_{k}{\widehat{p}}_{k}(x)\)</span> 또는 이진분류의 경우 <span class="math inline">\(\widehat{y}(x) = \mathbf{1}\{\widehat{p}(x) \geq t\}\)</span>, 여기서 <span class="math inline">\(t\)</span>는 임계값(threshold)이다. 기본값으로 <span class="math inline">\(t=0.5\)</span>를 쓰는 경우가 많지만, 그것이 최선인 경우는 두 종류의 오류 비용이 같을 때뿐이다(1.7절).</p>
+<p>세 출력의 관계를 정리하면 “점수 → (단조 변환) → 확률 → (임계값) → 결정”이다. 단조 변환은 순서를 바꾸지 않으므로 AUC 같은 순위 지표는 점수로 재든 확률로 재든 똑같다. 결정은 임계값을 정해야 비로소 생기고, 임계값을 바꾸면 결정도 바뀐다. 점수만 주는 분류기에서 확률이 필요하면, 별도의 보정 자료에서 점수를 확률로 바꾸는 함수를 학습한다. 가장 흔한 방법은 점수에 로지스틱 곡선을 맞추는 <strong>Platt 보정</strong>(Platt 1999, <span class="math inline">\(\hat p=1/(1+e^{-(as+b)})\)</span>)과, 단조 증가하는 계단함수를 맞추는 <strong>등위 회귀 보정</strong>(isotonic regression, Zadrozny &amp; Elkan 2002)이다. scikit-learn의 <code>CalibratedClassifierCV</code>가 두 방법을 모두 제공한다.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.6 분류기의 세 가지 출력: 점수, 확률, 결정</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.svm <span class="im">import</span> LinearSVC</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.calibration <span class="im">import</span> CalibratedClassifierCV</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>lr <span class="op">=</span> LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>).fit(Xtr, tr.y)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>logit <span class="op">=</span> lr.decision_function(Xte)<span class="op">;</span> prob <span class="op">=</span> lr.predict_proba(Xte)[:, <span class="dv">1</span>]</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>svm <span class="op">=</span> LinearSVC(C<span class="op">=</span><span class="fl">1.0</span>).fit(Xtr, tr.y)<span class="op">;</span> s <span class="op">=</span> svm.decision_function(Xte)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"로지스틱: 점수(로짓) AUC"</span>, <span class="bu">round</span>(roc_auc_score(te.y, logit), <span class="dv">4</span>),</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>      <span class="st">"= 확률 AUC"</span>, <span class="bu">round</span>(roc_auc_score(te.y, prob), <span class="dv">4</span>))</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"SVM 점수 범위"</span>, s.<span class="bu">min</span>().<span class="bu">round</span>(<span class="dv">2</span>), s.<span class="bu">max</span>().<span class="bu">round</span>(<span class="dv">2</span>),</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| AUC"</span>, <span class="bu">round</span>(roc_auc_score(te.y, s), <span class="dv">4</span>),</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| 점수&gt;0 비율"</span>, <span class="bu">round</span>(np.mean(s <span class="op">&gt;</span> <span class="dv">0</span>), <span class="dv">4</span>))</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>cal <span class="op">=</span> CalibratedClassifierCV(LinearSVC(C<span class="op">=</span><span class="fl">1.0</span>), method<span class="op">=</span><span class="st">"sigmoid"</span>, cv<span class="op">=</span><span class="dv">5</span>).fit(Xtr, tr.y)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>pc <span class="op">=</span> cal.predict_proba(Xte)[:, <span class="dv">1</span>]</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"SVM + Platt 보정: 확률 범위"</span>, pc.<span class="bu">min</span>().<span class="bu">round</span>(<span class="dv">3</span>), pc.<span class="bu">max</span>().<span class="bu">round</span>(<span class="dv">3</span>),</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| 로그손실"</span>, <span class="bu">round</span>(log_loss(te.y, pc), <span class="dv">4</span>), <span class="st">"| 브라이어"</span>,</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>      <span class="bu">round</span>(brier_score_loss(te.y, pc), <span class="dv">4</span>))</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> (<span class="fl">0.5</span>, <span class="fl">0.2</span>, <span class="fl">0.1</span>):</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>    yh <span class="op">=</span> (prob <span class="op">&gt;=</span> t).astype(<span class="bu">int</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    miss <span class="op">=</span> np.<span class="bu">sum</span>(pte <span class="op">*</span> (yh <span class="op">==</span> <span class="dv">0</span>)) <span class="op">/</span> pte.<span class="bu">sum</span>()       <span class="co"># 놓친 이상거래의 기대 비율</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"임계값 </span><span class="sc">{</span>t<span class="sc">}</span><span class="ss">: 이상거래로 판정 </span><span class="sc">{</span>yh<span class="sc">.</span>mean()<span class="sc">:.4f}</span><span class="ss">, 기대 오분류율 "</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>exp_err(yh)<span class="sc">:.4f}</span><span class="ss">, 놓친 이상거래 </span><span class="sc">{</span>miss<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>로지스틱: 점수(로짓) AUC 0.9518 = 확률 AUC 0.9518</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>SVM 점수 범위 -5.66 2.55 | AUC 0.9518 | 점수&gt;0 비율 0.0513</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>SVM + Platt 보정: 확률 범위 0.0 1.0 | 로그손실 0.125 | 브라이어 0.0324</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>임계값 0.5: 이상거래로 판정 0.0573, 기대 오분류율 0.0419, 놓친 이상거래 0.403</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>임계값 0.2: 이상거래로 판정 0.1134, 기대 오분류율 0.0632, 놓친 이상거래 0.181</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>임계값 0.1: 이상거래로 판정 0.1608, 기대 오분류율 0.0995, 놓친 이상거래 0.112</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_scores.svg" class="img-fluid" style="width:100.0%"></p>
+<p>로지스틱 회귀의 로짓과 확률은 AUC가 소수점 넷째 자리까지 같다(0.9518). 선형 SVM의 점수는 <span class="math inline">\(-5.66\)</span>에서 <span class="math inline">\(2.55\)</span>까지 퍼져 있어 확률로 읽을 수 없지만, AUC는 역시 0.9518이다. 두 선형 분류기가 거의 같은 방향을 찾았기 때문이다. 이 점수를 Platt 보정으로 확률로 바꾸면 로그손실 0.125, 브라이어 0.0324로, 처음부터 확률을 추정한 선형 로지스틱(0.1255, 0.0319)과 비슷해진다.</p>
+<p>아래쪽 세 줄은 같은 확률에 임계값만 바꾼 결과이다. 0.5에서는 거래의 5.7%를 막고 오분류율은 4.19%로 가장 낮지만, 실제 이상거래의 40%를 놓친다. 임계값을 0.1로 내리면 막는 거래가 16%로 늘고 오분류율은 9.95%로 두 배 넘게 나빠지지만, 놓치는 이상거래는 11%로 줄어든다. 그림 (b)가 이 교환 관계를 연속적으로 보여 준다. 어느 쪽이 나은지는 오분류율이 답하지 못한다. 그것은 놓친 이상거래와 불필요한 확인 전화의 비용을 비교해야 답할 수 있고, 다음 절이 그것을 정식화한다.</p>
 </section>
 <section id="분류는-손실-최소화-문제로-정식화된다" class="level3" data-number="1.7">
 <h3 data-number="1.7" class="anchored" data-anchor-id="분류는-손실-최소화-문제로-정식화된다"><span class="header-section-number">1.7</span> 분류는 “손실 최소화 문제”로 정식화된다</h3>
@@ -729,37 +1029,105 @@ window.Quarto = {
 <div class="callout-body-container callout-body">
 <p>0-1 손실 <span class="math inline">\(L(Y, \hat{Y}) = \mathbf{1}\{Y \neq \hat{Y}\}\)</span>를 최소화하는 <strong>베이즈 분류기</strong>:</p>
 <p><span class="math display">\[\delta^{*}(x) = \arg\max_{k} P(Y = k \mid X = x)\]</span></p>
-<p>즉, 조건부 확률이 가장 큰 클래스를 고르는 것이 최적이다.</p>
-<p><strong>비용 민감 분류</strong> (FP 비용 <span class="math inline">\(C_{FP}\)</span> ≠ FN 비용 <span class="math inline">\(C_{FN}\)</span>): <span class="math display">\[\text{양성으로 분류} \Longleftrightarrow p(x) \geq \frac{C_{FP}}{C_{FP} + C_{FN}}\]</span></p>
-<p>→ “0.5”가 기본값이 아니라 <strong>비용 비율이 임계값을 결정</strong>한다.</p>
+<p>즉, 조건부 확률이 가장 큰 클래스를 고르는 것이 최적이다. 이때의 최소 위험 <span class="math inline">\(R^*=E[1-\max_k p_k(X)]\)</span>를 <strong>베이즈 오차</strong>라 하며, 어떤 분류기도 이보다 낮은 기대 오분류율을 가질 수 없다.</p>
+<p><strong>비용 민감 분류</strong> (FP 비용 <span class="math inline">\(C_{FP}\)</span> ≠ FN 비용 <span class="math inline">\(C_{FN}\)</span>, 맞힌 판정의 비용은 0): <span class="math display">\[\text{양성으로 분류} \Longleftrightarrow p(x) \geq \frac{C_{FP}}{C_{FP} + C_{FN}}\]</span></p>
+<p>→ “0.5”가 기본값이 아니라 <strong>비용 비율이 임계값을 결정</strong>한다. <span class="math inline">\(C_{FN}=20\)</span>, <span class="math inline">\(C_{FP}=1\)</span>이면 <span class="math inline">\(t^*=1/21\approx0.048\)</span>이다.</p>
 </div>
 </div>
-<p>분류모형은 본질적으로 기대손실을 최소화하는 규칙을 찾는 문제로 볼 수 있다. 관측 (X,Y)가 어떤 분포 P에서 생성된다고 할 때, 예측 규칙(분류기) <span class="math inline">\(\delta(x)\)</span>의 성능은 다음과 같이 정의된다.</p>
-<p><span class="math display">\[R(\delta) = \mathbb{E}\lbrack L(Y,\delta(X))\rbrack\]</span></p>
+<p>분류모형은 본질적으로 기대손실을 최소화하는 규칙을 찾는 문제로 볼 수 있다. 관측 <span class="math inline">\((X,Y)\)</span>가 어떤 분포 <span class="math inline">\(P\)</span>에서 생성된다고 할 때, 예측 규칙(분류기) <span class="math inline">\(\delta(x)\)</span>의 성능은 다음과 같이 정의된다.</p>
+<p><span class="math display">\[R(\delta) = \mathbb{E}\lbrack L(Y,\delta(X))\rbrack = \mathbb{E}_X\Big[\sum_{k=1}^{K}L(k,\delta(X))\,p_k(X)\Big]\]</span></p>
+<p>두 번째 등호가 핵심이다. 기대값을 <span class="math inline">\(X\)</span>에 대한 바깥 평균과, <span class="math inline">\(X\)</span>가 주어졌을 때 <span class="math inline">\(Y\)</span>에 대한 안쪽 평균으로 나누면, 위험을 최소화하려면 <strong>각 <span class="math inline">\(x\)</span>마다</strong> 안쪽 합 <span class="math inline">\(\sum_k L(k,\delta(x))p_k(x)\)</span>를 가장 작게 만드는 결정을 고르면 된다. 이 “점별 최소화”가 아래의 모든 결과를 낳는다.</p>
 <p>(1) 0–1 손실 (오분류 손실)</p>
-<p><span class="math display">\[L(Y,\widehat{Y}) = \{\begin{matrix}
+<p><span class="math display">\[L(Y,\widehat{Y}) = \begin{cases}
 0, &amp; Y = \widehat{Y} \\
 1, &amp; Y \neq \widehat{Y}
-\end{matrix}\]</span></p>
-<p>이 손실에서 기대손실 최소화(베이즈 최적 분류기)는 다음 규칙을 준다.</p>
-<p>다중분류 베이즈 분류기(Bayes classifier): <span class="math inline">\(\delta^{*}(x) = \arg\max_{k}P(Y = k \mid X = x)\)</span>. 즉, 조건부 확률이 가장 큰 클래스를 고르는 것이 0–1 손실 하에서 최적이다.</p>
+\end{cases}\]</span></p>
+<p>결정 <span class="math inline">\(\delta(x)=k\)</span>의 조건부 위험은 <span class="math inline">\(\sum_{j\neq k}p_j(x)=1-p_k(x)\)</span>이다. 이것을 최소화하려면 <span class="math inline">\(p_k(x)\)</span>가 가장 큰 <span class="math inline">\(k\)</span>를 고르면 된다. 이 손실에서 기대손실 최소화(베이즈 최적 분류기)는 다음 규칙을 준다.</p>
+<p>다중분류 베이즈 분류기(Bayes classifier): <span class="math inline">\(\delta^{*}(x) = \arg\max_{k}P(Y = k \mid X = x)\)</span>. 즉, 조건부 확률이 가장 큰 클래스를 고르는 것이 0–1 손실 하에서 최적이다. 베이즈 분류기는 참 확률을 알아야 쓸 수 있으므로 현실에서는 도달할 수 없는 기준점이다. 그러나 모의 자료에서는 계산할 수 있고, 이 장의 자료에서 베이즈 오차는 4.14%이다. 베이즈 오차가 0이 아닌 이유는 같은 <span class="math inline">\(x\)</span>에서도 <span class="math inline">\(Y\)</span>가 확률적으로 달라지기 때문이다. 금액과 거리 점수가 같은 두 거래 중 하나는 이상거래이고 하나는 정상일 수 있다. 이 부분은 더 좋은 모형이 아니라 <strong>더 많은 정보</strong>(새 변수)로만 줄일 수 있다.</p>
 <p>(2) 비용 민감 분류 (Cost-sensitive classification)</p>
-<p>현실에서는 FP와 FN의 비용이 다르다. 예: 암 진단(놓치면 치명적)에서는 FN이 훨씬 더 큰 비용.</p>
-<p>이진분류에서 비용을 FP 비용을 <span class="math inline">\(C_{FP}\)</span>, FN 비용을 <span class="math inline">\(C_{FN}\)</span>으로 두면, 기대비용 최소화 규칙은 임계값을 바꾼다. 결과적으로 “0.5”가 아니라 <span class="math inline">\(\text{양성으로 분류} \Longleftrightarrow p(x) \geq \frac{C_{FP}}{C_{FP} + C_{FN}}\)</span>. 같은 형태의 임계값이 등장한다(정확한 형태는 비용 정의 방식에 따라 조금 달라질 수 있으나, 핵심은 비용비율에 의해 임계값이 이동한다는 점).</p>
+<p>현실에서는 FP와 FN의 비용이 다르다. 예: 암 진단(놓치면 치명적)에서는 FN이 훨씬 더 큰 비용이다. 카드 이상거래에서는 놓친 이상거래(FN)가 피해액과 보상 처리 비용을, 정상 거래를 막은 것(FP)이 확인 전화 비용과 고객 불편을 낳는다.</p>
+<p>이진분류에서 FP 비용을 <span class="math inline">\(C_{FP}\)</span>, FN 비용을 <span class="math inline">\(C_{FN}\)</span>으로 두고 맞힌 판정의 비용을 0이라 하자. <span class="math inline">\(x\)</span>에서 “양성”으로 판정하면 기대비용은 <span class="math inline">\(C_{FP}(1-p(x))\)</span>(실제로 음성일 때만 비용), “음성”으로 판정하면 <span class="math inline">\(C_{FN}\,p(x)\)</span>이다. 양성 판정이 더 싼 조건은 <span class="math inline">\(C_{FP}(1-p)\le C_{FN}\,p\)</span>, 즉 <span class="math display">\[\text{양성으로 분류} \Longleftrightarrow p(x) \geq t^*=\frac{C_{FP}}{C_{FP} + C_{FN}}\]</span> 이다. 원문은 “정확한 형태는 비용 정의 방식에 따라 조금 달라질 수 있다”고 했는데, 일반형은 다음과 같다(Elkan 2001). 실제 <span class="math inline">\(j\)</span>를 <span class="math inline">\(k\)</span>로 판정할 때의 비용을 <span class="math inline">\(c_{kj}\)</span>라 하면 <span class="math inline">\(t^*=(c_{10}-c_{00})/\{(c_{10}-c_{00})+(c_{01}-c_{11})\}\)</span>이다. 맞힌 판정에도 비용이 있는 경우(예: 정확히 잡아낸 이상거래도 처리 비용이 든다) 이 식을 쓴다. 0–1 손실은 <span class="math inline">\(C_{FP}=C_{FN}\)</span>인 특수한 경우이고 그때 <span class="math inline">\(t^*=0.5\)</span>이다. 비용이 아니라 확률의 비율이 결정에 들어간다는 점도 중요하다. 비용을 모두 두 배로 해도 임계값은 같다.</p>
+<p>이 장의 모의 자료에서 놓친 이상거래 한 건의 비용을 20만 원, 확인 전화 한 통의 비용을 1만 원으로 두자. <span class="math inline">\(t^*=1/21=0.048\)</span>이다. 확률이 5%만 넘어도 막는 것이 이익이라는 뜻이다.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.7 비용 민감 분류: 놓친 이상거래 손실 C_FN=20만 원, 확인 전화 비용 C_FP=1만 원</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>C_FN, C_FP <span class="op">=</span> <span class="fl">20.0</span>, <span class="fl">1.0</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>t_star <span class="op">=</span> C_FP <span class="op">/</span> (C_FP <span class="op">+</span> C_FN)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cost(y, yh):                                 <span class="co"># 관측 라벨로 잰 1건당 비용(만 원)</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.mean(C_FN <span class="op">*</span> ((y <span class="op">==</span> <span class="dv">1</span>) <span class="op">&amp;</span> (yh <span class="op">==</span> <span class="dv">0</span>)) <span class="op">+</span> C_FP <span class="op">*</span> ((y <span class="op">==</span> <span class="dv">0</span>) <span class="op">&amp;</span> (yh <span class="op">==</span> <span class="dv">1</span>)))</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> exp_cost(yh, p<span class="op">=</span>pte):                         <span class="co"># 참 확률로 잰 기대 비용</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.mean(np.where(yh <span class="op">==</span> <span class="dv">1</span>, C_FP <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> p), C_FN <span class="op">*</span> p))</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> make_pipeline(PolynomialFeatures(<span class="dv">2</span>), LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>, max_iter<span class="op">=</span><span class="dv">2000</span>))</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>pq <span class="op">=</span> q.fit(Xtr, tr.y).predict_proba(Xte)[:, <span class="dv">1</span>]</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"비용 비율로 정한 임계값 t* = </span><span class="sc">{</span>t_star<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> nm, p <span class="kw">in</span> ((<span class="st">"참 확률"</span>, te.p.to_numpy()), (<span class="st">"2차항 로지스틱"</span>, pq)):</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> (<span class="fl">0.5</span>, t_star):</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>        yh <span class="op">=</span> (p <span class="op">&gt;=</span> t).astype(<span class="bu">int</span>)</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>nm<span class="sc">:10s}</span><span class="ss"> t=</span><span class="sc">{</span>t<span class="sc">:.3f}</span><span class="ss">: 건당 기대 비용 </span><span class="sc">{</span>exp_cost(yh)<span class="sc">:.4f}</span><span class="ss">만 원, "</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"기대 오분류율 </span><span class="sc">{</span>exp_err(yh)<span class="sc">:.4f}</span><span class="ss">, 판정 비율 </span><span class="sc">{</span>yh<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"아무것도 막지 않을 때"</span>, <span class="bu">round</span>(C_FN <span class="op">*</span> pte.mean(), <span class="dv">4</span>),</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| 모두 확인 전화"</span>, <span class="bu">round</span>(C_FP <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> pte.mean()), <span class="dv">4</span>))</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> np.linspace(<span class="fl">0.005</span>, <span class="fl">0.6</span>, <span class="dv">120</span>)</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>cc <span class="op">=</span> [exp_cost((pq <span class="op">&gt;=</span> t).astype(<span class="bu">int</span>)) <span class="cf">for</span> t <span class="kw">in</span> grid]</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>ct <span class="op">=</span> [exp_cost((pte <span class="op">&gt;=</span> t).astype(<span class="bu">int</span>)) <span class="cf">for</span> t <span class="kw">in</span> grid]</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>pd.DataFrame({<span class="st">"t"</span>: grid, <span class="st">"model"</span>: cc, <span class="st">"true"</span>: ct}).to_csv(<span class="st">"c4_cost.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"격자에서 비용 최소 임계값: 모형"</span>, grid[np.argmin(cc)].<span class="bu">round</span>(<span class="dv">3</span>), <span class="st">"참 확률"</span>,</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>      grid[np.argmin(ct)].<span class="bu">round</span>(<span class="dv">3</span>))</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a><span class="co"># scikit-learn 1.5+: 교차검증으로 임계값 고르기</span></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> TunedThresholdClassifierCV</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> make_scorer</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>neg_cost <span class="op">=</span> make_scorer(<span class="kw">lambda</span> y, yh: <span class="op">-</span>cost(np.asarray(y), yh))</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>tt <span class="op">=</span> TunedThresholdClassifierCV(q, scoring<span class="op">=</span>neg_cost, cv<span class="op">=</span><span class="dv">5</span>).fit(Xtr, tr.y)</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"TunedThresholdClassifierCV가 고른 임계값 </span><span class="sc">{</span>tt<span class="sc">.</span>best_threshold_<span class="sc">:.3f}</span><span class="ss">, "</span></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"시험 건당 기대 비용 </span><span class="sc">{</span>exp_cost(tt.predict(Xte))<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>비용 비율로 정한 임계값 t* = 0.0476</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>참 확률       t=0.500: 건당 기대 비용 0.6153만 원, 기대 오분류율 0.0414, 판정 비율 0.060</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>참 확률       t=0.048: 건당 기대 비용 0.2487만 원, 기대 오분류율 0.1324, 판정 비율 0.199</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>2차항 로지스틱   t=0.500: 건당 기대 비용 0.6246만 원, 기대 오분류율 0.0415, 판정 비율 0.059</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>2차항 로지스틱   t=0.048: 건당 기대 비용 0.2491만 원, 기대 오분류율 0.1300, 판정 비율 0.196</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>아무것도 막지 않을 때 1.578 | 모두 확인 전화 0.9211</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>격자에서 비용 최소 임계값: 모형 0.045 참 확률 0.05</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>TunedThresholdClassifierCV가 고른 임계값 0.061, 시험 건당 기대 비용 0.2522</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_cost.svg" class="img-fluid" style="width:100.0%"></p>
+<p>참 확률을 알아도 0.5 기준을 쓰면 거래 1건당 기대비용이 0.615만 원(6,150원)이다. 같은 확률로 임계값만 0.048로 내리면 0.249만 원으로 60% 줄어든다. 오분류율은 4.14%에서 13.24%로 세 배 넘게 나빠지는데도 비용은 줄어든다. 확인 전화는 많이 걸지만 놓치는 이상거래가 크게 줄기 때문이다. 비교하면, 아무것도 막지 않으면 1.578만 원, 모든 거래에 전화를 걸면 0.921만 원이다. 0.5 기준의 분류기는 아무것도 막지 않는 것보다는 낫지만, 비용 기준 임계값의 2.5배를 쓴다.</p>
+<p>2차항 로지스틱도 거의 같은 비용(0.249)을 낸다. 확률이 잘 보정되어 있기 때문이다. 그림에서 모형의 비용 곡선이 참 확률의 곡선과 겹치고, 최솟점도 모형 0.045, 참 확률 0.05로 이론값 근처이다(격자 간격이 0.005이다). 보정이 나쁜 모형이라면 이론값 <span class="math inline">\(t^*\)</span>에서 비용이 커지고, 최적 임계값을 자료에서 다시 찾아야 한다. 그 일을 해 주는 도구가 scikit-learn 1.5에 들어온 <code>TunedThresholdClassifierCV</code>이다. 사용자가 정한 비용 함수를 점수로 삼아, 교차검증으로 임계값을 고른다. 여기서는 0.061을 골랐고 비용은 0.252로 이론값과 거의 같았다. 임계값을 미리 아는 경우에는 같은 판에 들어온 <code>FixedThresholdClassifier</code>로 고정한다. 두 도구 모두 확률 모형을 다시 학습하지 않고 결정 규칙만 바꾼다는 점에서, 이 절의 “확률 추정과 결정의 분리”를 코드로 옮긴 것이다.</p>
+<p>오분류율이 13%인 분류기가 4%인 분류기보다 “좋다”는 결론은 처음에는 이상하게 들린다. 그러나 이것이 분류문제를 손실 최소화로 보는 관점의 요점이다. 평가 지표는 업무의 손실과 같아야 한다. 정확도는 <span class="math inline">\(C_{FP}=C_{FN}\)</span>이라는 가정을 몰래 담고 있다.</p>
 <p>데이터 관점: 학습 표본과 목표</p>
-<p>실제로는 분포 P(X,Y)를 모르며, 다음과 같은 i.i.d. 표본을 관측한다고 가정한다.</p>
+<p>실제로는 분포 <span class="math inline">\(P(X,Y)\)</span>를 모르며, 다음과 같은 i.i.d. 표본을 관측한다고 가정한다.</p>
 <p><span class="math display">\[\{(x_{i},y_{i})\}_{i = 1}^{n}\overset{i.i.d.}{\sim}P(X,Y)\]</span></p>
-<p>학습의 목표는, 관측된 데이터에서 분류 규칙 \hat{\delta} 또는 확률추정기 \hat{p}_k(x)를 구축해, 새로운 관측치 (X_{new},Y_{new})에 대해 일반화 성능이 좋도록 하는 것이다.</p>
+<p>학습의 목표는, 관측된 데이터에서 분류 규칙 <span class="math inline">\(\hat{\delta}\)</span> 또는 확률추정기 <span class="math inline">\(\hat{p}_k(x)\)</span>를 구축해, 새로운 관측치 <span class="math inline">\((X_{new},Y_{new})\)</span>에 대해 일반화 성능이 좋도록 하는 것이다. 위험 <span class="math inline">\(R(\delta)\)</span>를 표본 평균 <span class="math inline">\(\frac1n\sum_i L(y_i,\delta(x_i))\)</span>로 바꿔 최소화하는 것을 <strong>경험적 위험 최소화</strong>(empirical risk minimization)라 한다. 다만 0–1 손실은 불연속이라 직접 최소화하기 어렵다. 그래서 실제 학습에서는 볼록하고 매끄러운 <strong>대리 손실</strong>(surrogate loss)을 쓴다. 로지스틱 회귀와 신경망은 로그손실, SVM은 힌지 손실 <span class="math inline">\(\max(0,1-y s(x))\)</span>, 에이다부스트는 지수 손실 <span class="math inline">\(e^{-ys(x)}\)</span>를 최소화한다(<span class="math inline">\(y\in\{-1,1\}\)</span>로 코딩). 이 대리 손실들은 표본이 충분하면 베이즈 분류기와 같은 부호의 결정을 낸다는 의미에서 <strong>분류 일관적</strong>(classification-calibrated)이다(Bartlett, Jordan, McAuliffe 2006). 그러나 확률까지 돌려주는 것은 로그손실뿐이다. 힌지 손실의 최소화 점수는 <span class="math inline">\(p(x)&gt;0.5\)</span>인지 아닌지만 담고 크기 정보를 버리므로, SVM 점수를 확률로 쓰려면 앞 절의 Platt 보정이 필요하다.</p>
 <p>여기서 중요한 개념이 두 가지 있다.</p>
 <ul>
 <li>훈련오차(training error): 훈련데이터에서의 성능</li>
 <li>일반화오차(generalization error): 보지 못한 데이터에서의 성능(진짜 목표)</li>
 </ul>
-<p>분류에서는 특히 “훈련 정확도만 높은 모형”이 과적합(overfitting)일 가능성이 크므로, 검증/테스트 분리나 교차검증이 사실상 필수다.</p>
+<p>분류에서는 특히 “훈련 정확도만 높은 모형”이 과적합(overfitting)일 가능성이 크므로, 검증/시험 분리나 교차검증이 사실상 필수다. 이웃 수 <span class="math inline">\(k\)</span>를 바꿔 가며 kNN 분류기의 두 오차를 비교해 보자.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.7 훈련오차와 일반화오차: kNN의 k에 따라</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.neighbors <span class="im">import</span> KNeighborsClassifier</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">11</span>, <span class="dv">21</span>, <span class="dv">41</span>, <span class="dv">81</span>, <span class="dv">161</span>, <span class="dv">321</span>):</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> KNeighborsClassifier(k).fit(Xtr, tr.y)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    yh <span class="op">=</span> m.predict(Xte.iloc[:<span class="dv">50000</span>])</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    rows.append((k, <span class="dv">1</span> <span class="op">-</span> m.score(Xtr, tr.y), exp_err(yh, pte[:<span class="dv">50000</span>])))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>E <span class="op">=</span> pd.DataFrame(rows, columns<span class="op">=</span>[<span class="st">"k"</span>, <span class="st">"훈련오차"</span>, <span class="st">"기대 시험오차"</span>])</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>E.to_csv(<span class="st">"c5_knn.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(E.<span class="bu">round</span>(<span class="dv">4</span>).to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"베이즈 오차"</span>, <span class="bu">round</span>(bayes_err, <span class="dv">4</span>), <span class="st">"| 늘 정상"</span>, <span class="bu">round</span>(te.y.mean(), <span class="dv">4</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>  k   훈련오차  기대 시험오차</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  1 0.0000   0.0639</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  3 0.0290   0.0492</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  5 0.0350   0.0463</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a> 11 0.0375   0.0438</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a> 21 0.0375   0.0425</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a> 41 0.0395   0.0424</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a> 81 0.0415   0.0449</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>161 0.0560   0.0580</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>321 0.0750   0.0776</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>베이즈 오차 0.0414 | 늘 정상 0.0783</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_knn.svg" class="img-fluid" style="width:100.0%"></p>
+<p><span class="math inline">\(k=1\)</span>이면 각 훈련 관측치의 가장 가까운 이웃이 자기 자신이므로 훈련오차는 정의상 0이다. 그러나 기대 시험오차는 6.39%로 베이즈 오차보다 2.3%포인트 높다. 이웃 하나의 라벨은 그 자리의 참 확률이 아니라 한 번의 동전 던지기 결과이기 때문이다. <span class="math inline">\(k\)</span>를 늘리면 훈련오차는 커지고 시험오차는 줄어들어, <span class="math inline">\(k=21\)</span>~41에서 4.2%대로 베이즈 오차에 0.1%포인트 남짓까지 다가간다. <span class="math inline">\(k\)</span>를 더 키우면 이웃이 너무 넓어져 경계가 뭉개지고, <span class="math inline">\(k=321\)</span>에서는 거의 모든 거래를 정상으로 판정해 “늘 정상”의 오차(7.8%)에 가까워진다. 훈련오차는 <span class="math inline">\(k\)</span>에 대해 단조 증가할 뿐 시험오차의 최저점을 알려 주지 못한다. 최저점은 교차검증으로 찾는다.</p>
 </section>
 <section id="결정경계decision-boundary라는-시각" class="level3" data-number="1.8">
 <h3 data-number="1.8" class="anchored" data-anchor-id="결정경계decision-boundary라는-시각"><span class="header-section-number">1.8</span> 결정경계(Decision Boundary)라는 시각</h3>
-<p>이진분류에서 확률모형 <span class="math inline">\(p(x) = P(Y = 1|X = x)\)</span>가 주어지고 임계값 t를 정하면, 분류기는 <span class="math inline">\(\widehat{y}(x) = \mathbf{1}\{ p(x) \geq t\}\)</span>로 표현된다. 이때 <span class="math inline">\(p(x) = t\)</span>를 만족하는 x들의 집합이 결정경계(decision boundary)이다.</p>
+<p>이진분류에서 확률모형 <span class="math inline">\(p(x) = P(Y = 1 \mid X = x)\)</span>가 주어지고 임계값 <span class="math inline">\(t\)</span>를 정하면, 분류기는 <span class="math inline">\(\widehat{y}(x) = \mathbf{1}\{ p(x) \geq t\}\)</span>로 표현된다. 이때 <span class="math inline">\(p(x) = t\)</span>를 만족하는 <span class="math inline">\(x\)</span>들의 집합이 결정경계(decision boundary)이다. 임계값을 바꾸면 경계는 확률의 등고선을 따라 평행하게 이동한다. 0–1 손실의 경계는 <span class="math inline">\(p(x)=0.5\)</span>인 등고선이고, 1.7절의 비용 기준 경계는 <span class="math inline">\(p(x)=0.048\)</span>인 등고선이다.</p>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -787,37 +1155,685 @@ window.Quarto = {
 <tr class="odd">
 <td><strong>로지스틱 회귀</strong></td>
 <td>선형: <span class="math inline">\(\beta_0 + \beta^\top x = 0\)</span></td>
-<td>단순, 해석 가능</td>
+<td>단순, 해석 가능. 다항·상호작용 항을 넣으면 곡선</td>
 </tr>
 <tr class="even">
 <td><strong>LDA</strong></td>
 <td>선형</td>
-<td>공분산 동일 가정</td>
+<td>클래스별 공분산이 같다고 가정한 정규 생성 모형</td>
+</tr>
+<tr class="odd">
+<td><strong>QDA</strong></td>
+<td>2차 곡선(타원, 쌍곡선)</td>
+<td>클래스별 공분산을 따로 추정, 매개변수가 많음</td>
+</tr>
+<tr class="even">
+<td><strong>kNN</strong></td>
+<td>들쭉날쭉한 비선형</td>
+<td><span class="math inline">\(k\)</span>가 작으면 복잡, 크면 매끄러움</td>
 </tr>
 <tr class="odd">
 <td><strong>트리/랜덤포레스트</strong></td>
-<td>직사각형 계단형</td>
-<td>변수 간 상호작용 자동</td>
+<td>축에 평행한 계단형</td>
+<td>변수 간 상호작용 자동. 숲은 계단을 평균해 다소 매끄러움</td>
 </tr>
 <tr class="even">
 <td><strong>커널 SVM</strong></td>
-<td>매우 복잡한 비선형</td>
-<td>커널 선택에 의존</td>
+<td>매끄러운 비선형</td>
+<td>커널과 <span class="math inline">\(C\)</span>, <span class="math inline">\(\gamma\)</span>에 의존. 점수는 확률이 아님</td>
 </tr>
 <tr class="odd">
 <td><strong>신경망</strong></td>
-<td>임의 복잡한 비선형</td>
-<td>표현력 최강, 해석 어려움</td>
+<td>매끄러운 비선형(ReLU면 조각별 선형)</td>
+<td>표현력이 크지만 표본 크기, 규제, 초기값에 따라 실제 경계가 달라짐</td>
 </tr>
 </tbody>
 </table>
-<p>“분류모형의 차이”는 상당 부분 <strong>“결정경계를 어떤 형태로 표현할 수 있느냐”</strong>의 차이로 이해할 수 있다.</p>
+<p>“분류모형의 차이”는 상당 부분 <strong>“결정경계를 어떤 형태로 표현할 수 있느냐”</strong>의 차이로 이해할 수 있다. 다만 표현할 수 있는 경계와 주어진 표본에서 실제로 찾아내는 경계는 다르다.</p>
 </div>
 </div>
-<p>즉 “분류모형의 차이”는 상당 부분 “결정경계를 어떤 형태로 표현할 수 있느냐”의 차이로 이해해도 좋다.</p>
-
-
+<p>즉 “분류모형의 차이”는 상당 부분 “결정경계를 어떤 형태로 표현할 수 있느냐”의 차이로 이해해도 좋다. 이것을 직접 보자. 같은 훈련 자료 2,000건에 여덟 가지 분류기를 적합하고, 0.5 기준 경계를 베이즈 경계(점선)와 겹쳐 그렸다.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.8 결정경계: 같은 자료, 여덟 가지 분류기(0.5 기준)</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.discriminant_analysis <span class="im">import</span> QuadraticDiscriminantAnalysis <span class="im">as</span> QDA</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.tree <span class="im">import</span> DecisionTreeClassifier</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.ensemble <span class="im">import</span> RandomForestClassifier</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.svm <span class="im">import</span> SVC</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.neural_network <span class="im">import</span> MLPClassifier</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.neighbors <span class="im">import</span> KNeighborsClassifier</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.discriminant_analysis <span class="im">import</span> LinearDiscriminantAnalysis <span class="im">as</span> LDA</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> StandardScaler</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>models <span class="op">=</span> {<span class="st">"logistic"</span>: LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>),</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>          <span class="st">"LDA"</span>: LDA(), <span class="st">"QDA"</span>: QDA(),</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>          <span class="st">"tree (depth 4)"</span>: DecisionTreeClassifier(max_depth<span class="op">=</span><span class="dv">4</span>, random_state<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>          <span class="st">"random forest"</span>: RandomForestClassifier(<span class="dv">300</span>, min_samples_leaf<span class="op">=</span><span class="dv">5</span>,</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>                                                  random_state<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>          <span class="st">"kNN (k=41)"</span>: KNeighborsClassifier(<span class="dv">41</span>),</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>          <span class="st">"SVM (RBF)"</span>: SVC(C<span class="op">=</span><span class="fl">1.0</span>, probability<span class="op">=</span><span class="va">True</span>, random_state<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>          <span class="st">"MLP (32,16)"</span>: make_pipeline(StandardScaler(), MLPClassifier(</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>              (<span class="dv">32</span>, <span class="dv">16</span>), alpha<span class="op">=</span><span class="fl">1e-3</span>, max_iter<span class="op">=</span><span class="dv">2000</span>, random_state<span class="op">=</span><span class="dv">0</span>))}</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">3.5</span>, <span class="fl">3.5</span>, <span class="dv">141</span>)<span class="op">;</span> G1, G2 <span class="op">=</span> np.meshgrid(g, g)</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>Gd <span class="op">=</span> pd.DataFrame({<span class="st">"x1"</span>: G1.ravel(), <span class="st">"x2"</span>: G2.ravel()})</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>out <span class="op">=</span> {<span class="st">"bayes"</span>: p_true(G1.ravel(), G2.ravel())}</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:15s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'기대오분류'</span><span class="sc">:&gt;8s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'로그손실'</span><span class="sc">:&gt;8s}</span><span class="ss"> </span><span class="sc">{</span><span class="st">'AUC'</span><span class="sc">:&gt;6s}</span><span class="ss">"</span>)</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">'베이즈(참 p)'</span><span class="sc">:15s}</span><span class="ss"> </span><span class="sc">{</span>bayes_err<span class="sc">:8.4f}</span><span class="ss"> </span><span class="sc">{</span>log_loss(te.y, te.p)<span class="sc">:8.4f}</span><span class="ss"> "</span></span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span>roc_auc_score(te.y, te.p)<span class="sc">:6.3f}</span><span class="ss">"</span>)</span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, m <span class="kw">in</span> models.items():</span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>    m.fit(Xtr, tr.y)<span class="op">;</span> p <span class="op">=</span> m.predict_proba(Xte)[:, <span class="dv">1</span>]</span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a>    out[k] <span class="op">=</span> m.predict_proba(Gd)[:, <span class="dv">1</span>]</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">:15s}</span><span class="ss"> </span><span class="sc">{</span>exp_err((p <span class="op">&gt;=</span> <span class="fl">.5</span>).astype(<span class="bu">int</span>))<span class="sc">:8.4f}</span><span class="ss"> "</span></span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>log_loss(te.y, np.clip(p, <span class="fl">1e-6</span>, <span class="dv">1</span> <span class="op">-</span> <span class="fl">1e-6</span>))<span class="sc">:8.4f}</span><span class="ss"> "</span></span>
+<span id="cb13-30"><a href="#cb13-30" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>roc_auc_score(te.y, p)<span class="sc">:6.3f}</span><span class="ss">"</span>)</span>
+<span id="cb13-31"><a href="#cb13-31" aria-hidden="true" tabindex="-1"></a>sv <span class="op">=</span> models[<span class="st">"SVM (RBF)"</span>]</span>
+<span id="cb13-32"><a href="#cb13-32" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"SVM 결정함수 AUC"</span>, <span class="bu">round</span>(roc_auc_score(te.y, sv.decision_function(Xte)), <span class="dv">3</span>),</span>
+<span id="cb13-33"><a href="#cb13-33" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| 확률과 결정함수의 순위상관"</span>,</span>
+<span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a>      <span class="bu">round</span>(pd.Series(sv.predict_proba(Xte)[:, <span class="dv">1</span>]).corr(</span>
+<span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a>          pd.Series(sv.decision_function(Xte)), method<span class="op">=</span><span class="st">"spearman"</span>), <span class="dv">3</span>))</span>
+<span id="cb13-36"><a href="#cb13-36" aria-hidden="true" tabindex="-1"></a>far <span class="op">=</span> pd.DataFrame({<span class="st">"x1"</span>: [<span class="fl">0.0</span>, <span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">3.5</span>], <span class="st">"x2"</span>: [<span class="fl">0.0</span>, <span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">3.5</span>]})</span>
+<span id="cb13-37"><a href="#cb13-37" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"대각선 위 점 (0,0),(1,1),(2,2),(3.5,3.5)의 SVM 결정함수"</span>,</span>
+<span id="cb13-38"><a href="#cb13-38" aria-hidden="true" tabindex="-1"></a>      sv.decision_function(far).<span class="bu">round</span>(<span class="dv">2</span>))</span>
+<span id="cb13-39"><a href="#cb13-39" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"같은 점의 참 p"</span>, p_true(far.x1, far.x2).<span class="bu">round</span>(<span class="dv">3</span>).tolist())</span>
+<span id="cb13-40"><a href="#cb13-40" aria-hidden="true" tabindex="-1"></a>np.savez(<span class="st">"c6_grid.npz"</span>, g<span class="op">=</span>g, <span class="op">**</span>{k.replace(<span class="st">" "</span>, <span class="st">"_"</span>): v <span class="cf">for</span> k, v <span class="kw">in</span> out.items()})</span>
+<span id="cb13-41"><a href="#cb13-41" aria-hidden="true" tabindex="-1"></a>tr.to_csv(<span class="st">"c6_tr.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>                   기대오분류     로그손실    AUC</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>베이즈(참 p)          0.0414   0.1124  0.959</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>logistic          0.0419   0.1233  0.952</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>LDA               0.0470   0.1309  0.952</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>QDA               0.0443   0.1306  0.952</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>tree (depth 4)    0.0464   0.1566  0.920</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>random forest     0.0437   0.1453  0.934</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>kNN (k=41)        0.0426   0.1568  0.939</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>SVM (RBF)         0.0424   0.1444  0.860</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>MLP (32,16)       0.0417   0.1191  0.951</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>SVM 결정함수 AUC 0.86 | 확률과 결정함수의 순위상관 1.0</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>대각선 위 점 (0,0),(1,1),(2,2),(3.5,3.5)의 SVM 결정함수 [-1.01 -1.03  2.48  0.4 ]</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>같은 점의 참 p [0.005, 0.198, 0.995, 1.0]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_boundary.svg" class="img-fluid" style="width:100.0%"></p>
+<p>참 경계(첫 칸)는 상호작용과 제곱항 때문에 오른쪽 위로 휜 곡선이다. 또 자료가 거의 없는 왼쪽 아래 모서리에도 경계가 하나 더 있다. 거리 점수가 아주 작을 때 제곱항 <span class="math inline">\(0.5x_2^2\)</span>가 커지기 때문인데, 훈련 자료에 그런 거래가 없으니 어떤 분류기도 이 경계를 찾지 못한다. 이것은 모형이 자료가 있는 곳의 경계만 배운다는 사실을 상기시킨다.</p>
+<p>로지스틱과 LDA는 직선이다. 두 직선은 비슷해 보이지만 LDA의 오차는 4.70%로 로지스틱(4.19%)보다 0.5%포인트 나쁘다. 두 변수가 클래스 안에서 정규분포도, 같은 공분산도 따르지 않는 자료라서, 생성 모형의 가정이 직선의 위치와 기울기를 조금씩 어긋나게 한 결과이다. QDA는 2차 곡선을 허용하지만 이 자료에서는 거의 직선에 가까운 경계를 그렸다. 나무는 축에 평행한 계단, 숲은 더 잘게 쪼갠 계단, kNN과 RBF SVM, MLP는 매끄러운 곡선을 그린다. 0.5 기준 오분류율로 줄을 세우면 MLP(4.17%), 로지스틱(4.19%), SVM(4.24%), kNN(4.26%) 순이고 모두 베이즈 오차(4.14%)에서 0.1%포인트 안팎이다. <strong>경계의 모양은 크게 달라도 오분류율은 거의 같다.</strong> 사례가 경계 근처에 많지 않으면 경계를 어떻게 그어도 틀리는 사례 수는 비슷하기 때문이다.</p>
+<p>반면 확률과 순위의 질은 크게 갈린다. 로그손실은 MLP(0.119)와 로지스틱(0.123)이 좋고, 나무, 숲, kNN, SVM은 0.14~0.16으로 나쁘다. 가장 놀라운 것은 RBF SVM의 AUC 0.860이다. 정확도로는 3위인데 순위 성능은 꼴찌이다. 원인은 RBF 커널의 성질에 있다. 점수는 훈련 자료 주변의 가우스 봉우리를 더한 것이라, 자료에서 멀어지면 0(절편)으로 돌아간다. 대각선 위 점에서 결정함수를 찍어 보면 <span class="math inline">\((2,2)\)</span>에서 2.48이던 점수가 더 위험한 <span class="math inline">\((3.5,3.5)\)</span>에서는 0.40으로 떨어진다. 참 확률은 0.995에서 1.0으로 오르는데도 그렇다. 위험이 극단적으로 큰 거래들의 순위가 오히려 내려가는 것이다. 0.5 경계 근처만 맞으면 되는 정확도에는 이 문제가 드러나지 않는다. 확률 출력(Platt 보정)도 결정함수의 단조 변환이라 같은 문제를 갖는다(순위상관 1.0).</p>
+<p>원문 표의 “신경망: 표현력 최강”은 이 그림으로 다시 읽어야 한다. MLP는 이 실험에서 실제로 가장 좋았지만 차이는 로지스틱과 0.02%포인트이고, 참 모형이 로지스틱의 2차 확장이라 2차항 로지스틱(1.4절)이었다면 같은 성능을 해석 가능한 계수로 얻었을 것이다. 표현력은 상한일 뿐이다. 표본 2,000건, 양성 150건 남짓에서 그 상한을 얼마나 쓸 수 있는지는 규제와 검증이 정한다. 각 방법의 원리는 이어지는 장들(<a href="../../notes/mldl_classification/prediction_treebase.html">트리기반 분류</a>, <a href="../../notes/mldl_classification/classification_ml_methods.html">kNN과 SVM</a>, <a href="../../notes/mldl_classification/classification_deeplearning.html">딥러닝 분류</a>)에서, 평가 지표는 <a href="../../notes/mldl_classification/classification_evaluation.html">분류모델 평가</a>에서 자세히 다룬다.</p>
 </section>
+</section>
+<section id="이-장의-확장-확률을-제대로-쓰기-위한-세-가지-점검과-2년-사이의-변화" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="이-장의-확장-확률을-제대로-쓰기-위한-세-가지-점검과-2년-사이의-변화"><span class="header-section-number">2</span> 이 장의 확장: 확률을 제대로 쓰기 위한 세 가지 점검과 2년 사이의 변화</h2>
+<p>1장에서 분류의 목표가 조건부 확률이고, 결정은 그 확률에 비용을 곱해 내린다는 것을 보았다. 그런데 실무에서는 확률이 학습 과정에서 조용히 비틀어지는 일이 흔하다. 이 절은 그런 경우 셋을 다룬다. 학습 표본의 클래스 비율이 실제와 다를 때, 기저율이 낮아 정확도가 의미를 잃을 때, 그리고 하나의 라벨로는 불확실성을 전달할 수 없을 때이다. 끝으로 지난 2년 사이에 분류 실무를 바꾼 흐름을 정리한다.</p>
+<section id="균형을-맞춰-학습하면-확률이-부풀려진다" class="level3" data-number="2.1">
+<h3 data-number="2.1" class="anchored" data-anchor-id="균형을-맞춰-학습하면-확률이-부풀려진다"><span class="header-section-number">2.1</span> 균형을 맞춰 학습하면 확률이 부풀려진다</h3>
+<p>이상거래처럼 양성이 드문 자료에서는 정상 거래를 무작위로 줄여 1:1로 맞춘 뒤 학습하는 <strong>과소표집</strong>(undersampling)이 흔하다. 학습이 빨라지고 모형이 양성에 “주의”를 기울인다는 이유에서다. 문제는 그렇게 학습한 모형의 확률이 학습 자료의 기저율 50%를 기준으로 맞춰진다는 것이다. 다행히 표집이 <span class="math inline">\(Y\)</span>에 따라서만 이루어졌다면(<span class="math inline">\(X\)</span>의 조건부 분포 <span class="math inline">\(f_k(x)\)</span>는 그대로) 베이즈 정리로 되돌릴 수 있다. 학습 자료의 양성 비율을 <span class="math inline">\(\pi_{tr}\)</span>, 실제 비율을 <span class="math inline">\(\pi\)</span>라 하면 <span class="math display">\[\frac{p(x)}{1-p(x)}=\frac{\hat p_{tr}(x)}{1-\hat p_{tr}(x)}\cdot\frac{\pi/(1-\pi)}{\pi_{tr}/(1-\pi_{tr})}\]</span> 이다(Saerens, Latinne, Decaestecker 2002). 로지스틱 회귀에서는 절편에서 <span class="math inline">\(\log\{\pi_{tr}/(1-\pi_{tr})\}-\log\{\pi/(1-\pi)\}\)</span>를 빼는 것과 같다. 희귀 사건 로짓 연구(King &amp; Zeng 2001)가 사례-대조 표본의 절편을 이렇게 보정했다. 클래스 가중치(<code>class_weight="balanced"</code>)로 학습한 모형도 같은 방향으로 부풀려지므로 같은 보정이 필요하다.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 2절 (가) 균형을 맞춰 학습한 모형의 확률 부풀림과 사전확률 보정</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> make_pipeline(PolynomialFeatures(<span class="dv">2</span>), LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>, max_iter<span class="op">=</span><span class="dv">2000</span>))</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>big <span class="op">=</span> draw(<span class="dv">40_000</span>, np.random.default_rng(<span class="dv">3</span>))             <span class="co"># 학습용 원천 자료</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>i1 <span class="op">=</span> big.index[big.y <span class="op">==</span> <span class="dv">1</span>]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>i0 <span class="op">=</span> big.index[big.y <span class="op">==</span> <span class="dv">0</span>].to_series().sample(<span class="bu">len</span>(i1), random_state<span class="op">=</span><span class="dv">0</span>).index</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>bal <span class="op">=</span> big.loc[i1.append(i0)]                              <span class="co"># 1:1로 줄인 자료</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>pb <span class="op">=</span> q.fit(bal[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]], bal.y).predict_proba(Xte)[:, <span class="dv">1</span>]</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>pi_tr, pi <span class="op">=</span> <span class="fl">0.5</span>, big.y.mean()                             <span class="co"># 학습 때와 실제 기저율</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>odds <span class="op">=</span> pb <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> pb) <span class="op">*</span> (pi <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> pi)) <span class="op">/</span> (pi_tr <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> pi_tr))</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>pc <span class="op">=</span> odds <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> odds)                                    <span class="co"># 베이즈 공식으로 되돌림</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> nm, p <span class="kw">in</span> ((<span class="st">"1:1 학습 그대로"</span>, pb), (<span class="st">"사전확률 보정"</span>, pc), (<span class="st">"참 확률"</span>, pte)):</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>nm<span class="sc">:10s}</span><span class="ss"> 평균 p̂ </span><span class="sc">{</span>p<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss"> | 로그손실 </span><span class="sc">{</span>log_loss(te.y, p)<span class="sc">:.4f}</span><span class="ss"> | "</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"오분류(0.5) </span><span class="sc">{</span>exp_err((p <span class="op">&gt;=</span> <span class="fl">.5</span>).astype(<span class="bu">int</span>))<span class="sc">:.4f}</span><span class="ss"> | "</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"판정 </span><span class="sc">{</span>np<span class="sc">.</span>mean(p <span class="op">&gt;=</span> <span class="fl">.5</span>)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"실제 기저율 </span><span class="sc">{</span>pi<span class="sc">:.3f}</span><span class="ss">, 1:1 학습 모형의 AUC </span><span class="sc">{</span>roc_auc_score(te.y, pb)<span class="sc">:.4f}</span><span class="ss"> "</span></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"= 보정 후 AUC </span><span class="sc">{</span>roc_auc_score(te.y, pc)<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>pd.DataFrame({<span class="st">"pb"</span>: pb[:<span class="dv">50000</span>], <span class="st">"pc"</span>: pc[:<span class="dv">50000</span>], <span class="st">"p"</span>: pte[:<span class="dv">50000</span>]}).to_csv(</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"c7_prior.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a><span class="co"># (나) 정확도의 함정: 기저율이 낮아질수록 '늘 정상'의 정확도</span></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> b0 <span class="kw">in</span> (<span class="op">-</span><span class="fl">5.2</span>, <span class="op">-</span><span class="fl">6.5</span>, <span class="op">-</span><span class="fl">8.0</span>):</span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>    t2 <span class="op">=</span> draw(<span class="dv">200_000</span>, np.random.default_rng(<span class="dv">4</span>))<span class="op">;</span> t2[<span class="st">"p"</span>] <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(</span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>        <span class="op">-</span>(b0 <span class="op">+</span> <span class="fl">5.2</span> <span class="op">+</span> np.log(t2.p <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> t2.p)))))</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"기저율 </span><span class="sc">{</span>t2<span class="sc">.</span>p<span class="sc">.</span>mean()<span class="sc">:.4f}</span><span class="ss">: 늘 정상 정확도 </span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> t2<span class="sc">.</span>p<span class="sc">.</span>mean()<span class="sc">:.4f}</span><span class="ss">, "</span></span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"베이즈 분류기 정확도 </span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> np<span class="sc">.</span>mean(np.minimum(t2.p, <span class="dv">1</span> <span class="op">-</span> t2.p))<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>1:1 학습 그대로 평균 p̂ 0.203 | 로그손실 0.2397 | 오분류(0.5) 0.0947 | 판정 0.156</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>사전확률 보정    평균 p̂ 0.077 | 로그손실 0.1125 | 오분류(0.5) 0.0415 | 판정 0.058</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>참 확률       평균 p̂ 0.079 | 로그손실 0.1124 | 오분류(0.5) 0.0414 | 판정 0.060</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>실제 기저율 0.078, 1:1 학습 모형의 AUC 0.9586 = 보정 후 AUC 0.9586</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>기저율 0.0781: 늘 정상 정확도 0.9219, 베이즈 분류기 정확도 0.9588</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>기저율 0.0463: 늘 정상 정확도 0.9537, 베이즈 분류기 정확도 0.9755</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>기저율 0.0252: 늘 정상 정확도 0.9748, 베이즈 분류기 정확도 0.9865</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>1:1로 학습한 모형의 확률은 평균 0.203으로 실제 기저율(0.078)의 2.6배이고, 로그손실이 0.240으로 두 배가 넘는다. 이 확률에 0.5 기준을 쓰면 거래의 15.6%를 막아 오분류율이 9.5%가 된다. 그런데 AUC는 보정 전후 0.9586으로 똑같다. 오즈에 상수를 곱하는 보정은 순서를 바꾸지 않기 때문이다. 즉 과소표집은 <strong>순위는 건드리지 않고 확률만 비튼다.</strong> 보정 후에는 평균 확률 0.077, 로그손실 0.1125, 오분류율 4.15%로 참 확률과 거의 같아진다(아래 그림 (a)). AUC만 보고 모형을 고르면 이 문제를 놓친다. 확률이 필요하다면 보정을 하거나, 처음부터 원래 비율의 자료로 학습하고 결정은 1.7절처럼 비용 기준 임계값으로 내리는 편이 깔끔하다.</p>
+</section>
+<section id="정확도의-함정-기저율이-낮을수록-정확도는-아무것도-말해-주지-않는다" class="level3" data-number="2.2">
+<h3 data-number="2.2" class="anchored" data-anchor-id="정확도의-함정-기저율이-낮을수록-정확도는-아무것도-말해-주지-않는다"><span class="header-section-number">2.2</span> 정확도의 함정: 기저율이 낮을수록 정확도는 아무것도 말해 주지 않는다</h3>
+<p>위 출력의 아래쪽 세 줄은 같은 위험 구조에서 기저율만 7.8%, 4.6%, 2.5%로 낮춘 결과이다. “모든 거래가 정상”이라고 말하는 분류기의 정확도는 기저율이 낮아질수록 92.2%, 95.4%, 97.5%로 올라간다. 참 확률을 아는 베이즈 분류기와의 격차는 3.7, 2.2, 1.2%포인트로 점점 좁아진다(그림 (b)). 실제 카드 이상거래의 기저율은 보통 0.1%보다 낮으므로, 아무것도 하지 않는 분류기가 정확도 99.9%를 낸다. 이런 자료에서 “정확도 99.8%”라는 보고는 아무 의미가 없거나 오히려 나쁜 소식일 수 있다.</p>
+<p>해법은 앞에서 다 나왔다. 업무의 손실이 정의되어 있으면 기대비용을 보고한다(1.7절). 확률의 질은 로그손실이나 브라이어 점수로, 순위의 질은 AUC나 정밀도-재현율 곡선으로 따로 본다. 기저율이 낮을 때 ROC 곡선은 낙관적으로 보이기 쉬우므로 정밀도-재현율 곡선과 평균 정밀도(AP)를 함께 보라는 권고가 있다(Saito &amp; Rehmsmeier 2015). 이 지표들은 <a href="../../notes/mldl_classification/classification_evaluation.html">분류모델 평가</a> 장에서 자세히 다룬다.</p>
+</section>
+<section id="라벨-하나-대신-집합을-분류의-컨포멀-예측" class="level3" data-number="2.3">
+<h3 data-number="2.3" class="anchored" data-anchor-id="라벨-하나-대신-집합을-분류의-컨포멀-예측"><span class="header-section-number">2.3</span> 라벨 하나 대신 집합을: 분류의 컨포멀 예측</h3>
+<p>1.3절의 응급실 예에서 다항 로지스틱은 정확도 81%였지만 뇌졸중은 한 번도 예측하지 않았다. 확률이 가장 큰 진단 하나만 말하는 규칙에서 뇌졸중은 늘 2등이기 때문이다. 그러나 응급의학과 의사에게 필요한 것은 “가장 그럴듯한 진단 하나”가 아니라 “배제하면 안 되는 진단의 목록”이다. <strong>컨포멀 예측</strong>(conformal prediction)은 이것을 확률 보장과 함께 준다. 새 환자에 대해 후보 집합 <span class="math inline">\(C(x)\)</span>를 내놓되, 참 진단이 그 안에 들어 있을 확률이 미리 정한 <span class="math inline">\(1-\alpha\)</span>(예: 90%) 이상이 되도록 한다.</p>
+<p><a href="../../notes/mldl_prediction/prediction_deeplearning.html">딥러닝 회귀</a> 장의 예측구간과 원리는 같다. 학습에 쓰지 않은 보정 자료 <span class="math inline">\(n\)</span>건에서 “정답이 얼마나 이상해 보이는가”를 재는 비적합 점수를 계산한다. 가장 단순한 선택은 <span class="math inline">\(E_i=1-\hat p_{y_i}(x_i)\)</span>, 즉 모형이 정답에 준 확률의 부족분이다. 그 점수들의 <span class="math inline">\(\lceil (n+1)(1-\alpha)\rceil/n\)</span> 분위수 <span class="math inline">\(\hat q\)</span>를 구하고, 새 환자의 집합을 <span class="math inline">\(C(x)=\{k:\hat p_k(x)\ge 1-\hat q\}\)</span>로 정한다(Sadinle, Lei, Wasserman 2019). 보정 자료와 새 관측치가 교환 가능(exchangeable)하기만 하면 모형이 아무리 틀려도 <span class="math display">\[1-\alpha\ \le\ P\{Y_{new}\in C(X_{new})\}\ \le\ 1-\alpha+\frac{1}{n+1}\]</span> 가 성립한다. 모형이 나쁘면 집합이 커질 뿐, 보장은 깨지지 않는다.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 2절 (다) 분류의 컨포멀 예측집합: 응급실 세 진단, 90% 보장</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>s_tr, s_rest, d_tr, d_rest <span class="op">=</span> train_test_split(S, dx, test_size<span class="op">=</span><span class="fl">0.6</span>, random_state<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>s_cal, s_te, d_cal, d_te <span class="op">=</span> train_test_split(s_rest, d_rest, test_size<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>                                            random_state<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> LogisticRegression().fit(s_tr, d_tr)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>score <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> m.predict_proba(s_cal)[np.arange(<span class="bu">len</span>(d_cal)), d_cal]   <span class="co"># 정답 확률의 부족분</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>alpha <span class="op">=</span> <span class="fl">0.1</span><span class="op">;</span> nc <span class="op">=</span> <span class="bu">len</span>(score)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>qh <span class="op">=</span> np.quantile(score, np.ceil((<span class="dv">1</span> <span class="op">-</span> alpha) <span class="op">*</span> (nc <span class="op">+</span> <span class="dv">1</span>)) <span class="op">/</span> nc)</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>sets <span class="op">=</span> m.predict_proba(s_te) <span class="op">&gt;=</span> <span class="dv">1</span> <span class="op">-</span> qh                             <span class="co"># 예측집합</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>cover <span class="op">=</span> sets[np.arange(<span class="bu">len</span>(d_te)), d_te].mean()<span class="op">;</span> size <span class="op">=</span> sets.<span class="bu">sum</span>(<span class="dv">1</span>)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"보정 </span><span class="sc">{</span>nc<span class="sc">}</span><span class="ss">건, 문턱 1-q̂ = </span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> qh<span class="sc">:.3f}</span><span class="ss">, 시험 포함률 </span><span class="sc">{</span>cover<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"집합 크기 분포:"</span>, {k: <span class="bu">round</span>(<span class="bu">float</span>(np.mean(size <span class="op">==</span> k)), <span class="dv">3</span>) <span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>)})</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"라벨 하나만 고를 때(argmax) 정확도 </span><span class="sc">{</span>m<span class="sc">.</span>score(s_te, d_te)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> lo, hi <span class="kw">in</span> ((<span class="op">-</span><span class="dv">3</span>, <span class="op">-</span><span class="dv">1</span>), (<span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.5</span>), (<span class="dv">1</span>, <span class="dv">3</span>)):</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> (s_te[:, <span class="dv">0</span>] <span class="op">&gt;</span> lo) <span class="op">&amp;</span> (s_te[:, <span class="dv">0</span>] <span class="op">&lt;</span> hi)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"증상 점수 </span><span class="sc">{</span>lo<span class="sc">}</span><span class="ss">~</span><span class="sc">{</span>hi<span class="sc">}</span><span class="ss">: 평균 집합 크기 </span><span class="sc">{</span>size[w]<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">, "</span></span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"포함률 </span><span class="sc">{</span>sets[w][np.arange(w.<span class="bu">sum</span>()), d_te[w]]<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>cov <span class="op">=</span> []                                     <span class="co"># 보정·시험 분할을 200번 바꿔 본다</span></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>):</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    a, b, c, d <span class="op">=</span> train_test_split(s_rest, d_rest, test_size<span class="op">=</span><span class="fl">0.5</span>, random_state<span class="op">=</span>r)</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>    sc <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> m.predict_proba(a)[np.arange(<span class="bu">len</span>(c)), c]</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> np.quantile(sc, np.ceil((<span class="dv">1</span> <span class="op">-</span> alpha) <span class="op">*</span> (<span class="bu">len</span>(sc) <span class="op">+</span> <span class="dv">1</span>)) <span class="op">/</span> <span class="bu">len</span>(sc))</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>    cov.append((m.predict_proba(b)[np.arange(<span class="bu">len</span>(d)), d] <span class="op">&gt;=</span> <span class="dv">1</span> <span class="op">-</span> q).mean())</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"분할 200번의 시험 포함률: 평균 </span><span class="sc">{</span>np<span class="sc">.</span>mean(cov)<span class="sc">:.3f}</span><span class="ss">, 표준편차 </span><span class="sc">{</span>np<span class="sc">.</span>std(cov)<span class="sc">:.3f}</span><span class="ss">, "</span></span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"0.9 미만 비율 </span><span class="sc">{</span>np<span class="sc">.</span>mean(np.array(cov) <span class="op">&lt;</span> <span class="fl">0.9</span>)<span class="sc">:.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>보정 900건, 문턱 1-q̂ = 0.202, 시험 포함률 0.869</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>집합 크기 분포: {1: 0.831, 2: 0.017, 3: 0.152}</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>라벨 하나만 고를 때(argmax) 정확도 0.794</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>증상 점수 -3~-1: 평균 집합 크기 1.00, 포함률 0.979</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>증상 점수 -0.5~0.5: 평균 집합 크기 1.51, 포함률 0.794</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>증상 점수 1~3: 평균 집합 크기 1.00, 포함률 0.915</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>분할 200번의 시험 포함률: 평균 0.900, 표준편차 0.014, 0.9 미만 비율 0.47</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><img src="images/cli_prior.svg" class="img-fluid" style="width:100.0%"></p>
+<p>문턱은 <span class="math inline">\(1-\hat q=0.202\)</span>이다. 어떤 진단의 확률이 20.2% 이상이면 집합에 넣는다. 그 결과 환자의 83%는 진단 하나짜리 집합을 받고, 15%는 세 진단 모두를 받는다. 세 진단짜리 집합은 증상 점수가 가운데(그림 (c)에서 0.3~0.6 근처)인 환자들로, 세 진단의 확률이 모두 문턱을 넘는 곳이다. 모형이 “이 환자는 모르겠다”고 정직하게 말하는 셈이고, 뇌졸중이 비로소 후보로 돌아온다.</p>
+<p>여기서 한 가지를 짚어야 한다. 이 분할에서 시험 포함률은 0.869로 목표 0.9에 못 미쳤다. 보장이 틀린 것이 아니다. 위 부등식의 확률은 보정 자료를 뽑는 우연까지 평균한 것이다. 보정 자료를 하나로 고정하면 포함률 자체가 확률변수가 되고, <span class="math inline">\(n=900\)</span>, <span class="math inline">\(\alpha=0.1\)</span>이면 그 분포는 평균 0.90, 표준편차 약 0.01인 베타분포를 따른다(Vovk 2012). 여기에 시험 자료 900건의 표집 변동이 더해진다. 실제로 보정·시험 분할을 200번 바꾸자 포함률의 평균은 0.900, 표준편차는 0.014였고, 47%의 분할에서 0.9보다 낮았다. 0.869는 평균보다 2표준편차 남짓 낮은, 드물지만 있을 수 있는 분할이었다. 보정 자료가 작으면 이 흔들림이 커지므로, 컨포멀 결과를 보고할 때는 분할을 여러 번 바꾼 평균을 함께 적는 것이 좋다.</p>
+<p>또 하나, 보장은 전체 평균(주변 포함률)에 대한 것이지 환자 하나하나에 대한 것이 아니다. 증상 점수가 양 끝인 환자의 포함률은 0.98과 0.92였지만, 가운데 환자는 0.79에 그쳤다. 판정이 쉬운 환자에서 남는 포함률이 어려운 환자의 부족분을 메운 것이다. 어려운 환자에서 포함률을 높이려면 정답 확률이 아니라 누적 확률을 점수로 쓰는 APS(Romano, Sesia, Candès 2020)나, 클래스별로 따로 보정하는 방법을 쓴다. 대신 집합이 커진다. 컨포멀 예측은 Angelopoulos &amp; Bates(2023)의 입문서 등을 계기로 최근 몇 년 사이 빠르게 퍼졌고, Python에서는 <code>MAPIE</code>나 <code>crepes</code> 같은 패키지로 쓸 수 있다.</p>
+</section>
+<section id="년-사이의-변화-학습하지-않는-분류기와-확률의-귀환" class="level3" data-number="2.4">
+<h3 data-number="2.4" class="anchored" data-anchor-id="년-사이의-변화-학습하지-않는-분류기와-확률의-귀환"><span class="header-section-number">2.4</span> 2년 사이의 변화: 학습하지 않는 분류기와 확률의 귀환</h3>
+<p>원문을 쓴 뒤 분류 실무에서 가장 크게 바뀐 것은 <strong>텍스트 분류</strong>이다. 예전에는 민원 문장을 “교통, 환경, 복지, …”로 나누려면 수천 건에 라벨을 붙여 분류기를 학습해야 했다. 지금은 대규모 언어모형에게 범주 목록과 문장을 주고 “이 민원은 어느 범주인가”를 묻는 <strong>제로샷 분류</strong>, 예시 몇 개를 함께 주는 <strong>퓨샷 분류</strong>가 첫 시도가 되었다. 국내 공공기관과 기업도 민원 분류, 상담 기록 태깅, 뉴스 주제 분류에 이 방식을 시험하고 있다.</p>
+<p>그러나 이 장의 원리는 그대로 적용된다. 첫째, LLM이 문장으로 답하는 범주는 라벨일 뿐 확률이 아니다. 비용 기준 임계값을 쓰려면 확률이 필요하고, 각 범주 이름에 해당하는 토큰의 로그확률을 점수로 쓰거나, 같은 질문을 여러 번 해서 답의 빈도를 보는 방법을 쓴다. “확신도를 0~100으로 말하라”고 해서 얻은 숫자는 대개 보정이 나쁘다. 둘째, LLM의 답은 범주 이름의 표현, 목록의 순서, 예시의 구성에 따라 체계적으로 치우친다(Zhao 외 2021). 같은 문장이라도 범주 목록에서 특정 위치에 놓인 항목이나 예시에 많이 나온 범주가 더 자주 선택되는 식이다. 이것은 1.3절에서 숫자 배정이 답을 바꾼 것과 닮은 문제이고, 해법도 비슷하다. 내용 없는 입력에 대한 모형의 치우침을 재서 보정한다. 셋째, 라벨이 있는 평가 자료는 여전히 필요하다. 학습에는 라벨이 필요 없어졌지만, 그 분류기를 믿어도 되는지, 어느 범주에서 틀리는지, 비용이 얼마인지는 라벨이 있는 시험 자료로만 잴 수 있다. 결국 LLM 분류기도 1.4절의 보정 곡선과 1.7절의 기대비용으로 평가받는다.</p>
+<p>다른 한 흐름은 표 데이터 분류이다. 회귀와 마찬가지로 경사부스팅(XGBoost, LightGBM, CatBoost)이 여전히 강력한 기준선이고, 사전학습된 표 데이터 기반 모형(예: TabPFN, 2023년 처음 발표, 2025년 개선판)이 작은 자료에서 학습 없이 확률을 내놓는 방법으로 주목받고 있다. 어떤 도구를 쓰든 이 장의 결론은 같다. 분류기가 내놓는 것은 확률이어야 하고, 그 확률은 보정을 확인해야 하며, 결정은 비용으로 내려야 한다.</p>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="실무 순서: 분류문제를 정의하고 시작할 때">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+실무 순서: 분류문제를 정의하고 시작할 때
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><strong>결정과 비용부터 적는다.</strong> 분류 결과로 무엇을 하는가(막는다, 전화한다, 검사한다)? 놓친 양성 한 건과 잘못 잡은 음성 한 건의 비용은 각각 얼마인가? 이 비율이 임계값 <span class="math inline">\(t^*=C_{FP}/(C_{FP}+C_{FN})\)</span>을 정한다.</li>
+<li><strong>반응변수의 유형을 정한다.</strong> 이진, 다중, 다중라벨, 순서형 중 무엇인가? 순서가 있으면 비례 오즈 모형을, 동시에 여러 라벨이 가능하면 라벨별 sigmoid를 쓴다. 범주를 숫자로 바꿔 회귀하지 않는다.</li>
+<li><strong>기저율과 표집 방식을 확인한다.</strong> 학습 자료의 양성 비율이 실제와 같은가? 과소표집이나 클래스 가중치를 썼다면 사전확률 보정을 한다.</li>
+<li><strong>확률 모형을 학습하고 보정을 본다.</strong> 로그손실과 브라이어 점수, 보정 곡선을 검증 자료에서 확인한다. 점수만 주는 모형은 Platt 또는 등위 회귀로 보정한다.</li>
+<li><strong>임계값을 정한다.</strong> 보정이 좋으면 이론값 <span class="math inline">\(t^*\)</span>를, 아니면 <code>TunedThresholdClassifierCV</code>로 교차검증 비용을 최소화하는 값을 쓴다.</li>
+<li><strong>기준선과 비교한다.</strong> “늘 다수 범주”, 단순 로지스틱과 같은 분할에서 기대비용, 로그손실, AUC를 함께 비교한다.</li>
+<li><strong>불확실성을 전달한다.</strong> 확률 자체를 넘기거나, 자동 처리/사람 검토의 세 갈래로 나누거나, 컨포멀 예측 집합을 쓴다.</li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="보고 점검표">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+보고 점검표
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>분류의 목적(결정)과 두 종류 오류의 비용을 적었는가? 사용한 임계값과 그 근거를 적었는가?</li>
+<li>학습 자료와 실제 적용 대상의 기저율을 모두 적었는가? 표집이나 가중치로 클래스 비율을 바꿨다면 확률 보정을 했는가?</li>
+<li>정확도만 보고하지 않았는가? 기저율, “늘 다수 범주”의 성능, 기대비용 또는 정밀도·재현율을 함께 적었는가?</li>
+<li>확률을 쓰는 업무라면 로그손실이나 브라이어 점수, 보정 곡선을 보고했는가?</li>
+<li>다중분류에서 범주를 임의의 숫자로 코딩해 회귀하지 않았는가? 순서형 반응을 다중분류나 등간격 회귀로 처리하지 않았는가?</li>
+<li>훈련 성능이 아니라 검증·시험 또는 교차검증 성능을 보고했는가?</li>
+<li>예측 집합이나 구간을 보고했다면 포함률을 여러 분할에서 확인했는가? 하위 집단별 포함률도 보았는가?</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="이 장의 정리">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+이 장의 정리
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>분류는 범주형 반응을 예측하는 문제이고, 통계학의 판별분석과 같은 문제이다. 유형은 이진, 다중, 다중라벨, 그리고 원문에 빠졌던 순서형이 있다.</li>
+<li>세 범주 이상을 숫자로 코딩해 선형회귀를 하면 숫자 배정에 따라 답이 바뀐다(정확도 0.564~0.746, 다항 로지스틱 0.814). 이진의 선형확률모형은 [0,1]을 벗어나고(음수 27.8%), 그 판별 방향은 LDA와 같지만 0.5 기준 분류가 LDA와 같아지는 것은 두 클래스 크기가 같을 때뿐이다.</li>
+<li>분류의 목표는 조건부 확률 <span class="math inline">\(p_k(x)\)</span>이다. 확률의 질은 엄밀하게 적절한 점수 규칙(로그손실, 브라이어 점수)과 보정 곡선으로 잰다. AUC와 정확도는 보정을 재지 못한다.</li>
+<li>분류기의 출력은 점수, 확률, 결정의 세 층이다. 점수의 단조 변환은 순위를 바꾸지 않고, 점수를 확률로 바꾸려면 Platt 또는 등위 회귀로 보정한다. 결정은 임계값을 정해야 생긴다.</li>
+<li>0–1 손실의 최적 규칙은 베이즈 분류기이고 그 오차(여기서 4.14%)가 하한이다. 비용이 다르면 임계값은 <span class="math inline">\(C_{FP}/(C_{FP}+C_{FN})\)</span>이며, <span class="math inline">\(C_{FN}=20\)</span>, <span class="math inline">\(C_{FP}=1\)</span>에서 임계값을 0.5에서 0.048로 내리자 오분류율은 세 배가 되었지만 기대비용은 0.615에서 0.249로 줄었다.</li>
+<li>학습은 대리 손실로 하고 평가는 업무 손실로 한다. 훈련오차는 일반화오차를 대신하지 못한다(1-NN의 훈련오차 0, 시험오차 6.4%).</li>
+<li>여덟 분류기의 결정경계는 모양이 크게 달랐지만 오분류율은 0.1%포인트 안팎으로 비슷했다. 확률과 순위는 크게 갈렸고, RBF SVM은 자료 밖에서 점수가 되돌아가 AUC가 0.86에 그쳤다. 표현력이 크다는 것과 좋은 확률을 낸다는 것은 다르다.</li>
+<li>과소표집은 순위를 그대로 두고 확률만 부풀리며, 베이즈 공식으로 되돌릴 수 있다. 기저율이 낮을수록 정확도는 의미를 잃는다. 컨포멀 예측은 라벨 대신 포함률이 보장되는 후보 집합을 주지만, 그 보장은 평균에 대한 것이다.</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section id="실습문제" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="실습문제">실습문제</h2>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 1.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>다음 여섯 문제의 유형(이진, 다중, 다중라벨, 순서형)을 정하고, 신경망으로 푼다면 출력층(활성화와 노드 수)과 학습 손실을 써라. (가) 이메일의 스팸 여부, (나) 사진 한 장에 찍힌 동물 하나의 종(개, 고양이, 새, 기타), (다) 뉴스 기사의 주제 태그(경제, 정치, 사회, 국제, 문화 중 해당하는 것 모두), (라) 회사채 신용등급(AAA부터 D까지 10단계), (마) 응급실 KTAS 중증도 1~5단계, (바) 상품 리뷰의 별점 1~5점. 또 (다)를 softmax 5개로 학습하면 어떤 문제가 생기는지 설명하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-12-contents" aria-controls="callout-12" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-12" class="callout-12-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>(가) 이진분류. sigmoid 1개, 이진 교차엔트로피. (나) 다중분류. softmax 4개, 범주형 교차엔트로피. 한 장에 정확히 하나의 동물이 있다는 전제가 있어야 softmax가 맞다. (다) 다중라벨. sigmoid 5개(라벨마다 독립), 라벨별 이진 교차엔트로피의 합. (라), (마) 순서형. 다중분류로 풀면 순서 정보를 버리고, 1, 2, …로 코딩해 회귀하면 간격이 같다고 가정하게 된다. 표준 모형은 공통 기울기와 경계별 절편 <span class="math inline">\(K-1\)</span>개를 갖는 비례 오즈 모형이다. 신경망에서는 출력 노드 하나로 잠재 점수 <span class="math inline">\(\eta(x)\)</span>를 만들고 순서가 있는 문턱 <span class="math inline">\(\theta_1&lt;\cdots&lt;\theta_{K-1}\)</span>로 <span class="math inline">\(P(Y\le j\mid x)=\sigma(\theta_j-\eta(x))\)</span>를 계산하는 누적 로짓 출력층을 쓴다. (바) 순서형이 원칙이다. 다만 별점의 평균을 예측하는 것이 목적이고 간격이 대략 같다고 볼 수 있으면 회귀로 다루기도 한다. 어느 쪽인지는 결정이 무엇인지에 달려 있다.</p>
+<p>(다)를 softmax로 학습하면 다섯 확률의 합이 1로 묶인다. “경제이면서 정치”인 기사가 두 주제 모두에서 높은 확률을 받을 수 없고, 한 주제의 확률을 올리면 다른 주제의 확률이 강제로 내려간다. 라벨이 하나도 없는 기사(다섯 주제 모두 아님)도 표현할 수 없다. 라벨별 sigmoid는 각 라벨의 확률을 따로 내므로 이런 제약이 없다.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 2.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>절편이 있는 선형회귀에서 반응 <span class="math inline">\(y\in\{0,1\}^n\)</span>의 최소제곱 적합값을 <span class="math inline">\(\hat y=Hy\)</span>라 하자(<span class="math inline">\(H=X(X^\top X)^{-1}X^\top\)</span>, <span class="math inline">\(X\)</span>의 첫 열은 1). (1) <span class="math inline">\(H\mathbf 1=\mathbf 1\)</span>임을 보여라. (2) 반응을 <span class="math inline">\(1-y\)</span>로 바꾼 적합값이 <span class="math inline">\(1-\hat y\)</span>임을 보이고, “<span class="math inline">\(\hat y&gt;0.5\)</span>이면 1” 규칙이 코딩을 뒤집어도 같은 분류를 낸다는 것을 증명하라. (3) 0.5 대신 임계값 <span class="math inline">\(t\)</span>를 쓰면 뒤집은 코딩에서 어떤 임계값을 써야 같은 분류가 되는가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-14-contents" aria-controls="callout-14" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-14" class="callout-14-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(H\)</span>는 <span class="math inline">\(X\)</span>의 열공간으로의 정사영 행렬이고, <span class="math inline">\(\mathbf 1\)</span>은 <span class="math inline">\(X\)</span>의 첫 열이므로 열공간에 들어 있다. 열공간의 벡터는 정사영해도 그대로이므로 <span class="math inline">\(H\mathbf 1=\mathbf 1\)</span>이다. 계산으로는 <span class="math inline">\(\mathbf 1=Xe_1\)</span>이므로 <span class="math inline">\(H\mathbf 1=X(X^\top X)^{-1}X^\top Xe_1=Xe_1=\mathbf 1\)</span>이다.</p></li>
+<li><p><span class="math inline">\(H(\mathbf 1-y)=H\mathbf 1-Hy=\mathbf 1-\hat y\)</span>. 뒤집은 코딩에서 원래의 1(예: 약물 과다)은 0이 되므로, 원래 범주를 고르는 조건은 “뒤집은 적합값 <span class="math inline">\(&lt;0.5\)</span>”, 즉 <span class="math inline">\(1-\hat y_i&lt;0.5\)</span>이고 이는 <span class="math inline">\(\hat y_i&gt;0.5\)</span>와 같다. 경계 <span class="math inline">\(\hat y_i=0.5\)</span>의 처리만 맞추면 두 규칙은 모든 관측치에서 같다. 1.3절 실험의 “같은 비율 1.0”이 이것이다.</p></li>
+<li><p><span class="math inline">\(1-\hat y&lt;1-t\)</span>, 즉 임계값 <span class="math inline">\(1-t\)</span>를 써야 한다. 0.5는 <span class="math inline">\(t=1-t\)</span>인 유일한 값이라 뒤집어도 같은 숫자가 된다. 비용 기준 임계값 <span class="math inline">\(t^*=C_{FP}/(C_{FP}+C_{FN})\)</span>도 양성과 음성을 바꾸면 <span class="math inline">\(C_{FN}/(C_{FP}+C_{FN})=1-t^*\)</span>가 되므로 일관된다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 3.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>1.3절의 세 진단 실험을 생각하자. (1) 세 범주에 등간격의 숫자를 배정하는 방법 가운데 선형회귀의 “가장 가까운 숫자” 분류가 서로 다른 것은 몇 가지인가? 이 실험의 세 코딩이 그 전부임을 설명하라. (2) 증상 점수 순서(약물 과다 &lt; 뇌졸중 &lt; 간질)에 맞춘 세 번째 코딩이 가장 나빴던 이유를 설명하라. (3) 범주마다 0/1 지시변수를 만들어 선형회귀를 세 번 하고 적합값이 가장 큰 범주를 고르는 방법은 숫자 배정 문제를 피한다. 그러나 이 방법에도 문제가 있다. 무엇인가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-16-contents" aria-controls="callout-16" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-16" class="callout-16-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>등간격 코딩 <span class="math inline">\(a, a+d, a+2d\)</span>에서 <span class="math inline">\(a\)</span>와 <span class="math inline">\(d&gt;0\)</span>을 바꾸는 것은 반응의 선형변환이라 적합값도 같은 선형변환을 받고, 가장 가까운 숫자의 범주는 그대로이다. <span class="math inline">\(d&lt;0\)</span>(순서 뒤집기)도 마찬가지이다. 그러므로 분류를 결정하는 것은 “어느 범주를 가운데에 두는가”뿐이고, 범주 순서 <span class="math inline">\(3!=6\)</span>가지를 뒤집기 쌍으로 묶으면 <span class="math inline">\(6/2=3\)</span>가지이다. 실험의 세 코딩은 가운데 범주가 각각 약물 과다, 간질 발작, 뇌졸중이므로 이 세 가지를 모두 다룬 것이다.</p></li>
+<li><p>점수 하나에 대한 선형회귀에서 “가장 가까운 숫자” 규칙은 적합값의 범위를 세 구간으로 나누고, 가운데 구간을 가운데 숫자의 범주에 준다. 세 번째 코딩은 뇌졸중을 가운데에 두었는데, 뇌졸중의 확률은 어디서도 21%를 넘지 않는다. 그래서 가운데 구간에 속한 환자들을 대부분 틀린다(정확도 0.564). 증상 점수의 순서와 맞는다고 해서 그 범주가 가운데 구간에서 다수라는 보장은 없다. 다항 로지스틱은 범주마다 별도의 로짓을 두므로 이런 제약이 없고, 숫자 배정과 무관하다.</p></li>
+<li><p>지시변수 회귀의 적합값은 각 범주의 선형확률모형이라 [0,1]을 벗어날 수 있고, 무엇보다 <strong>가려짐</strong>(masking)이 생긴다. 범주가 한 축을 따라 셋 이상 늘어서 있으면 가운데 범주의 적합값은 직선이라 양 끝 범주의 직선에 늘 밀려 어디서도 최댓값이 되지 못한다(『통계적 학습의 요소』 4.2절). 진짜 확률은 가운데에서 봉우리를 갖는데, 직선은 봉우리를 만들 수 없기 때문이다. 2차항을 넣으면 세 범주의 가려짐은 풀리지만, 범주가 <span class="math inline">\(K\)</span>개면 <span class="math inline">\(K-1\)</span>차까지 필요해진다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 4.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>1.3절에서 0/1 선형회귀와 LDA는 계수 방향의 코사인이 1.0000이었지만, 훈련 자료(이상거래 7.5%)에서 0.5 기준 판정 비율은 0.06%와 3.83%로 크게 달랐다. (1) LDA의 판별 규칙 <span class="math inline">\(\hat\beta^\top x-\tfrac12\hat\beta^\top(\hat\mu_0+\hat\mu_1)+\log(\hat\pi_1/\hat\pi_0)&gt;0\)</span>에서, 클래스 크기가 경계 위치에 들어가는 항은 무엇인가? (2) 선형확률모형의 예측 최댓값이 0.63이었다는 사실과 연결해, 0.5 기준 선형회귀가 왜 거의 아무것도 판정하지 않는지 설명하라. (3) 선형회귀의 방향은 그대로 쓰고 경계만 고치는 방법을 두 가지 제안하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-18-contents" aria-controls="callout-18" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-18" class="callout-18-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\log(\hat\pi_1/\hat\pi_0)\)</span>이다. 클래스 크기가 같으면 0이 되어 경계가 두 평균의 가운데에 놓이고, 양성이 드물면 음수가 되어 경계를 양성 쪽으로 민다. 나머지 항 <span class="math inline">\(\hat\beta=\hat\Sigma^{-1}(\hat\mu_1-\hat\mu_0)\)</span>은 방향을 정한다. 최소제곱 기울기가 이 방향에 비례하므로 코사인이 1이 된다.</p></li>
+<li><p>0/1 최소제곱 적합값은 평균이 <span class="math inline">\(\bar y=0.075\)</span>이고, 직선은 대다수인 0을 맞추려 한다. 그래서 위험이 매우 큰 거래에서도 적합값이 0.63을 넘지 못했고, 0.5를 넘는 거래는 시험 자료의 0.06%뿐이었다. LDA의 경계는 방향은 같지만 위치가 달라 3.83%를 판정했다. 0.5 기준 선형회귀는 사실상 “늘 정상” 분류기이고, 기대 오분류율도 그와 같은 7.83%였다(LDA는 4.70%). 두 클래스를 150건씩 맞추면 <span class="math inline">\(\log(\hat\pi_1/\hat\pi_0)=0\)</span>이고 적합값의 평균도 0.5가 되어 두 규칙이 완전히 일치한다.</p></li>
+<li><p>첫째, 선형회귀 적합값의 임계값을 0.5가 아니라 검증 자료에서 오분류율(또는 비용)을 최소로 하는 값으로 고른다. 방향이 LDA와 같으므로 임계값을 잘 고르면 LDA와 같은 경계를 얻을 수 있다. 둘째, 적합값 <span class="math inline">\(\hat y\)</span>를 하나의 점수로 보고 그 위에 로지스틱 회귀를 한 번 더 적합해 확률로 바꾼다(Platt 보정과 같은 생각). 그러면 확률이 [0,1]에 들어오고 비용 기준 임계값 <span class="math inline">\(t^*\)</span>도 쓸 수 있다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 5.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>참 확률이 <span class="math inline">\(p\)</span>인 사건에 확률 <span class="math inline">\(q\)</span>를 예측한다. (1) 브라이어 점수의 기대값 <span class="math inline">\(p(1-q)^2+(1-p)q^2\)</span>과 로그손실의 기대값 <span class="math inline">\(-p\log q-(1-p)\log(1-q)\)</span>이 모두 <span class="math inline">\(q=p\)</span>에서 최소임을 보여라. (2) “<span class="math inline">\(q\ge0.5\)</span>이면 1로 보고 틀리면 1점” 규칙(0–1 손실)은 엄밀하게 적절한 점수 규칙이 아니다. 왜 그런가? (3) 모든 거래에 기저율 0.078을 예측하는 사람의 브라이어 점수를 구하고, 이 예측이 보정은 완벽하지만 쓸모없는 이유를 Murphy 분해의 말로 설명하라. 1.4절의 2차항 로지스틱(0.0312)과 비교하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-20-contents" aria-controls="callout-20" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-20" class="callout-20-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>브라이어: <span class="math inline">\(\frac{d}{dq}\{p(1-q)^2+(1-p)q^2\}=-2p(1-q)+2(1-p)q=2(q-p)\)</span>이고, 이차 도함수가 <span class="math inline">\(2&gt;0\)</span>이므로 <span class="math inline">\(q=p\)</span>에서 유일한 최소이다. 로그손실: <span class="math inline">\(\frac{d}{dq}=-\frac pq+\frac{1-p}{1-q}=\frac{q-p}{q(1-q)}\)</span>이고, <span class="math inline">\(q&lt;p\)</span>에서 음수, <span class="math inline">\(q&gt;p\)</span>에서 양수이므로 <span class="math inline">\(q=p\)</span>에서 유일한 최소이다. 최솟값은 각각 <span class="math inline">\(p(1-p)\)</span>와 이진 엔트로피 <span class="math inline">\(-p\log p-(1-p)\log(1-p)\)</span>이다.</p></li>
+<li><p>기대 0–1 손실은 <span class="math inline">\(q\ge0.5\)</span>이면 <span class="math inline">\(1-p\)</span>, <span class="math inline">\(q&lt;0.5\)</span>이면 <span class="math inline">\(p\)</span>이다. 예를 들어 <span class="math inline">\(p=0.7\)</span>이면 <span class="math inline">\(q=0.51\)</span>이든 <span class="math inline">\(q=0.99\)</span>이든 기대 손실이 0.3으로 같다. 최소화하는 <span class="math inline">\(q\)</span>가 <span class="math inline">\(p\)</span> 하나로 정해지지 않으므로 엄밀하게 적절하지 않다. 그래서 정확도로 평가받는 모형은 확률을 정직하게 말할 유인이 없다.</p></li>
+<li><p>브라이어 점수의 기대값은 <span class="math inline">\(0.078\times0.922=0.0719\)</span>이다. “확률 0.078이라고 말한 거래 중 7.8%가 이상거래”이므로 보정 불량 항은 0이다. 그러나 모든 거래에 같은 숫자를 말하므로 구간별 실제 비율이 전체 기저율에서 전혀 벌어지지 않아 분해능 항도 0이다. 브라이어 점수 = 보정 불량 − 분해능 + 불확실성이므로, 이 예측의 점수는 불확실성 항 <span class="math inline">\(\bar y(1-\bar y)\)</span> 그 자체이다. 2차항 로지스틱의 0.0312는 보정이 좋으면서 분해능이 커서, 불확실성 0.0719에서 약 57%를 줄인 값이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 6.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>로지스틱 회귀에서 확률 임계값 0.5, 0.2, 0.1에 해당하는 로짓(점수) 값을 구하라. (2) 점수 <span class="math inline">\(s(x)\)</span>에 순증가 함수 <span class="math inline">\(g\)</span>를 씌워도 AUC가 변하지 않음을 AUC의 확률적 정의 <span class="math inline">\(P\{s(X_1)&gt;s(X_0)\}\)</span>로 보여라(<span class="math inline">\(X_1\)</span>은 무작위 양성, <span class="math inline">\(X_0\)</span>은 무작위 음성). (3) Platt 보정 <span class="math inline">\(\hat p=1/(1+e^{-(as+b)})\)</span>에서 <span class="math inline">\(a&lt;0\)</span>으로 추정되면 무슨 뜻인가? (4) 1.8절에서 RBF SVM의 결정함수는 <span class="math inline">\((2,2)\)</span>에서 2.48, <span class="math inline">\((3.5,3.5)\)</span>에서 0.40이었다. 결정함수 <span class="math inline">\(f(x)=\sum_i\alpha_iy_i\exp(-\gamma\lVert x-x_i\rVert^2)+b\)</span>의 꼴로 이 현상을 설명하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-22-contents" aria-controls="callout-22" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-22" class="callout-22-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>로짓은 <span class="math inline">\(\log\{t/(1-t)\}\)</span>이다. <span class="math inline">\(t=0.5\to0\)</span>, <span class="math inline">\(t=0.2\to\log(0.25)=-1.386\)</span>, <span class="math inline">\(t=0.1\to\log(1/9)=-2.197\)</span>. 1.6절 그림 (a)의 세로 점선 세 개가 이 값들이다.</p></li>
+<li><p><span class="math inline">\(g\)</span>가 순증가이면 <span class="math inline">\(s(X_1)&gt;s(X_0)\iff g(s(X_1))&gt;g(s(X_0))\)</span>이므로 두 사건의 확률이 같다. 동점의 처리도 같다(<span class="math inline">\(s\)</span>가 같으면 <span class="math inline">\(g(s)\)</span>도 같고, <span class="math inline">\(g\)</span>가 순증가이면 그 역도 성립). 그래서 로짓과 확률, SVM 점수와 Platt 보정 확률의 AUC가 같다.</p></li>
+<li><p>점수가 클수록 양성 확률이 작아진다는 뜻이다. 점수의 방향이 거꾸로 정의되었거나(양성과 음성의 코딩이 바뀜) 점수가 정보를 거의 담지 못해 우연히 음의 기울기가 나온 경우이다. 정상적인 분류기라면 <span class="math inline">\(a&gt;0\)</span>이어야 하고, Platt 보정은 순서를 보존한다.</p></li>
+<li><p>RBF 커널 <span class="math inline">\(\exp(-\gamma\lVert x-x_i\rVert^2)\)</span>은 <span class="math inline">\(x\)</span>가 서포트 벡터 <span class="math inline">\(x_i\)</span>들에서 멀어지면 0으로 간다. 따라서 자료에서 멀리 떨어진 점에서 <span class="math inline">\(f(x)\to b\)</span>, 즉 절편으로 돌아간다. 이상거래 자료가 드문 <span class="math inline">\((3.5,3.5)\)</span>에서는 주변에 양성 서포트 벡터의 봉우리가 거의 닿지 않아 점수가 0.40까지 떨어졌다. 참 확률은 그곳이 가장 위험하다고 말하지만, 커널은 “근처에서 본 것”만 기억한다. 위험이 극단적인 거래의 순위가 내려가니 AUC가 0.86으로 나빠졌다. 선형 커널이나 로지스틱처럼 바깥으로 단조롭게 뻗어 나가는 모형, 또는 자료 밖의 입력을 따로 걸러내는 장치가 필요하다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 7.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>실제 <span class="math inline">\(j\)</span>를 <span class="math inline">\(k\)</span>로 판정하는 비용을 <span class="math inline">\(c_{kj}\)</span>라 하자(<span class="math inline">\(k,j\in\{0,1\}\)</span>). (1) <span class="math inline">\(x\)</span>에서 “1로 판정”과 “0으로 판정”의 조건부 기대비용을 쓰고, 1로 판정해야 하는 조건이 <span class="math inline">\(p(x)\ge t^*=(c_{10}-c_{00})/\{(c_{10}-c_{00})+(c_{01}-c_{11})\}\)</span>임을 보여라. (2) 이 장의 카드 사례(<span class="math inline">\(c_{01}=20\)</span>, <span class="math inline">\(c_{10}=1\)</span>, <span class="math inline">\(c_{00}=0\)</span>)에서 잡아낸 이상거래도 처리 비용 <span class="math inline">\(c_{11}=0.5\)</span>가 든다면 <span class="math inline">\(t^*\)</span>는 얼마인가? (3) 모든 비용을 두 배로 하거나, 실제 클래스 <span class="math inline">\(j\)</span>에만 의존하는 상수를 각 열에 더해도 <span class="math inline">\(t^*\)</span>가 변하지 않음을 보여라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-24-contents" aria-controls="callout-24" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-24" class="callout-24-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>1로 판정하면 <span class="math inline">\(c_{11}p+c_{10}(1-p)\)</span>, 0으로 판정하면 <span class="math inline">\(c_{01}p+c_{00}(1-p)\)</span>이다. 1로 판정이 더 싸거나 같은 조건은 <span class="math inline">\(c_{11}p+c_{10}(1-p)\le c_{01}p+c_{00}(1-p)\)</span>, 정리하면 <span class="math inline">\((c_{10}-c_{00})(1-p)\le(c_{01}-c_{11})p\)</span>이다. 맞힌 판정이 틀린 판정보다 싸다는 자연스러운 가정(<span class="math inline">\(c_{10}&gt;c_{00}\)</span>, <span class="math inline">\(c_{01}&gt;c_{11}\)</span>) 아래에서 <span class="math inline">\(p\ge t^*\)</span>와 같다.</p></li>
+<li><p><span class="math inline">\(t^*=(1-0)/\{(1-0)+(20-0.5)\}=1/20.5=0.0488\)</span>. 처리 비용 때문에 잡아내는 것의 순이익이 20에서 19.5로 줄어 임계값이 0.0476에서 조금 올라갔다.</p></li>
+<li><p>모든 비용에 <span class="math inline">\(\lambda&gt;0\)</span>을 곱하면 분자와 분모에 <span class="math inline">\(\lambda\)</span>가 함께 곱해져 지워진다. 실제 클래스 <span class="math inline">\(j\)</span>에만 의존하는 상수 <span class="math inline">\(a_j\)</span>를 더하면(<span class="math inline">\(c_{kj}\to c_{kj}+a_j\)</span>) <span class="math inline">\(c_{10}-c_{00}\)</span>과 <span class="math inline">\(c_{01}-c_{11}\)</span>이 모두 그대로이다. 즉 결정에 필요한 것은 “같은 실제 상황에서 두 판정의 비용 차이” 둘의 비율뿐이다. 실무에서 비용을 정확한 금액으로 모르더라도, “놓친 이상거래 하나가 불필요한 전화 몇 통과 맞먹는가”만 정하면 임계값이 정해진다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 8.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(X\mid Y=0\sim N(0,1)\)</span>, <span class="math inline">\(X\mid Y=1\sim N(2,1)\)</span>, <span class="math inline">\(P(Y=1)=\pi\)</span>이다. (1) <span class="math inline">\(\pi=0.5\)</span>일 때 베이즈 분류기의 경계와 베이즈 오차를 구하라. (2) <span class="math inline">\(\pi=0.1\)</span>일 때를 구하고, “늘 0” 분류기의 오차와 비교하라. (3) (2)에서 베이즈 오차가 (1)보다 작아졌는데, 분류가 더 “쉬워진” 것인가?</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-26-contents" aria-controls="callout-26" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-26" class="callout-26-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>1로 판정하는 조건은 <span class="math inline">\(\pi\phi(x-2)\ge(1-\pi)\phi(x)\)</span>이고, 로그를 취하면 <span class="math inline">\(2x-2\ge\log\{(1-\pi)/\pi\}\)</span>, 즉 <span class="math inline">\(x\ge c=1+\frac12\log\{(1-\pi)/\pi\}\)</span>이다. <span class="math inline">\(\pi=0.5\)</span>이면 <span class="math inline">\(c=1\)</span>이고, 베이즈 오차는 <span class="math inline">\(0.5\{1-\Phi(1)\}+0.5\Phi(1-2)=\Phi(-1)=0.1587\)</span>이다.</p></li>
+<li><p><span class="math inline">\(c=1+\frac12\log 9=2.099\)</span>. 오차는 <span class="math inline">\(0.9\{1-\Phi(2.099)\}+0.1\,\Phi(0.099)=0.9\times0.0179+0.1\times0.539=0.0701\)</span>이다. “늘 0”의 오차는 0.1이다.</p></li>
+<li><p>아니다. 두 분포의 겹침(분리 정도)은 그대로이다. 오차가 준 것은 양성이 드물어져서 “대부분 0”이라고 말하기만 해도 많이 맞히기 때문이다. 실제로 경계가 2.1로 올라가, 양성의 54%(<span class="math inline">\(\Phi(0.099)\)</span>)를 놓친다. 기저율이 다른 문제의 베이즈 오차나 정확도를 직접 비교하면 안 되고, “늘 다수 범주”의 오차(여기서는 0.1)와 함께 봐야 한다. 이것이 2절 정확도의 함정의 이론적 판이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 9.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>정상 거래를 줄여 1:1로 맞춘 자료로 학습한 모형이 있고, 실제 기저율은 <span class="math inline">\(\pi=0.078\)</span>이다. (1) 이 모형이 확률 0.5와 0.9를 낸 거래의 보정된 확률을 구하라. (2) 비용 기준 임계값 <span class="math inline">\(t^*=1/21\)</span>을 보정 전 확률의 척도로 옮기면 얼마인가? 즉 보정하지 않고 1:1 모형의 확률을 그대로 쓰려면 어떤 임계값을 써야 하는가? (3) 보정 전후의 AUC가 같은 이유를 설명하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-28-contents" aria-controls="callout-28" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-28" class="callout-28-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>보정 계수는 <span class="math inline">\(\{\pi/(1-\pi)\}/\{0.5/0.5\}=0.078/0.922=0.0846\)</span>이다.</p>
+<ol type="1">
+<li><p>0.5의 오즈 1에 0.0846을 곱하면 0.0846, 확률로 <span class="math inline">\(0.0846/1.0846=0.078\)</span>이다. 1:1 모형에서 “반반”인 거래는 실제로는 기저율만큼의 위험이다. 0.9의 오즈 9에 곱하면 0.761, 확률 <span class="math inline">\(0.761/1.761=0.432\)</span>이다. 1:1 모형이 90%라고 한 거래도 실제 위험은 43%이다.</p></li>
+<li><p><span class="math inline">\(t^*=1/21\)</span>의 오즈는 <span class="math inline">\(1/20=0.05\)</span>이다. 1:1 척도의 오즈는 <span class="math inline">\(0.05/0.0846=0.591\)</span>, 확률로 <span class="math inline">\(0.591/1.591=0.371\)</span>이다. 보정하지 않은 확률에 0.371을 임계값으로 쓰면 보정한 확률에 <span class="math inline">\(1/21\)</span>을 쓴 것과 같은 결정이 나온다. 단조 변환은 결정을 바꾸지 않고 임계값의 위치만 옮기기 때문이다. 다만 확률값 자체를 보고하거나 다른 계산에 쓴다면 보정해야 한다.</p></li>
+<li><p>보정은 오즈에 양의 상수를 곱하는 것이고, 오즈에서 확률로 가는 변환도 순증가이므로 전체가 순증가 변환이다. 문제 6의 (2)에 의해 AUC는 변하지 않는다(2절 출력 0.9586 = 0.9586).</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 10.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>1-NN 분류기의 훈련오차가 0인 이유를 설명하고, 같은 <span class="math inline">\(x\)</span>에 라벨이 다른 관측치가 있으면 어떻게 되는지 말하라. (2) Cover &amp; Hart(1967)는 표본이 무한히 커지면 이진분류 1-NN의 오차가 <span class="math inline">\(R^*\le R_{1NN}\le 2R^*(1-R^*)\)</span>를 만족함을 보였다. 이 장의 베이즈 오차 <span class="math inline">\(R^*=0.0414\)</span>로 상한을 계산하고, 1.7절의 1-NN 시험오차 0.0639와 비교하라. (3) 훈련오차 대신 쓸 수 있는 오차 추정 방법을 하나 들고, 1-NN에서 그것이 훈련오차와 어떻게 다른지 설명하라.</li>
+</ol>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-30-contents" aria-controls="callout-30" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-30" class="callout-30-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>훈련 관측치 <span class="math inline">\(x_i\)</span>의 가장 가까운 훈련 이웃은 거리 0인 자기 자신이므로, 자기 라벨을 그대로 예측한다. 그래서 오차가 0이다. 같은 <span class="math inline">\(x\)</span>에 라벨이 다른 관측치가 있으면 거리 0인 이웃이 둘 이상이 되고, 동점 처리 규칙(구현에 따라 먼저 나온 관측치 등)에 따라 그중 일부는 틀린다. 연속형 변수로 만든 이 장의 자료에서는 그런 경우가 없다.</p></li>
+<li><p><span class="math inline">\(2\times0.0414\times0.9586=0.0794\)</span>. 1-NN의 시험오차 0.0639는 베이즈 오차보다 크고 상한보다 작다. 직관은 이렇다. 이웃의 라벨은 그 근처의 참 확률 <span class="math inline">\(p\)</span>로 뽑은 동전이므로, 내 라벨과 이웃 라벨이 다를 확률은 <span class="math inline">\(2p(1-p)\)</span>이다. 평균하면 대략 <span class="math inline">\(2E[p(1-p)]\)</span>이고, 이것이 상한의 출처이다. 이웃 하나의 우연을 평균으로 줄이는 것이 <span class="math inline">\(k\)</span>를 키우는 이유이다.</p></li>
+<li><p>한 관측치를 빼고 나머지로 예측하는 단일 관측치 제외 교차검증(LOOCV)이나 <span class="math inline">\(K\)</span>겹 교차검증을 쓴다. 1-NN의 LOOCV에서는 자기 자신이 빠지므로 “두 번째로 가까운 점”, 즉 진짜 이웃의 라벨로 예측하게 되어 훈련오차 0의 착시가 사라진다. kNN은 LOOCV를 거의 추가 비용 없이 계산할 수 있어 <span class="math inline">\(k\)</span>를 고를 때 많이 쓴다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 11.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>2절의 컨포멀 예측에서 보정 자료는 <span class="math inline">\(n=900\)</span>건, <span class="math inline">\(\alpha=0.1\)</span>이었다. (1) 문턱 <span class="math inline">\(\hat q\)</span>는 점수를 크기순으로 늘어놓았을 때 몇 번째 값인가? (2) 주변 포함률의 하한과 상한을 구하라. (3) 이 분할의 시험 포함률 0.869는 보장을 어긴 것인가? 보정 자료를 고정했을 때 포함률의 분포를 근거로 답하라. (4) 증상 점수가 가운데인 환자의 포함률은 0.794였다. 이것이 보장 위반이 아닌 이유와, 이를 개선하는 방법을 써라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-32-contents" aria-controls="callout-32" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-32" class="callout-32-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><span class="math inline">\(\lceil(n+1)(1-\alpha)\rceil=\lceil 901\times0.9\rceil=\lceil810.9\rceil=811\)</span>번째로 작은 값이다. 코드의 <code>np.quantile(score, np.ceil(0.9 * 901) / 900)</code>이 이것이다. <span class="math inline">\((n+1)\)</span>을 쓰는 것은 새 관측치 자신의 점수까지 포함한 <span class="math inline">\(n+1\)</span>개 사이에서 순위를 생각하기 때문이다.</p></li>
+<li><p><span class="math inline">\(0.9\le P\{Y\in C(X)\}\le0.9+1/901=0.9011\)</span>. 상한은 점수에 동점이 없을 때 성립한다.</p></li>
+<li><p>아니다. 보장된 확률은 보정 자료를 뽑는 우연까지 평균한 것이다. 보정 자료를 고정하면 그 위에서의 포함률은 <span class="math inline">\(\text{Beta}(n+1-l,\ l)\)</span>, <span class="math inline">\(l=\lfloor(n+1)\alpha\rfloor=90\)</span>을 따른다(Vovk 2012). 평균은 <span class="math inline">\(811/901=0.900\)</span>, 표준편차는 <span class="math inline">\(\sqrt{811\cdot90/(901^2\cdot902)}=0.010\)</span>이다. 여기에 시험 자료 900건의 이항 변동(표준편차 약 0.010)이 더해져 전체 표준편차가 약 0.014가 되고, 분할 200번의 실험값(0.014)과 맞는다. 0.869는 평균보다 2.2표준편차 낮은 드문 분할이지만 보장과 모순되지 않는다. 200번 평균은 0.900이었다.</p></li>
+<li><p>보장은 무작위 환자에 대한 평균(주변 포함률)이다. 특정 <span class="math inline">\(x\)</span> 또는 하위 집단의 조건부 포함률은 보장하지 않는다. 양 끝의 쉬운 환자(0.98, 0.92)가 가운데의 어려운 환자(0.79)를 메워 평균 0.9가 되었다. 개선책은 (가) 정답 확률 대신, 확률이 큰 범주부터 더해 정답까지의 누적 확률을 점수로 쓰는 APS(Romano, Sesia, Candès 2020), (나) 클래스별로 따로 문턱을 정하는 클래스 조건부(Mondrian) 컨포멀, (다) 증상 점수 구간처럼 중요한 하위 집단별로 보정하는 방법이다. 모두 어려운 환자의 집합을 키워 포함률을 올리는 대신 평균 집합 크기가 커진다. 정보가 부족한 환자에게는 큰 집합이 정직한 답이다.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+문제 12.
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>이 장의 모의 자료에서 50만 건을 새로 뽑아, 참 확률을 알 때 비용 <span class="math inline">\(C_{FN}=20\)</span>, <span class="math inline">\(C_{FP}=1\)</span>(만 원)의 기대비용을 임계값 <span class="math inline">\(t=0.01, 0.03, 1/21, 0.08, 0.2, 0.5\)</span>에서 계산하라. 0.005~0.3의 격자 300개에서 기대비용이 최소인 임계값을 찾아 이론값 <span class="math inline">\(1/21\)</span>과 비교하라. 끝으로 훈련 자료 2,000건으로 적합한 <strong>선형 항만의</strong> 로지스틱 회귀에 <span class="math inline">\(t=1/21\)</span>을 쓸 때의 기대비용을 계산하고, 결과를 1.7절의 2차항 로지스틱(0.2491)과 비교해 해석하라.</p>
+</div>
+</div>
+<div class="solution callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-34-contents" aria-controls="callout-34" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+풀이
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-34" class="callout-34-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 문제 12. 비용 C_FN=20, C_FP=1에서 몬테카를로로 베이즈 위험과 임계값의 효과 확인</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">12</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>sim <span class="op">=</span> draw(<span class="dv">500_000</span>, rng)<span class="op">;</span> p <span class="op">=</span> sim.p.to_numpy()</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>risk <span class="op">=</span> <span class="kw">lambda</span> yh: np.mean(np.where(yh <span class="op">==</span> <span class="dv">1</span>, <span class="fl">1.0</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> p), <span class="fl">20.0</span> <span class="op">*</span> p))</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>ts <span class="op">=</span> np.r_[<span class="fl">0.01</span>, <span class="fl">0.03</span>, <span class="dv">1</span> <span class="op">/</span> <span class="dv">21</span>, <span class="fl">0.08</span>, <span class="fl">0.2</span>, <span class="fl">0.5</span>]</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> ts:</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"t = </span><span class="sc">{</span>t<span class="sc">:.4f}</span><span class="ss">: 기대 비용 </span><span class="sc">{</span>risk((p <span class="op">&gt;=</span> t).astype(<span class="bu">int</span>))<span class="sc">:.4f}</span><span class="ss">만 원"</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> np.linspace(<span class="fl">0.005</span>, <span class="fl">0.3</span>, <span class="dv">300</span>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>best <span class="op">=</span> grid[np.argmin([risk((p <span class="op">&gt;=</span> t).astype(<span class="bu">int</span>)) <span class="cf">for</span> t <span class="kw">in</span> grid])]</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"격자 최솟점 </span><span class="sc">{</span>best<span class="sc">:.4f}</span><span class="ss">, 이론값 1/21 = </span><span class="sc">{</span><span class="dv">1</span> <span class="op">/</span> <span class="dv">21</span><span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> LogisticRegression(C<span class="op">=</span><span class="fl">1e6</span>).fit(tr[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]], tr.y)      <span class="co"># 선형 로지스틱</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>ph <span class="op">=</span> m.predict_proba(sim[[<span class="st">"x1"</span>, <span class="st">"x2"</span>]])[:, <span class="dv">1</span>]</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"선형 로지스틱 + t=1/21: </span><span class="sc">{</span>risk((ph <span class="op">&gt;=</span> <span class="dv">1</span> <span class="op">/</span> <span class="dv">21</span>).astype(<span class="bu">int</span>))<span class="sc">:.4f}</span><span class="ss">만 원 "</span></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"(베이즈 </span><span class="sc">{</span>risk((p <span class="op">&gt;=</span> <span class="dv">1</span> <span class="op">/</span> <span class="dv">21</span>).astype(<span class="bu">int</span>))<span class="sc">:.4f}</span><span class="ss">)"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>t = 0.0100: 기대 비용 0.3427만 원</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>t = 0.0300: 기대 비용 0.2565만 원</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>t = 0.0476: 기대 비용 0.2480만 원</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>t = 0.0800: 기대 비용 0.2597만 원</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>t = 0.2000: 기대 비용 0.3526만 원</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>t = 0.5000: 기대 비용 0.6144만 원</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>격자 최솟점 0.0474, 이론값 1/21 = 0.0476</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>선형 로지스틱 + t=1/21: 0.2581만 원 (베이즈 0.2480)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>기대비용은 거래마다 “판정이 1이면 <span class="math inline">\(1\times(1-p)\)</span>, 0이면 <span class="math inline">\(20\times p\)</span>”를 평균한 것이다. 참 확률을 쓰므로 라벨의 우연이 빠진다. 격자 최솟점 0.0474는 이론값 0.0476과 격자 간격(약 0.001) 안에서 일치한다. 비용 곡선은 최솟점 근처에서 평평하다. 임계값을 0.03이나 0.08로 잡아도 비용은 최솟값보다 3~5% 많을 뿐이다. 반면 0.2에서는 42%, 0.5에서는 148% 많다. 따라서 비용의 정확한 값을 모르더라도 대략의 비율만 맞추면 대부분의 이득을 얻는다. 0.5라는 기본값이 가장 큰 손해이다.</p>
+<p>선형 로지스틱은 같은 임계값에서 0.2581만 원으로, 베이즈 비용(0.2480)보다 4.1% 많다. 2차항 로지스틱(0.2491, 0.4% 많음)과의 차이는 상호작용과 곡선을 빠뜨려 확률이 틀어진 대가이다(1.4절의 평균 <span class="math inline">\(\lvert\hat p-p\rvert\)</span> 0.0106 대 0.0026). 이 손해는 임계값을 아무리 잘 골라도 사라지지 않는다. 임계값은 확률의 순서를 바꾸지 못하기 때문이다. 결정 규칙을 고치는 일(임계값)과 확률을 고치는 일(모형)은 서로 다른 일이다.</p>
+</div>
+</div>
+</div>
+
+
 </section>
 
 </main> <!-- /main -->
