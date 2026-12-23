@@ -1,509 +1,1180 @@
 ---
-title: "설명가능 AI"
+title: "인과추론. 2. 설명가능 AI: 설명은 원인이 아니다"
 author: "권세혁"
 ---
 
+::: {.callout-note icon=false title="이 장에서 배우는 것"}
+- 머신러닝을 인과추론에 쓰는 바른 방법: **이중/비편향 머신러닝(DML)**에서 직교화와 교차적합을 하나씩 빼 보며 각 장치가 무엇을 막는지 확인하기
+- 효과가 사람마다 다를 때(CATE): S·T·X·DR 학습기와 **인과 숲(causal forest)**을 참 효과를 아는 자료로 채점하고, "효과가 큰 집단" 탐색이 우연을 발견으로 착각하는 과정 보기
+- 예측 설명과 인과 설명의 차이: 원인이 측정되지 않으면 대리변수가 SHAP 1위가 되고, 그 변수를 바꾸면 아무 일도 일어나지 않는다
+- 캘리포니아 주택자료 하나로 **MDI·퍼뮤테이션 중요도·LIME·SHAP·PDP/ICE·ALE**를 나란히 적용하고, 설명이 서로 엇갈리는 이유(상관, 커널 폭, $v(S)$의 정의) 이해하기
+- Shapley 값의 네 공리와 관측·개입 SHAP의 차이, 그리고 작은 예제에서 Shapley 값을 손으로 계산하기
+- 책임 있는 AI: 편향의 출처, **COMPAS 자료**로 재현하는 공정성 불가능성 정리(보정 대 오류율 균형), 집단별 문턱과 그 비용
+- 2년 사이 달라진 환경: EU AI Act와 한국 AI 기본법, 개인정보보호법의 자동화된 결정 설명요구권, 반사실 설명과 구제 가능성, 대형 언어모형 설명의 충실성
+:::
+
+지난봄 한 시중은행의 비대면 신용대출 심사에서 거절 통보를 받은 고객이 있다고 하자(가상의 예다). 2024년 3월부터 시행된 개정 개인정보보호법은 완전히 자동화된 결정에 대해 정보주체가 설명을 요구하고 거부할 수 있는 권리를 두었으므로, 이 고객은 거절 이유를 설명해 달라고 요청했다. 일주일 뒤 은행이 보낸 답변에는 세 줄이 적혀 있었다. "귀하의 대출 거절에 가장 크게 영향을 준 요인은 ① 최근 6개월 신용조회 건수, ② 거주 지역, ③ 근속 기간입니다." 심사 모형의 SHAP 값 상위 세 변수를 그대로 옮긴 것이다. 고객은 다시 묻는다. "그러면 조회 건수를 줄이면 승인됩니까? 이사를 가야 합니까? 거주 지역이 왜 신용과 관계가 있습니까?" 은행은 답하지 못한다. SHAP 값은 **모형이 무엇에 기대어 예측했는가**를 말할 뿐, **무엇을 바꾸면 결과가 바뀌는가**나 **그 기댐이 정당한가**를 말하지 않기 때문이다. 이 장은 그 세 질문을 구분하는 장이다. 첫째 질문은 설명가능 AI(XAI)가, 둘째는 인과추론이, 셋째는 공정성과 책임의 문제가 다룬다.
+
+2년 전 이 노트는 인과추론 단원의 둘째 장으로, 머신러닝과 인과의 결합(인과 숲, DML), 설명가능 AI(중요도, LIME, SHAP), 책임 있는 AI(편향, 공정성, 책임 구조)를 한 장에 묶었다. 세 주제를 "예측 기여는 인과효과가 아니다"라는 한 줄로 꿰고, DML의 철학을 "예측은 ML에게 맡기고, 인과효과는 직교화된 잔차 회귀로 뽑는다"로 요약한 것은 지금 보아도 좋은 정리다. 그러나 다시 채점해 보니 고칠 곳과 채울 곳이 많았다.
+
+**첫째, 원고가 깨져 있었다.** 문서 변환 과정에서 따옴표가 모두 `["]{dir="rtl"}` 같은 오른쪽에서 왼쪽으로 쓰는 문자 표기로 바뀌어 있었고, 본문 곳곳에 `\\theta`, `\\tau`가 수식이 아닌 글자로 찍혀 있었다. 잔차의 물결표는 `\overset{˜}{Y}`라는 깨진 기호로, "XAI 중요도 ≠ 인과효과"라는 핵심 식은 짝이 맞지 않는 수식으로 남아 있었다. 공정성 절에서는 "보정(calibration)"이 목록 밖으로 떨어져 나가고 "TPR과"가 앞 문장에 붙어 있었다. **둘째, DML의 잔차 식이 틀렸다.** 원래 노트는 $\tilde Y=Y-\hat g(X)$로 썼는데, $g$는 구조식 $Y=\theta T+g(X)+\varepsilon$의 교란 함수이고 $Y$의 조건부기대가 아니다. 잔차는 $\ell(X)=\mathbb{E}[Y\mid X]=\theta m(X)+g(X)$를 빼서 $\tilde Y=Y-\hat\ell(X)$로 만들어야 한다. 게다가 같은 기호 $m$을 한 번은 $\mathbb{E}[Y\mid X]$로, 한 번은 $\mathbb{E}[T\mid X]$로 썼다. 이 장은 기호를 정리하고, 모의실험으로 $T$만 잔차화하거나 교차적합을 빼면 무엇이 무너지는지 보인다.
+
+**셋째, 퍼뮤테이션 중요도의 부호가 뒤집혀 있었다.** 원래 식은 "원래 손실 − 섞은 뒤 손실"이어서, 그대로 계산하면 중요한 변수일수록 음수가 나온다. **넷째, 인과 숲의 설명이 얇았다.** "효과가 비슷한 사람끼리 비교한다"는 직관은 맞지만, 정직성(honesty), 분할 기준, 신뢰구간이라는 인과 숲의 세 핵심이 빠져 있었고 실험이 없었다. 이 장은 참 효과 $\tau(x)$를 아는 자료로 여섯 가지 CATE 추정법을 채점하고(인과 숲의 PEHE 0.200, T-학습기 0.652, 규제 없는 DR-학습기 2.307), 효과가 모두 같은 자료에서도 "효과 상위 20%" 집단이 같은 자료로는 6.14만큼 커 보이는 과정을 보인다.
+
+**다섯째, SHAP 설명이 부정확했다.** 원래 노트는 SHAP의 강점을 "일관성과 비교 가능성"이라고 했지만, Shapley 값을 정당화하는 것은 효율성·대칭성·더미·가법성의 네 공리다. 더 중요하게, "변수 집합 $S$만 알 때의 예측값" $v(S)$를 관측 분포로 정의하느냐 개입으로 정의하느냐에 따라 같은 모형의 SHAP 값이 달라진다는 사실이 빠져 있었다. 캘리포니아 자료에서 이 선택 하나로 중위 소득의 순위가 2위에서 3위로 바뀐다. **여섯째, 공정성의 불가능성을 근거 없이 말했다.** "모든 공정성 기준을 동시에 만족할 수 없다"는 문장은 맞지만, 어떤 정리이고 어떤 사례에서 드러났는지가 없었다. 이 장은 ProPublica가 공개한 COMPAS 자료로 그 논쟁을 재현한다. 점수는 두 인종 집단에서 거의 똑같이 보정되어 있는데(같은 점수면 비슷한 재범률), 흑인 피고의 거짓 양성률은 0.423, 백인 피고는 0.220이다. Chouldechova(2017)의 항등식이 이 둘이 함께 일어날 수밖에 없는 이유를 보여 준다.
+
+**일곱째, 실제 자료와 코드가 하나도 없었다.** 원래 노트는 수식과 서술만으로 되어 있었고, 단원 목차가 약속한 부분의존 그림(PDP)도 없었다. 이 장은 모든 주장을 실험으로 확인한다. DML 모의실험, CATE 채점, 귀무 이질성 실험, 대리변수 실험, 캘리포니아 주택자료의 중요도·LIME·SHAP·PDP·ICE·ALE, COMPAS 공정성 분석이다. **여덟째, 2년 사이의 변화가 없었다.** EU AI Act가 2024년에 발효되어 고위험 AI의 설명·기록 의무가 단계적으로 시행되고 있고, 한국은 2025년 1월 「인공지능 발전과 신뢰 기반 조성 등에 관한 기본법」(AI 기본법)을 공포해 2026년 1월부터 시행하고 있다. 개인정보보호법의 자동화된 결정 대응권, 반사실 설명과 구제 가능성(recourse), 사후 설명을 속이는 공격(Slack 외, 2020), 해석 가능한 모형을 쓰라는 Rudin(2019)의 주장, 대형 언어모형이 내놓는 설명의 충실성 문제, 신경망 내부를 해부하는 기계적 해석가능성(mechanistic interpretability)도 이번에 보충했다. 덧붙여, 제목은 "설명가능 AI"인데 첫 장은 인과 머신러닝이다. 원래 구성을 존중해 순서는 그대로 두되, 1장이 "인과 질문에 ML을 쓰는 법", 2장이 "예측 모형을 설명하는 법", 3장이 "그 예측을 사람에게 쓸 때의 책임"이라는 흐름으로 읽히도록 장 사이의 연결을 보강했다. 새 제목의 부제 "설명은 원인이 아니다"가 세 장을 꿰는 한 줄이다.
+
+| 절 | 주제 | 사례에서 다시 보는 것 |
+|:---|:---|:---|
+| 1장 1절 | 인과효과와 예측오차 | 정규화 편향과 과적합 편향이 인과 모수로 새는 경로 |
+| 1장 2절 | 인과 숲 | 여섯 CATE 추정법의 채점(PEHE), 귀무 이질성에서 "효과 큰 집단"의 착시 |
+| 1장 3절 | DML | 직교화·교차적합을 하나씩 뺀 소거 실험(OLS 0.901 → DML 0.488) |
+| 2장 1절 | 예측 설명과 인과 설명 | 원인이 빠지면 대리변수가 SHAP 1위가 된다 |
+| 2장 2절 | 변수 중요도 | MDI와 퍼뮤테이션의 순위 불일치, 복사 변수가 중요도를 나눠 갖기 |
+| 2장 3절 | LIME | 커널 폭 0.5·2.12·5에서 같은 관측치의 설명이 바뀐다 |
+| 2장 4절 | SHAP | 네 공리, 관측 대 개입 $v(S)$, 블록 그룹 하나의 가법 분해 |
+| 2장 5절 | 번역 가능성과 안정성 | PDP·ICE·ALE, 상관된 변수에서 PDP가 효과를 눕히는 이유 |
+| 3장 1절 | 편향의 출처 | 측정·표본·라벨·배치 단계의 편향, 의료비를 건강의 대리로 쓴 알고리즘 |
+| 3장 2절 | 공정성의 불가능성 | COMPAS의 보정과 거짓 양성률 격차, Chouldechova 항등식 |
+| 3장 3절 | 운영과 책임 구조 | 비용 기반 문턱, 모형 카드, EU AI Act·AI 기본법·개인정보보호법 |
+
 ### Chapter 1. ML과 인과의 결합
 
-머신러닝(ML)은 $\mathbb{E}\lbrack Y \mid X\rbrack$ 또는
-$\mathbb{P}(Y = 1 \mid X)$ 같은 예측 문제에서 뛰어난 성능을 보인다.
-그러나 ML 모델을 그대로 인과효과 추정에 사용하면 편향이 생길 수 있다.
+머신러닝(ML)은 $\mathbb{E}[Y\mid X]$나 $\mathbb{P}(Y=1\mid X)$ 같은 예측 문제에서 뛰어난 성능을 보인다. 그러나 ML 모형을 그대로 인과효과 추정에 쓰면 편향이 생길 수 있다. 이유는 세 가지다.
 
-그 이유는 첫째, ML은 예측오차를 최소화하도록 학습되므로 인과효과처럼
-["]{dir="rtl"}미세한 평균 차이"를 안정적으로 식별하는 목표와 일치하지
-않을 수 있기 때문이다.
+첫째, ML은 예측오차를 최소화하도록 학습되므로, 인과효과처럼 "미세한 평균 차이"를 안정적으로 식별하는 목표와 일치하지 않을 수 있다. 예측오차를 줄이는 데는 처치 변수 $T$보다 강력한 예측변수가 훨씬 중요할 수 있고, 그러면 모형은 $T$의 효과를 정확히 잡는 데 관심을 두지 않는다. 둘째, 관측자료에서는 처치 $T$가 선택적으로 배정되므로 선택편의가 있고, 이를 제거하지 않은 채 예측력을 높이면 오히려 편향이 강화될 수 있다. 앞 노트에서 본 대로, 처치의 결과로 생긴 변수(매개변수, 충돌변수)를 예측력이 좋다는 이유로 넣으면 효과 추정이 망가진다. 셋째, Lasso나 능형 회귀 같은 규제(regularization) 기반 학습은 모형을 안정시키는 대신 계수를 수축(shrinkage)시키므로, 인과 모수(특히 $\theta$나 $\tau$)에 직접 적용하면 **정규화 편향**이 생긴다. 규제의 강도는 예측오차를 기준으로 고르므로, 인과 모수의 편향을 줄이는 방향과 일치할 이유가 없다.
 
-둘째, 관측자료에서는 처치 T가 선택적으로 배정되므로 선택편의가 존재하며,
-이를 제거하지 않은 채 예측력을 높이면 오히려 편향이 강화될 수 있다.
-
-셋째, Lasso나 규제(regul.) 기반 학습은 모형을 안정화하는 대신 계수를
-수축(shrinkage)시키므로, 인과모수(특히 $\tau$)에 직접 적용하면 정규화
-편향이 발생할 수 있다.
-
-이 때문에 최근의 인과-ML 방법들은 ["]{dir="rtl"}인과식에서 관심 모수"와
-["]{dir="rtl"}복잡한 함수(교란/예측 부분)"를 분리하고, 함수 추정은 ML로
-유연하게 수행하되 관심 모수는 편향에 둔감한 형태로 추정하도록 설계한다.
-
-이 절에서는 대표적으로 Causal Forest(이질적 효과 추정)와 Double Machine
-Learning(DML, 이중/직교화 추정)을 다룬다.
+이 때문에 최근의 인과 ML 방법은 "인과식에서의 관심 모수"와 "복잡한 함수(교란과 예측 부분)"를 분리하고, 함수 추정은 ML로 유연하게 하되 관심 모수는 편향에 둔감한 형태로 추정하도록 설계한다. 이 장에서는 대표적으로 인과 숲(causal forest, 이질적 효과 추정)과 이중/비편향 머신러닝(DML, double/debiased machine learning)을 다룬다. 두 방법은 2018년 전후에 나왔지만(Wager와 Athey, 2018; Chernozhukov 외, 2018), 지난 2년 사이 `econml`, `DoubleML`, R의 `grf` 같은 패키지가 성숙하면서 정책 평가와 산업계 실험 분석의 표준 도구가 되었다. 표준 도구가 되었다는 것은 잘못 쓰기도 쉬워졌다는 뜻이다. 이 장의 실험은 각 장치를 하나씩 빼 보면서, 그 장치가 무엇을 막는지 확인한다.
 
 #### 1\. 배경: 인과효과는 평균의 차이이며, ML은 예측오차 최소화 문제이다
 
-관측자료에서 ATE는 잠재결과 관점으로
-$\mathbb{E}\lbrack Y(1) - Y(0)\rbrack$이고, 식별 가정 하에서는
-$\text{ATE} = \mathbb{E}\lbrack\mathbb{E}(Y \mid T = 1,X) - \mathbb{E}(Y \mid T = 0,X)\rbrack$로
-표현된다.
+관측자료에서 ATE는 잠재결과로 $\mathbb{E}[Y(1)-Y(0)]$이고, 앞 노트(인과추론 개념)의 식별 가정(조건부 교환가능성, 겹침, SUTVA) 아래에서는
 
-이 식은 결과모형
-$m(t,x) = \mathbb{E}\lbrack Y \mid T = t,X = x\rbrack$을 정확히 추정하면
-ATE를 구할 수 있음을 의미하지만, 실제로는 $m(t,x)$가 복잡하고 고차원일
-수 있으며, 또한 단순히 m을 잘 맞춘다고 해서 $\tau$가 자동으로 편향 없이
-추정되는 것은 아니다.
+$$\text{ATE}=\mathbb{E}\big[\mu(1,X)-\mu(0,X)\big],\qquad \mu(t,x)=\mathbb{E}[Y\mid T=t,X=x]$$
 
-특히 T와 X의 관계(처치 배정 메커니즘)까지 고려해야 하며, 이 과정에서
-과적합, 변수선택, 정규화가 인과효과 추정에 부정적 영향을 줄 수 있다.
-따라서 ["]{dir="rtl"}예측은 ML"이라는 사실만으로 ["]{dir="rtl"}인과도
-ML"이 되지는 않는다.
+로 쓸 수 있다. 원래 노트는 결과모형을 $m(t,x)$로 썼는데, 뒤에서 $m$을 처치모형에 쓰므로 여기서는 $\mu$로 바꾼다. 이 식은 결과모형 $\mu(t,x)$를 정확히 추정하면 ATE를 구할 수 있다는 뜻이다(앞 노트의 g-계산). 그러나 실제로 $\mu(t,x)$는 복잡하고 고차원일 수 있으며, $\mu$를 잘 맞춘다고 효과가 자동으로 편향 없이 추정되는 것도 아니다.
+
+이유를 조금 더 정확히 쓰자. ML로 $\hat\mu$를 학습해 그대로 평균 내는 **대입(plug-in) 추정량** $\frac1n\sum_i[\hat\mu(1,X_i)-\hat\mu(0,X_i)]$의 오차는 대략 $\hat\mu$의 오차에 비례한다. 유연한 ML 추정량은 오차가 $n^{-1/2}$보다 느리게 줄어들므로(규제와 평활화가 편향을 남기기 때문이다), 대입 추정량의 편향도 $n^{-1/2}$보다 느리게 줄고 신뢰구간이 엉뚱한 곳에 놓인다. 여기에 두 가지 편향이 겹친다. 하나는 **정규화 편향**이다. 변수 선택이나 수축이 교란변수의 계수를 0 쪽으로 당기면, 그 교란변수를 통해 들어오는 편향이 일부 남는다. 특히 처치 $T$와 강하게 상관된 교란변수일수록 결과 예측에는 덜 필요해 보여(같은 정보를 $T$가 주니까) 탈락하기 쉬운데, 바로 그 변수가 교란 통제에 가장 중요하다. 다른 하나는 **과적합 편향**이다. 같은 자료로 함수를 학습하고 그 자료에서 효과를 계산하면, 모형이 외운 잡음이 효과 추정에 스며든다.
+
+그래서 처치 배정 메커니즘, 곧 $T$와 $X$의 관계까지 고려해야 한다. DML과 이중 강건(AIPW) 추정량이 공통으로 쓰는 해법은 결과모형과 처치모형을 **둘 다** 추정해, 한쪽의 오차가 다른 쪽에 곱해져서만 효과에 들어가도록 식을 짜는 것이다. 두 모형의 오차가 각각 $n^{-1/4}$보다 빨리 줄기만 하면, 그 곱은 $n^{-1/2}$보다 빨리 줄어 효과 추정량은 마치 두 함수를 알고 있는 것처럼 행동한다. 이 성질을 **네이만 직교성**(Neyman orthogonality)이라고 하며, 3절에서 모의실험으로 확인한다. 따라서 "예측은 ML로 잘 된다"는 사실만으로 "인과도 ML로 된다"가 되지는 않는다. 예측은 ML에 맡기되, 효과를 뽑는 마지막 식은 따로 설계해야 한다.
 
 #### 2\. Causal Forest 개념
 
 **목표는 평균효과가 아니라 이질적 효과이다**
 
-Causal Forest는 ATE 하나를 추정하는 데서 더 나아가, 공변량 X=x를 가진
-집단에서의 조건부 평균 처치효과(CATE)를 추정하는 것을 목표로 한다.
+인과 숲은 ATE 하나를 추정하는 데서 더 나아가, 공변량 $X=x$를 가진 집단의 조건부 평균 처치효과(CATE)를 추정하는 것을 목표로 한다.
 
-$\tau(x) = \mathbb{E}\lbrack Y(1) - Y(0) \mid X = x\rbrack$. 이는
-["]{dir="rtl"}누구에게 정책이 더 잘 듣는가"라는 질문을 정량화하는
-방식이다. 예컨대 동일한 정책이라도 저소득층, 고령층, 특정 지역에서
-효과가 더 클 수 있으며, 이러한 이질성을 탐색하는 것이 정책 설계와
-타게팅에 중요해질 수 있다.
+$$\tau(x)=\mathbb{E}[Y(1)-Y(0)\mid X=x]$$
 
-기본 아이디어는 [']{dir="rtl"}효과가 비슷한 사람들끼리[']{dir="rtl"}
-비교하는 것이다
+이는 "누구에게 정책이 더 잘 듣는가"라는 질문을 정량화하는 방식이다. 같은 정책이라도 저소득층, 고령층, 특정 지역에서 효과가 더 클 수 있으며, 이러한 이질성을 탐색하는 것이 정책 설계와 대상 선정(targeting)에 중요할 수 있다. 앞 노트의 식별 가정 아래에서 $\tau(x)=\mu(1,x)-\mu(0,x)$이므로, 문제는 결국 두 회귀함수의 **차이**를 잘 추정하는 것이다. 그런데 두 회귀함수를 각각 잘 추정하는 것과 그 차이를 잘 추정하는 것은 같은 문제가 아니다. 결과의 변동 대부분은 효과가 아니라 기준 수준 $\mu(0,x)$에서 오므로, 각 함수의 작은 오차가 차이에서는 큰 오차가 된다.
 
-랜덤포레스트는 예측을 위해 X 공간을 분할하여 비슷한 관측치들을 같은
-잎(leaf)에 모으고 평균을 내는 방식이다. Causal Forest는 예측값 자체가
-아니라 ["]{dir="rtl"}처치에 따른 결과 차이"가 잎 내부에서 잘 비교되도록
-분할을 설계한다.
+**메타 학습기: 예측 모형으로 CATE를 만드는 네 가지 방법**
 
-즉, 잎 노드 안에서는 처치집단과 비처치집단이 충분히 섞여 있고(겹침),
-공변량이 유사하므로, 잎 내부의 차이가 그 지역의 국소적 인과효과를
-반영하도록 만든다.
+인과 숲을 보기 전에, 임의의 예측 모형으로 CATE를 추정하는 **메타 학습기**(meta-learner, Künzel 외, 2019)를 정리해 두자.
 
-간단한 형태로는 다음과 같이 생각할 수 있다. $X = x$ 주변의 가중치
-$w_{i}(x)$를 포레스트가 만들어 준다고 하면,
-$\widehat{\tau}(x) = \overset{n}{\sum_{i = 1}}w_{i}(x) \cdot {\widehat{\psi}}_{i}$.
-여기서 ${\widehat{\psi}}_{i}$는 관측치 i가 기여하는 ["]{dir="rtl"}국소적
-효과 정보"이다. 실제 구현에서는 잎 내부에서의 처치-비처치 평균 차이,
-혹은 잔차 기반의 점수 등을 이용한다.
+| 학습기 | 방법 | 강점과 약점 |
+|:---|:---|:---|
+| S-학습기 | $T$를 변수 하나로 넣은 모형 하나 $\hat\mu(x,t)$, $\hat\tau=\hat\mu(x,1)-\hat\mu(x,0)$ | 단순, 그러나 규제가 $T$의 효과를 0 쪽으로 당길 수 있음 |
+| T-학습기 | 처치군·대조군에 모형을 따로 적합, $\hat\tau=\hat\mu_1(x)-\hat\mu_0(x)$ | 두 모형의 잡음이 차이에 그대로 남음 |
+| X-학습기 | 상대 집단 모형으로 개인별 효과를 대치한 뒤 다시 회귀, 성향점수로 가중 | 집단 크기가 불균형할 때 유리 |
+| DR-학습기 | AIPW 의사결과 $\hat\psi_i$를 $X$에 회귀(Kennedy, 2023) | 이중 강건, 그러나 $\hat\psi$의 분산이 커서 마지막 단계의 규제가 중요 |
+
+**기본 아이디어는 '효과가 비슷한 사람들끼리' 비교하는 것이다**
+
+랜덤 포레스트는 예측을 위해 $X$ 공간을 분할해 비슷한 관측치를 같은 잎(leaf)에 모으고 평균을 내는 방식이다. 인과 숲은 예측값 자체가 아니라 "처치에 따른 결과 차이"가 잎 안에서 잘 비교되도록 분할을 설계한다. 곧 잎 안에서는 처치군과 대조군이 충분히 섞여 있고(겹침) 공변량이 비슷하므로, 잎 안의 차이가 그 지역의 국소적 인과효과를 반영하도록 만든다. 원래 노트가 말하지 않은 세 가지 장치가 이 아이디어를 실제 추정량으로 만든다.
+
+첫째는 **분할 기준**이다. 예측 나무는 자식 노드 안의 결과 분산이 줄어드는 분할을 고르지만, 인과 나무는 두 자식 노드의 효과 추정값이 **서로 많이 다른** 분할을 고른다. 이를 효과의 이질성을 최대화하는 기준이라고 한다(Athey와 Imbens, 2016). 둘째는 **정직성**(honesty)이다. 각 나무에서 표본을 둘로 나누어, 한쪽으로 분할 구조를 정하고 다른 쪽으로 잎 안의 효과를 추정한다. 같은 자료로 분할과 추정을 함께 하면, 우연히 효과가 커 보이는 곳을 골라 분할하고 그 곳의 효과를 같은 자료로 재므로 이질성이 과장된다. 아래의 귀무 실험이 바로 그 과장을 보인다. 셋째는 **국소 적률 방정식**이다. 일반화 랜덤 포레스트(GRF, Athey, Tibshirani와 Wager, 2019)는 숲을 "$x$ 주변의 가중치 $w_i(x)$를 만들어 주는 장치"로 보고, 그 가중치로 잔차 회귀를 푼다.
+
+$$\hat\tau(x)=\frac{\sum_{i=1}^{n}w_i(x)\,\tilde T_i\,\tilde Y_i}{\sum_{i=1}^{n}w_i(x)\,\tilde T_i^{\,2}},\qquad \tilde Y_i=Y_i-\hat\ell(X_i),\;\; \tilde T_i=T_i-\hat m(X_i)$$
+
+$w_i(x)$는 나무들에서 $i$가 $x$와 같은 잎에 들어간 빈도(잎 크기로 나눈 것)의 평균이다. 원래 노트의 식 $\hat\tau(x)=\sum_i w_i(x)\hat\psi_i$는 이 식을 "관측치별 효과 정보 $\hat\psi_i$의 가중평균"으로 단순화한 것이고, 합 기호가 깨져 있었다. 잔차 $\tilde Y,\tilde T$는 3절의 DML과 똑같은 직교화다. `econml`의 `CausalForestDML`이 이름에 DML을 붙인 이유가 그것이다. Wager와 Athey(2018)는 정직한 나무를 무작위 부분표본으로 키우면 $\hat\tau(x)$가 점근적으로 정규분포를 따름을 보였으므로, 인과 숲은 점추정과 함께 **신뢰구간**을 준다. 이것이 메타 학습기와 다른 점이다.
+
+참 효과 $\tau(x)=1+1.5\tanh(2x_1)$을 아는 자료(효과가 $x_1$에 따라 −0.5에서 2.5까지 변하고, 처치 배정이 $x_1$과 $x_2$에 의존하는 관측자료)를 만들어, 다섯 가지 방법을 채점해 보자. 채점 기준은 새 표본 2,000명에서 추정 효과와 참 효과의 평균제곱근 오차(PEHE, precision in estimation of heterogeneous effects)와 상관이다.
+
+```python
+# 이질적 효과(CATE): 참 tau(x)를 아는 자료로 다섯 방법을 채점한다
+import numpy as np, warnings
+from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+from sklearn.ensemble import HistGradientBoostingClassifier as HGC
+from sklearn.model_selection import KFold
+from econml.dml import CausalForestDML
+warnings.filterwarnings("ignore")
+
+def tau_f(X):                                  # 참 효과: x1에 따라 -0.5 ~ 2.5
+    return 1 + 1.5 * np.tanh(2 * X[:, 0])
+
+def gen(n, rng, p=6):
+    X = rng.uniform(-2, 2, (n, p))
+    e = 1 / (1 + np.exp(-(0.8 * X[:, 0] + 0.8 * np.sin(2 * X[:, 1]))))
+    T = rng.binomial(1, e)
+    Y0 = 2 * np.sin(2 * X[:, 1]) + X[:, 2] ** 2 + 0.5 * X[:, 3]
+    Y = Y0 + T * tau_f(X) + rng.normal(0, 1, n)
+    return X, T, Y
+
+rng = np.random.default_rng(7)
+X, T, Y = gen(4000, rng)
+Xt, _, _ = gen(2000, np.random.default_rng(8))   # 채점용 새 표본
+tt = tau_f(Xt)
+reg = lambda: HGB(max_iter=300, learning_rate=0.05)
+est = {}
+
+s = reg().fit(np.column_stack([X, T]), Y)                    # S-learner
+est["S-learner"] = (s.predict(np.column_stack([Xt, np.ones(2000)]))
+                    - s.predict(np.column_stack([Xt, np.zeros(2000)])))
+m1 = reg().fit(X[T == 1], Y[T == 1]); m0 = reg().fit(X[T == 0], Y[T == 0])
+est["T-learner"] = m1.predict(Xt) - m0.predict(Xt)            # T-learner
+
+d1 = Y[T == 1] - m0.predict(X[T == 1])                        # X-learner
+d0 = m1.predict(X[T == 0]) - Y[T == 0]
+g = HGC(max_iter=200).fit(X, T)
+ex = g.predict_proba(Xt)[:, 1]
+est["X-learner"] = (ex * reg().fit(X[T == 0], d0).predict(Xt)
+                    + (1 - ex) * reg().fit(X[T == 1], d1).predict(Xt))
+
+n = len(Y); mu1, mu0, eh = np.zeros(n), np.zeros(n), np.zeros(n)
+for tr, te in KFold(5, shuffle=True, random_state=0).split(X):  # DR-learner
+    a, b = tr[T[tr] == 1], tr[T[tr] == 0]
+    mu1[te] = reg().fit(X[a], Y[a]).predict(X[te])
+    mu0[te] = reg().fit(X[b], Y[b]).predict(X[te])
+    eh[te] = np.clip(HGC(max_iter=200).fit(X[tr], T[tr])
+                     .predict_proba(X[te])[:, 1], 0.02, 0.98)
+psi = (mu1 - mu0 + T * (Y - mu1) / eh - (1 - T) * (Y - mu0) / (1 - eh))
+est["DR-learner"] = reg().fit(X, psi).predict(Xt)   # 최종 단계도 같은 학습기
+smooth = HGB(max_iter=100, learning_rate=0.05, min_samples_leaf=200)
+est["DR, smooth final"] = smooth.fit(X, psi).predict(Xt)  # 최종 단계를 규제
+print(f"sd of DR pseudo-outcome {psi.std():.2f} vs sd of Y {Y.std():.2f}")
+
+cf = CausalForestDML(model_y=reg(), model_t=HGC(max_iter=200),
+                     discrete_treatment=True, n_estimators=400,
+                     min_samples_leaf=10, random_state=0).fit(Y, T, X=X)
+est["causal forest"] = cf.effect(Xt)
+lo, hi = cf.effect_interval(Xt, alpha=0.05)
+
+print(f"true ATE on test sample {tt.mean():.3f}; sd of true tau(x) {tt.std():.3f}")
+print(f"{'method':16s} {'ATE':>6s} {'PEHE':>6s} {'corr':>6s}")
+for k, v in est.items():
+    pehe = np.sqrt(np.mean((v - tt) ** 2))
+    print(f"{k:16s} {v.mean():6.3f} {pehe:6.3f} {np.corrcoef(v, tt)[0, 1]:6.3f}")
+print(f"causal forest 95% CI coverage of true tau(x): "
+      f"{np.mean((lo <= tt) & (tt <= hi)):.2f}")
+```
+
+```{.default}
+sd of DR pseudo-outcome 6.92 vs sd of Y 2.44
+true ATE on test sample 1.009; sd of true tau(x) 1.295
+method              ATE   PEHE   corr
+S-learner         1.064  0.434  0.943
+T-learner         1.053  0.652  0.893
+X-learner         1.040  0.436  0.947
+DR-learner        0.941  2.307  0.524
+DR, smooth final  0.952  0.855  0.848
+causal forest     0.975  0.200  0.993
+causal forest 95% CI coverage of true tau(x): 0.82
+```
+
+결과는 세 가지를 말한다. 첫째, **평균만 보면 모두 괜찮아 보인다.** ATE는 0.94에서 1.06 사이로 참값 1.009 근처에 있다. 이질성 추정의 성패는 평균이 아니라 분포에서 갈린다. 둘째, 인과 숲이 PEHE 0.200, 상관 0.993으로 가장 좋았고, S-학습기(0.434)와 X-학습기(0.436)가 뒤를 이었다. T-학습기(0.652)는 두 모형의 잡음이 차이에 그대로 남아 아래 그림 왼쪽처럼 점이 넓게 흩어진다. 이 자료에서 S-학습기가 잘한 것은 효과가 결과에 비해 커서($\tau$의 표준편차 1.295) 모형이 $T$를 무시하지 않았기 때문이고, 효과가 작으면 S-학습기는 효과를 0 쪽으로 당긴다. 셋째, 이론적으로 가장 매력적인 DR-학습기가 **최악**(PEHE 2.307, 상관 0.524)이었다. 의사결과 $\hat\psi$의 표준편차가 6.92로 원래 결과(2.44)의 거의 세 배이고(성향점수로 나누는 항 때문이다), 이를 규제 없는 부스팅에 넣으니 모형이 그 잡음을 외웠다. 마지막 단계에 잎 최소 크기 200을 주어 평활하게 하자 PEHE가 0.855로 줄었다. **이중 강건성은 편향에 대한 보장이지 분산에 대한 보장이 아니다.** 아래 그림은 T-학습기, DR-학습기, 인과 숲의 추정 효과를 참 효과 곡선 위에 찍은 것이다.
+
+![](images/xa_cate.svg){fig-align="center" width="95%"}
+
+한 가지는 정직하게 적어 둔다. 인과 숲의 95% 신뢰구간이 참 효과를 포함한 비율은 0.95가 아니라 0.82였다. 숲의 추정은 평활화 때문에 효과가 급하게 변하는 곳($x_1=0$ 근처)과 가장자리에서 편향을 가지는데, 신뢰구간은 분산만 반영하고 이 편향은 반영하지 않는다. 점별 신뢰구간은 "대략의 불확실성"으로 읽고, 집단 수준의 결론은 아래의 검증 절차로 내려야 한다.
 
 **해석 포인트이다**
 
-Causal Forest의 결과는 ["]{dir="rtl"}개별 단위의 확정적 효과"가 아니라,
-$X = x$ 근방에서의 평균적 효과 $\tau(x)$에 대한 추정이다. 즉
-$\widehat{\tau}(x)$는 개인별 운명처럼 결정된 값이 아니라,
-["]{dir="rtl"}비슷한 특성을 가진 집단에서의 평균 효과"로 읽어야 한다.
+인과 숲의 결과는 "개별 단위의 확정적 효과"가 아니라, $X=x$ 근방에서의 평균 효과 $\tau(x)$에 대한 추정이다. 곧 $\hat\tau(x)$는 개인별 운명처럼 정해진 값이 아니라 "비슷한 특성을 가진 집단의 평균 효과"로 읽어야 한다. 같은 $x$를 가진 두 사람의 개인 효과 $Y_i(1)-Y_i(0)$는 여전히 다를 수 있고, 그 차이는 어떤 자료로도 식별되지 않는다(근본적 인과추론 문제).
 
-또한 Causal Forest는 탐색적 성격이 강하므로, 도출된 이질성 패턴을
-정책으로 바로 적용하면 과대해석 위험이 크다. 따라서 교차검증, 홀드아웃
-검증, 외부자료 재현, 사전가설(pre-analysis plan) 등으로 탐색 결과의
-안정성을 확인하는 절차가 필요하다. 특히 다수의 하위집단을 뒤진 뒤
-["]{dir="rtl"}효과가 큰 집단"을 선택하면 다중비교 문제로 인해 우연한
-패턴을 과학적 사실로 오인할 수 있다.
+또한 인과 숲은 탐색적 성격이 강하므로, 도출된 이질성 패턴을 정책으로 바로 적용하면 과대해석 위험이 크다. 특히 여러 하위집단을 뒤진 뒤 "효과가 큰 집단"을 고르면 다중비교 문제로 우연한 패턴을 과학적 사실로 오인할 수 있다. 얼마나 쉽게 그렇게 되는지 실험으로 보자. 무작위 실험 자료에서 효과는 **모든 사람에게 정확히 1.0**이다. 절반의 자료로 T-학습기를 학습해 효과 예측 상위 20%를 고르고, 그 집단과 나머지의 효과 차이를 (a) 학습에 쓴 같은 자료와 (b) 학습에 쓰지 않은 나머지 절반에서 잰다. 50번 반복한다.
+
+```python
+# 효과가 모두 같은데 "효과가 큰 집단"을 찾으면: 같은 자료 대 새 자료
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+rng = np.random.default_rng(11)
+out = []
+for r in range(50):
+    n = 2000
+    X = rng.normal(size=(n, 10))
+    T = rng.binomial(1, 0.5, n)                 # 무작위 실험
+    Y = X[:, 0] + 1.0 * T + rng.normal(0, 2, n) # 효과는 모두 1.0
+    tr, te = np.arange(n) < n // 2, np.arange(n) >= n // 2
+    f = lambda m: HGB(max_iter=150, learning_rate=0.1).fit(X[tr & m],
+                                                            Y[tr & m])
+    m1, m0 = f(T == 1), f(T == 0)
+    cate = m1.predict(X) - m0.predict(X)       # T-learner의 개인 효과
+    top = cate >= np.quantile(cate[tr], 0.8)   # 예측 효과 상위 20%
+
+    def diff(mask):                             # 집단 안의 처치-대조 차이
+        return Y[mask & (T == 1)].mean() - Y[mask & (T == 0)].mean()
+    out.append((diff(tr & top), diff(tr & ~top),
+                diff(te & top), diff(te & ~top)))
+o = np.array(out)
+print("true effect = 1.0 for everyone; 50 replications")
+print(f"same data  : top 20% {o[:, 0].mean():.2f}, rest {o[:, 1].mean():.2f}"
+      f"  -> gap {np.mean(o[:, 0] - o[:, 1]):+.2f}")
+print(f"fresh data : top 20% {o[:, 2].mean():.2f}, rest {o[:, 3].mean():.2f}"
+      f"  -> gap {np.mean(o[:, 2] - o[:, 3]):+.2f}")
+print(f"share of runs with gap > 0.5: same data {np.mean(o[:,0]-o[:,1] > .5):.2f},"
+      f" fresh data {np.mean(o[:,2]-o[:,3] > .5):.2f}")
+```
+
+```{.default}
+true effect = 1.0 for everyone; 50 replications
+same data  : top 20% 5.93, rest -0.21  -> gap +6.14
+fresh data : top 20% 0.95, rest 0.99  -> gap -0.05
+share of runs with gap > 0.5: same data 1.00, fresh data 0.10
+```
+
+같은 자료로 재면 "효과 상위 20%"의 효과는 5.93, 나머지는 −0.21로, 존재하지 않는 이질성이 6.14만큼 나타났고 50번 모두 차이가 0.5를 넘었다. 학습에 쓰지 않은 자료로 재면 0.95 대 0.99로 차이가 사라진다(−0.05). 모형은 처치군에서 우연히 결과가 높았던 사람과 대조군에서 우연히 낮았던 사람을 "효과가 큰 사람"으로 골랐을 뿐이다. 이것이 정직성 원칙이 막는 현상이고, 이질성 보고에서 **표본 분할**이 선택이 아니라 필수인 이유다.
+
+그래서 교차검증, 보류(holdout) 검증, 외부 자료 재현, 사전 분석 계획(pre-analysis plan)으로 탐색 결과의 안정성을 확인하는 절차가 필요하다. 지난 몇 년 사이 그 절차가 구체적인 통계 도구로 정리되었다. Chernozhukov 외(2018년 초고, 2025년 Econometrica 출간)의 **일반 ML 추론**은 보류 자료에서 "추정 효과의 상위 집단과 하위 집단의 효과 차이"(GATES)와 "추정 효과가 참 효과를 얼마나 설명하는가"(BLP 계수)를 검정한다. Yadlowsky 외(2025)의 **RATE**(rank-weighted average treatment effect)는 추정 효과 순서대로 대상을 늘려 갈 때 얻는 이득 곡선(TOC)의 넓이로 "이 순위가 무작위 순위보다 나은가"를 검정한다. 두 도구 모두 질문을 "개인별 효과를 맞혔는가"(검증 불가능)에서 "이 순위로 대상을 고르면 이득이 있는가"(검증 가능)로 바꾼다는 점이 핵심이다. 정책 대상 선정에 실제로 필요한 것도 정확한 $\tau(x)$가 아니라 좋은 순위다.
 
 #### 3\. Double Machine Learning(DML)
 
-문제의 핵심은 [']{dir="rtl"}교란을 제거하는 함수[']{dir="rtl"}가
-고차원이라는 점이다
+**문제의 핵심은 '교란을 제거하는 함수'가 고차원이라는 점이다**
 
-관측자료에서 처치효과를 추정할 때는 결과모형과 처치모형을 동시에
-고려해야 한다. 다음 두 함수를 정의한다.
+관측자료에서 처치효과를 추정할 때는 결과모형과 처치모형을 함께 고려해야 한다. 원래 노트의 기호가 섞여 있었으므로 이 장에서는 다음과 같이 통일한다.
 
-결과모형(회귀함수): $m(x) = \mathbb{E}\lbrack Y \mid X = x\rbrack$
+| 기호 | 정의 | 이름 |
+|:---|:---|:---|
+| $\ell(x)$ | $\mathbb{E}[Y\mid X=x]$ | 결과의 조건부기대(처치를 넣지 않은 결과 회귀) |
+| $m(x)$ | $\mathbb{E}[T\mid X=x]$ | 처치 회귀(이진 처치면 성향점수 $e(x)=\mathbb{P}(T=1\mid X=x)$) |
+| $g(x)$ | 구조식 $Y=\theta T+g(X)+\varepsilon$의 교란 함수 | 직접 추정하지 않는다 |
 
-처치모형(성향점수 또는 처치회귀)
-$e(x) = \mathbb{E}\lbrack T \mid X = x\rbrack = \mathbb{P}(T = 1 \mid X = x)$
-
-전통적 방법에서는 m(x)나 e(x)를 단순 모형으로 두었지만, 고차원 X에서는
-단순 모형이 오지정될 가능성이 크다. 이때 ML로 m,e를 유연하게 추정하고
-싶어지지만, ML의 과적합과 정규화 편향이 인과모수 추정을 망칠 수 있다.
-DML은 이를 해결하기 위해 ["]{dir="rtl"}직교화(orthogonalization)"와
-["]{dir="rtl"}교차적합(cross-fitting)"을 사용한다.
+전통적 방법에서는 $\ell$이나 $m$을 선형 같은 단순 모형으로 두었지만, 고차원 $X$에서는 단순 모형이 잘못 설정될 가능성이 크다. 그래서 ML로 $\ell$과 $m$을 유연하게 추정하고 싶어지지만, 1절에서 본 대로 ML의 과적합과 정규화 편향이 인과 모수 추정을 망칠 수 있다. DML은 이를 해결하려고 **직교화**(orthogonalization)와 **교차적합**(cross-fitting)을 쓴다(Chernozhukov 외, 2018).
 
 **직교화(orthogonalization)의 직관이다**
 
 가장 표준적인 설정은 부분선형모형(partially linear model)이다.
-$Y = \theta T + g(X) + \varepsilon,\mathbb{E}\lbrack\varepsilon \mid X,T\rbrack = 0$.
-여기서 $\theta$가 관심 인과모수(평균적 처치효과)이고, g(X)는 복잡한 교란
-구조를 담는 함수이다. 또한 처치도 X로 설명되는 부분이 있다.
 
-$T = m(X) + \nu,\mathbb{E}\lbrack\nu \mid X\rbrack = 0$. DML의 핵심은
-Y와 T에서 X로 설명되는 부분을 제거한 잔차끼리 회귀하면 \\theta를
-안정적으로 추정할 수 있다는 점이다. 잔차를
-$\overset{˜}{Y} = Y - \widehat{g}(X),\overset{˜}{T} = T - \widehat{m}(X)$로
-두면, 이상적으로는
-$\overset{˜}{Y} \approx \theta\overset{˜}{T} + \text{noise}$가 되며,
-따라서 $\overset{˜}{Y}$를 $\overset{˜}{T}$에 회귀한 계수가 $\theta$를
-추정한다.
+$$Y=\theta T+g(X)+\varepsilon,\quad \mathbb{E}[\varepsilon\mid X,T]=0;\qquad T=m(X)+\nu,\quad \mathbb{E}[\nu\mid X]=0$$
 
-$\widehat{\theta} = \frac{\sum_{i}{\overset{˜}{T}}_{i}{\overset{˜}{Y}}_{i}}{\sum_{i}^{}{\overset{˜}{T}}_{i}^{2}}$.
-이때 중요한 점은 $\widehat{g},\widehat{m}$을 ML로 추정하더라도, 위
-추정식이 ["]{dir="rtl"}1차 편향에 둔감"하도록 설계되어 있다는 것이다.
-이를 직교화된(moment) 조건이라고 부르며, 직관적으로는 ["]{dir="rtl"}교란
-제거 함수의 작은 오차가 $\theta$에 크게 전이되지 않도록" 만든 구조이다.
+$\theta$가 관심 인과 모수(평균 처치효과)이고, $g(X)$는 복잡한 교란 구조를 담는 함수다. 처치도 $X$로 설명되는 부분 $m(X)$를 가진다. 첫 식의 양변에 $X$로 조건부기대를 취하면 $\ell(X)=\theta m(X)+g(X)$이고, 원래 식에서 빼면
+
+$$Y-\ell(X)=\theta\big(T-m(X)\big)+\varepsilon$$
+
+이다. 곧 $Y$와 $T$에서 $X$로 설명되는 부분을 제거한 잔차끼리 회귀하면 $\theta$를 얻는다. 이것은 고전적인 Frisch–Waugh–Lovell 정리를 비선형으로 넓힌 것이고, Robinson(1988)의 추정량이기도 하다. 잔차는
+
+$$\tilde Y=Y-\hat\ell(X),\qquad \tilde T=T-\hat m(X)$$
+
+로 둔다. **원래 노트는 $\tilde Y=Y-\hat g(X)$로 썼는데, 이것은 틀렸다.** $g$는 $Y$의 조건부기대가 아니며($\ell=\theta m+g$), $\theta$를 모르면 $g$를 직접 회귀로 추정할 수도 없다. 빼야 하는 것은 처치를 넣지 않고 $Y$를 $X$에 회귀한 $\hat\ell$이다. 그러면 이상적으로 $\tilde Y\approx\theta\tilde T+\text{잡음}$이 되고,
+
+$$\hat\theta=\frac{\sum_i\tilde T_i\tilde Y_i}{\sum_i\tilde T_i^{\,2}}$$
+
+가 $\theta$를 추정한다. 중요한 점은 $\hat\ell$과 $\hat m$을 ML로 추정하더라도 이 추정식이 "1차 오차에 둔감"하도록 설계되어 있다는 것이다. 추정 방정식(적률 조건) $\mathbb{E}[(\tilde Y-\theta\tilde T)\tilde T]=0$을 $\ell$과 $m$에 대해 미분하면, 참값에서 그 미분이 0이다. 이를 **네이만 직교** 적률 조건이라 부르며, 직관적으로는 "교란 제거 함수의 작은 오차가 $\theta$로 1차로는 전이되지 않게" 만든 구조다. $\hat\theta$의 오차에는 $(\hat\ell-\ell)\times(\hat m-m)$ 같은 **곱**만 남고, 1절에서 말한 $n^{-1/4}$ 조건이 여기서 나온다.
+
+반대로 $T$만 잔차화하고 $Y$는 그대로 두는 추정량 $\sum_i\tilde T_iY_i/\sum_i\tilde T_i^2$도 $\hat m$이 정확하면 일치추정량이지만, $\hat m$의 오차가 $g(X)$와 곱해져 1차로 들어온다. 직교가 아니다.
 
 **교차적합(cross-fitting)의 역할이다**
 
-잔차를 만들기 위해 같은 데이터로 $\widehat{g},\widehat{m}$을 학습하고
-다시 그 데이터에서 잔차 회귀를 하면, 과적합이 잔차 구조에 스며들어
-편향이 발생할 수 있다. 이를 줄이기 위해 DML은 표본을 K개 폴드로 나누어,
-각 폴드에서는 나머지 폴드로 학습한 $\widehat{g},\widehat{m}$을 이용해
-잔차를 계산한다. 즉 ["]{dir="rtl"}학습 데이터"와 ["]{dir="rtl"}잔차 계산
-데이터"를 분리하여 예측오차의 누수를 줄인다. 이것이 교차적합이며, DML의
-실무적 성능을 좌우하는 요소이다.
+같은 자료로 $\hat\ell,\hat m$을 학습하고 그 자료에서 잔차 회귀를 하면, 과적합이 잔차 구조에 스며들어 편향이 생길 수 있다. 극단적으로 모형이 자료를 외우면 $\tilde T$는 $\nu$의 일부를 잃고 $\tilde Y$는 $\theta\nu+\varepsilon$의 일부를 잃는다. 이를 막으려고 DML은 표본을 $K$개 폴드로 나누어, 각 폴드에서는 나머지 폴드로 학습한 $\hat\ell,\hat m$으로 잔차를 계산한다. 곧 "학습 자료"와 "잔차 계산 자료"를 분리해 예측오차의 누수를 줄인다. 모든 관측치가 한 번씩 잔차 계산에 쓰이므로 표본을 버리지 않는다. 이것이 교차적합이며, DML의 실무 성능을 좌우한다. 2절의 정직성과 같은 생각이다.
+
+두 장치가 각각 무엇을 막는지 소거 실험으로 확인해 보자. 참 효과 $\theta=0.5$인 부분선형모형에서 $n=2000$, 변수 10개, 30회 반복으로 네 추정량을 비교한다. (a) 모든 $X$를 선형으로 넣은 OLS, (b) $T$만 잔차화, (c) 교차적합 없이 같은 자료로 학습·잔차 계산, (d) 직교화와 5겹 교차적합을 갖춘 DML이다. 학습기는 무작위 숲과, 조기 종료 없이 일부러 과적합시킨 부스팅 두 가지다.
+
+```python
+# DML의 두 장치를 하나씩 빼 보기: 직교화(Y도 잔차화)와 교차적합
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor as RF
+from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+from sklearn.model_selection import KFold
+
+def make(n, rng, theta=0.5, p=10):
+    X = rng.uniform(-2, 2, (n, p))
+    m = np.sin(2 * X[:, 0]) + 0.5 * X[:, 1] ** 2 - 0.5     # E[T|X]
+    g = 2 * np.cos(2 * X[:, 0]) + X[:, 1] ** 2 + X[:, 2]    # 교란 함수
+    T = m + rng.normal(0, 1, n)                             # 연속 처치
+    Y = theta * T + g + rng.normal(0, 1, n)
+    return X, T, Y
+
+LEARNERS = {   # 무작위 숲(덜 과적합)과 일부러 과적합시킨 부스팅
+    "random forest": lambda: RF(n_estimators=200, min_samples_leaf=1,
+                                n_jobs=-1, random_state=0),
+    "overfit boosting": lambda: HGB(max_iter=600, learning_rate=0.3,
+                                    min_samples_leaf=3, early_stopping=False)}
+learner = LEARNERS["random forest"]
+
+def fit_pred(X, y, tr, te):
+    return learner().fit(X[tr], y[tr]).predict(X[te])
+
+def estimates(X, T, Y, rng):
+    n = len(Y); allidx = np.arange(n)
+    # (a) 교차적합 + 직교화(정식 DML)
+    ly, mt = np.zeros(n), np.zeros(n)
+    for tr, te in KFold(5, shuffle=True, random_state=1).split(X):
+        ly[te] = fit_pred(X, Y, tr, te); mt[te] = fit_pred(X, T, tr, te)
+    rt, ry = T - mt, Y - ly
+    dml = rt @ ry / (rt @ rt)
+    only_t = rt @ Y / (rt @ rt)              # (b) Y는 잔차화하지 않음
+    # (c) 교차적합 없이 같은 자료로 학습하고 잔차 계산
+    rt_in = T - fit_pred(X, T, allidx, allidx)
+    ry_in = Y - fit_pred(X, Y, allidx, allidx)
+    insample = rt_in @ ry_in / (rt_in @ rt_in)
+    ols = np.linalg.lstsq(np.column_stack([np.ones(n), T, X]), Y,
+                          rcond=None)[0][1]
+    return ols, only_t, insample, dml
+
+names = ["linear OLS", "residualize T only", "no cross-fitting",
+         "DML (orthogonal + cross-fit)"]
+print("true theta = 0.5, n = 2000, 30 replications")
+RES = {}
+for lname, learner in LEARNERS.items():
+    rng = np.random.default_rng(2024)        # 두 학습기에 같은 자료
+    R = np.array([estimates(*make(2000, rng), rng) for _ in range(30)])
+    RES[lname] = R
+    print(f"\nlearner: {lname}")
+    print(f"{'estimator':30s} {'mean':>7s} {'bias':>7s} {'sd':>7s}"
+          f" {'RMSE':>7s}")
+    for nm, col in zip(names, R.T):
+        b = col.mean() - 0.5
+        print(f"{nm:30s} {col.mean():7.3f} {b:7.3f} {col.std():7.3f}"
+              f" {np.sqrt(b ** 2 + col.var()):7.3f}")
+```
+
+```{.default}
+true theta = 0.5, n = 2000, 30 replications
+
+learner: random forest
+estimator                         mean    bias      sd    RMSE
+linear OLS                       0.901   0.401   0.031   0.402
+residualize T only               0.535   0.035   0.027   0.045
+no cross-fitting                 0.483  -0.017   0.024   0.029
+DML (orthogonal + cross-fit)     0.488  -0.012   0.022   0.025
+
+learner: overfit boosting
+estimator                         mean    bias      sd    RMSE
+linear OLS                       0.901   0.401   0.031   0.402
+residualize T only               0.417  -0.083   0.033   0.090
+no cross-fitting                 0.189  -0.311   0.058   0.317
+DML (orthogonal + cross-fit)     0.435  -0.065   0.021   0.068
+```
+
+![](images/xa_crossfit.svg){fig-align="center" width="90%"}
+
+표와 그림을 함께 읽자. 선형 OLS는 0.901로 편향이 0.401이다. 교란 함수 $g$와 처치 회귀 $m$이 비선형($\cos 2x_1$, $\sin 2x_1$, $x_2^2$)이라 선형 통제로는 교란이 남는다. 무작위 숲을 쓰면 세 ML 추정량이 모두 참값 근처(0.535, 0.483, 0.488)로, 이 학습기는 과적합이 심하지 않아 장치를 빼도 크게 무너지지 않는다. 그래도 RMSE는 DML이 0.025로 가장 작고, $T$만 잔차화한 추정량이 0.045로 가장 크다.
+
+과적합시킨 부스팅에서는 차이가 극적이다. 교차적합을 빼자 추정값이 0.189로 참값의 40%에도 못 미치고, 반복 간 표준편차도 0.058로 세 배가 된다. 모형이 $T$와 $Y$의 잡음을 외워 잔차에서 처치의 외생적 변동 $\nu$를 지워 버렸기 때문이다. 같은 학습기에 교차적합만 붙인 DML은 0.435로 크게 회복된다. 다만 편향 −0.065가 남는다는 점도 솔직히 봐야 한다. 과적합된 학습기는 보지 않은 자료에서도 예측이 부정확하므로, 두 오차의 곱이 무시할 만큼 작다는 조건이 충분히 성립하지 않는다. **DML은 나쁜 학습기를 좋은 학습기로 바꿔 주지 않는다.** 직교화는 오차를 곱으로 만들고 교차적합은 과적합의 누수를 막을 뿐이며, 각 학습기의 예측 성능(교차검증 오차)은 여전히 따로 점검해 보고해야 한다.
+
+DML 추정량의 표준오차는 잔차 회귀의 이분산 강건 표준오차와 같은 꼴, 곧 $\widehat{\text{Var}}(\hat\theta)=\frac{1}{n}\frac{\frac1n\sum_i\tilde T_i^2(\tilde Y_i-\hat\theta\tilde T_i)^2}{(\frac1n\sum_i\tilde T_i^2)^2}$이다. 폴드 분할이 무작위이므로 분할을 여러 번 반복해 중앙값을 보고하는 것이 권장된다(앞 노트의 LaLonde 분석에서 20회 평균을 낸 것이 그 예다). 처치가 이진이고 효과가 $X$에 따라 다를 수 있는 **상호작용 회귀모형**에서는 부분선형 점수 대신 앞 노트의 AIPW 점수
+
+$$\hat\psi_i=\hat\mu(1,X_i)-\hat\mu(0,X_i)+\frac{T_i(Y_i-\hat\mu(1,X_i))}{\hat e(X_i)}-\frac{(1-T_i)(Y_i-\hat\mu(0,X_i))}{1-\hat e(X_i)}$$
+
+의 교차적합 평균을 쓴다. 이 점수도 네이만 직교이며, 2절의 DR-학습기는 이 $\hat\psi_i$를 평균하지 않고 $X$에 회귀한 것이다.
 
 **DML이 주는 메시지이다**
 
-DML의 메시지는 다음과 같다. 고차원 교란을 다루기 위해 ML이 필요하지만,
-관심은 예측이 아니라 인과모수 $\theta$이므로, $\theta$를 추정하는 마지막
-단계는 편향에 둔감한(직교화된) 형태로 구성해야 한다. 요약하면
-["]{dir="rtl"}예측은 ML에게 맡기고, 인과효과는 직교화된 잔차 회귀로
-뽑는다"는 철학이다.
+고차원 교란을 다루려면 ML이 필요하지만, 관심은 예측이 아니라 인과 모수 $\theta$이므로, $\theta$를 추정하는 마지막 단계는 편향에 둔감한(직교화된) 형태로 구성해야 한다. 요약하면 "예측은 ML에게 맡기고, 인과효과는 직교화된 잔차 회귀로 뽑는다"는 철학이다. 여기에 두 가지를 덧붙인다. 첫째, DML은 **식별** 문제를 풀지 않는다. 조건부 교환가능성이 깨져 있으면(측정되지 않은 교란변수가 있으면) DML은 틀린 답을 아주 정밀하게 낸다. 무엇을 $X$에 넣을지는 여전히 앞 노트의 DAG 논리로 정해야 하고, 매개변수나 충돌변수를 "예측력이 좋으니까" 넣으면 안 된다. 둘째, 민감도 분석(앞 노트의 E-value, DML 전용으로는 Chernozhukov 외 2022의 누락 변수 편향 경계)을 함께 보고해야 한다.
 
-ML은 예측을 위해 설계된 도구이므로 이를 그대로 인과효과 추정에 적용하면
-선택편의, 과적합, 정규화 편향이 인과모수로 전이될 수 있다. Causal
-Forest는 조건부 평균 처치효과 $\tau(x)$를 추정하여 효과 이질성을
-탐색하고 정책 타게팅을 가능하게 하지만, 탐색 결과의 과대해석을 막기 위한
-검증 절차가 필수다. DML은 결과모형과 처치모형을 ML로 유연하게 추정하되,
-직교화된 잔차 회귀와 교차적합을 통해 인과모수 추정을 편향에 둔감하게
-만드는 방법이다. 따라서 현대의 인과-ML 결합은 ["]{dir="rtl"}인과모수는
-견고하게, 교란 함수는 유연하게"라는 원칙으로 요약된다.
+ML은 예측을 위해 설계된 도구이므로 이를 그대로 인과효과 추정에 쓰면 선택편의, 과적합, 정규화 편향이 인과 모수로 전이될 수 있다. 인과 숲은 조건부 평균 처치효과 $\tau(x)$를 추정해 효과 이질성을 탐색하고 대상 선정을 가능하게 하지만, 같은 자료로 찾고 재면 없는 이질성도 만들어지므로 정직성과 보류 자료 검증(GATES, RATE)이 필수다. DML은 결과모형과 처치모형을 ML로 유연하게 추정하되, 직교화된 잔차 회귀와 교차적합으로 인과 모수 추정을 편향에 둔감하게 만드는 방법이다. 따라서 현대의 인과 ML 결합은 "인과 모수는 견고하게, 교란 함수는 유연하게"라는 원칙으로 요약된다. 2장은 방향을 바꾸어, 인과가 아니라 **예측 모형 자체**를 설명하는 도구를 다룬다. 그 도구들이 무엇을 말해 주고 무엇을 말해 주지 못하는지가 이 장과의 경계선이다.
+
 
 ### Chapter 2. 설명가능 AI (XAI)
 
-예측모형의 성능이 아무리 높아도, 그 예측이 어떤 근거로 도출되었는지가
-설명되지 않으면 실제 의사결정에서 활용되기 어렵다. 특히 정책, 의료,
-금융처럼 결정의 결과가 개인과 사회에 큰 영향을 미치는 영역에서는
-["]{dir="rtl"}정확한 예측"만으로는 충분하지 않고, 그 예측이 합리적이며
-재현 가능하고 설명 책임(accountability)을 충족하는지까지 요구된다.
+예측모형의 성능이 아무리 높아도, 그 예측이 어떤 근거로 나왔는지 설명되지 않으면 실제 의사결정에 쓰기 어렵다. 정책, 의료, 금융처럼 결정의 결과가 개인과 사회에 큰 영향을 주는 영역에서는 "정확한 예측"만으로는 충분하지 않고, 그 예측이 합리적이고 재현 가능하며 설명 책임(accountability)을 충족하는지까지 요구된다. 설명가능 AI(XAI)는 블랙박스 모형이 내린 예측을 사람이 이해할 수 있는 형태로 바꾸거나, 모형의 의사결정 구조를 요약해 제공하는 방법들의 모음이다.
 
-설명가능 AI(XAI)는 블랙박스 모델이 내린 예측을 사람이 이해할 수 있는
-형태로 변환하거나, 모델의 의사결정 구조를 요약하여 제공하는 방법들의
-집합이다. 다만 XAI는 ["]{dir="rtl"}왜 그렇게 되었는가(인과)"를 직접 말해
-주는 도구가 아니라, ["]{dir="rtl"}모델이 무엇을 근거로 그렇게
-예측했는가(예측 기여)"를 해석하는 도구라는 점을 명확히 해야 한다. 즉
-XAI의 설명은 일반적으로 인과효과가 아니라 예측모형 내부의 의존 구조를
-드러내는 것이다.
+XAI의 방법은 두 축으로 정리하면 편하다. 하나는 **범위**다. 모형 전체가 평균적으로 무엇에 기대는지 요약하는 **전역 설명**(변수 중요도, 부분의존 그림)과, 한 관측치의 예측이 왜 그렇게 나왔는지 설명하는 **국소 설명**(LIME, SHAP, 반사실 설명)이 있다. 다른 하나는 **접근**이다. 모형의 내부 구조를 쓰는 모형 특화 방법(트리의 불순도 감소, TreeSHAP, 신경망의 기울기)과, 입력을 바꿔 출력을 관찰하기만 하는 모형 불문(model-agnostic) 방법(퍼뮤테이션 중요도, LIME, KernelSHAP)이 있다. 그리고 이 모든 것과 다른 길로, 처음부터 사람이 읽을 수 있는 모형을 쓰는 **해석 가능한 모형**(희소 선형모형, 얕은 나무, 점수표, 일반화 가법모형)이 있다. Rudin(2019)은 고위험 결정에서는 블랙박스를 사후에 설명하려 하지 말고 해석 가능한 모형을 쓰라고 주장했다. 표 형식 자료에서는 해석 가능한 모형과 블랙박스의 성능 차이가 생각보다 작은 경우가 많기 때문이다.
+
+다만 XAI는 "왜 그렇게 되었는가(인과)"를 직접 말해 주는 도구가 아니라, "모형이 무엇을 근거로 그렇게 예측했는가(예측 기여)"를 해석하는 도구라는 점을 분명히 해야 한다. XAI의 설명은 일반적으로 인과효과가 아니라 예측모형 내부의 의존 구조를 드러낸다. 이 장은 하나의 실제 자료로 여러 방법을 나란히 적용해, 그 설명들이 서로 얼마나 일치하고 어디서 갈라지는지 본다. 자료는 1990년 미국 인구조사의 캘리포니아 블록 그룹 20,640개로, 중위 소득·주택 연령·평균 방 수·인구·평균 가구원 수·위도·경도 8개 변수로 주택가격 중앙값(10만 달러 단위)을 예측한다(Pace와 Barry, 1997). 변수 사이에 강한 상관(위도와 경도, 방 수와 침실 수)이 있어 설명 방법의 차이가 잘 드러난다.
 
 #### 1\. 예측 설명과 인과 설명의 구분이다
 
-예측모형 $f( \cdot )$가 입력 x에 대해 $\widehat{y} = f(x)$를 산출할 때,
-XAI는 보통 다음과 같은 질문에 답한다.
+예측모형 $f(\cdot)$가 입력 $x$에 대해 $\hat y=f(x)$를 낼 때, XAI는 보통 다음 질문에 답한다.
 
-이 예측값 $\widehat{y}$는 입력 변수들 중 무엇에 의해 크게 좌우되었는가
+- 이 예측값 $\hat y$는 입력 변수 가운데 무엇에 크게 좌우되었는가(기여)
+- 어떤 변수가 바뀌면 예측이 크게 바뀌는가(민감도)
+- 특정 관측치에서 모형은 어떤 근거로 그 결정을 내렸는가(국소 설명)
+- 결정을 바꾸려면 입력의 무엇을 얼마나 바꾸어야 하는가(반사실 설명)
 
-어떤 변수 변화가 예측을 크게 바꾸는가(민감도)
+이때 XAI가 제공하는 "기여도"나 "중요도"는 인과효과가 아니다. 원래 노트의 수식을 바로 쓰면
 
-특정 관측치에서 모델이 어떤 근거로 해당 결정을 내렸는가(로컬 설명)
+$$\text{(XAI 중요도)}\;\neq\;\text{(인과효과)}\;\;\mathbb{E}[Y\mid do(X_j=x)]-\mathbb{E}[Y\mid do(X_j=x')]$$
 
-이때 중요한 점은 XAI가 제공하는 ["]{dir="rtl"}기여도(contribution)" 또는
-["]{dir="rtl"}중요도(importance)"가 다음을 의미하지 않는다는 사실이다.
+이다. 둘이 다른 이유는 두 겹이다. 첫째, XAI는 **모형** $f$를 설명할 뿐 **세계**를 설명하지 않는다. 모형이 $X_j$를 많이 쓴다는 것은 $X_j$가 $Y$를 잘 예측한다는 뜻이지 $X_j$가 $Y$를 일으킨다는 뜻이 아니다. 둘째, 설령 $f$가 $\mathbb{E}[Y\mid X]$를 완벽히 맞혀도, 그 조건부기대에서 $X_j$를 움직인 효과는 앞 노트에서 본 대로 $do(X_j)$의 효과와 다르다. 다른 변수를 고정하고 $X_j$만 바꾼다는 "부분 효과"가 인과효과가 되려면 $X_j$의 모든 교란변수가 모형에 들어 있고, 매개변수와 충돌변수는 빠져 있어야 한다. 예측 모형은 그런 기준으로 변수를 고르지 않는다.
 
-$$\text{(XAI 중요도)} \neq \text{(인과효과)}\mathbb{E}\lbrack Y \mid do(X_{j} = x)\rbrack$$
+아래 모의실험이 이를 보여 준다. $X_1$이 결과의 진짜 원인이고($Y=2X_1+\varepsilon$), $X_2$는 $X_1$과 상관이 0.96인 대리변수일 뿐 결과에 아무 영향을 주지 않는다. 부스팅 모형을 두 번 적합한다. 한 번은 세 변수를 모두 주고, 한 번은 $X_1$이 측정되지 않은 상황처럼 $X_2$, $X_3$만 준다. 각 모형에서 $X_2$의 SHAP 크기와, $X_2$를 모든 사람에게서 1씩 올렸을 때 모형이 예측하는 변화를 본다. 참 인과 변화는 0이다.
 
-대부분의 XAI 방법은 관측분포에서의 함수 f의 구조를 요약하는 것이며, 변수
-간 상관관계와 데이터 분포의 편향에 크게 영향을 받는다. 따라서 XAI 결과를
-정책의 개입 레버로 바로 해석하면 앞에서 논의한 인과적 오류가 그대로
-발생할 수 있다.
+```python
+# 예측 기여는 인과효과가 아니다: 원인 X1, 원인이 아닌 대리변수 X2
+import numpy as np, pandas as pd, shap
+from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+r8 = np.random.default_rng(3)
+n8 = 5000
+X1 = r8.normal(size=n8)                        # 진짜 원인
+X2 = X1 + r8.normal(0, 0.3, n8)                # 원인과 상관만 있는 대리변수
+X3 = r8.normal(size=n8)                        # 무관한 변수
+Y8 = 2 * X1 + r8.normal(0, 1, n8)
+D8 = pd.DataFrame({"X1": X1, "X2": X2, "X3": X3})
+for cols in (["X1", "X2", "X3"], ["X2", "X3"]):
+    mdl = HGB(max_iter=300, learning_rate=0.05).fit(D8[cols], Y8)
+    phi8 = np.abs(shap.TreeExplainer(mdl).shap_values(D8[cols])).mean(0)
+    up = D8[cols].assign(X2=D8.X2 + 1)          # do(X2 := X2 + 1)
+    pred_change = (mdl.predict(up) - mdl.predict(D8[cols])).mean()
+    print(f"features {cols}: mean|SHAP| " +
+          ", ".join(f"{c} {v:.2f}" for c, v in zip(cols, phi8)))
+    print(f"  model's predicted change if X2 is raised by 1: {pred_change:+.2f}"
+          f"   true causal change: +0.00")
+```
+
+```{.default}
+features ['X1', 'X2', 'X3']: mean|SHAP| X1 1.57, X2 0.11, X3 0.11
+  model's predicted change if X2 is raised by 1: +0.05   true causal change: +0.00
+features ['X2', 'X3']: mean|SHAP| X2 1.55, X3 0.15
+  model's predicted change if X2 is raised by 1: +1.78   true causal change: +0.00
+```
+
+원인 $X_1$이 모형에 있으면 $X_2$의 기여는 0.11로 작고, $X_2$를 올려도 예측은 거의 변하지 않는다(+0.05). 그러나 $X_1$이 측정되지 않으면 $X_2$가 그 자리를 대신해 평균 SHAP 크기 1.55로 압도적인 1위가 되고, 모형은 "$X_2$를 1 올리면 결과가 1.78 오른다"고 예측한다. 실제로는 아무 변화도 없다. 이 모형의 예측 성능은 첫 모형과 거의 같으므로, 성능이나 설명만 보고는 두 상황을 구별할 수 없다. 현실에서 진짜 원인은 대개 측정되지 않으므로(동기, 건강, 능력) 두 번째 상황이 더 흔하다.
+
+같은 현상의 유명한 실제 사례가 Caruana 외(2015)의 폐렴 사망 예측 모형이다. 해석 가능한 가법모형으로 학습했더니 "천식이 있으면 폐렴 사망 위험이 낮다"는 규칙이 나왔다. 천식이 보호 요인이어서가 아니라, 천식 환자는 폐렴으로 오면 곧바로 중환자실로 보내져 집중 치료를 받았기 때문이다. 이 모형을 "위험이 낮은 환자는 외래 치료"라는 결정에 쓰면 천식 환자를 집으로 돌려보내게 된다. 모형이 해석 가능했기 때문에 이 문제가 발견되었다는 점, 그리고 그 규칙은 **예측으로는 정확했다**는 점이 이 사례의 교훈이다. 대부분의 XAI 방법은 관측분포에서 함수 $f$의 구조를 요약하며 변수 사이의 상관과 자료의 편향에 크게 영향을 받는다. XAI 결과를 정책의 개입 레버로 바로 읽으면 앞 장에서 논의한 인과적 오류가 그대로 생긴다.
 
 #### 2\. Feature importance
 
-**전역(global) 중요도의 의미이다**
+**전역(global) 중요도의 의미**
 
-전역 중요도는 ["]{dir="rtl"}전체 데이터에서 어떤 변수가 평균적으로 모델
-예측에 크게 기여했는가"를 요약하는 지표이다. 트리 기반
-모델(랜덤포레스트, GBDT 등)에서는 불순도 감소(impurity decrease) 기반
-중요도가 널리 쓰이며, 보다 모델-불문(model-agnostic)한 방식으로는
-퍼뮤테이션 중요도(permutation importance)가 많이 사용된다.
+전역 중요도는 "전체 자료에서 어떤 변수가 평균적으로 모형 예측에 크게 기여했는가"를 요약하는 지표다. 트리 기반 모형(랜덤 포레스트, GBDT)에서는 불순도 감소(MDI, mean decrease in impurity) 중요도가 널리 쓰이고, 모형 불문의 방식으로는 퍼뮤테이션 중요도가 많이 쓰인다. 퍼뮤테이션 중요도는 특정 변수 $X_j$의 값을 표본 사이에서 무작위로 섞어 $X_j$와 $Y$의 관계를 끊은 뒤, 모형 성능이 얼마나 떨어지는지 잰다(Breiman, 2001; Fisher 외, 2019). 성능이 크게 떨어지면 그 변수가 예측에 중요하다고 판단한다. 수식으로 쓰면, 손실함수 $L$에 대해
 
-퍼뮤테이션 중요도는 직관적으로 다음 절차이다. 특정 변수 $X_{j}$의 값을
-표본 간에 무작위로 섞어(즉 $X_{j}$와 Y의 관계를 끊어) 모델 성능이 얼마나
-떨어지는지 측정한다. 성능이 크게 떨어지면 해당 변수가 예측에 중요하다고
-판단한다.
+$$\text{Imp}(j)=\mathbb{E}\big[L(Y,f(X^{\pi(j)}))\big]-\mathbb{E}\big[L(Y,f(X))\big]$$
 
-이를 수식으로 개념화하면, 손실함수 L에 대해
-$\text{Imp}(j) = \mathbb{E}\lbrack L(Y,f(X))\rbrack - \mathbb{E}\lbrack L(Y,f(X^{\pi(j)}))\rbrack$로
-생각할 수 있다. 여기서 $X^{\pi(j)}$는 j번째 변수만 샘플 간 무작위로 섞인
-데이터이다.
+이다. $X^{\pi(j)}$는 $j$번째 변수만 무작위로 섞은 자료다. 원래 노트의 식은 두 항의 순서가 뒤바뀌어 있었다. 그 식대로 계산하면 중요한 변수일수록 음수가 나온다. 섞은 뒤의 손실이 더 크기 때문이다. 결정계수 같은 **점수**로 재면 반대로 "섞기 전 점수 − 섞은 뒤 점수"가 된다. 중요도는 학습 자료가 아니라 **시험 자료**에서 재야 한다. 학습 자료에서 재면 모형이 외운 잡음 변수도 중요해 보인다.
 
-**전역 중요도의 한계이다**
+캘리포니아 자료에 부스팅 모형과 랜덤 포레스트를 적합하고 두 가지 중요도를 비교해 보자. 마지막 부분에서는 중위 소득에 잡음을 아주 조금 더한 사실상의 복사본(MedInc2)을 넣고 다시 적합한다.
 
-전역 중요도는 ["]{dir="rtl"}예측에 유용한 변수"를 알려주지만, 다음
-이유로 해석에 주의가 필요하다.
+```python
+# 캘리포니아 주택가격(1990년 인구조사, 블록 그룹 20,640개): 세 가지 중요도
+import numpy as np, pandas as pd
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+from sklearn.ensemble import RandomForestRegressor as RF
+from sklearn.inspection import permutation_importance
+cal = fetch_california_housing(data_home="data", as_frame=True)
+Xc, yc = cal.data, cal.target                  # 목표: 주택가격 중앙값(10만 달러)
+Xtr, Xte, ytr, yte = train_test_split(Xc, yc, test_size=0.25,
+                                      random_state=0)
+gb = HGB(max_iter=500, learning_rate=0.1, random_state=0).fit(Xtr, ytr)
+rf = RF(n_estimators=300, min_samples_leaf=5, n_jobs=-1,
+        random_state=0).fit(Xtr, ytr)
+print(f"test R2: boosting {gb.score(Xte, yte):.3f}, forest {rf.score(Xte, yte):.3f}")
 
-첫째, 변수 간 상관관계가 강하면 중요도가 왜곡될 수 있다. 예를 들어
-$X_{1}$과 $X_{2}$가 거의 같은 정보를 담고 있으면, 모델은 둘 중 하나만
-사용해도 예측이 가능하므로 중요도가 두 변수 사이에서 임의로 분산되거나
-한쪽으로 쏠릴 수 있다.
+pi = permutation_importance(gb, Xte, yte, n_repeats=10, random_state=0)
+imp = pd.DataFrame({"MDI (forest)": rf.feature_importances_,
+                    "perm (mean)": pi.importances_mean,
+                    "perm (sd)": pi.importances_std}, index=Xc.columns)
+print("\npermutation = drop in test R2 after shuffling the column")
+print(imp.sort_values("perm (mean)", ascending=False).round(3).to_string())
 
-둘째, 중요도는 데이터 분포에 의존한다. 어떤 변수는 특정 구간에서만
-결정적일 수 있는데 전역 평균으로 요약하면 그 구조가 사라질 수 있다.
-셋째, 중요도는 인과적 영향이 아니라 예측 기여이므로 ["]{dir="rtl"}이
-변수를 정책으로 바꾸면 결과가 개선된다"는 결론으로 직행하면 안 된다.
+# 거의 같은 변수를 하나 더 넣으면 중요도는 어떻게 나뉘는가
+rng = np.random.default_rng(0)
+add = lambda d: d.assign(MedInc2=d.MedInc + rng.normal(0, 0.05, len(d)))
+Xtr2, Xte2 = add(Xtr), add(Xte)
+gb2 = HGB(max_iter=500, learning_rate=0.1, random_state=0).fit(Xtr2, ytr)
+pi2 = permutation_importance(gb2, Xte2, yte, n_repeats=10, random_state=0)
+print(f"\nwith a near-copy MedInc2 (corr "
+      f"{np.corrcoef(Xte2.MedInc, Xte2.MedInc2)[0, 1]:.4f}):")
+print(f"  test R2 {gb2.score(Xte2, yte):.3f}; permutation MedInc "
+      f"{pi2.importances_mean[0]:.3f}, MedInc2 {pi2.importances_mean[-1]:.3f}"
+      f"  (alone: {pi.importances_mean[0]:.3f})")
+```
+
+```{.default}
+test R2: boosting 0.846, forest 0.791
+
+permutation = drop in test R2 after shuffling the column
+            MDI (forest)  perm (mean)  perm (sd)
+Latitude           0.080        1.002      0.010
+Longitude          0.080        0.817      0.010
+MedInc             0.570        0.405      0.008
+AveOccup           0.136        0.142      0.003
+AveRooms           0.039        0.072      0.002
+HouseAge           0.054        0.039      0.003
+Population         0.020        0.011      0.001
+AveBedrms          0.020        0.009      0.001
+
+with a near-copy MedInc2 (corr 0.9997):
+  test R2 0.845; permutation MedInc 0.169, MedInc2 0.066  (alone: 0.405)
+```
+
+두 중요도의 순위가 크게 다르다. 랜덤 포레스트의 MDI는 중위 소득에 0.570을 주어 압도적 1위로 놓고, 위도·경도에는 각각 0.080만 준다. 반면 부스팅 모형의 퍼뮤테이션 중요도는 위도(1.002)와 경도(0.817)가 1·2위이고 중위 소득(0.405)이 3위다. 위도를 섞으면 시험 $R^2$가 0.846에서 1 이상 떨어져 음수가 된다는 뜻이다. 차이의 이유는 두 가지다. 첫째, 두 중요도는 서로 다른 모형(포레스트와 부스팅)을 설명한다. 둘째, 더 근본적으로 MDI는 **학습 자료에서 분할이 불순도를 얼마나 줄였는지**를 세는 양이라, 처음 몇 번의 분할을 차지한 변수에 몰리고 값의 종류가 많은 연속 변수를 과대평가하는 편향이 알려져 있다(Strobl 외, 2007). 위도와 경도는 **함께** 있어야 위치를 정하는데, 한 변수만 섞으면 위치 정보 전체가 무너지므로 퍼뮤테이션 중요도가 크다. 어느 숫자가 "맞는" 중요도인지는 질문에 달려 있다. 다만 MDI는 학습 자료 기반이라 일반화 성능과 무관한 기여도 세므로, 보고용으로는 시험 자료의 퍼뮤테이션 중요도가 낫다.
+
+**전역 중요도의 한계**
+
+전역 중요도는 "예측에 유용한 변수"를 알려 주지만 해석에 주의가 필요하다.
+
+첫째, 변수 사이의 상관이 강하면 중요도가 왜곡된다. 위 출력의 마지막 줄이 그것이다. 중위 소득과 상관이 0.9997인 복사본을 넣자, 모형 성능은 그대로인데($R^2$ 0.845) 중위 소득의 퍼뮤테이션 중요도는 0.405에서 0.169로 줄었고 복사본은 0.066을 받았다. 둘을 합쳐도 원래보다 훨씬 작다. 한 변수를 섞어도 다른 변수가 같은 정보를 주기 때문이다. 이 상태의 보고서는 "소득은 세 번째로 중요한 변수"라고 쓰게 된다. 퍼뮤테이션은 또 상관된 변수와의 조합을 깨뜨려 현실에 없는 자료점(위도는 북부, 경도는 남동부)을 만들고, 모형이 그런 점에서 어떻게 외삽하느냐가 중요도를 좌우한다(Hooker 외, 2021). 대안으로 상관된 변수를 묶어서 섞는 집단 퍼뮤테이션, 변수를 빼고 다시 학습하는 제거 중요도(LOCO), 조건부 분포에서 섞는 조건부 퍼뮤테이션이 있다.
+
+둘째, 중요도는 자료 분포에 의존한다. 어떤 변수는 특정 구간에서만 결정적인데 전역 평균으로 요약하면 그 구조가 사라진다. 셋째, 중요도는 인과적 영향이 아니라 예측 기여이므로, "이 변수를 정책으로 바꾸면 결과가 개선된다"는 결론으로 바로 가면 안 된다(1절). 넷째, 중요도 자체에도 표본 변동이 있다. 위 표의 표준편차(perm sd)처럼 반복이나 붓스트랩으로 불확실성을 함께 보고해야 한다. 다섯째, 같은 자료에 성능이 거의 같은 모형이 여럿 있을 수 있고(Rashomon 효과, Breiman, 2001), 그 모형들의 중요도는 서로 다를 수 있다. "이 모형에서 중요한 변수"와 "이 자료에서 중요한 변수"는 다른 질문이다.
 
 #### 3\. LIME
 
-**로컬(local) 설명의 목표이다**
+**로컬(local) 설명의 목표**
 
-LIME(Local Interpretable Model-agnostic Explanations)은 특정 관측치
-$x_{0}$에서 모델 예측 $f(x_{0})$가 왜 그렇게 나왔는지를 설명하는
-방법이다. 핵심 아이디어는 전역적으로 복잡한 모델이라도, $x_{0}$
-근방에서는 단순한 모형(예: 선형모형)으로 근사할 수 있다는 가정이다.
+LIME(Local Interpretable Model-agnostic Explanations, Ribeiro 외, 2016)은 특정 관측치 $x_0$에서 모형 예측 $f(x_0)$가 왜 그렇게 나왔는지를 설명한다. 핵심 생각은 전역적으로 복잡한 모형이라도 $x_0$ 근방에서는 단순한 모형(선형모형)으로 근사할 수 있다는 것이다.
 
-**LIME의 최적화 문제이다**
+**LIME의 최적화 문제**
 
-LIME은 $x_{0}$ 주변에서 데이터점을 인위적으로 생성하고, 복잡한 모델 f의
-출력값을 라벨처럼 사용하여, 해석 가능한 모형 g를 적합한다. 이때
-$x_{0}$에 가까운 점일수록 더 큰 가중치를 주어 ["]{dir="rtl"}국소 근사"를
-만든다.
+LIME은 $x_0$ 주변에 자료점을 인위적으로 만들고, 복잡한 모형 $f$의 출력을 라벨처럼 써서 해석 가능한 모형 $g$를 적합한다. $x_0$에 가까운 점일수록 큰 가중치를 주어 국소 근사를 만든다.
 
-개념적으로는 다음을 최소화한다.
-$\widehat{g} = \arg\min_{g \in \mathcal{G}}\sum_{i}\pi_{x_{0}}(z_{i})(f(z_{i}) - g(z_{i}))^{2} + \Omega(g)$.
-여기서 $z_{i}$는 $x_{0}$ 근방의 교란(perturbation)으로 생성된 샘플,
-$\pi_{x_{0}}( \cdot )$는 $x_{0}$ 와의 거리 기반 가중치, $\Omega(g)$는
-설명의 단순성을 강제하는 패널티(예: 사용 변수 수 제한)이다.
+$$\hat g=\arg\min_{g\in\mathcal{G}}\;\sum_i\pi_{x_0}(z_i)\big(f(z_i)-g(z_i)\big)^2+\Omega(g)$$
+
+$z_i$는 $x_0$ 근방에서 교란(perturbation)으로 만든 표본, $\pi_{x_0}(z)=\exp(-d(x_0,z)^2/w^2)$는 폭 $w$의 거리 커널, $\Omega(g)$는 설명의 단순성을 강제하는 벌점(사용 변수 수 제한, 능형 벌점)이다. 표 자료용 `lime` 패키지의 기본값은 표준화된 공간에서 정규분포로 표본을 만들고, 커널 폭을 $0.75\sqrt{p}$로 둔다($p$는 변수 수). 다만 패키지는 위 커널의 제곱근을 표본 가중치로 쓰므로, 같은 폭에서 실제 가중은 $\exp(-d^2/2w^2)$로 조금 더 완만하다. 아래 구현은 위 식을 그대로 쓴다.
 
 **장점과 주의점**
 
-LIME은 빠르고 직관적이며, 모델 종류에 상관없이 적용 가능하다는 장점이
-있다. 그러나 설정(근방 샘플 생성 방식, 거리함수, 가중치 폭, 변수 선택
-규칙)에 민감하며, 동일한 관측치라도 시드(seed)나 샘플 생성에 따라 설명이
-달라질 수 있다. 따라서 LIME 설명을 단일 정답처럼 제시하기보다,
-안정성(재현성) 점검과 함께 보조적 근거로 사용하는 것이 안전하다.
+LIME은 빠르고 직관적이며 모형 종류와 상관없이 쓸 수 있다. 그러나 근방 표본의 생성 방식, 거리 함수, 커널 폭, 변수 선택 규칙에 민감하다. 아래 코드는 LIME의 핵심을 직접 구현해, 다음 절에서 SHAP으로도 설명할 블록 그룹 하나(북부 캘리포니아, 위도 39.23, 예측 가격 9만 8천 달러)를 시드 30개와 커널 폭 세 가지로 설명한다. 가운데 폭 2.12가 패키지 기본값이다.
+
+```python
+# LIME을 직접 구현해 같은 지역의 설명이 얼마나 흔들리는지 본다
+from sklearn.linear_model import Ridge
+row = Xte.sample(2000, random_state=1).iloc[[0]]   # SHAP 절과 같은 블록 그룹
+mu, sd = Xtr.mean().values, Xtr.std().values
+x0 = row.values[0]
+z0 = (x0 - mu) / sd                            # 표준화 공간의 설명 대상
+
+def lime(seed, width, n=1000):
+    r = np.random.default_rng(seed)
+    Z = z0 + r.normal(0, 1, (n, len(z0)))      # 대상 주변의 가짜 표본
+    fz = gb.predict(pd.DataFrame(Z * sd + mu, columns=Xc.columns))
+    w = np.exp(-((Z - z0) ** 2).sum(1) / width ** 2)   # 거리 커널
+    return Ridge(alpha=1.0).fit(Z - z0, fz, sample_weight=w).coef_
+
+rows = []
+for width in (0.5, 0.75 * np.sqrt(8), 5.0):    # 가운데가 lime 기본값
+    C = np.array([lime(s, width) for s in range(30)])
+    rows.append(pd.DataFrame({"width": round(width, 2), "feature": Xc.columns,
+                              "mean": C.mean(0), "sd": C.std(0),
+                              "sign+": (C > 0).mean(0)}))
+L = pd.concat(rows)
+print("LIME coefficients (per 1 SD), 30 seeds x 3 kernel widths")
+print(L.pivot(index="feature", columns="width", values="mean").round(3)
+      .to_string())
+print("\nshare of seeds with positive coefficient")
+print(L.pivot(index="feature", columns="width", values="sign+").round(2)
+      .to_string())
+```
+
+```{.default}
+LIME coefficients (per 1 SD), 30 seeds x 3 kernel widths
+width        0.50   2.12   5.00
+feature                        
+AveBedrms  -0.000 -0.011 -0.007
+AveOccup    0.001 -0.092 -0.094
+AveRooms   -0.001  0.039  0.042
+HouseAge    0.000  0.002  0.007
+Latitude   -0.009 -0.649 -0.576
+Longitude  -0.003 -0.228 -0.233
+MedInc      0.002  0.255  0.250
+Population  0.000  0.058  0.063
+
+share of seeds with positive coefficient
+width       0.50  2.12  5.00
+feature                     
+AveBedrms   0.50  0.40  0.30
+AveOccup    0.50  0.00  0.00
+AveRooms    0.37  1.00  1.00
+HouseAge    0.47  0.53  0.63
+Latitude    0.00  0.00  0.00
+Longitude   0.20  0.00  0.00
+MedInc      0.70  1.00  1.00
+Population  0.47  1.00  1.00
+```
+
+기본 폭(2.12)에서는 설명이 비교적 안정적이다. 30개 시드 모두에서 위도(−0.649), 경도(−0.228), 평균 가구원 수(−0.092)는 음수, 중위 소득(+0.255)과 평균 방 수는 양수다. 그러나 폭을 0.5로 좁히면 모든 계수가 0 근처로 사라지고 부호가 동전 던지기(양수 비율 0.37\~0.70)가 된다. 8차원 표준화 공간에서 정규 표본은 대상에서 평균 거리 $\sqrt8\approx2.8$에 떨어지므로, 폭 0.5의 커널은 거의 모든 표본에 0에 가까운 가중치를 주고, 남는 것은 능형 벌점뿐이다. 폭을 5로 넓히면 국소 근사가 아니라 전역 선형 근사에 가까워진다. **LIME의 설명은 커널 폭이라는 임의의 선택에 따라 정의 자체가 바뀐다.** 또 기본 폭에서도 인구(Population)의 계수는 모든 시드에서 양수(+0.058)인데, 다음 절의 SHAP은 같은 블록 그룹에서 인구의 기여를 음수(−0.027)로 본다. 두 방법은 서로 다른 질문(주변의 기울기 대 기준값에서의 기여)에 답하므로 이런 불일치는 흔하다. 아래 그림은 세 커널 폭에서 시드 30개의 계수 분포다. 가운데·오른쪽 패널과 왼쪽 패널의 가로축 눈금이 30배 가까이 다르다는 점에 주의하자.
+
+![](images/xa_lime.svg){fig-align="center" width="95%"}
+
+LIME에는 더 근본적인 약점도 있다. 근방 표본을 변수마다 **독립적으로** 만들므로, 위도와 경도처럼 상관된 변수에서는 바다 한가운데나 사막 같은 현실에 없는 점들이 많이 만들어지고, 설명은 그런 점에서 모형이 어떻게 행동하는지에 좌우된다. Slack 외(2020)는 이 약점을 이용해, 실제 자료에서는 인종으로 차별하면서 LIME·SHAP이 만드는 가짜 표본에서는 무해한 변수를 쓰는 모형을 만들어 설명을 속일 수 있음을 보였다. 그래서 LIME 설명은 하나의 정답처럼 제시하지 말고, 안정성(재현성) 점검과 함께 보조 근거로 써야 한다.
 
 #### 4\. SHAP
 
 **기본 개념**
 
-SHAP(SHapley Additive exPlanations)은 게임이론의 Shapley value를
-이용하여, 예측값을 변수별 기여도로 분해하는 방식이다. 목표는 다음과 같은
-가법(additive) 분해이다.
+SHAP(SHapley Additive exPlanations, Lundberg와 Lee, 2017)은 협력 게임 이론의 Shapley 값(Shapley, 1953)으로 예측값을 변수별 기여로 나눈다. 목표는 다음과 같은 가법 분해다.
 
-$f(x) = \phi_{0} + \overset{p}{\sum_{j = 1}}\phi_{j}(x)$. 여기서
-$\phi_{0}$는 기준값(예: 전체 평균 예측), $\phi_{j}(x)$는 관측치 x에서
-변수 j가 예측에 기여한 정도이다.
+$$f(x)=\phi_0+\sum_{j=1}^{p}\phi_j(x)$$
+
+$\phi_0$는 기준값(배경 자료에 대한 평균 예측 $\mathbb{E}[f(X)]$), $\phi_j(x)$는 관측치 $x$에서 변수 $j$가 예측을 기준값에서 얼마나 움직였는지다.
 
 **Shapley value의 정의**
 
-변수 집합 $S \subseteq \{ 1,\ldots,p\}$에 대해, 변수 j의 Shapley 값은
-["]{dir="rtl"}j를 추가했을 때 예측이 얼마나 개선되는가"를 모든
-부분집합에 대해 평균낸 값이다.
+변수 집합 $S\subseteq\{1,\ldots,p\}$에 대해, 변수 $j$의 Shapley 값은 "$j$를 추가했을 때 예측이 얼마나 바뀌는가"를 모든 부분집합과 추가 순서에 대해 평균낸 값이다.
 
-$$\phi_{j}(x) = \sum_{S \subseteq \{ 1,\ldots,p\} \smallsetminus \{ j\}}\frac{|S|!(p - |S| - 1)!}{p!}(v(S \cup \{ j\}) - v(S))$$
+$$\phi_j(x)=\sum_{S\subseteq\{1,\ldots,p\}\setminus\{j\}}\frac{\lvert S\rvert!\,(p-\lvert S\rvert-1)!}{p!}\Big(v(S\cup\{j\})-v(S)\Big)$$
 
-여기서 $v(S)$는 변수 부분집합 S만 알고 있을 때의 예측값(기대값)으로
-정의된다. 직관적으로는 ["]{dir="rtl"}변수들이 협력하여 예측이라는 보상을
-만들 때, 각 변수에게 공정하게 기여도를 배분한다"는 원리이다.
+가중치 $\lvert S\rvert!(p-\lvert S\rvert-1)!/p!$는 $p$개 변수를 무작위 순서로 하나씩 넣을 때 $j$ 바로 앞에 정확히 $S$가 들어와 있을 확률이다. Shapley 값은 네 공리, 곧 **효율성**(기여의 합 = $f(x)-\phi_0$), **대칭성**(같은 역할의 두 변수는 같은 값), **더미**(아무 영향이 없는 변수는 0), **가법성**(두 모형의 합의 설명 = 설명의 합)을 만족하는 유일한 분배다. 원래 노트는 SHAP의 강점을 "일관성과 비교 가능성"이라고 했는데, 정확히는 이 네 공리다. Lundberg와 Lee가 말한 "일관성(consistency)"은 모형이 바뀌어 어떤 변수의 한계 기여가 커지면 그 변수의 SHAP 값이 줄지 않는다는 단조성 성질이다.
+
+여기서 원래 노트가 지나친 부분이 핵심이다. $v(S)$, 곧 "변수 집합 $S$만 알 때의 예측값"을 어떻게 정의하느냐에 따라 SHAP 값이 달라진다. 두 가지 정의가 있다.
+
+| 정의 | $v(S)$ | 나머지 변수를 채우는 방법 | 성질 |
+|:---|:---|:---|:---|
+| 관측(조건부) | $\mathbb{E}[f(X)\mid X_S=x_S]$ | $X_S=x_S$일 때의 조건부 분포에서 | 자료에 충실, 상관된 변수끼리 기여를 나눔, 계산 어려움 |
+| 개입(주변) | $\mathbb{E}_{X_{\bar S}}[f(x_S,X_{\bar S})]$ | 배경 자료의 주변분포에서 독립적으로 | 모형에 충실, 현실에 없는 조합을 만듦, 더미 공리 만족 |
+
+Janzing 외(2020)는 개입 정의가 "모형의 입력을 바꾸는 것"에 해당하므로 모형 설명으로는 개입 정의가 맞다고 주장했고, 반대로 Chen 외(2020)는 자료에 대한 설명이 목적이면 관측 정의가 맞다고 정리했다. 트리 모형용 TreeSHAP의 기본값(트리 경로 기반)은 학습 자료가 각 가지로 흘러간 비율로 조건부 기대를 근사하는 방식으로, 둘 사이의 어딘가에 있다. 이 장의 출력은 TreeSHAP 기본값과, 배경 표본 100개를 쓰는 모형 불문 개입 정의를 함께 보인다. 개입 정의로 HistGradientBoosting 모형을 TreeSHAP으로 계산하면 이 판의 `shap`(0.54)에서는 가법성 검사가 실패해, 모형 불문의 퍼뮤테이션 계산기로 구했다. 도구의 기본값이 무엇을 계산하는지 확인해야 하는 이유다.
+
+```python
+# SHAP: 전역 순위와 한 지역의 예측 분해, 가법성 확인
+import shap
+Xs = Xte.sample(2000, random_state=1)
+ex = shap.TreeExplainer(gb)                    # 트리 경로 기반(기본값)
+sv = ex.shap_values(Xs)
+base = float(np.atleast_1d(ex.expected_value)[0])
+glob = pd.Series(np.abs(sv).mean(0), index=Xc.columns)
+print("mean |SHAP| (path-dependent):")
+print(glob.sort_values(ascending=False).round(3).to_string())
+bg = Xtr.sample(100, random_state=2)           # 배경 표본 100개
+ex_i = shap.PermutationExplainer(gb.predict, shap.maskers.Independent(bg, 100))
+sv_i = ex_i(Xs.iloc[:200], silent=True).values   # 모형 불문, 주변분포 대체
+print("\nmean |SHAP| (interventional, 200 rows):")
+print(pd.Series(np.abs(sv_i).mean(0), index=Xc.columns)
+      .sort_values(ascending=False).round(3).to_string())
+
+i0 = Xs.index[0]                               # 한 블록 그룹의 설명
+row = Xs.loc[[i0]]
+phi = pd.Series(ex.shap_values(row)[0], index=Xc.columns)
+print(f"\nblock group {i0}: prediction {gb.predict(row)[0]:.3f}, "
+      f"base {base:.3f}, base + sum(phi) {base + phi.sum():.3f}")
+print(pd.DataFrame({"value": row.iloc[0], "phi": phi})
+      .sort_values("phi", key=abs, ascending=False).round(3).to_string())
+```
+
+```{.default}
+mean |SHAP| (path-dependent):
+Latitude      0.440
+MedInc        0.405
+Longitude     0.369
+AveOccup      0.204
+AveRooms      0.125
+HouseAge      0.054
+Population    0.026
+AveBedrms     0.023
+
+mean |SHAP| (interventional, 200 rows):
+Latitude      0.653
+Longitude     0.508
+MedInc        0.328
+AveOccup      0.205
+AveRooms      0.149
+HouseAge      0.049
+Population    0.028
+AveBedrms     0.025
+
+block group 9492: prediction 0.980, base 2.076, base + sum(phi) 0.980
+              value    phi
+Latitude     39.230 -0.910
+Longitude  -123.200  0.493
+MedInc        2.358 -0.460
+AveRooms      4.882 -0.110
+AveOccup      3.068 -0.089
+Population  494.000 -0.027
+AveBedrms     1.043  0.005
+HouseAge     26.000  0.002
+```
+
+전역 순위부터 보자. TreeSHAP 기본값에서는 위도(0.440), 중위 소득(0.405), 경도(0.369) 순이고, 개입 정의에서는 위도(0.654), 경도(0.507), 중위 소득(0.329) 순으로 위치 변수의 비중이 커진다. 개입 정의는 위도만 바꾸고 경도는 배경 자료에서 독립적으로 뽑으므로, 위치 정보가 깨진 비현실적 조합에서 예측이 크게 흔들리고 그만큼 위치 변수의 기여가 커진다. 앞 절의 퍼뮤테이션 중요도와 같은 현상이다. 같은 모형, 같은 자료에서 **"소득이 두 번째로 중요한가, 세 번째로 중요한가"는 $v(S)$의 정의에 달려 있다.**
+
+다음은 국소 설명이다. 블록 그룹 9492(위도 39.23, 경도 −123.2, 중위 소득 2.36만 달러)의 예측 가격은 0.980(9만 8천 달러)으로, 기준값 2.076보다 1.10 낮다. 그 차이가 위도 −0.910, 경도 +0.493, 중위 소득 −0.460, 평균 방 수 −0.110 등으로 나뉘며, 기준값에 기여를 모두 더하면 0.980으로 예측값과 정확히 같다(효율성 공리). 이 설명을 "북부여서 −0.91, 그런데 해안에 가까워서 +0.49, 소득이 낮아서 −0.46"으로 읽을 수 있지만, 위도와 경도의 기여를 따로 읽는 것은 위험하다. 두 변수는 합쳐서 "위치"를 나타내며, 그 합 −0.42가 의미 있는 단위다. 상관된 변수의 SHAP 값은 묶어서 읽는 것이 안전하다. 아래 그림의 왼쪽은 이 블록 그룹의 기여 막대, 오른쪽은 중위 소득의 SHAP 의존 그림이다. 같은 소득에서도 점이 세로로 퍼져 있는 만큼이 다른 변수(색으로 표시한 위도)와의 상호작용이다.
+
+![](images/xa_shap.svg){fig-align="center" width="95%"}
 
 **장점과 한계**
 
-SHAP의 강점은 일관성(consistency)과 비교 가능성이다. 변수 기여도를
-더하면 예측을 정확히 재구성하는 가법 구조를 갖고, 서로 다른 모델 간에도
-설명값을 비교하기가 상대적으로 용이하다. 그러나 Shapley 값을 엄밀히
-계산하려면 모든 부분집합을 고려해야 하므로 계산 비용이 매우 크다.
-
-실무에서는 트리 모델에 대한 효율적 알고리즘(TreeSHAP)이나 샘플링 기반
-근사(KernelSHAP)를 사용한다. 또한 SHAP은 ["]{dir="rtl"}변수를 모르는
-상황의 기대값"을 어떻게 정의하는지에 따라 결과가 달라질 수 있으며,
-변수들 간 상관관계가 강한 경우 기여도 분배가 해석적으로 까다로워질 수
-있다.
+SHAP의 강점은 공리적 근거와 가법 구조다. 기여를 더하면 예측을 정확히 재구성하고, 국소 설명을 모으면 전역 중요도(평균 $\lvert\phi\rvert$), 의존 그림, 상호작용 값을 일관된 틀로 얻는다. 그러나 Shapley 값을 엄밀히 계산하려면 $2^p$개 부분집합을 모두 고려해야 하므로 계산 비용이 매우 크다. 실무에서는 트리 모형의 다항 시간 알고리즘(TreeSHAP, Lundberg 외, 2020)이나 표본 기반 근사(KernelSHAP, 퍼뮤테이션 근사)를 쓴다. 한계는 앞에서 본 대로 $v(S)$의 정의에 따라 결과가 달라진다는 점, 상관된 변수 사이의 기여 분배가 해석하기 어렵다는 점, 그리고 무엇보다 SHAP 값이 인과 기여가 아니라는 점이다(1절). Kumar 외(2020)는 Shapley 기반 설명이 사람들이 기대하는 "이 변수를 바꾸면 결과가 얼마나 바뀌는가"에 답하지 못한다고 비판했다. SHAP 값 $+0.3$은 "이 변수를 바꾸면 예측이 0.3 바뀐다"가 아니라 "이 변수의 값이 기준값을 기준으로 예측을 0.3 움직이는 데 기여했다"는 회계적 분배다.
 
 #### 5\. 현장에서 중요한 기준이다: 번역 가능성과 안정성이다
 
-실무에서 XAI를 적용할 때는 방법 자체보다 ["]{dir="rtl"}설명이 의사결정에
-연결되는 방식"이 중요하다. 특히 두 가지가 핵심이다.
+실무에서 XAI를 쓸 때는 방법 자체보다 "설명이 의사결정에 연결되는 방식"이 중요하다. 두 가지가 핵심이다.
 
-첫째, 설명 결과가 정책 언어로 번역 가능한지 점검해야 한다. 예를 들어
-SHAP에서 ["]{dir="rtl"}소득 변수가 +0.7만큼 기여했다"는 설명은 모델 내부
-언어이며, 정책 담당자는 이를 ["]{dir="rtl"}어떤 소득 구간에서 위험이
-높아지고, 어떤 조치가 가능한가"로 번역해야 한다. 따라서 변수 정의, 단위,
-임계값, 구간별 패턴을 함께 제시하여 설명을 의사결정 문장으로 변환하는
-작업이 필요하다.
+**첫째, 설명 결과가 정책 언어로 번역 가능한지 점검해야 한다.** SHAP에서 "소득 변수가 +0.7만큼 기여했다"는 모형 내부의 언어이고, 정책 담당자는 이를 "어떤 소득 구간에서 위험이 높아지고, 어떤 조치가 가능한가"로 번역해야 한다. 그래서 변수 정의, 단위, 임계값, 구간별 패턴을 함께 제시해 설명을 의사결정 문장으로 바꾸는 작업이 필요하다. 구간별 패턴을 보여 주는 표준 도구가 **부분의존 그림**(PDP, Friedman, 2001)과 **개별 조건부 기대 곡선**(ICE, Goldstein 외, 2015)이다. PDP는 변수 $X_j$를 격자값 $z$로 바꾸고 나머지 변수는 자료 그대로 둔 채 예측을 평균한 곡선 $\text{PD}_j(z)=\frac1n\sum_i f(z,x_{i,-j})$이고, ICE는 평균하기 전의 관측치별 곡선이다. ICE가 서로 평행하면 PDP가 대표성을 갖고, 엇갈리면 상호작용이 있다는 뜻이다. PDP는 퍼뮤테이션과 같은 약점, 곧 상관된 변수와의 비현실적 조합을 평균한다는 약점이 있으므로, 실제 자료의 조건부 분포 안에서 국소 변화만 누적하는 **ALE 그림**(accumulated local effects, Apley와 Zhu, 2020)이 대안이다.
 
-둘째, 설명이 안정적인지 점검해야 한다. LIME은 시드와 근방 샘플 생성에
-따라 달라질 수 있고, SHAP도 데이터 샘플링이나 모델 업데이트에 따라
-설명이 변할 수 있다. 또한 작은 데이터 변화로 설명이 크게 뒤집히는 경우는
-그 모델이 의사결정에 사용되기 위험하다는 신호일 수 있다. 따라서 반복
-실험을 통한 설명의 분산 측정, 부트스트랩 기반 신뢰구간, 모델 버전별 설명
-비교 같은 안정성 점검이 필요하다.
+```python
+# PDP·ICE와 ALE: 상관된 변수(위도·경도)에서 PDP가 하는 외삽
+from sklearn.inspection import partial_dependence
+pdp = partial_dependence(gb, Xte, ["MedInc"], kind="both",
+                         grid_resolution=20)
+g_med = pdp["grid_values"][0]
+ice = pdp["individual"][0]
+print("MedInc grid  :", np.round(g_med[::4], 2))
+print("PDP          :", np.round(pdp["average"][0][::4], 2))
+rise = ice[:, -1] - ice[:, 0]                  # 격자 양 끝 사이의 ICE 상승폭
+print(f"ICE rise from lowest to highest grid point: mean {rise.mean():.2f},"
+      f" sd {rise.std():.2f}")
 
-설명가능 AI는 블랙박스 예측모형의 판단 근거를 사람이 이해 가능한 형태로
-제공하는 도구 모음이다. 전역 중요도는 전체적으로 어떤 변수가 예측에
-유용했는지를 요약하지만, 인과효과가 아니라 예측 기여도라는 점을 항상
-전제해야 한다. LIME은 특정 관측치 주변에서 로컬 선형 근사로 설명을
-제공하나 설정에 민감하며, SHAP는 Shapley value 기반의 일관된 기여도
-분해를 제공하나 계산 비용과 상관구조 해석의 어려움이 있다. 실제
-현장에서는 설명의 ["]{dir="rtl"}정책 언어로의 번역 가능성"과
-["]{dir="rtl"}설명의 안정성"을 함께 점검해야 하며, XAI 결과는 인과추론과
-결합될 때 비로소 개입 판단의 근거로 강화될 수 있다.
+def ale(model, X, col, k=20):                  # 1차 ALE(누적 국소 효과)
+    q = np.unique(np.quantile(X[col], np.linspace(0, 1, k + 1)))
+    idx = np.clip(np.searchsorted(q, X[col], side="right") - 1, 0, len(q) - 2)
+    eff = np.zeros(len(q) - 1)
+    for j in range(len(q) - 1):
+        sub = X[idx == j]
+        if len(sub) == 0:
+            continue
+        hi, lo = sub.copy(), sub.copy()
+        hi[col], lo[col] = q[j + 1], q[j]
+        eff[j] = (model.predict(hi) - model.predict(lo)).mean()
+    acc = np.concatenate([[0], np.cumsum(eff)])
+    w = np.bincount(idx, minlength=len(q) - 1)
+    centre = (((acc[:-1] + acc[1:]) / 2) * w).sum() / w.sum()
+    return q, acc - centre
+
+pd_lat = partial_dependence(gb, Xte, ["Latitude"], grid_resolution=20,
+                            method="brute")
+q, a = ale(gb, Xte, "Latitude")
+gl, pl = pd_lat["grid_values"][0], pd_lat["average"][0]
+al = np.interp(gl, q, a)
+print("\nLatitude grid :", np.round(gl[::4], 1))
+print("PDP (centred) :", np.round((pl - pl.mean())[::4], 2))
+print("ALE (centred) :", np.round((al - al.mean())[::4], 2))
+north = Xte.Latitude > 39
+lon = Xte.Longitude
+print(f"rows with Latitude > 39: {north.mean():.3f}")
+print(f"  their Longitude {lon[north].min():.1f} to {lon[north].max():.1f};"
+      f" all rows {lon.min():.1f} to {lon.max():.1f}")
+```
+
+```{.default}
+MedInc grid  : [1.6 2.8 4.  5.2 6.4]
+PDP          : [1.54 1.75 2.06 2.42 3.05]
+ICE rise from lowest to highest grid point: mean 1.58, sd 0.39
+
+Latitude grid : [32.8 34.1 35.4 36.7 38. ]
+PDP (centred) : [ 1.26  0.68 -0.27 -0.39 -0.62]
+ALE (centred) : [ 1.92  1.17 -0.38 -0.51 -0.99]
+rows with Latitude > 39: 0.047
+  their Longitude -124.3 to -120.0; all rows -124.3 to -114.6
+```
+
+중위 소득의 PDP는 1.6에서 6.4로 가면서 예측 가격이 1.54에서 3.05로 오르는 단조 증가 곡선이고, ICE의 상승폭은 평균 1.58, 표준편차 0.39로 대체로 비슷한 방향이다. "소득 구간이 1만 6천 달러에서 6만 4천 달러로 오르면 주택가격이 평균 15만 달러 정도 높다"는 번역이 가능하다. 위도는 다르다. 중심화한 PDP는 남쪽(32.8)에서 +1.26, 북쪽(38.0)에서 −0.62로 폭이 1.9인데, ALE는 +1.92에서 −0.99로 폭이 2.9로 더 가파르다. PDP는 위도를 바꿀 때 경도를 그대로 두므로, 위도 38도 근처의 내륙 블록 그룹에 위도 33도를 대입하는 식의 현실에 없는 조합(사막 한가운데의 "남부 캘리포니아")을 평균한다. 마지막 두 줄이 그 근거다. 위도 39도 이북의 블록 그룹은 경도가 −120도 서쪽에만 있다. ALE는 실제 자료가 있는 범위 안의 국소 변화만 누적하므로 이런 외삽이 없다. 아래 그림의 왼쪽은 중위 소득의 ICE와 PDP, 오른쪽은 위도의 PDP와 ALE다.
+
+![](images/xa_pdp.svg){fig-align="center" width="95%"}
+
+**둘째, 설명이 안정적인지 점검해야 한다.** LIME은 커널 폭과 시드에 따라 달라지고(3절), SHAP은 $v(S)$의 정의와 배경 자료에 따라 달라지며(4절), 중요도는 상관된 변수의 존재에 따라 달라진다(2절). 작은 자료 변화나 모형 재학습으로 설명이 크게 뒤집힌다면, 그 모형이나 설명을 의사결정에 쓰기 위험하다는 신호다. 반복 실험으로 설명의 분산을 재고, 붓스트랩 신뢰구간을 붙이고, 모형 버전별로 설명을 비교하는 안정성 점검이 필요하다. 아래 그림은 이 장의 세 가지 전역 설명(MDI, 퍼뮤테이션, 두 가지 SHAP)을 한 화면에 정규화해 놓은 것이다. 같은 자료를 두고 "가장 중요한 변수"가 방법에 따라 중위 소득이기도 하고 위도이기도 하다.
+
+![](images/xa_importance.svg){fig-align="center" width="90%"}
+
+설명가능 AI는 블랙박스 예측모형의 판단 근거를 사람이 이해할 수 있는 형태로 제공하는 도구 모음이다. 전역 중요도는 어떤 변수가 예측에 유용했는지 요약하지만 인과효과가 아니라 예측 기여라는 점을 항상 전제해야 하고, 상관된 변수가 있으면 정의에 따라 순위가 바뀐다. LIME은 국소 선형 근사로 설명을 주지만 커널 폭에 따라 설명의 정의가 바뀌며, SHAP은 Shapley 값으로 공리적 분해를 주지만 $v(S)$의 정의와 계산 비용, 상관 구조의 해석이 어렵다. 현장에서는 설명이 정책 언어로 번역 가능한지와 설명이 안정적인지를 함께 점검해야 하며, XAI 결과는 인과추론과 결합될 때 비로소 개입 판단의 근거가 될 수 있다.
 
 ### Chapter 3. 책임 있는 AI
 
-책임 있는 AI(responsible AI)는 모델의 예측 정확도가 높다는 사실만으로
-달성되지 않는다. AI가 현실의 의사결정에 사용되는 순간, 그 모델은 개인과
-집단의 기회, 자원 배분, 위험 부담에 직접적인 영향을 미치게 되며, 따라서
-데이터 편향과 집단 간 불평등 가능성, 설명 책임, 운영 절차의 정당성까지
-함께 요구된다.
-
-특히 정책·의료·금융·채용처럼 고위험(high-stakes) 영역에서는
-["]{dir="rtl"}맞추는 모델"보다 ["]{dir="rtl"}정당화 가능한 모델"이 더
-중요해질 수 있다. 이 절에서는 책임 있는 AI를 구성하는 핵심 요소로
-편향(bias), 공정성(fairness), 정책 적용 가능성(operationalization)을
-서술한다.
+책임 있는 AI(responsible AI)는 모형의 예측 정확도가 높다는 사실만으로 이루어지지 않는다. AI가 현실의 의사결정에 쓰이는 순간, 그 모형은 개인과 집단의 기회, 자원 배분, 위험 부담에 직접 영향을 주므로, 자료의 편향과 집단 간 불평등 가능성, 설명 책임, 운영 절차의 정당성까지 함께 요구된다. 정책·의료·금융·채용처럼 고위험(high-stakes) 영역에서는 "맞히는 모형"보다 "정당화할 수 있는 모형"이 더 중요할 수 있다. 이 장에서는 책임 있는 AI의 핵심 요소로 편향(bias), 공정성(fairness), 정책 적용 가능성(operationalization)을 다루고, 공정성 논쟁의 출발점이 된 실제 자료로 그 개념들을 계산해 본다.
 
 #### 1\. 편향(bias)은 어디에서 생기는가
 
-AI의 편향은 대개 ["]{dir="rtl"}모델이 나빠서"라기보다
-["]{dir="rtl"}데이터 생성 과정이 이미 편향되어 있기 때문"에 발생한다.
-데이터는 사회의 관측 결과이며, 관측 자체가 선택과 제도의 산물이다.
-따라서 책임 있는 AI의 첫 단계는 편향이 들어오는 경로를 분해하여 점검하는
-것이다.
+AI의 편향은 대개 "모형이 나빠서"가 아니라 "자료가 만들어지는 과정이 이미 편향되어 있어서" 생긴다. 자료는 사회를 관측한 결과이고, 관측 자체가 선택과 제도의 산물이다. 그래서 책임 있는 AI의 첫 단계는 편향이 들어오는 경로를 나누어 점검하는 것이다. Suresh와 Guttag(2021)는 이 경로를 기계학습 수명주기의 단계별로 정리했는데, 아래 네 가지가 그 가운데 자료 단계에 해당한다.
 
 **표본편향(sample selection bias)**
 
-표본편향은 학습 데이터가 모집단을 대표하지 못할 때 발생한다. 예컨대
-온라인 설문으로 수집된 데이터는 디지털 접근성이 낮은 집단을 과소대표할
-수 있고, 특정 지역·연령층의 표본이 충분히 확보되지 않으면 모델은 그
-집단에서 성능이 떨어질 수 있다.
-
-수식적으로는 학습분포 $P_{\text{train}}(X,Y)$와 적용분포
-$P_{\text{deploy}}(X,Y)$가 다를 때 발생하는 분포 이동(dataset shift)의
-문제로 이해할 수 있다. 이 경우 전체 정확도가 높더라도 특정 집단에서는
-오류가 체계적으로 증가할 수 있다.
+표본편향은 학습 자료가 모집단을 대표하지 못할 때 생긴다. 온라인 설문으로 모은 자료는 디지털 접근성이 낮은 집단을 과소대표하고, 특정 지역·연령층의 표본이 충분하지 않으면 모형은 그 집단에서 성능이 떨어진다. 얼굴 인식 시스템의 성별·피부색별 오류율 격차를 보인 Buolamwini와 Gebru(2018)의 연구가 대표적이다. 피부색이 어두운 여성에서 오류율이 가장 높았고, 학습 자료의 구성이 그 원인으로 지목되었다. 수식으로는 학습분포 $P_{\text{train}}(X,Y)$와 적용분포 $P_{\text{deploy}}(X,Y)$가 다를 때 생기는 분포 이동(dataset shift)의 문제다. 전체 정확도가 높더라도 특정 집단에서는 오류가 체계적으로 늘어날 수 있으므로, 성능은 반드시 **집단별로** 보고해야 한다.
 
 **측정편향(measurement bias)**
 
-측정편향은 변수 X나 결과 Y가 집단마다 다른 방식으로 측정될 때 발생한다.
-예컨대 같은 ["]{dir="rtl"}소득"이라도 비정규 노동이 많은 집단에서는
-측정오차가 크고 누락이 잦을 수 있다.
-
-결과적으로 모델은 특정 집단에서 더 큰 불확실성을 갖거나, 잘못된 패턴을
-학습할 수 있다. 이는 관측값이 진짜 값의 잡음 섞인 버전이라는 관점에서
-$X^{\text{obs}} = X^{\text{true}} + u$와 같은 오차모형으로 이해할 수
-있으며, 오차 분포 u가 집단별로 다르면 집단별 예측성능 격차가 발생할 수
-있다.
+측정편향은 변수 $X$나 결과 $Y$가 집단마다 다른 방식으로 측정될 때 생긴다. 같은 "소득"이라도 비정규 노동이 많은 집단에서는 측정오차가 크고 누락이 잦다. 관측값이 참값에 잡음이 섞인 것이라는 관점에서 $X^{\text{obs}}=X^{\text{true}}+u$로 쓰면, 오차 $u$의 분포가 집단마다 다를 때 모형은 특정 집단에서 더 큰 불확실성을 갖거나 잘못된 패턴을 학습한다. 오차가 큰 집단에서는 변수의 효과가 희석되어(감쇠 편향) 모형이 그 집단의 개인차를 덜 반영한다.
 
 **레이블 편향(label bias)**
 
-레이블 편향은 타깃 Y 자체가 공정하지 않은 판단이나 제도적 관행을
-반영하고 있을 때 발생한다. 예를 들어 ["]{dir="rtl"}재범 위험"을
-예측한다면서 실제로는 ["]{dir="rtl"}경찰 단속 빈도"와 같은 관측 시스템의
-편향이 결과로 기록되는 상황이 있을 수 있다.
-
-이때 모델은 현실의 불평등 구조를 [']{dir="rtl"}정확히
-재현[']{dir="rtl"}하는 방식으로 높은 성능을 보일 수 있으며, 바로 그 점이
-사회적 위험이 된다. 즉 높은 정확도는 곧 정당성을 의미하지 않는다.
+레이블 편향은 목표 변수 $Y$ 자체가 공정하지 않은 판단이나 제도적 관행을 반영할 때 생긴다. "재범 위험"을 예측한다면서 실제로는 "다시 체포되었는가"를 $Y$로 쓰는 경우가 그렇다. 체포는 범죄 행동뿐 아니라 경찰이 어디를 얼마나 순찰하는지에 따라 달라진다. 의료 사례로는 Obermeyer 외(2019)가 유명하다. 미국 병원들이 쓰던 "추가 관리가 필요한 환자" 선별 알고리즘이 **의료비 지출**을 건강 필요의 대리 레이블로 썼는데, 같은 건강 상태에서도 흑인 환자의 의료비 지출이 적었기 때문에 알고리즘은 흑인 환자의 위험을 체계적으로 낮게 평가했다. 레이블을 "만성질환 수" 같은 건강 지표로 바꾸자 선별되는 흑인 환자의 비율이 크게 늘었다. 모형은 레이블을 정확히 예측했다. 문제는 레이블이었다. 높은 정확도가 곧 정당성을 뜻하지는 않는다.
 
 **역사적 편향(historical bias)**
 
-역사적 편향은 과거의 차별과 불평등이 데이터에 축적되어 있는 경우이다.
-예컨대 과거 채용·대출·승진 기록이 특정 집단에 불리하게 누적되어 있다면,
-모델은 그 패턴을 학습하여 미래에도 동일한 불평등을 재생산할 수 있다.
+역사적 편향은 과거의 차별과 불평등이 자료에 쌓여 있는 경우다. 과거의 채용·대출·승진 기록이 특정 집단에 불리하게 누적되어 있으면, 모형은 그 패턴을 학습해 미래에도 같은 불평등을 재생산한다. 한 대형 기술 기업이 개발하다 폐기한 이력서 선별 도구가 과거 10년의 채용 자료에서 남성 지원자를 선호하는 패턴을 배워, "여성" 관련 단어가 들어간 이력서의 점수를 낮춘 사례(2018년 보도)가 자주 인용된다. 성별 변수를 빼도 성별과 상관된 단어(대리변수)가 그 역할을 대신한다. 책임 있는 AI는 "자료대로 학습"하는 데서 멈추지 않고, 어떤 목표를 사회적으로 채택할지(기회 확대, 위험 분산, 차별 감소)를 명시해야 한다.
 
-이때 책임 있는 AI는 단순히 ["]{dir="rtl"}데이터대로 학습"하는 것을 넘어,
-어떤 목표를 사회적으로 채택할 것인지(예: 기회 확대, 위험 분산, 차별
-감소)를 명시해야 한다.
+편향은 이처럼 인과의 언어로 정리하면 명확해진다. 표본편향은 표본에 들어오는 과정이 결과와 관련된 선택, 측정편향과 레이블 편향은 관측된 변수가 관심 개념의 집단별로 다른 대리변수인 문제, 역사적 편향은 과거의 처치(차별)가 현재의 특성과 결과에 남긴 효과다. 대리변수 문제는 2장 1절에서 본 것과 같은 구조다.
 
 #### 2\. 공정성(fairness)의 다원성과 불가능성의 문제이다
 
-공정성은 하나의 수치로 단일하게 정의되기 어렵다. 현실에서는
-["]{dir="rtl"}어떤 공정성을 원하는가"가 곧 가치 판단이며 정책 선택이다.
-또한 여러 공정성 기준은 동시에 만족되기 어려운 경우가 많다. 따라서 책임
-있는 AI에서는 공정성 지표를 계산하는 것보다, 어떤 지표를 채택하고 무엇을
-포기하는지에 대한 설명이 핵심이다.
+공정성은 하나의 수치로 정의되기 어렵다. "어떤 공정성을 원하는가"가 곧 가치 판단이고 정책 선택이며, 여러 공정성 기준은 동시에 만족되기 어렵다. 그래서 책임 있는 AI에서는 공정성 지표를 계산하는 것보다 어떤 지표를 채택하고 무엇을 포기하는지에 대한 설명이 핵심이다.
 
-**집단 공정성의 대표 지표들이다**
+**집단 공정성의 대표 지표들**
 
-이진 분류(예: 승인/거절) 문제에서 예측값 $\widehat{Y} \in \{ 0,1\}$,
-실제값 $Y \in \{ 0,1\}$, 보호집단 변수 $A \in \{ a,b\}$가 있다고 하자.
+이진 분류(승인/거절) 문제에서 예측 $\hat Y\in\{0,1\}$, 실제 $Y\in\{0,1\}$, 위험 점수 $S\in[0,1]$, 보호집단 변수 $A\in\{a,b\}$가 있다고 하자. 대표 지표는 넷이다.
 
-- 인구통계적 동등성(demographic parity)이다.
-$\mathbb{P}(\widehat{Y} = 1 \mid A = a) = \mathbb{P}(\widehat{Y} = 1 \mid A = b)$
-승인율(긍정 예측률)이 집단 간 같아야 한다는 기준이다.
+| 기준 | 수식 | 뜻 |
+|:---|:---|:---|
+| 인구통계적 동등성(demographic parity) | $P(\hat Y=1\mid A=a)=P(\hat Y=1\mid A=b)$ | 승인율(양성 예측률)이 집단 간 같다 |
+| 기회균등(equal opportunity) | $P(\hat Y=1\mid Y=1,A=a)=P(\hat Y=1\mid Y=1,A=b)$ | 진짜 자격이 있는 사람을 알아보는 비율(TPR)이 같다 |
+| 오즈의 동등성(equalized odds) | $P(\hat Y=1\mid Y=y,A=a)=P(\hat Y=1\mid Y=y,A=b)$, $y\in\{0,1\}$ | TPR과 FPR이 모두 같다 |
+| 보정(calibration) | $P(Y=1\mid S=s,A=a)=P(Y=1\mid S=s,A=b)=s$ | 점수 0.7이면 어느 집단이든 실제 양성 확률이 0.7 |
 
-- 기회균등(equal opportunity)이다.
-$\mathbb{P}(\widehat{Y} = 1 \mid Y = 1,A = a) = \mathbb{P}(\widehat{Y} = 1 \mid Y = 1,A = b)$
-진짜로 ["]{dir="rtl"}자격이 있는 사람(Y=1)"을 놓치지 않는 비율(민감도,
-TPR)이 집단 간 같아야 한다는 기준이다.
+보정과 가까운 기준으로 **예측 동등성**(predictive parity), 곧 "양성으로 예측된 사람 가운데 실제 양성의 비율(PPV)이 집단 간 같다"가 있다. 앞의 셋은 결정 $\hat Y$에 대한 기준이고, 보정은 점수 $S$에 대한 기준이다. 오즈의 동등성은 Hardt, Price와 Srebro(2016)가 제안했고, 사후에 집단별 문턱을 조정해 맞출 수 있다.
 
-- 오즈의 동등성(equalized odds)이다.
-$\mathbb{P}(\widehat{Y} = 1 \mid Y = y,A = a) = \mathbb{P}(\widehat{Y} = 1 \mid Y = y,A = b),y \in \{ 0,1\}$TPR과
-FPR이 모두 집단 간 같아야 한다는 기준이다.
+**COMPAS: 공정성 논쟁의 출발점**
 
-예측값 보정(calibration)이다. 확률 예측 $S \in \lbrack 0,1\rbrack$에
-대해 $\mathbb{P}(Y = 1 \mid S = s,A = a) = s$ 가 집단별로 성립해야
-한다는 기준이다. 즉 ["]{dir="rtl"}점수 0.7이면 실제 양성 확률이
-0.7"이라는 의미가 집단마다 동일해야 한다는 뜻이다.
+2016년 미국의 탐사보도 매체 ProPublica는 플로리다주 브로워드 카운티 법원이 보석 결정에 참고하던 재범 위험 평가 도구 COMPAS를 분석한 기사 "Machine Bias"를 냈다. 핵심 발견은 **재범하지 않은 흑인 피고인이 백인 피고인보다 두 배 가까이 자주 "고위험"으로 분류되었다**는 것이었다. 개발사(Northpointe, 현 equivant)는 같은 점수의 흑인과 백인은 실제 재범률이 같으므로, 곧 점수가 두 집단에서 **보정되어 있으므로** 공정하다고 반박했다. 놀랍게도 두 주장은 모두 자료로 맞았다. ProPublica가 공개한 자료로 두 주장을 함께 확인해 보자. 필터는 ProPublica의 분석과 같고(체포 30일 이내 평가, 경범죄 이하 제외 등), 결과는 2년 안의 재범 여부, "고위험"은 10단계 점수 5 이상(중·고위험)이다.
+
+```python
+# COMPAS(플로리다 브로워드 카운티): ProPublica(2016)와 같은 필터
+import numpy as np, pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_predict
+c = pd.read_csv("data/compas.csv")   # github.com/propublica/compas-analysis
+c = c[(c.days_b_screening_arrest.between(-30, 30)) & (c.is_recid != -1)
+      & (c.c_charge_degree != "O") & (c.score_text != "N/A")]
+c = c[c.race.isin(["African-American", "Caucasian"])].copy()
+c["grp"] = c.race.map({"African-American": "Black", "Caucasian": "White"})
+y = c.two_year_recid.values
+print(c.grp.value_counts().to_string())
+print("base rate (2-year recidivism):",
+      c.groupby("grp").two_year_recid.mean().round(3).to_dict())
+
+def rates(pred, y, g):
+    out = {}
+    for k in ("Black", "White"):
+        m = g == k; p, t = pred[m], y[m]
+        out[k] = {"flagged": p.mean(),
+                  "FPR": p[t == 0].mean(), "FNR": 1 - p[t == 1].mean(),
+                  "PPV": t[p == 1].mean(), "NPV": 1 - t[p == 0].mean()}
+    return pd.DataFrame(out).T.round(3)
+
+g = c.grp.values
+high = (c.decile_score >= 5).astype(int).values      # Medium/High
+print("\nCOMPAS decile >= 5 as 'high risk'")
+print(rates(high, y, g).to_string())
+
+print("\nrecidivism rate by decile (calibration within groups)")
+cal = c.groupby(["decile_score", "grp"]).two_year_recid.mean().unstack()
+cal["n_B"] = c[c.grp == "Black"].decile_score.value_counts().sort_index()
+cal["n_W"] = c[c.grp == "White"].decile_score.value_counts().sort_index()
+print(cal.round(2).to_string())
+
+# Chouldechova(2017): FPR = p/(1-p) * (1-PPV)/PPV * (1-FNR)
+print("\nidentity check (decile >= 5):")
+R = rates(high, y, g)
+for k in ("Black", "White"):
+    p = y[g == k].mean()
+    rhs = p / (1 - p) * (1 - R.PPV[k]) / R.PPV[k] * (1 - R.FNR[k])
+    print(f"  {k}: FPR {R.FPR[k]:.3f}  formula {rhs:.3f}")
+
+# 인종을 쓰지 않는 로지스틱 회귀(교차적합 확률)
+c["male"] = (c.sex == "Male").astype(int)
+c["felony"] = (c.c_charge_degree == "F").astype(int)
+F = ["age", "priors_count", "juv_fel_count", "juv_misd_count", "male",
+     "felony"]
+s = cross_val_predict(LogisticRegression(max_iter=1000), c[F], y, cv=5,
+                      method="predict_proba")[:, 1]
+print("\nrace-blind logistic, threshold 0.5")
+print(rates((s >= 0.5).astype(int), y, g).to_string())
+print("mean predicted risk:", pd.Series(s).groupby(g).mean().round(3).to_dict())
+print("observed rate      :", c.groupby("grp").two_year_recid.mean().round(3)
+      .to_dict())
+
+# 집단별 문턱으로 FPR을 맞추면 무엇이 깨지는가
+target = (s[y == 0] >= 0.5).mean()               # 전체 FPR
+thr = {k: np.quantile(s[(g == k) & (y == 0)], 1 - target)
+       for k in ("Black", "White")}
+pred_eq = np.array([s[i] >= thr[g[i]] for i in range(len(s))]).astype(int)
+print(f"\ngroup thresholds equalizing FPR at {target:.3f}: "
+      f"Black {thr['Black']:.3f}, White {thr['White']:.3f}")
+print(rates(pred_eq, y, g).to_string())
+```
+
+```{.default}
+grp
+Black    3175
+White    2103
+base rate (2-year recidivism): {'Black': 0.523, 'White': 0.391}
+
+COMPAS decile >= 5 as 'high risk'
+       flagged    FPR    FNR    PPV    NPV
+Black    0.576  0.423  0.285  0.650  0.649
+White    0.331  0.220  0.496  0.595  0.710
+
+recidivism rate by decile (calibration within groups)
+grp           Black  White  n_B  n_W
+decile_score                        
+1              0.23   0.21  365  605
+2              0.30   0.31  346  321
+3              0.42   0.34  298  238
+4              0.47   0.40  337  243
+5              0.49   0.46  323  200
+6              0.59   0.58  318  160
+7              0.61   0.60  343  113
+8              0.71   0.75  301   96
+9              0.72   0.71  317   77
+10             0.84   0.70  227   50
+
+identity check (decile >= 5):
+  Black: FPR 0.423  formula 0.422
+  White: FPR 0.220  formula 0.220
+
+race-blind logistic, threshold 0.5
+       flagged    FPR    FNR    PPV    NPV
+Black    0.523  0.336  0.306  0.694  0.664
+White    0.267  0.167  0.577  0.619  0.692
+mean predicted risk: {'Black': 0.519, 'White': 0.398}
+observed rate      : {'Black': 0.523, 'White': 0.391}
+
+group thresholds equalizing FPR at 0.258: Black 0.525, White 0.458
+       flagged    FPR    FNR    PPV    NPV
+Black    0.444  0.258  0.387  0.722  0.636
+White    0.359  0.258  0.484  0.562  0.705
+```
+
+출력의 첫 표가 ProPublica의 주장이다. 재범하지 않은 사람 가운데 "고위험"으로 분류된 비율(FPR)은 흑인 0.423, 백인 0.220으로 1.9배다. 반대로 재범한 사람을 "저위험"으로 놓친 비율(FNR)은 백인 0.496, 흑인 0.285다. ProPublica가 보고한 44.9% 대 23.5%와 거의 같다(표본 정의의 작은 차이). 두 번째 표가 개발사의 주장이다. 점수별 실제 재범률은 두 집단에서 비슷하다. 점수 1에서 0.23 대 0.21, 점수 6에서 0.59 대 0.58, 점수 8에서 0.71 대 0.75로, 같은 점수면 인종과 무관하게 재범 확률이 거의 같다. "고위험" 판정의 PPV도 0.650 대 0.595로 큰 차이가 없다. **점수는 보정되어 있는데 오류율은 다르다.**
 
 **공정성 기준은 동시에 만족되기 어렵다**
 
-현실에서는 집단별 기본률(base rate)
-$\mathbb{P}(Y = 1 \mid A = a) \neq \mathbb{P}(Y = 1 \mid A = b)$이 다를
-때가 많다. 이 경우 여러 공정성 조건은 동시에 만족될 수 없다는 결과들이
-알려져 있으며, 실무적으로도 한 기준을 맞추면 다른 기준이 깨지는 상황이
-흔하다. 따라서 공정성은 ["]{dir="rtl"}한 지표를 계산해 맞추는 기술
-문제"라기보다 ["]{dir="rtl"}어떤 정의를 채택할지 결정하는 정책 문제"로
-이해하는 것이 타당하다.
+이것은 COMPAS만의 문제가 아니라 수학적 필연이다. Chouldechova(2017)는 혼동행렬의 항등식
+
+$$\text{FPR}=\frac{p}{1-p}\cdot\frac{1-\text{PPV}}{\text{PPV}}\cdot(1-\text{FNR})$$
+
+을 보였다. 여기서 $p$는 집단의 기저율(base rate), 곧 실제 재범률이다. 출력의 "identity check"가 이 식을 확인한다(흑인 0.423 대 공식 0.422, 백인 0.220 대 0.220). 두 집단의 기저율이 다르면(흑인 0.523, 백인 0.391) $p/(1-p)$가 다르므로, PPV가 같으면서 FPR과 FNR까지 같을 수는 없다. 하나를 맞추면 다른 하나가 깨진다. Kleinberg, Mullainathan과 Raghavan(2016)은 점수에 대해 같은 결론을 증명했다. 기저율이 다르고 예측이 완벽하지 않으면, 보정과 "양성 집단 안의 평균 점수 동등", "음성 집단 안의 평균 점수 동등"을 동시에 만족할 수 없다. 공정성은 "한 지표를 계산해 맞추는 기술 문제"가 아니라 "어떤 정의를 채택할지 결정하는 정책 문제"다.
+
+출력의 나머지 부분은 두 가지를 더 보여 준다. 첫째, **인종 변수를 빼도 격차는 사라지지 않는다.** 나이, 전과 수, 소년 범죄 기록, 성별, 혐의 등급만으로 로지스틱 회귀를 적합하면(인종은 쓰지 않는다) 집단별 평균 예측 위험(0.519 대 0.398)이 실제 재범률(0.523 대 0.391)과 거의 같게 보정되지만, 문턱 0.5에서 FPR은 0.336 대 0.167로 여전히 두 배다. 전과 수 같은 변수가 기저율의 차이를 그대로 담고 있기 때문이다. "보호 변수를 쓰지 않는다"(무지를 통한 공정성)는 공정성을 보장하지 않는다. 둘째, **집단별 문턱으로 FPR을 맞추면 다른 것이 깨진다.** 흑인은 0.525, 백인은 0.458로 문턱을 달리하면 두 집단의 FPR이 0.258로 같아진다. 대신 PPV가 0.722 대 0.562로 벌어진다. 백인 피고인의 "고위험" 판정은 절반 가까이가 틀리게 되고, 같은 점수의 두 사람이 인종에 따라 다른 판정을 받는다. 후자는 많은 법체계에서 직접 차별로 금지된다. 아래 그림의 왼쪽은 점수별 재범률(보정), 오른쪽은 세 가지 결정 규칙의 집단별 FPR과 PPV다.
+
+![](images/xa_compas.svg){fig-align="center" width="95%"}
+
+공정성을 인과의 언어로 정의하려는 시도도 있다. **반사실 공정성**(Kusner 외, 2017)은 "이 사람의 인종이 달랐다면 같은 결정이 나왔을까"를 묻는다. 인종이 전과 기록이나 거주지에 영향을 주는 경로까지 고려해야 하므로 인과 그래프가 필요하고, 어떤 경로를 "정당한" 경로로 볼지(경로별 공정성)는 다시 가치 판단이다. 또 하나의 흐름은 집단을 두 개로 나누는 대신 수많은 교차 집단(성별 × 연령 × 지역)에서 동시에 보정을 요구하는 **다중보정**(multicalibration, Hébert-Johnson 외, 2018)이다.
 
 **공정성 개입은 비용과 효과의 분배 문제이다**
 
-공정성 제약을 도입하면 전체 정확도나 효율이 감소할 수 있고, 오류의
-종류(FP/FN)와 부담이 집단 간에 재분배된다. 예컨대 금융에서 대출 승인
-모델에 공정성 제약을 걸면, 어떤 집단의 승인률은 올라가지만 연체율 관리가
-어려워질 수 있다. 따라서 공정성 설계는 ["]{dir="rtl"}누가 어떤 오류를
-부담하는가"라는 사회적 합의와 연결되어야 한다.
+공정성 제약을 넣으면 전체 정확도나 효율이 줄 수 있고, 오류의 종류(FP/FN)와 그 부담이 집단 사이에 재분배된다. 위의 집단별 문턱은 흑인 피고인의 잘못된 고위험 판정을 줄이는 대신 백인 피고인의 잘못된 고위험 판정을 늘리고, 재범할 흑인 피고인을 놓치는 비율을 높인다(같은 로지스틱 점수에서 FNR 0.306 → 0.387). 대출 승인 모형에 공정성 제약을 걸면 어떤 집단의 승인율은 오르지만 연체 관리가 어려워질 수 있다. 오류 비용의 정의도 문제다. 재범 예측에서 거짓 양성은 무고한 사람의 구금이고 거짓 음성은 재범 피해자의 발생이다. 어느 오류를 얼마나 무겁게 볼지는 통계가 아니라 사회가 정한다. 그래서 공정성 설계는 "누가 어떤 오류를 부담하는가"라는 사회적 합의와 연결되어야 한다.
 
 #### 3\. 정책 적용 가능성(operationalization)과 책임 구조이다
 
-AI 모델이 정책이나 현장에 적용되려면 수학적 정의나 코드 수준의
-성능만으로는 부족하다. 모델이 제안하는 기준이 실제 제도와 행정 절차에서
-구현 가능해야 하며, 그 과정에서 책임과 권한의 구조가 명확해야 한다.
+AI 모형이 정책이나 현장에 쓰이려면 수학적 정의나 코드 수준의 성능만으로는 부족하다. 모형이 제안하는 기준이 실제 제도와 행정 절차에서 구현 가능해야 하고, 그 과정에서 책임과 권한의 구조가 명확해야 한다.
 
-**모델 기준의 구현 가능성이다**
+**모델 기준의 구현 가능성**
 
-모델이 사용하는 변수들이 실제 행정 데이터에서 안정적으로 수집 가능한지,
-업데이트 주기가 정책 의사결정 주기와 맞는지, 결측과 오류가 발생했을 때
-대체 규칙이 있는지 등을 검토해야 한다.
+모형이 쓰는 변수가 실제 행정 자료에서 안정적으로 수집되는지, 갱신 주기가 정책 결정 주기와 맞는지, 결측과 오류가 생겼을 때 대체 규칙이 있는지를 검토해야 한다. 학습 때는 있던 변수가 운영 때는 늦게 들어오거나(자료 지연), 결정 이후에야 알 수 있는 정보가 학습 자료에 섞여 있으면(누수) 실험실의 성능은 현장에서 재현되지 않는다.
 
-또한 모델이 산출하는 점수 S를 실제 의사결정으로 옮기려면
-임계값(threshold) \\tau를 설정해야 하며,
-$\widehat{Y} = 1\{ S \geq \tau\}$. 이때 임계값 설정은 단순한 기술적
-선택이 아니라, 위험과 자원의 배분을 결정하는 정책 선택이 된다.
+모형이 내는 점수 $S$를 실제 결정으로 옮기려면 문턱 $t$를 정해야 한다.
 
-**설명 책임과 의사결정 책임이다**
+$$\hat Y=\mathbb{1}\{S\ge t\}$$
 
-현장에서 ["]{dir="rtl"}모델이 그렇게 나왔다"는 말은 책임을 대신해 주지
-않는다. 의사결정 책임이 누구에게 있는지, 모델의 권고를 언제 따르고 언제
-배제할지, 인간 검토(human-in-the-loop)의 범위가 어디까지인지 명확해야
-한다. 특히 고위험 결정에서는 모델을 ["]{dir="rtl"}결정자"가 아니라
-["]{dir="rtl"}보조자"로 위치시키고, 최종 판단은 인간이 책임지는 구조를
-제도적으로 설계해야 한다.
+원래 노트는 문턱을 $\tau$로 썼지만 1장에서 $\tau$를 처치효과로 썼으므로 여기서는 $t$로 바꾼다. 문턱 설정은 기술적 선택이 아니라 위험과 자원의 배분을 결정하는 정책 선택이다. 확률이 보정되어 있다면, 거짓 양성의 비용 $C_{FP}$와 거짓 음성의 비용 $C_{FN}$에 대해 기대비용을 최소화하는 문턱은 $t^*=C_{FP}/(C_{FP}+C_{FN})$이다. 비용의 비율을 정하는 것이 곧 정책 결정이다. 위의 COMPAS 실험에서 본 것처럼, 하나의 문턱을 모두에게 쓸지 집단별로 다르게 쓸지도 정책 결정이다.
 
-**이의제기 절차와 사후 모니터링이다**
+**설명 책임과 의사결정 책임**
 
-책임 있는 AI에는 이의제기(appeal) 절차가 포함된다. 예측 결과가 불리하게
-작동한 개인이 왜 그런 결과가 나왔는지 설명을 요구할 수 있어야 하며,
-데이터 오류나 예외 상황을 정정할 수 있어야 한다.
+현장에서 "모형이 그렇게 나왔다"는 말은 책임을 대신하지 않는다. 의사결정 책임이 누구에게 있는지, 모형의 권고를 언제 따르고 언제 배제할지, 사람의 검토(human-in-the-loop)가 어디까지인지 명확해야 한다. 고위험 결정에서는 모형을 "결정자"가 아니라 "보조자"로 두고, 최종 판단은 사람이 책임지는 구조를 제도로 설계해야 한다. 다만 사람의 검토가 형식에 그치면 의미가 없다. 사람은 자동화된 권고를 지나치게 따르는 경향(자동화 편향)이 있고, 반대로 자신의 편견에 맞는 권고만 골라 따를 수도 있다. 사람의 검토가 실제로 무엇을 바꾸었는지도 기록하고 평가해야 한다.
 
-또한 모델은 배포 시점의 성능만 중요한 것이 아니라, 시간이 지나면서
-분포가 바뀌는 상황(정책 변화, 경기 변화, 신규 제도 도입 등)에서 성능과
-공정성이 어떻게 변하는지를 지속적으로 모니터링해야 한다. 이는 단발성
-분석이 아니라 운영 체계(MLOps + 정책 거버넌스)의 문제이다.
+이 요구들은 이제 법이 되었다. 유럽연합 AI 법은 채용, 신용평가, 사법, 공공서비스 같은 고위험 AI에 위험관리 체계, 자료 거버넌스(편향 점검 포함), 기술 문서, 기록 보존, 사람의 감독, 정확성·견고성 요건을 부과한다. 2024년 8월 발효 뒤 금지 관행(2025년 2월), 범용 AI 모형(2025년 8월) 순으로 적용되고 있으며, 고위험 의무는 2026년 8월 적용으로 정해졌다가 2025년 말 집행위원회가 '디지털 옴니버스'로 연기를 제안해 일정 조정이 논의되었다. 우리나라의 AI 기본법(2026년 1월 시행)은 사람의 생명·안전·기본권에 큰 영향을 주는 "고영향 인공지능"의 사업자에게 위험관리 방안, 설명 방안, 이용자 보호 방안, 사람의 관리·감독을 요구한다. 개인정보 보호법은 2024년 3월부터 완전히 자동화된 결정이 자신의 권리나 의무에 중대한 영향을 미치는 경우 정보주체가 그 결정을 거부하거나 설명을 요구할 수 있게 했다.
 
-**(예제) 공정성 지표 계산의 기본 형태이다**
+**이의제기 절차와 사후 모니터링**
 
-이진 분류에서 집단별 혼동행렬(confusion matrix)을 기반으로 공정성 지표를
-계산하는 것이 출발점이 된다.
+책임 있는 AI에는 이의제기(appeal) 절차가 들어간다. 예측이 불리하게 작용한 개인이 왜 그런 결과가 나왔는지 설명을 요구할 수 있어야 하고, 자료 오류나 예외 상황을 정정할 수 있어야 한다. 이의제기에 쓸모 있는 설명은 변수 기여도보다 **반사실 설명**(Wachter 외, 2018), 곧 "연체 기록이 하나 적었다면 승인되었을 것"처럼 결정을 바꾸는 가장 작은 변화다. 이것이 실제로 행동 가능한 변화여야 한다는 요구가 **알고리즘적 구제**(algorithmic recourse, Ustun 외, 2019)다. "나이가 열 살 많았다면 승인"은 반사실 설명이지만 구제가 아니다. 반사실 설명이 "그 변화를 실제로 만들면 결과가 바뀐다"는 인과적 약속이 되려면, 변수 사이의 인과 관계까지 고려해야 한다(Karimi 외, 2021). 소득을 올리면 부채비율도 함께 바뀌기 때문이다.
 
-집단 A=a에서 TPR(민감도)은
-$\text{TPR}_{a} = \mathbb{P}(\widehat{Y} = 1 \mid Y = 1,A = a)$이고
-FPR(위양성률)은
-$\text{FPR}_{a} = \mathbb{P}(\widehat{Y} = 1 \mid Y = 0,A = a)$이며,
-기회균등은 $\text{TPR}_{a} = \text{TPR}_{b}$를 요구하고, 오즈의 동등성은
-$\text{TPR}_{a} = \text{TPR}_{b}$와 $\text{FPR}_{a} = \text{FPR}_{b}$를
-동시에 요구한다.
+모형은 배포 시점의 성능만 중요한 것이 아니다. 정책 변화, 경기 변화, 새 제도 도입으로 분포가 바뀔 때 성능과 공정성이 어떻게 변하는지 계속 감시해야 한다. 모형 자신이 자료를 바꾸는 되먹임 고리도 있다. 대출을 거절당한 사람은 상환 기록을 만들 기회가 없으므로, 거절된 집단에 대한 자료가 쌓이지 않는다(선택적 레이블). 이는 단발성 분석이 아니라 운영 체계(MLOps와 정책 거버넌스)의 문제다. 모형의 용도, 학습 자료, 집단별 성능, 한계를 표준 양식으로 적는 **모형 카드**(model cards, Mitchell 외, 2019)와 **데이터시트**(datasheets for datasets, Gebru 외, 2021)는 이런 감시와 책임의 기초 문서로 널리 쓰인다.
 
-이때 어떤 지표를 우선시할지, 그리고 허용 가능한 차이의 범위를 어느
-정도로 둘지(예: $|\text{TPR}_{a} - \text{TPR}_{b}| \leq \epsilon$)는
-기술의 문제가 아니라 정책의 문제로 다루어져야 한다.
+**(예제) 공정성 지표 계산의 기본 형태**
 
-책임 있는 AI는 정확도만으로 평가되지 않으며, 데이터 편향이 모델을 통해
-증폭되거나 재생산되지 않는지 점검하고, 집단 간 불평등을 어떻게 정의하고
-관리할지 결정하며, 모델을 실제 정책·현장에 적용할 때 책임 구조와
-이의제기 및 사후 모니터링 체계를 함께 설계하는 접근이다.
+이진 분류에서 공정성 지표는 집단별 혼동행렬에서 출발한다. 집단 $A=a$에서 TPR(민감도)은 $\text{TPR}_a=P(\hat Y=1\mid Y=1,A=a)$, FPR(위양성률)은 $\text{FPR}_a=P(\hat Y=1\mid Y=0,A=a)$, PPV는 $P(Y=1\mid\hat Y=1,A=a)$다. 기회균등은 $\text{TPR}_a=\text{TPR}_b$를, 오즈의 동등성은 $\text{TPR}_a=\text{TPR}_b$와 $\text{FPR}_a=\text{FPR}_b$를 함께, 예측 동등성은 $\text{PPV}_a=\text{PPV}_b$를 요구한다. 위 COMPAS 출력의 `rates()` 함수가 바로 이 계산이다. 어떤 지표를 우선할지, 허용 가능한 차이를 어느 정도로 둘지(예: $\lvert\text{TPR}_a-\text{TPR}_b\rvert\le\epsilon$, 또는 미국 고용 실무의 "5분의 4 규칙"처럼 승인율의 비가 0.8 이상)는 기술의 문제가 아니라 정책의 문제로 다루어야 한다. 차이에도 표본 변동이 있으므로 집단별 지표에 신뢰구간을 붙이고, 작은 집단에서는 특히 조심해야 한다.
 
-편향은 표본·측정·레이블·역사적 경로로 유입되며, 공정성은 여러 정의가
-공존하고 상충할 수 있으므로 어떤 정의를 채택할지 자체가 정책 선택이다.
-또한 모델의 기준은 구현 가능해야 하고, 설명 책임과 의사결정 책임은
-명확히 분리·규정되어야 하며, 이의제기 절차와 운영 단계의 지속 모니터링이
-갖추어질 때 비로소 AI는 사회적으로 정당화될 수 있다.
+책임 있는 AI는 정확도만으로 평가되지 않는다. 자료의 편향이 모형을 통해 증폭되거나 재생산되지 않는지 점검하고, 집단 간 불평등을 어떻게 정의하고 관리할지 결정하며, 모형을 실제 정책·현장에 쓸 때 책임 구조와 이의제기, 사후 모니터링 체계를 함께 설계하는 접근이다. 편향은 표본·측정·레이블·역사의 경로로 들어오며, 공정성은 여러 정의가 공존하고 기저율이 다르면 수학적으로 상충하므로 어떤 정의를 채택할지 자체가 정책 선택이다. 모형의 기준은 구현 가능해야 하고, 설명 책임과 의사결정 책임은 명확히 나누어 규정되어야 하며, 이의제기 절차와 운영 단계의 지속적인 감시가 갖추어질 때 비로소 AI는 사회적으로 정당화될 수 있다.
+### 이 장의 확장: 설명에서 개입으로, 사후 설명에서 해석 가능한 설계로
+
+세 장을 지나며 반복된 메시지는 "설명은 원인이 아니다"였다. 마지막으로 그 경계를 넘거나 우회하려는 최근의 흐름 여섯 가지를 정리한다. 각각 이 장의 어느 한계에 대한 답인지 함께 적는다.
+
+**인과적 Shapley 값.** 2장 4절의 $v(S)$ 논쟁에 대한 한 가지 답은, 변수 사이의 인과 그래프를 알면 $v(S)=\mathbb{E}[f(X)\mid do(X_S=x_S)]$로 정의하자는 것이다(Heskes 외, 2020). 관측 정의는 대리변수에 기여를 나눠 주고, 개입 정의는 상관을 무시해 현실에 없는 점을 만드는데, 인과 정의는 원인 변수를 바꾸면 그 결과 변수도 함께 바뀐 점에서 예측을 평가한다. 비대칭 Shapley 값(Frye 외, 2020)은 원인 변수에 먼저 기여를 주는 순서만 허용한다. 둘 다 그래프를 알아야 한다는 조건이 붙으므로, 결국 앞 노트의 DAG 작업으로 돌아간다. 다만 이것도 **모형**의 인과적 설명이지 **세계**의 인과효과는 아니라는 점은 그대로다.
+
+**반사실 설명과 정책 학습.** 은행 고객이 정말 원한 것은 "무엇을 바꾸면 승인되는가"였다. 3장 3절의 반사실 설명과 알고리즘적 구제가 그 질문에 답한다. 한 걸음 더 가면 "누구에게 어떤 처치를 줄 것인가"를 직접 최적화하는 **정책 학습**(policy learning, Athey와 Wager, 2021)이 있다. 1장의 AIPW 점수 $\hat\psi_i$를 써서 정책 $\pi(x)$의 가치를 추정하고, 얕은 나무 같은 해석 가능한 정책 가운데 가치가 가장 큰 것을 고른다. CATE를 추정해 문턱을 긋는 것보다 결정 문제에 직접 맞춰져 있고, 결과가 "소득 3천만 원 이하이고 나이 30세 미만이면 처치" 같은 읽을 수 있는 규칙이 된다.
+
+**처음부터 해석 가능한 모형.** Rudin(2019)의 주장은 이 장의 실험으로도 뒷받침된다. 블랙박스를 설명하는 방법들이 서로 다른 답을 내고(2장 2절의 네 가지 순위), 설명 자체가 커널 폭이나 배경 자료 같은 임의의 선택에 흔들렸다(3절, 4절). 해석 가능한 모형은 설명이 곧 모형이므로 이런 문제가 없다. 설명 가능 부스팅 머신(EBM, Nori 외, 2019)은 각 변수의 형태 함수와 소수의 쌍별 상호작용을 부스팅으로 학습하는 일반화 가법모형으로, 표 자료에서 블랙박스와 비슷한 성능을 내는 경우가 많다. 2장 1절의 천식 사례를 발견한 것이 바로 이런 가법모형이었다. 정수 점수표(Ustun과 Rudin, 2019)와 최적 희소 나무도 같은 흐름이다. 고위험 결정에서는 "블랙박스 + 사후 설명"이 기본값이어서는 안 되고, 해석 가능한 모형과의 성능 차이를 먼저 재 보아야 한다.
+
+**설명을 평가하는 법.** 설명이 그럴듯하다는 것과 설명이 모형에 **충실**(faithful)하다는 것은 다르다. Adebayo 외(2018)는 이미지 분류의 돌출맵(saliency map) 가운데 일부가 모형의 가중치를 무작위로 바꿔도 거의 같은 그림을 낸다는 것, 곧 모형이 아니라 입력 이미지의 윤곽을 보여 줄 뿐이라는 것을 보였다(정상성 점검, sanity check). Slack 외(2020)의 공격과 "공정성 세탁"(fairwashing, Aïvodji 외, 2019)은 설명이 감사 도구로 쓰일 때 그 설명이 조작될 수 있음을 보였다. 설명을 쓰는 쪽은 최소한 (1) 모형을 바꾸면 설명이 바뀌는지, (2) 시드와 하이퍼파라미터에 안정적인지, (3) 중요하다는 변수를 지우면 성능이 실제로 떨어지는지를 점검해야 한다.
+
+**대형 언어모형의 설명.** 대형 언어모형은 묻기만 하면 그럴듯한 이유를 자연어로 내놓는다. 그러나 그 이유가 실제 계산 과정을 반영한다는 보장은 없다. Turpin 외(2023)는 선택지 순서 같은 편향 요인으로 답을 유도해도, 모형이 내놓는 단계별 추론(chain of thought)은 그 요인을 언급하지 않고 다른 이유를 지어낸다는 것을 보였다. 이후 추론 특화 모형에서도 단계별 추론이 실제로 답에 쓰인 단서를 상당 부분 말하지 않는다는 보고가 이어졌다. 대형 언어모형으로 분류나 심사를 할 때 모형이 쓴 "판단 이유"를 설명으로 기록하는 관행은 그래서 위험하다. 그것은 설명이 아니라 출력의 일부다.
+
+**기계적 해석가능성.** 반대 방향의 흐름은 신경망 내부를 직접 해부하는 것이다. 신경망의 개별 뉴런은 여러 개념에 동시에 반응하므로(다의성), 희소 자기부호화기(sparse autoencoder)로 활성값을 수많은 해석 가능한 "특징"으로 분해하고, 그 특징을 인위적으로 켜고 끄며 출력이 어떻게 바뀌는지 본다(Bricken 외, 2023; Templeton 외, 2024). 특징을 직접 조작한다는 점에서 이것은 상관이 아니라 **모형 내부에 대한 개입**이고, 이 장의 언어로 말하면 $do$ 연산을 모형 안에서 하는 셈이다. 다만 모형 내부의 인과 구조이지 세계의 인과 구조는 아니며, 아직 대규모 모형 전체를 설명하는 단계에는 이르지 못했다.
+
+이 여섯 흐름을 우리 제도와 연결하면, 신용정보법은 2020년 8월부터 개인신용평가 같은 자동화평가에 대해 결과와 주요 기준의 설명을 요구하고 정정을 청구할 권리를 두었고, 금융위원회는 2021년 「금융분야 AI 가이드라인」으로 설명가능성과 공정성 점검을 권고했다. 서두의 은행이 보낸 "SHAP 상위 세 변수"는 형식으로는 설명이지만, 고객이 실제로 쓸 수 있는 설명(반사실, 구제)도, 그 기준이 정당한지에 대한 설명(공정성)도 아니었다. 이 장의 세 부분이 각각 그 빈칸을 채운다.
+
+::: {.callout-tip icon=false title="실무 순서: 설명가능 AI와 인과 ML 분석"}
+1. **질문을 먼저 분류한다.** 모형이 무엇에 기대는가(XAI), 무엇을 바꾸면 결과가 바뀌는가(인과), 그 기준이 정당한가(공정성) 가운데 어느 것인지 적는다. 셋을 한 도구로 답하려 하지 않는다.
+2. **인과 질문이면 식별부터.** DAG로 교란변수를 정하고, 매개변수·충돌변수는 넣지 않는다. 그다음 DML(평균 효과)이나 인과 숲(CATE)으로 추정하고, 교차적합 오차와 학습기의 예측 성능을 함께 보고한다.
+3. **이질성은 보류 자료로 검증한다.** 같은 자료로 찾고 재지 않는다. GATES·BLP·RATE로 "추정 순위가 실제로 이득을 주는가"를 검정한다.
+4. **해석 가능한 모형과 먼저 비교한다.** 로지스틱·GAM·EBM·얕은 나무와 블랙박스의 성능 차이를 재고, 차이가 작으면 해석 가능한 모형을 쓴다.
+5. **설명은 둘 이상의 방법으로.** 시험 자료의 퍼뮤테이션 중요도와 SHAP을 함께 보고, 상관된 변수는 묶어서 해석한다. SHAP은 관측·개입 정의 가운데 무엇인지, 배경 자료가 무엇인지 적는다.
+6. **안정성을 잰다.** 시드·커널 폭·배경 자료·재학습을 바꿔 설명의 분산을 보고, PDP는 ALE와 비교한다.
+7. **집단별 성능과 공정성 지표를 계산한다.** 보정, FPR·FNR, PPV를 집단별로 신뢰구간과 함께 보이고, 어떤 기준을 택하고 무엇을 포기했는지 문장으로 적는다.
+8. **결정 규칙과 책임 구조를 문서화한다.** 비용 기반 문턱, 사람의 검토 범위, 이의제기 경로, 모니터링 지표를 모형 카드에 적는다.
+:::
+
+::: {.callout-warning title="보고 점검표"}
+- 인과 효과를 말하는 문장에 식별 가정(교환가능성·겹침·SUTVA)과 통제변수 선택의 근거(DAG)가 붙어 있는가
+- DML 결과에 교차적합 폴드 수, 반복 분할 횟수, 결과·처치 모형의 교차검증 성능이 함께 있는가
+- CATE나 "효과가 큰 집단"을 학습에 쓰지 않은 자료로 검증했는가(GATES, RATE), 점별 신뢰구간을 과신하지 않았는가
+- 변수 중요도가 학습 자료가 아니라 시험 자료에서 계산되었고, 부호(손실 증가 = 중요)가 맞는가
+- SHAP의 $v(S)$ 정의(경로 기반·관측·개입), 배경 자료, 가법성 검사 결과를 적었는가
+- LIME의 커널 폭과 표본 수를 적고, 시드에 대한 안정성을 보였는가
+- 상관된 변수(위도·경도처럼)의 설명을 따로 읽지 않고 묶어서 해석했는가
+- "이 변수를 바꾸면 결과가 바뀐다"는 문장을 XAI 결과만으로 쓰지 않았는가
+- 집단별 보정·FPR·FNR·PPV를 보고하고, 기저율 차이 때문에 동시에 같게 만들 수 없는 기준이 무엇인지 밝혔는가
+- 문턱의 근거(비용 비율), 사람의 검토 범위, 이의제기 절차, 관련 법(AI 기본법·개인정보 보호법·신용정보법)의 요구를 적었는가
+:::
+
+::: {.callout-note title="이 장의 정리"}
+- 머신러닝을 인과에 쓰려면 관심 모수와 교란 함수를 분리해야 한다. DML은 $Y$와 $T$를 **둘 다** $X$로 잔차화하고(잔차는 $Y-\hat\ell(X)$, $\ell=\mathbb{E}[Y\mid X]$), 교차적합으로 과적합의 누수를 막는다. 모의실험에서 선형 OLS는 0.901, DML은 0.488(참값 0.5)이었고, 과적합 학습기에서 교차적합을 빼면 0.189로 무너졌다.
+- 인과 숲은 효과의 이질성을 최대화하는 분할, 정직성, 국소 잔차 회귀로 CATE와 신뢰구간을 준다. 참 효과를 아는 자료에서 PEHE 0.200으로 가장 정확했지만 신뢰구간 포함률은 0.82였고, 규제 없는 DR-학습기는 2.307로 가장 나빴다.
+- 효과가 모두 같은 자료에서도 같은 자료로 "효과 큰 집단"을 찾고 재면 6.14의 가짜 이질성이 나온다. 이질성은 보류 자료로 검증해야 한다.
+- XAI는 **모형**을 설명하지 **세계**를 설명하지 않는다. 원인이 측정되지 않으면 대리변수가 SHAP 1위가 되고, 그 변수를 바꿔도 아무 일도 일어나지 않는다.
+- 같은 캘리포니아 자료에서 "가장 중요한 변수"는 MDI로는 중위 소득, 퍼뮤테이션과 SHAP으로는 위도였다. 상관된 변수, LIME의 커널 폭, SHAP의 $v(S)$ 정의가 설명을 바꾼다. PDP는 상관된 변수에서 효과를 눕히므로 ALE와 비교한다.
+- 공정성 기준은 기저율이 다르면 동시에 만족될 수 없다. COMPAS 점수는 두 집단에서 보정되어 있었지만 거짓 양성률은 0.423 대 0.220이었고, 집단별 문턱으로 FPR을 맞추면 PPV와 FNR이 벌어진다. 어떤 기준을 택할지는 정책의 선택이다.
+- 설명·공정성·책임은 이제 법의 요구다(EU AI Act, AI 기본법, 개인정보 보호법의 자동화된 결정 대응권, 신용정보법의 설명요구권). 쓸모 있는 설명은 기여도 목록이 아니라 반사실 설명과 구제 가능성, 그리고 그 기준의 정당성에 대한 설명이다.
+:::
+
+## 실습문제 {.unnumbered}
+
+::: {.callout-note icon=false}
+## 문제 1. 세 가지 질문을 구분하기
+서두의 대출 거절 고객이 한 말을 다음 넷으로 나누었다. 각 질문이 XAI(모형 설명), 인과(개입), 공정성(정당성) 가운데 무엇에 해당하는지 쓰고, 답하려면 어떤 자료나 방법이 필요한지 한두 줄로 설명하시오.
+
+(가) "심사 모형은 왜 나를 거절했습니까?" (나) "신용조회 건수를 줄이면 승인됩니까?" (다) "거주 지역이 왜 신용과 관계가 있습니까?" (라) "조회 건수가 3건 적었다면 승인되었습니까?"
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(가) **XAI**. 모형 $f$에 대한 질문이므로 SHAP·LIME 같은 국소 설명으로 답한다. 답은 "모형이 무엇에 기대었는가"이지 "무엇이 원인인가"가 아니다. (나) **인과**. 조회 건수를 개입으로 줄였을 때 승인 확률(또는 상환 행동)이 바뀌는지는 모형 설명이 아니라 $\mathbb{E}[Y\mid do(\text{조회}=k)]$의 문제다. 조회 건수는 자금 압박의 결과(대리변수)일 가능성이 커서, 조회만 줄인다고 상환 능력이 바뀌지는 않는다. 다만 "모형의 승인 여부"만 묻는다면 모형에 그 값을 넣어 보면 된다. 그것은 (라)의 질문이다. (다) **공정성**. 거주 지역이 보호 속성(예: 소득 계층, 출신)의 대리변수로 작동하는지, 그 기준을 쓰는 것이 정당한지에 대한 질문이다. 집단별 오류율과 보정, 그리고 그 변수가 상환 능력과 맺는 관계의 정당성을 따져야 한다. (라) **반사실 설명**. 모형에 대한 질문이므로 다른 입력을 고정하고 조회 건수만 바꿔 모형 출력을 계산하면 답할 수 있다(3장 3절). 이 답이 "실제로 조회를 줄이면 승인된다"는 약속이 되려면 조회 건수와 다른 변수의 인과 관계까지 고려해야 한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. DML 잔차는 무엇을 빼야 하는가
+부분선형모형 $Y=\theta T+g(X)+\varepsilon$, $T=m(X)+\nu$에서 $m(X)=0.8X$, $g(X)=X$, $\theta=0.5$라고 하자. (1) 연구자가 $Y$를 $X$에 회귀해 얻은 함수를 "$\hat g$"라고 불렀다. 이 함수가 실제로 추정하는 것은 무엇인가? (2) 원래 노트의 $\tilde Y=Y-\hat g(X)$라는 표기가 왜 틀렸는지 설명하고, 바른 잔차 식을 쓰시오. (3) 바른 잔차로 $Y-\ell(X)=\theta(T-m(X))+\varepsilon$임을 보이시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $Y$를 $X$에 회귀하면 $\ell(X)=\mathbb{E}[Y\mid X]=\theta\,\mathbb{E}[T\mid X]+g(X)=\theta m(X)+g(X)=0.5\cdot0.8X+X=1.4X$를 추정한다. $g(X)=X$가 아니다. (2) $g$는 구조식의 교란 함수이고 $\theta$를 모르면 직접 회귀로 얻을 수 없다. $Y$를 $X$에 회귀한 것은 $\ell$이므로 기호를 $\hat\ell$로 써야 하며, 잔차는 $\tilde Y=Y-\hat\ell(X)$, $\tilde T=T-\hat m(X)$다. 기호를 $g$로 쓰면 "교란 함수를 빼면 된다"는 잘못된 직관이 생기고, 독자가 $\theta m(X)$ 부분이 함께 빠진다는 사실을 놓친다. (3) $Y-\ell(X)=\theta T+g(X)+\varepsilon-\theta m(X)-g(X)=\theta(T-m(X))+\varepsilon=\theta\nu+\varepsilon$. 따라서 $\tilde Y$를 $\tilde T$에 회귀한 계수가 $\theta$를 추정한다. $\mathbb{E}[\varepsilon\mid X,T]=0$이므로 $\varepsilon$은 $\nu$와 상관이 없다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3. 왜 $Y$도 잔차화해야 하는가
+$T$만 잔차화한 추정량 $\hat\theta_T=\sum_i\tilde T_iY_i/\sum_i\tilde T_i^2$와 DML 추정량 $\hat\theta=\sum_i\tilde T_i\tilde Y_i/\sum_i\tilde T_i^2$의 오차를, $\tilde T_i=\nu_i+(m(X_i)-\hat m(X_i))$로 써서 비교하시오. 어느 쪽이 $\hat m$의 오차에 1차로 민감한가? 1장 3절의 소거 실험(무작위 숲: 0.535 대 0.488, 과적합 부스팅: 0.417 대 0.435)과 연결해 설명하시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$Y_i=\theta T_i+g(X_i)+\varepsilon_i$를 대입하면 $\hat\theta_T-\theta\approx\frac{\sum_i\tilde T_i\,[\,\theta\hat m(X_i)+g(X_i)\,]}{\sum_i\tilde T_i^2}+\cdots$이고, 이 분자는 $\sum_i(m-\hat m)(X_i)\,[\theta m(X_i)+g(X_i)]=\sum_i(m-\hat m)(X_i)\,\ell(X_i)$를 포함한다. $\hat m$의 오차가 $\ell$이라는 **큰** 함수와 곱해지므로 1차로 편향에 들어간다. 반면 DML은 $\tilde Y_i=\theta\nu_i+\varepsilon_i+(\ell-\hat\ell)(X_i)$이므로 분자에 남는 교차항은 $\sum_i(m-\hat m)(X_i)(\ell-\hat\ell)(X_i)$, 곧 두 오차의 **곱**이다. 각 오차가 작으면 곱은 훨씬 작다(네이만 직교성). 실험에서 무작위 숲은 $\hat m$이 꽤 정확해 $\hat\theta_T$의 편향도 0.035로 작았지만, 학습기가 나빠지자(과적합 부스팅) −0.083으로 커졌다. DML도 과적합 학습기에서는 −0.065가 남았는데, 두 오차가 모두 커서 곱도 무시할 수 없었기 때문이다. 직교성은 오차를 곱으로 만들 뿐, 학습기의 정확도를 대신하지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. 교차적합이 막는 것
+1장 3절에서 과적합 부스팅으로 교차적합 없이 잔차를 만들자 추정값이 0.189(참값 0.5)로 떨어졌다. (1) 학습기가 학습 자료를 완벽히 외워 $\hat m(X_i)=T_i$, $\hat\ell(X_i)=Y_i$가 되는 극단을 생각하면 추정량은 어떻게 되는가? (2) 0.189는 왜 0.5보다 **작은** 쪽으로 치우쳤는가? (3) 교차적합은 표본을 버리지 않으면서 어떻게 이 문제를 피하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 모든 잔차가 0이 되어 $\hat\theta=0/0$으로 정의되지 않는다. 극단까지 가지 않아도, 외운 만큼 잔차가 작아지고 추정량이 불안정해진다(표준편차 0.058로 DML의 세 배). (2) 단순화해서, 과적합된 처치 모형이 $\nu$의 비율 $a$를, 결과 모형이 $\theta\nu+\varepsilon$의 비율 $b$를 외웠다고 하자. 그러면 $\tilde T\approx(1-a)\nu$, $\tilde Y\approx(1-b)(\theta\nu+\varepsilon)$이고 기울기는 대략 $\theta(1-b)/(1-a)$다. 결과 모형이 자기 잡음을 처치 모형보다 더 많이 외우면($b>a$) 추정값이 0 쪽으로 감쇠하고, 반대면 부풀려진다. 이 실험에서는 0.189로 크게 감쇠했다. 방향은 학습기와 자료에 따라 달라지므로, 핵심은 방향이 아니라 외운 잡음이 효과 추정에 들어온다는 사실이다. (3) 표본을 $K$개 폴드로 나눠, 각 폴드의 잔차는 그 폴드를 보지 않은 모형으로 계산한다. 그러면 잔차에는 외운 잡음이 들어가지 않는다. 폴드를 돌아가며 모든 관측치가 한 번씩 잔차 계산에 쓰이므로 표본 크기는 그대로다. 표본 분할이 무작위이므로 분할을 여러 번 반복해 중앙값을 보고한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. DR-학습기는 왜 졌는가
+1장 2절의 실험에서 DR-학습기의 PEHE는 2.307로 가장 나빴고, 의사결과 $\hat\psi$의 표준편차는 6.92로 원래 결과 $Y$(2.44)의 거의 세 배였다. (1) 성향점수를 $[0.02, 0.98]$로 자른 상태에서, 처치군 관측치 하나의 잔차가 1이고 $\hat e=0.02$라면 $\hat\psi$의 해당 항은 얼마인가? (2) 이 사실이 마지막 단계 회귀에 주는 함의는 무엇인가? (3) 실험에서 마지막 단계를 평활하게 바꾸자 PEHE가 0.855로 줄었다. 이중 강건성이라는 성질과 이 결과는 어떻게 양립하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $T(Y-\hat\mu_1)/\hat e=1/0.02=50$이다. 잔차 1이 의사결과에서 50이 된다. 성향점수가 작은 처치군(또는 큰 대조군) 관측치가 $\hat\psi$의 분산을 폭발시킨다. (2) 마지막 단계는 이 잡음 많은 $\hat\psi$를 $X$에 회귀하는 문제다. 규제가 약한 유연한 학습기를 쓰면 그 잡음을 외워 $\hat\tau(x)$가 크게 흔들린다(그림의 가운데 패널). 잎 최소 크기를 키우거나, 선형 같은 단순한 모형을 쓰거나, 성향점수 자르기·겹침이 나쁜 구간 제외를 함께 고려해야 한다. (3) 이중 강건성은 결과모형과 성향점수 가운데 하나만 맞아도 $\hat\psi$의 **기댓값**이 참 효과가 된다는 성질, 곧 편향에 대한 보장이다. 분산에 대해서는 아무것도 보장하지 않는다. 유한 표본의 PEHE는 편향² + 분산이므로, 분산이 큰 의사결과를 유연하게 회귀하면 편향이 작아도 오차가 크다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. 없는 이질성을 찾아내기
+1장 2절의 귀무 실험에서 효과는 모든 사람에게 1.0인데, 같은 자료로 잰 "효과 상위 20%"의 효과는 5.93, 나머지는 −0.21이었다. (1) 상위 집단의 효과가 왜 이렇게 커지는지, 처치군과 대조군의 잡음으로 설명하시오. (2) 보류 자료에서는 0.95 대 0.99가 된 이유는? (3) 이 연구를 보고서로 쓴다면 이질성 분석을 어떤 절차로 설계해야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) T-학습기의 개인 효과 $\hat\mu_1(x)-\hat\mu_0(x)$는 처치군 모형과 대조군 모형의 잡음을 그대로 가진다. 학습 자료 안에서 "추정 효과가 큰 사람"은 처치군이면 우연히 결과가 높았던 사람, 대조군이면 우연히 결과가 낮았던 사람이다. 그들을 모아 처치-대조 차이를 같은 자료로 재면 그 우연이 그대로 효과처럼 보인다(오차 표준편차 2에서 6 가까운 차이). 선택과 측정을 같은 자료로 하면 생기는 승자의 저주다. (2) 보류 자료의 관측치는 모형 학습에 쓰이지 않았으므로, 그들의 잡음은 "상위 20%"라는 선택과 독립이다. 상위 집단과 나머지 모두 참 효과 1.0 근처가 나온다. (3) 사전 분석 계획에 관심 있는 이질성 변수와 검정을 미리 적고, 표본을 학습용과 검증용으로 나누거나 교차적합으로 모든 관측치에 대해 보지 않은 모형의 예측을 만든다. 검증 자료에서 GATES(추정 효과 5분위별 효과)와 BLP 계수, 또는 RATE로 "추정 순위가 무작위 순위보다 나은가"를 검정하고, 여러 하위집단을 본 경우 다중비교를 보정한다. 인과 숲이라면 정직성 옵션을 켠다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. 퍼뮤테이션 중요도의 부호와 복사 변수
+(1) 원래 노트의 식 $\text{Imp}(j)=\mathbb{E}[L(Y,f(X))]-\mathbb{E}[L(Y,f(X^{\pi(j)}))]$로 계산하면 캘리포니아 자료에서 위도의 중요도는 대략 몇이 되는가? 손실은 평균제곱오차, 시험 $R^2$는 0.846, 위도를 섞은 뒤의 $R^2$ 감소는 1.002, $Y$의 분산은 약 1.33이라고 하자. (2) 중위 소득과 상관이 0.9997인 복사본을 넣자 중위 소득의 중요도가 0.405에서 0.169로, 복사본은 0.066이 되었다. 둘의 합이 원래 값보다 훨씬 작은 이유를 설명하고, 이 문제를 피하는 방법 두 가지를 쓰시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $R^2=1-\text{MSE}/\text{Var}(Y)$이므로 $R^2$가 1.002 줄면 MSE는 $1.002\times1.33\approx1.33$ 늘어난다. 원래 식은 "원래 손실 − 섞은 뒤 손실"이므로 약 $-1.33$, 곧 가장 중요한 변수가 가장 큰 **음수**를 받는다. 바른 식은 "섞은 뒤 손실 − 원래 손실"이고, 점수($R^2$)로 쓰면 "원래 점수 − 섞은 뒤 점수"다. (2) 한 변수만 섞으면 다른 변수가 거의 같은 정보를 그대로 주므로, 모형의 성능이 조금만 떨어진다. 각 변수의 퍼뮤테이션 중요도는 "그 변수만 잃었을 때의 손실"이라 공유된 정보는 어느 쪽에도 세어지지 않는다. 그래서 합이 원래보다 작다. 피하는 방법은 (가) 상관된 변수를 묶어 함께 섞는 집단 퍼뮤테이션(둘을 함께 섞으면 공유된 정보까지 잃으므로 원래 값에 가까워진다), (나) 변수 군집을 만들어 대표 변수 하나만 남기거나, 조건부 퍼뮤테이션·제거 후 재학습(LOCO)으로 질문을 명확히 하는 것이다. 보고서에는 "어떤 정의의 중요도인지"를 적는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. LIME의 커널 폭
+2장 3절의 구현은 표준화된 8차원 공간에서 대상 $z_0$ 주변에 $N(z_0, I)$ 표본을 만들고, 가중치 $\pi(z)=\exp(-d^2/w^2)$를 준다. (1) 표본과 대상의 거리 제곱 $d^2$의 기댓값은 얼마인가? (2) 그 거리에서 $w=0.5$, $2.12$, $5$의 가중치를 각각 계산하시오. (3) 계산 결과로 실험에서 $w=0.5$일 때 계수가 모두 0 근처로 사라지고 부호가 동전 던지기가 된 이유를, $w=5$일 때 설명이 기본값과 비슷해진 이유를 설명하시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $d^2=\sum_{j=1}^8(z_j-z_{0j})^2$는 자유도 8인 카이제곱이므로 기댓값 8, 거리는 약 $\sqrt8\approx2.83$이다. (2) $w=0.5$: $\exp(-8/0.25)=\exp(-32)\approx1.3\times10^{-14}$. $w=2.12$: $\exp(-8/4.5)=\exp(-1.78)\approx0.17$. $w=5$: $\exp(-8/25)=\exp(-0.32)\approx0.73$. (3) $w=0.5$에서는 거의 모든 표본의 가중치가 사실상 0이고, 가중 최소제곱의 자료항이 사라져 능형 벌점만 남는다. 그래서 계수가 0 근처로 수축하고, 그나마 남은 소수의 가까운 표본(드물게 $d$가 작은 점)이 시드마다 달라 부호가 흔들린다. $w=5$에서는 가중치가 표본 전체에 비교적 고르게 퍼져 $N(z_0,I)$ 범위 전체의 선형 근사가 되는데, 기본 폭(0.17 대 0.73)과 비교해 가중의 상대적 차이가 크지 않아 결과가 비슷했다. 폭을 더 키우면 국소 설명이 아니라 표본 범위 전체의 전역 선형 근사가 된다. "국소"의 크기를 정하는 객관적 기준이 없다는 것이 LIME의 근본 문제다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. 쓰지 않는 변수에 기여를 주는 SHAP
+모형이 $f(x_1,x_2)=2x_1$로 $x_2$를 전혀 쓰지 않는다. 자료는 $X_1\sim N(0,1)$, $X_2=X_1+u$, $u\sim N(0,0.3^2)$로 2장 1절의 대리변수 실험과 같다. 관측치 $x=(1,1)$에 대해 (1) 개입 정의 $v(S)=\mathbb{E}[f(x_S,X_{\bar S})]$로 두 변수의 Shapley 값을, (2) 관측 정의 $v(S)=\mathbb{E}[f(X)\mid X_S=x_S]$로 두 변수의 Shapley 값을 구하시오. $\mathbb{E}[X_1\mid X_2=x_2]=x_2/1.09$를 써도 좋다. (3) 어느 정의가 더미 공리를 만족하는가? 각 정의가 답하는 질문은 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 개입: $v(\varnothing)=\mathbb{E}[2X_1]=0$, $v(\{1\})=2$, $v(\{2\})=\mathbb{E}[2X_1]=0$($x_2$를 고정해도 $f$는 $x_2$를 쓰지 않는다), $v(\{1,2\})=2$. $\phi_1=\frac12[(2-0)+(2-0)]=2$, $\phi_2=\frac12[(0-0)+(2-2)]=0$. (2) 관측: $v(\{2\})=\mathbb{E}[2X_1\mid X_2=1]=2/1.09\approx1.835$, 나머지는 같다. $\phi_1=\frac12[(2-0)+(2-1.835)]\approx1.083$, $\phi_2=\frac12[(1.835-0)+(2-2)]\approx0.917$. 모형이 쓰지 않는 $x_2$가 기여의 절반 가까이를 받는다. 두 경우 모두 합은 $f(x)-v(\varnothing)=2$다(효율성). (3) 개입 정의는 모형이 쓰지 않는 변수에 0을 주므로 모형에 대한 더미 공리를 만족한다. 개입 정의는 "모형이 실제로 어떤 입력을 쓰는가"(모형에 충실)에, 관측 정의는 "자료에서 이 값을 아는 것이 예측에 대해 얼마나 알려 주는가"(자료에 충실)에 답한다. 대리변수 문제(원인 대신 상관된 변수가 지목되는 것)는 관측 정의에서 더 심해지지만, 2장 1절처럼 원인이 아예 측정되지 않으면 어느 정의도 막지 못한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. Chouldechova 항등식으로 불가능성 확인하기
+기저율 $p$, 양성 예측도 PPV, 거짓 음성률 FNR 사이에는 $\text{FPR}=\frac{p}{1-p}\cdot\frac{1-\text{PPV}}{\text{PPV}}\cdot(1-\text{FNR})$가 성립한다. (1) COMPAS(점수 5 이상을 고위험) 백인 집단의 $p=0.391$, PPV $=0.595$, FNR $=0.496$을 넣어 FPR을 계산하고 출력의 0.220과 비교하시오. (2) 두 집단의 PPV를 모두 0.62로, FNR을 모두 0.40으로 맞추었다고 하자. 흑인($p=0.523$)과 백인의 FPR은 각각 얼마가 되어야 하는가? (3) 이 결과가 말하는 것을 한 문장으로 쓰시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\frac{0.391}{0.609}=0.642$, $\frac{0.405}{0.595}=0.681$, $1-0.496=0.504$이므로 $\text{FPR}=0.642\times0.681\times0.504\approx0.220$, 출력과 같다. (2) $\frac{1-0.62}{0.62}=0.613$, $1-0.40=0.60$이다. 흑인: $\frac{0.523}{0.477}=1.096$이므로 $1.096\times0.613\times0.60\approx0.403$. 백인: $0.642\times0.613\times0.60\approx0.236$. (3) 기저율이 다른 두 집단에서 예측도(PPV)와 거짓 음성률을 같게 맞추면, 거짓 양성률은 반드시 달라진다(여기서는 0.403 대 0.236). 완벽한 예측이 아닌 한 세 기준을 동시에 같게 만들 수 없으므로, 어느 기준을 지킬지는 통계가 아니라 정책이 정한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. 비용으로 문턱 정하기
+보정된 위험 점수 $S=P(Y=1\mid X)$로 결정 $\hat Y=\mathbb{1}\{S\ge t\}$를 내린다. (1) 거짓 양성의 비용 $C_{FP}$, 거짓 음성의 비용 $C_{FN}$에서 기대비용을 최소화하는 문턱이 $t^*=C_{FP}/(C_{FP}+C_{FN})$임을 보이시오. (2) 연체 고객을 놓치는 비용이 우량 고객을 거절하는 비용의 4배라면 $t^*$는? (3) 점수가 보정되어 있지 않으면 이 공식은 어떻게 되는가? 집단별로 보정 정도가 다르면?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 점수가 $s$인 사람을 양성으로 판정하면 기대비용은 $(1-s)C_{FP}$, 음성으로 판정하면 $sC_{FN}$이다. 양성 판정이 유리한 조건은 $(1-s)C_{FP}\le sC_{FN}$, 곧 $s\ge C_{FP}/(C_{FP}+C_{FN})$이다. (2) 여기서 "양성"은 연체 위험(거절)이므로 $C_{FN}$은 연체 고객을 승인하는 비용, $C_{FP}$는 우량 고객을 거절하는 비용이다. $C_{FN}=4C_{FP}$이면 $t^*=1/5=0.2$로, 연체 확률이 20% 이상이면 거절한다. 비용 비율이라는 정책 판단이 곧 문턱이다. (3) 공식은 $S$가 실제 확률일 때만 성립한다. 보정되어 있지 않으면 $S=0.2$인 사람의 실제 위험이 0.2가 아니므로 기대비용 최소화가 깨진다. 보정 곡선이나 Platt·등위 보정으로 점수를 먼저 보정해야 한다. 집단별로 보정 정도가 다르면 같은 문턱이 집단마다 다른 실제 위험에 적용되어, 한 집단에는 지나치게 엄격하고 다른 집단에는 느슨한 결정이 된다. 그래서 집단별 보정 점검이 공정성 점검의 첫 단계다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12. 파이썬 실습: Shapley 값을 정확히 계산하기
+변수가 3개면 부분집합은 8개뿐이므로 Shapley 값을 정의대로 정확히 계산할 수 있다. 개입 정의 $v(S)=\mathbb{E}_B[f(x_S,X_{\bar S})]$(배경 자료 $B$의 평균은 대략 $(1,2,0)$)로 관측치 $x=(3,0,1)$의 Shapley 값을 계산하는 함수를 작성하시오. (1) 선형모형 $f=2x_1-x_2+0.5x_3$에서 Shapley 값이 $\beta_j(x_j-\bar x_j)$와 같은지, (2) 상호작용 모형 $f=x_1x_2$에서 기여가 어떻게 나뉘는지 확인하고, 두 경우 모두 효율성 공리(기준값 + 합 = 예측)를 확인하시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+# 실습문제 12: 부분집합을 모두 세어 Shapley 값을 정확히 계산한다
+import numpy as np
+from itertools import combinations
+from math import factorial
+rng = np.random.default_rng(0)
+B = rng.normal(size=(2000, 3)) + np.array([1.0, 2.0, 0.0])   # 배경 자료
+
+def shapley(f, x, B):
+    p = len(x)
+    def v(S):                    # S의 값은 x로 고정, 나머지는 배경에서
+        Z = B.copy()
+        Z[:, list(S)] = x[list(S)]
+        return f(Z).mean()
+    phi = np.zeros(p)
+    for j in range(p):
+        rest = [k for k in range(p) if k != j]
+        for r in range(p):
+            for S in combinations(rest, r):
+                w = factorial(r) * factorial(p - r - 1) / factorial(p)
+                phi[j] += w * (v(S + (j,)) - v(S))
+    return phi, v(())
+
+x = np.array([3.0, 0.0, 1.0])
+lin = lambda Z: 2 * Z[:, 0] - 1 * Z[:, 1] + 0.5 * Z[:, 2]
+phi, base = shapley(lin, x, B)
+print("linear model 2*x1 - x2 + 0.5*x3")
+print("  phi          :", np.round(phi, 3))
+print("  beta*(x-mean):", np.round(np.array([2, -1, .5]) * (x - B.mean(0)), 3))
+print(f"  base + sum   : {base + phi.sum():.3f}  f(x) = {lin(x[None])[0]:.3f}")
+
+inter = lambda Z: Z[:, 0] * Z[:, 1]
+phi, base = shapley(inter, x, B)
+print("interaction model x1*x2")
+print("  phi          :", np.round(phi, 3))
+print(f"  base + sum   : {base + phi.sum():.3f}  f(x) = {inter(x[None])[0]:.3f}")
+```
+
+```{.default}
+linear model 2*x1 - x2 + 0.5*x3
+  phi          : [4.072 2.023 0.495]
+  beta*(x-mean): [4.072 2.023 0.495]
+  base + sum   : 6.500  f(x) = 6.500
+interaction model x1*x2
+  phi          : [ 2.066 -4.002  0.   ]
+  base + sum   : 0.000  f(x) = 0.000
+```
+
+(1) 선형모형에서는 Shapley 값이 $\beta_j(x_j-\bar x_j)$와 소수 셋째 자리까지 같다(4.072, 2.023, 0.495). 독립인 배경 자료에서 개입 SHAP은 선형모형의 "계수 × 평균과의 차이"로 정리되며, TreeSHAP·KernelSHAP의 결과를 점검할 때 기준으로 쓸 수 있다. $x_2=0$은 평균 2보다 작고 계수가 음수이므로 기여는 **양수**(+2.02)다. 변수의 값이 작다고 기여가 음수인 것이 아니다. 기준값과의 상대적 위치가 기여를 정한다. (2) $f=x_1x_2$에서 $f(x)=3\times0=0$이고 기준값은 $\mathbb{E}[X_1X_2]\approx1\times2=2$이므로 나눌 몫은 −2다. 손으로 계산하면 $\phi_1=\frac12[(3\cdot2-2)+(0-1\cdot0)]=2$, $\phi_2=\frac12[(1\cdot0-2)+(0-3\cdot2)]=-4$로 출력(2.066, −4.002)과 같다. $x_3$는 모형에 없으므로 0이다(더미 공리). 상호작용의 몫은 두 변수에 반씩 나뉘므로, 개별 기여 2와 −4만 보고 "$x_1$이 예측을 올렸다"고 읽으면 오해가 생긴다. 이 계산은 $2^p$개 부분집합을 모두 돌므로 변수가 20개만 되어도 100만 개가 넘는다. TreeSHAP 같은 다항 시간 알고리즘과 표본 근사가 필요한 이유다.
+:::
