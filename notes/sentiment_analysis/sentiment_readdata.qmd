@@ -1,1277 +1,1123 @@
 ---
-title: "감성분석 | TXT 파일 읽기, PDF 파일 읽기, 데이터 유형 변환"
+title: "감성분석. 1. TXT·PDF 읽기와 데이터 유형 변환: 줄은 문장이 아니다"
 author: "권세혁"
 ---
 
+::: {.callout-note icon=false title="이 장에서 배우는 것"}
+- 파일은 글자가 아니라 **바이트**다: 인코딩(UTF-8, CP949)을 판별하고 문자열로 바꾸는 법, 줄바꿈(`\r\n`)과 유니코드 정규화(NFC)
+- TXT와 PDF에서 같은 본문을 읽어 비교하기: PDF의 "줄"은 조판의 결과일 뿐 문장이 아니다(2,398줄 → 1,533절)
+- 문자열·리스트·데이터프레임 사이의 변환과, 변환이 되돌릴 수 없게 잃는 정보
+- 읽은 자료를 **검증**하는 법: 절 번호 패턴, 장별 연속성, 원문과의 대조
+- 형태소 분석까지의 파이프라인과 그 단계별 함정: Okt와 Kiwi, 불용어와 글자 수 필터
+- 이후 노트의 미리 보기: 사전 기반 감성점수, 빈도·장별 키워드, LDA 토픽, 문장 임베딩과 군집. 각 결과를 다시 채점하기
+:::
+
+공공데이터포털에서 내려받은 민원 자료 CSV를 pandas로 열었더니 첫 줄부터 `UnicodeDecodeError`가 난다. 국회 회의록 PDF에서 발언을 뽑아 보니 "국민 여러분"이 "국 민여러분"으로, 한 문장이 세 줄로 쪼개져 있다. 맥에서 만든 파일 이름의 "보고서"가 윈도우에서 만든 "보고서"와 같은 글자로 인식되지 않는다. 한국어 텍스트 분석을 처음 하는 사람이 첫 주에 만나는 장면들이다(장면은 흔한 사례를 엮은 것이다). 감성분석이나 토픽모델링 같은 화려한 단계는 이 문제들을 지나야 시작되고, 여기서 생긴 오류는 뒤의 모든 결과에 조용히 스며든다. 이 장은 그 첫 단계, 곧 파일을 읽어 분석할 수 있는 구조로 바꾸는 과정을 다룬다.
+
+2년 전 이 노트는 감성분석 단원의 첫 장으로, 창세기 본문을 TXT와 PDF로 읽고 문자열·리스트·데이터프레임으로 바꾸는 법에서 출발해, 형태소 분석, 사전 기반 감성점수, 빈도분석, 워드 클라우드, LDA 토픽모델링, 문장 임베딩과 군집까지 텍스트 분석의 전 과정을 한 번에 훑었다. 하나의 말뭉치로 처음부터 끝까지 가 보는 구성은 지금 보아도 좋다. 이번에 원래 코드를 같은 자료로 다시 돌렸더니 장별 감성점수(1장 +16, 평균 0.516), 상위 20개 명사(아들 247회), LDA의 첫 다섯 절 배정(토픽 3, 확률 0.3996), 실루엣 점수(k=2에서 0.042)가 모두 그대로 재현되었다. 그러나 다시 채점해 보니 고칠 곳과 채울 곳이 많았다.
+
+**첫째, 원고가 뒤섞여 있었다.** 제목 수준이 `####`과 `#####` 사이를 오갔고("3.TXT"처럼 띄어쓰기가 빠진 곳도 있었다), "TXT 파일 → 데이터프레임" 절의 설명은 "pandas의 urllib.request.urlopen() 함수로 고정 너비 텍스트 파일을 읽는다"고 해서 표준 라이브러리 `urllib`과 pandas의 `read_fwf`를 섞었다. "리스트로 읽기" 절은 "open()과 readlines()로 로컬 파일을 읽는다"고 설명했지만 코드는 URL을 읽었다. "감성점수 분포 시각화"라는 제목 아래에는 장별 키워드 코드가 있었고, 빈도 그림 하나가 두 곳에 재사용되었으며, 빈도분석의 출력 블록 안에 코드 설명과 결과 해석 문단이 섞여 있었다. 전체 파이프라인의 출력은 두 줄뿐이었다. **둘째, 인코딩 설명이 틀렸다.** "한글 텍스트는 `decode('cp949')`가 필수"라고 했지만, CP949가 필요한 것은 **이 파일이** CP949로 저장되었기 때문이다. 오늘날 한글 텍스트의 표준은 UTF-8이고, 이 파일을 UTF-8로 읽으면 9번째 바이트에서 실패한다. 인코딩은 외우는 것이 아니라 판별하는 것이다.
+
+**셋째, 줄 수를 절 수로 읽었다.** 원래 노트는 TXT의 1,534행을 "창세기 1,534절"로, PDF의 2,398행을 "줄바꿈이 추가되어 생긴 중복·오류 행"으로 해석했다. 창세기는 50장 1,533절이다. TXT의 한 줄은 35장 22절이 소제목 때문에 둘로 쪼개지면서 절 번호를 잃은 줄이고(`창35:야곱의 <야곱의 아들들…`), PDF의 나머지 865줄은 중복이 아니라 조판 때문에 다음 줄로 넘어간 **절의 뒷부분**이다. 이 줄들을 지우면 본문이 잘려 나간다. 다시 이으면 1,533절이 되지만, 이을 때 공백을 넣으면 "첫째 날 이니라"처럼 단어 중간이 벌어져 TXT와 글자까지 같은 절은 1,050개뿐이다. **넷째, 사전 기반 감성점수는 단어가 아니라 글자 조각을 셌다.** `word in text`는 부분 문자열 일치이므로 '복'이 '의복'(옷)에서, '악'이 '선악'에서 잡히고, 사전의 '좋다'는 본문에 활용형('좋았더라', '좋지')으로만 나오므로 한 번도 잡히지 않는다. "사람이 혼자 사는 것이 좋지 아니하니"(2:18)의 부정도 반영되지 않는다. 형태소의 원형으로 사전을 맞추고 부정어를 반영하면 1,533절 가운데 150절의 라벨이 바뀐다. 또 "벨라가 죽고 … 대신하여 왕이 되었고"가 일곱 번 반복되는 36장 왕 목록이 가장 부정적인 장 가운데 하나가 되는데, 이것은 감정이 아니라 서술이다.
+
+**다섯째, 형태소 분석과 빈도의 함정을 보지 않았다.** Okt가 "명사"로 돌려준 상위 20개 가운데 '우리', '너희', '당신', '거기'는 대명사, '모든'은 관형사, '하리'는 '하리니'의 어미 조각이다. 두 글자 이상만 남기는 필터는 Okt 명사의 43%를 지웠고, 창세기에서 가장 많이 나오는 명사 '땅'(286회)이 그 필터로 사라졌다. 가장 많이 나오는 단어 가운데 하나인 '하나님'(238회)은 불용어로 지정되어 있었는데, 그 선택의 근거는 적혀 있지 않았다. **여섯째, 장별 키워드 그림이 자료를 빠뜨렸다.** "장별 상위 10개" 표에서 '아브라함'을 골라 선을 그었으므로, 아브라함이 상위 10개에 들지 못한 장(19, 31, 32, 35, 48\~50장)은 그림에서 사라지고 선이 그 위를 건너뛰었다. 17장 5절에서 이름이 바뀌기 전의 '아브람'(11\~17장, 65회)도 같은 사람이지만 따로 세어졌다.
+
+**일곱째, 토픽과 군집을 과대해석했다.** LDA 결과에서 창1:3의 대표 토픽 확률 0.2를 "여러 토픽에 걸친 애매한 문장"으로 읽었지만, 이 절은 불용어와 글자 수 필터를 거치고 나면 단어가 하나도 남지 않는 **빈 문서**이고, 빈 문서에 LDA는 다섯 토픽에 똑같이 0.2를 준다. 그런 절이 25개다. 문장 임베딩 군집은 실루엣 점수가 모든 $k$에서 0.04 근처(군집 구조가 거의 없다는 뜻)인데도 "성경 내러티브의 주요 단락과 상당히 일치한다"고 결론지었다. 군집과 네 서사 구간(원역사·아브라함·이삭과 야곱·요셉)의 일치도를 조정 랜드 지수(ARI)로 재면 0.084이고, 고유명사를 가리면 0.037로 절반 이하가 된다. 군집을 만든 것은 의미보다 등장인물의 이름이었다. **여덟째, 2년 사이의 변화가 없었다.** 자바가 필요 없는 형태소 분석기 Kiwi(`kiwipiepy`)가 한국어 분석의 실용적 기본값이 되었고, PDF 추출에는 PyMuPDF와 대형 언어모형용 마크다운 변환이, 감성분석에는 사전 학습 언어모형과 대형 언어모형의 제로샷 분류가, 토픽모델링에는 임베딩 기반 BERTopic이 널리 쓰인다. 텍스트 자료의 저작권과 개인정보도 함께 점검할 항목이 되었다. 이 장은 원래 제목과 순서를 그대로 두고, 각 단계에 실험과 검증을 붙여 다시 썼다. 새 제목의 부제 "줄은 문장이 아니다"는 이 장의 모든 함정을 꿰는 한 줄이다. 파일이 주는 단위(바이트, 줄, 페이지)와 분석이 원하는 단위(글자, 문장, 절, 문서)는 다르고, 그 사이를 잇는 일이 전처리다.
+
+| 절 | 주제 | 사례에서 다시 보는 것 |
+|:---|:---|:---|
+| 1 | TXT 읽기 | 바이트와 인코딩 판별, `\r\n`, 1,534줄 대 1,533절, 번호 잃은 35:22 |
+| 2 | PDF 읽기 | 58쪽 2,398줄, 조판이 끊은 절, 다시 이을 때의 띄어쓰기 오류 |
+| 3 | 데이터 유형 변환 | 문자열·리스트·데이터프레임, `join`이 원문을 복원하지 못하는 이유 |
+| 4 | 전체 파이프라인 | 장·절·소제목 분리, 정제, Okt와 Kiwi의 형태소 분석 |
+| 5.1 | 사전 기반 감성점수 | 부분 문자열 대 형태소 원형, 부정어, 라벨이 바뀐 150절 |
+| 5.2 | 빈도와 워드 클라우드 | 명사가 아닌 "명사", 두 글자 필터가 지운 '땅' |
+| 5.3 | 장별 분포와 키워드 | 장별 감성 흐름, 사라진 장과 두 이름의 아브라함 |
+| 5.4 | LDA | 빈 문서 25절, 문서 단위와 토픽 일관성(NPMI) |
+| 5.5\~5.6 | 임베딩과 군집 | 실루엣 0.04, 서사 구간과의 ARI, 이름 가리기와 장 단위 군집 |
+
 ### 1. 외부 데이터 읽기
-텍스트 마이닝의 출발점은 원본 텍스트 데이터를 Python으로 불러오는
-것이다. TXT 파일은 웹(URL)에서 직접 읽거나 로컬(내부) 파일로 저장된 것을
-불러올 수 있으며, 결과 데이터 구조는 문자열(str), 리스트(list),
-데이터프레임(DataFrame) 중 하나로 관리한다.
+
+텍스트 마이닝의 출발점은 원본 텍스트를 Python으로 불러오는 것이다. TXT 파일은 웹(URL)에서 직접 읽거나 로컬 파일로 저장된 것을 불러올 수 있으며, 불러온 결과는 분석 목적에 따라 문자열(str), 리스트(list), 데이터프레임(DataFrame) 가운데 하나로 관리한다. 세 구조의 쓰임새는 다르다.
+
+| 구조 | 단위 | 잘하는 일 | 약한 일 |
+|:---|:---|:---|:---|
+| 문자열 `str` | 본문 전체 한 덩어리 | 정규식 검색·치환, 패턴 기반 분리, 저장 | 단위별 집계, 메타정보 붙이기 |
+| 리스트 `list` | 줄·문장·절 하나가 원소 하나 | 반복 처리, 순서 유지, 가벼움 | 열 단위 연산, 결측 처리 |
+| 데이터프레임 | 행 하나 + 여러 열(장, 절, 본문, 형태소…) | 필터·정렬·집계, 분석 결과를 열로 덧붙이기 | 아주 긴 본문 한 덩어리 처리 |
+
+이 장의 자료는 개역개정판 창세기 본문이다. 창세기는 50장 1,533절로 되어 있고, 같은 본문을 TXT 파일과 PDF 파일로 준비해 두 형식의 차이를 비교한다. 한 가지 덧붙이면, 개역개정판 본문의 저작권은 대한성서공회에 있으므로 수업과 연구 목적의 범위에서 쓰고, 본문을 가공해 재배포할 때는 이용 조건을 확인해야 한다. 텍스트 자료는 수집이 쉬운 만큼 저작권과 개인정보를 잊기 쉽다. 뉴스 기사, 소셜 미디어 글, 민원 자료도 마찬가지다.
 
 #### 1. TXT 파일 읽기 → 문자열(str)
 
-urllib.request 모듈을 사용하면 인터넷에 공개된 TXT 파일을 URL로 직접
-가져올 수 있다. 한글 텍스트의 경우 decode(\'cp949\') 옵션이 필수이며,
-읽어온 결과는 하나의 긴 문자열로 저장된다.
+`urllib.request` 모듈을 쓰면 인터넷에 공개된 TXT 파일을 URL로 직접 가져올 수 있다. 여기서 가장 먼저 이해해야 할 것은 **파일은 글자가 아니라 바이트(bytes)의 나열**이라는 점이다. `f.read()`가 돌려주는 것은 아직 글자가 아니며, 그 바이트를 어떤 규칙(인코딩)으로 글자에 대응시킬지 정해야 문자열(`str`)이 된다. 한글을 담는 인코딩은 크게 둘이다. 오늘날의 표준인 **UTF-8**은 한글 한 글자를 3바이트로 쓰고, 윈도우의 오래된 기본값인 **CP949**(EUC-KR의 확장)는 2바이트로 쓴다. 공공기관 자료, 오래된 엑셀 CSV, 한글 윈도우에서 만든 TXT는 아직 CP949인 경우가 많다.
+
+원래 노트는 "한글 텍스트는 `decode('cp949')`가 필수"라고 했다. 정확히는 **이 파일이 CP949로 저장되어 있어서** CP949가 필요한 것이다. UTF-8 파일을 CP949로 읽으면 깨지거나 오류가 나므로, 인코딩은 외울 것이 아니라 판별할 것이다. 판별은 두 가지로 한다. 흔한 인코딩을 차례로 시도해 오류가 나지 않는 것을 고르거나, `charset-normalizer`(파이썬 `requests`가 내부에서 쓰는 판별기) 같은 도구로 추정한다.
 
 ```python
-import urllib.request
+# TXT 파일을 바이트로 읽고, 인코딩을 확인한 뒤 문자열로 바꾼다
+import urllib.request, re
+import pandas as pd
+from charset_normalizer import from_bytes
 
 url = "https://by-sekwon.github.io/api/genesis.txt"
 with urllib.request.urlopen(url) as f:
-    text = f.read().decode('cp949')  # 인코딩 주의
+    raw = f.read()                              # bytes: 아직 글자가 아니다
+print(type(raw), len(raw), "bytes")
+for enc in ["utf-8", "cp949"]:
+    try:
+        raw.decode(enc)
+        print(f"{enc:6s}: ok")
+    except UnicodeDecodeError as e:
+        print(f"{enc:6s}: fail at byte {e.start}")
+print("charset-normalizer guess:", from_bytes(raw).best().encoding)
 
-print(type(text))
-print(text[:200])
+text = raw.decode("cp949")
+print(type(text), len(text), "characters")
+print("line endings: \\r\\n", text.count("\r\n"), "| bare \\n",
+      text.count("\n") - text.count("\r\n"))
+print(text[:62])
 ```
 
-```text
-<class 'str'>
+```{.default}
+<class 'bytes'> 165924 bytes
+utf-8 : fail at byte 9
+cp949 : ok
+charset-normalizer guess: cp949
+<class 'str'> 99581 characters
+line endings: \r\n 1533 | bare \n 0
 창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라
-창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라
-창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고
-창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사
-창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이
+창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 
 ```
 
-**코드 설명:** `urllib.request.urlopen(url)`은 인터넷 URL에서 파일을 열고, `f.read()`로 바이트(bytes) 형태로 읽는다. `.decode('cp949')`는 한글 Windows 인코딩(CP949)으로 바이트를 문자열로 변환하는 단계로, 한글 텍스트 처리 시 반드시 필요하다. `text[:200]`은 문자열의 앞 200자를 슬라이싱하여 미리 보기한다.
+파일은 165,924바이트이고, UTF-8로는 9번째 바이트에서 해독에 실패하며, CP949로는 문제없이 읽힌다. 판별기도 CP949로 추정했다. 해독한 문자열은 99,581글자로, 바이트 수의 약 60%다. 한글 한 글자가 2바이트, 공백과 숫자가 1바이트이기 때문이다. 출력에서 하나 더 볼 것이 줄바꿈이다. 이 파일의 1,533개 줄바꿈은 모두 윈도우식 `\r\n`(캐리지 리턴 + 줄바꿈)이다. `split('\n')`으로 나누면 각 줄 끝에 보이지 않는 `\r`이 남으므로, 뒤에서 `strip()`으로 지우거나 처음부터 `splitlines()`를 쓰는 것이 안전하다. `text[:62]`로 앞부분을 미리 보면 창세기 1장 1\~2절이 줄 단위로 나온다. 이 상태의 `text`는 하나의 긴 문자열이므로 정규식으로 특정 패턴을 찾거나 바꾸는 데 유리하다.
 
-**결과 해석:** `<class 'str'>`은 변수 `text`가 하나의 긴 문자열로 저장되었음을 의미한다. 창세기 1장 1~5절 내용이 줄바꿈(`\n`)으로 구분된 상태로 출력된다. 전체를 하나의 덩어리로 다루므로 특정 패턴을 검색하거나 전처리할 때 유용하다.
+인코딩 실무에서 기억할 것을 몇 가지 정리해 둔다. 첫째, 파일을 저장할 때는 UTF-8로 저장한다. 엑셀에서 바로 열어야 하는 CSV라면 맨 앞에 바이트 순서 표시(BOM)를 붙인 `utf-8-sig`가 안전하다. BOM이 없는 UTF-8 CSV를 한글 윈도우의 엑셀이 CP949로 읽어 깨뜨리는 일이 흔하다. 둘째, `errors='ignore'`나 `errors='replace'`로 오류를 숨기지 않는다. 해독 오류는 인코딩을 잘못 골랐다는 신호이고, 무시하면 글자가 조용히 사라진다. 셋째, 같은 글자도 유니코드에서 두 가지로 표현될 수 있다. '한'을 완성형 한 글자(NFC)로 쓸 수도, 자모 'ㅎ+ㅏ+ㄴ' 세 개(NFD)로 쓸 수도 있으며, 맥OS의 파일 이름은 NFD를 쓰는 경우가 많다. 화면에서는 똑같이 보여도 비교와 검색에서는 다른 문자열이므로, 읽은 직후 `unicodedata.normalize('NFC', text)`로 맞춰 두는 것이 좋다(실습문제 12).
 
 #### 2. TXT 파일 → 데이터프레임으로 읽기
 
-pandas의 urllib.request.urlopen() 함수를 사용하면 URL에서 고정 너비 텍스트 파일을 바로 DataFrame으로 읽을 수 있다. 각 행이 DataFrame의 한 행(row)으로 저장되어
-이후 문장 단위 분석이 용이하다.
+읽은 문자열을 줄 단위로 나누면 리스트가 되고, 리스트를 pandas의 `DataFrame`에 넣으면 각 줄이 한 행이 된다. 원래 노트는 이 과정을 "pandas의 urllib.request.urlopen() 함수로 고정 너비 텍스트 파일을 읽는다"고 설명했는데, `urlopen()`은 표준 라이브러리 `urllib`의 함수이고 pandas와는 관계가 없으며, 고정 너비 파일을 읽는 pandas 함수는 `read_fwf()`다. 이 자료는 고정 너비가 아니라 "한 줄에 한 절"인 자유 형식이므로 직접 나누는 것이 맞다. 각 행이 데이터프레임의 한 행으로 저장되면 이후 문장 단위 분석이 쉬워진다.
+
+그런데 여기서 멈추면 안 된다. **읽은 자료를 검증하는 단계**가 필요하다. 이 자료는 모든 줄이 `창장:절`로 시작한다는 규칙을 갖고 있으므로, 그 규칙으로 각 줄을 검사하고, 장마다 절 번호가 1부터 빠짐없이 이어지는지도 확인할 수 있다.
 
 ```python
-# 외부 txt 데이터 데이터프레임으로 읽기
-import pandas as pd
-import urllib.request
+# 문자열 -> 리스트 -> 데이터프레임, 그리고 절 번호 패턴으로 검사하기
+lines = [x.strip() for x in text.split("\n") if x.strip() != ""]
+df = pd.DataFrame(lines, columns=["text"])
+print("list:", len(lines), "| DataFrame:", df.shape)
 
-# txt 파일 읽기 (URL은 open()으로 읽을 수 없으므로 urllib 사용)
-url = 'https://by-sekwon.github.io/api/genesis.txt'
-with urllib.request.urlopen(url) as f:
-    text = f.read().decode('cp949')
+pat = r"^창(\d+):(\d+)\s*(.*)$"
+parts = df["text"].str.extract(pat)
+bad = df[parts[0].isna()]
+print("rows matching 창장:절 :", parts[0].notna().sum())
+print("rows NOT matching     :", len(bad))
+for i, t in bad["text"].items():
+    print(f"  row {i}: {t[:22]}")
+print("  previous row:", df.loc[bad.index[0] - 1, "text"][:24])
 
-# 줄 단위 분리
-lines = text.split('\n')
+# 장마다 절 번호가 1부터 빠짐없이 이어지는지 확인
+v = parts[[0, 1]].dropna().astype(int).set_axis(["ch", "vs"], axis=1)
+gaps = v.groupby("ch")["vs"].apply(lambda s: sorted(set(range(1, s.max() + 1))
+                                                     - set(s)))
+print("chapters:", v["ch"].nunique(), "| verses:", len(v),
+      "| missing verse numbers:", {k: g for k, g in gaps.items() if g})
 
-# 데이터프레임 생성
-df = pd.DataFrame(lines, columns=['text'])
-
-# 공백 제거
-df['text'] = df['text'].str.strip()
-
-# 빈 행 제거
-df = df[df['text'] != '']
-
-# 인덱스 재정렬
-df = df.reset_index(drop=True)
-
-# 확인
-print(df.head())
-print(df.shape)
-```
-```text
-                                                text
-0                   창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라
-1  창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운...
-2                   창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고
-3             창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사
-4  창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이...
-(1534, 1)
+back = "\n".join(lines)                         # 리스트 -> 문자열
+print("join(list) == original text ?", back == text,
+      f"({len(back)} vs {len(text)} chars)")
 ```
 
-**코드 설명:** `text.split('\n')`은 문자열을 줄바꿈 기준으로 나누어 리스트를 만들고, `pd.DataFrame(lines, columns=['text'])`은 각 줄을 DataFrame의 한 행으로 변환한다. `df['text'].str.strip()`으로 각 셀의 앞뒤 공백을 제거하고, `df[df['text'] != '']`로 빈 행을 필터링하여 깨끗한 데이터를 만든다.
+```{.default}
+list: 1534 | DataFrame: (1534, 1)
+rows matching 창장:절 : 1533
+rows NOT matching     : 1
+  row 1034: 창35:야곱의 <야곱의 아들들(대상 2:
+  previous row: 창35:22 이스라엘이 그 땅에 거주할 때에
+chapters: 50 | verses: 1533 | missing verse numbers: {}
+join(list) == original text ? False (98048 vs 99581 chars)
+```
 
-**결과 해석:** `(1534, 1)`은 창세기 전체가 1,534개의 절(행)과 1개의 열(`text`)로 구성된 DataFrame임을 의미한다. 각 행이 절 하나에 대응하므로 절 단위 감성분석, 검색, 필터링에 바로 활용할 수 있다.
+데이터프레임은 1,534행이다. 원래 노트는 이를 "창세기 전체가 1,534개의 절"이라고 해석했지만, 패턴으로 검사하면 1,533행만 `창장:절`로 시작하고 한 행(1034번)은 `창35:야곱의 <야곱의 아들들…`로 시작해 절 번호가 없다. 바로 앞 행이 "창35:22 이스라엘이 그 땅에 거주할 때에 …"인 것으로 보아, 35장 22절의 뒷부분("야곱의 아들은 열둘이라")이 소제목 `<야곱의 아들들>`과 함께 다음 줄로 떨어져 나가면서 번호를 잃은 것이다. 장별 연속성 검사는 50장 1,533절에 빠진 번호가 하나도 없음을 확인해 준다. 따라서 이 행은 지울 것이 아니라 35장 22절에 다시 붙여야 한다(4절의 파이프라인은 이 일을 우연히 해 주고, 실습문제 12는 의도적으로 한다). 이런 검증 없이 "1,534절"로 분석을 시작하면, 35장 22절은 두 개의 문서로 쪼개진 채 감성점수와 토픽에 들어간다.
 
-#### 3.TXT 파일 읽기 → 리스트(list)로 읽기
+마지막 줄은 리스트를 다시 하나의 문자열로 이은 결과가 원문과 같은지 비교한 것이다. 같지 않다(98,048 대 99,581글자). `strip()`이 각 줄 끝의 `\r`과 앞뒤 공백을 지웠고, 빈 줄을 걸러냈기 때문이다. 이 차이는 3절에서 다시 다룬다.
 
-open() 함수와 readlines() 메서드를 사용하면 로컬에 저장된 TXT 파일을 줄 단위로 읽어 리스트로 저장할 수 있다. 각 줄의 끝에 줄바꿈 문자(\'\\n\')가 포함되므로 분석 전에 strip()으로 제거하는 것이 좋다.
+#### 3. TXT 파일 읽기 → 리스트(list)로 읽기
+
+리스트는 줄(또는 문장) 하나를 원소 하나로 담는 가장 가벼운 구조다. 위 코드의 리스트 컴프리헨션 `[x.strip() for x in text.split('\n') if x.strip() != '']`은 각 줄의 앞뒤 공백을 지우고 빈 문자열을 한 번에 걸러낸다. 결과는 1,534개의 원소이고, `text_list[0]`처럼 인덱스로 특정 줄에 접근하거나 `for` 문으로 전체를 순회할 때 편리하다. 데이터프레임보다 가볍고 단순한 반복 처리에 알맞다.
+
+원래 노트의 설명은 "`open()`과 `readlines()`로 로컬에 저장된 TXT 파일을 읽는다"였는데 코드는 URL을 읽었다. 로컬 파일을 읽는 표준 방법은 다음과 같다. URL과 달리 `open()`에 인코딩을 직접 지정할 수 있고, 줄 단위로 읽을 때 줄 끝의 `\n`이 원소에 남으므로 `strip()`이 필요하다는 점은 같다.
 
 ```python
-# 외부 txt 데이터를 list 형식으로 읽기
-import urllib.request
+# 로컬 TXT 파일을 줄 단위 리스트로 읽기 (인코딩을 반드시 지정한다)
+with open("genesis.txt", encoding="cp949") as f:
+    text_list = [line.strip() for line in f if line.strip()]
 
-# txt 파일 읽기 (URL은 open()으로 읽을 수 없으므로 urllib 사용)
-url = 'https://by-sekwon.github.io/api/genesis.txt'
-with urllib.request.urlopen(url) as f:
-    text = f.read().decode('cp949')
-
-# 줄 단위로 list 생성
-text_list = text.split('\n')
-
-# 공백 제거 + 빈 행 제거
-text_list = [x.strip() for x in text_list if x.strip() != '']
-
-# 확인
-print(type(text_list))
-print(text_list[:5])
-print(len(text_list))
+# 파일이 크면 한 줄씩 처리한다: 파일 객체는 줄 단위로 순회된다
+with open("genesis.txt", encoding="cp949") as f:
+    n = sum(1 for line in f if line.startswith("창"))
 ```
 
-```text
-<class 'list'>
-['창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라', '창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라', '창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고', '창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사', '창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이 되니 이는 첫째 날이니라']
-1534
-```
-
-**코드 설명:** `[x.strip() for x in text_list if x.strip() != '']`는 리스트 컴프리헨션으로, 각 줄의 앞뒤 공백을 제거하고 빈 문자열(`''`)을 한 번에 걸러낸다. `len(text_list)`로 전체 요소 수를 확인한다.
-
-**결과 해석:** `<class 'list'>`로 변환된 1,534개의 요소가 각각 창세기의 절 하나를 담고 있다. 리스트는 인덱스(`text_list[0]`)로 특정 절에 접근하거나 `for` 반복문으로 전체를 순회할 때 편리한 구조다. DataFrame보다 가볍고 단순한 반복 처리에 적합하다.
+`open()`에 인코딩을 지정하지 않으면 운영체제의 기본값이 쓰인다. 한글 윈도우에서는 오랫동안 CP949, 맥과 리눅스에서는 UTF-8이었으므로, 같은 코드가 컴퓨터에 따라 다르게 동작한다. 파이썬 3.15부터 모든 운영체제에서 UTF-8을 기본값으로 쓰도록 정해졌지만(PEP 686), 쓰는 파이썬 판과 실행 환경이 제각각이므로 인코딩을 명시하는 습관이 가장 안전하다. `readlines()`는 파일 전체를 한 번에 리스트로 읽으므로 큰 파일에서는 메모리를 많이 쓴다. 파일 객체를 직접 순회하면 한 줄씩 읽는다.
 
 ### 2. PDF 파일 읽기
 
+PDF는 TXT와 근본적으로 다른 형식이다. TXT는 글자의 순서를 저장하지만, PDF는 **페이지 위의 어느 좌표에 어떤 글꼴의 어떤 글리프를 그릴지**를 저장한다. 문단, 문장, 줄바꿈 같은 논리 구조는 원칙적으로 들어 있지 않으며, 추출 도구는 글자들의 좌표를 보고 줄과 단어를 다시 짐작해 낸다. 그래서 PDF에서 뽑은 텍스트에는 세 가지 문제가 흔하다. (1) 조판 때문에 문장이 여러 줄로 끊기고, (2) 줄 끝의 공백이 사라지거나 단어 사이에 없던 공백이 생기며, (3) 머리말·꼬리말·쪽 번호·각주가 본문 사이에 끼어든다. 다단 편집이면 읽는 순서가 뒤섞이고, 스캔한 PDF는 글자 정보가 아예 없어 광학 문자 인식(OCR)이 필요하다. 한글 문서를 PDF로 변환할 때 글꼴의 유니코드 대응표가 빠지면 글자가 엉뚱한 기호로 추출되기도 한다.
+
+원래 노트는 `pdfplumber`로 페이지별 텍스트를 뽑아 하나의 문자열로 이었다. 같은 본문의 TXT가 있으므로, 이번에는 PDF에서 뽑은 텍스트를 TXT와 절 단위로 대조해 추출 품질을 직접 채점한다. 비교를 위해 다른 추출기 PyMuPDF(`fitz`)도 함께 쓴다.
+
 ```python
-# 설치 (최초 1회만 실행)
-!pip install pdfplumber requests
-
-import pdfplumber
-import requests
+# 같은 본문의 PDF에서 글자를 뽑아 TXT와 비교한다
+import requests, pdfplumber, fitz                 # fitz = PyMuPDF
 from io import BytesIO
+pdf_url = "https://by-sekwon.github.io/api/genesis.pdf"
+resp = requests.get(pdf_url)
+resp.raise_for_status()
+pdf_bytes = resp.content
 
-# PDF 파일 URL
-pdf_url = 'https://by-sekwon.github.io/api/genesis.pdf'
+with pdfplumber.open(BytesIO(pdf_bytes)) as pdf:
+    n_pages = len(pdf.pages)
+    pages = [p.extract_text() or "" for p in pdf.pages]
+ptext = "\n".join(pages)
+plines = [x.strip() for x in ptext.split("\n") if x.strip()]
+print("pages:", n_pages, "| pdfplumber lines:", len(plines))
+starts = [x for x in plines if re.match(r"창\d+:\d+", x)]
+print("lines starting with 창장:절:", len(starts),
+      "| continuation lines:", len(plines) - len(starts))
+print("example of a broken verse:")
+k = next(i for i, x in enumerate(plines) if not re.match(r"창\d+:\d+", x))
+for x in plines[k - 1:k + 1]:
+    print("  ", x[:34])
 
-# URL에서 PDF 다운로드 → 메모리(BytesIO)로 읽기
-response = requests.get(pdf_url)
-response.raise_for_status()  # 다운로드 실패 시 예외 발생
-pdf_file = BytesIO(response.content)
+doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+mtext = "\n".join(pg.get_text() for pg in doc)
+print("PyMuPDF lines:", len([x for x in mtext.split("\n") if x.strip()]))
 
-# 전체 텍스트 저장 변수
-text = ""
+def verses(s):                                  # 끊어진 줄 잇기 -> 절 단위
+    s = re.sub(r"[ \t]+", " ", s.replace("\xa0", " "))
+    s = re.sub(r"\n(?!창\d+:\d+)", " ", s)
+    return [x.strip() for x in re.sub(r"(창\d+:\d+)", r"\n\1", s).split("\n")
+            if x.strip()]
+pv, tv = verses(ptext), verses(text)
+print("after re-joining: PDF", len(pv), "| TXT", len(tv))
+same = sum(a == b for a, b in zip(pv, tv))
+print(f"identical verse strings: {same} / {len(tv)}")
+diff = [(a, b) for a, b in zip(pv, tv) if a != b][:2]
+for a, b in diff:
+    j = next(i for i, (x, y) in enumerate(zip(a, b)) if x != y)
+    print("  PDF:", a[max(0, j - 8):j + 10], "| TXT:", b[max(0, j - 8):j + 10])
 
-# PDF 읽기
-with pdfplumber.open(pdf_file) as pdf:
-    # 페이지별 텍스트 추출
-    for page in pdf.pages:
-        page_text = page.extract_text()
-        # None 방지
-        if page_text:
-            text += page_text + "\n"
-
-# 확인
-print(type(text))      # <class 'str'>
-print(text[:1000])     # 앞 1000자 출력
+def verses_glue(s):                             # 줄바꿈을 공백 없이 잇기
+    s = re.sub(r"[ \t]+", " ", s.replace("\xa0", " "))
+    s = re.sub(r"\n(?!창\d+:\d+)", "", s)
+    return [x.strip() for x in re.sub(r"(창\d+:\d+)", r"\n\1", s).split("\n")
+            if x.strip()]
+pg = verses_glue(ptext)
+print("glue without space -> identical:",
+      sum(a == b for a, b in zip(pg, tv)), "/", len(tv))
+nospace = lambda s: re.sub(r"\s", "", s)
+print("identical ignoring all spaces  :",
+      sum(nospace(a) == nospace(b) for a, b in zip(pv, tv)), "/", len(tv))
 ```
-```text
-<class 'str'>
-창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라
-창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라
-창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고
-창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사
-창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이 되니 이는 첫째 날
-이니라 (생략)
+
+```{.default}
+pages: 58 | pdfplumber lines: 2398
+lines starting with 창장:절: 1533 | continuation lines: 865
+example of a broken verse:
+   창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니
+   이니라
+PyMuPDF lines: 2398
+after re-joining: PDF 1533 | TXT 1533
+identical verse strings: 1050 / 1533
+  PDF:  이는 첫째 날 이니라 | TXT:  이는 첫째 날이니라
+  PDF: 무를 내라 하시 니 그대로 되어 | TXT: 무를 내라 하시니 그대로 되어
+glue without space -> identical: 1175 / 1533
+identical ignoring all spaces  : 1533 / 1533
 ```
+
+58쪽의 PDF에서 2,398줄이 나왔고, 그 가운데 `창장:절`로 시작하는 줄은 정확히 1,533개다. 나머지 865줄은 원래 노트의 해석처럼 "중복·오류 행"이 아니라 **조판 때문에 다음 줄로 넘어간 절의 뒷부분**이다. 예시처럼 1장 5절은 "…밤이라 부르시니"에서 끊기고 다음 줄에 "이니라"만 남는다. 이 줄들을 지우면 본문의 36%에 해당하는 줄이 잘려 나간다. PyMuPDF도 같은 2,398줄을 냈으므로 이것은 도구의 문제가 아니라 이 PDF의 조판 구조다.
+
+끊긴 줄을 이어 붙이면 PDF와 TXT 모두 1,533절이 된다. 그런데 글자까지 같은 절은 1,050개(68%)뿐이다. 줄바꿈을 공백으로 바꿔 이었기 때문에, 단어 중간에서 끊긴 곳("날이니라" → "날 이니라", "하시니" → "하시 니")에 없던 공백이 생겼다. 그렇다고 공백 없이 이으면 1,175절로 나아지지만, 이번에는 줄이 단어 사이에서 끊긴 곳의 공백이 사라져 두 단어가 붙는다. 공백을 모두 무시하고 비교하면 1,533절 모두 같다. 곧 **글자는 완벽히 추출되었고 띄어쓰기만 틀렸다.** 줄 끝에서 공백이 있었는지에 대한 정보는 추출 과정에서 이미 사라졌으므로, 어느 규칙으로 이어도 일부는 틀린다.
+
+이 오류가 왜 중요한가. 한국어 분석의 첫 단계인 형태소 분석은 띄어쓰기에 민감하다. "날 이니라"는 '날(명사) + 이(동사 어간?) + 니라'처럼 엉뚱하게 분석될 수 있고, 단어를 공백으로 나누는 빈도분석이나 TF-IDF에서는 "하시"와 "니"가 별개의 단어로 세어진다. 대책은 세 가지다. (1) 같은 본문의 TXT나 HTML처럼 구조가 살아 있는 원본이 있으면 그것을 쓴다. (2) PDF만 있으면 추출 결과에 띄어쓰기 교정을 적용한다(Kiwi에는 띄어쓰기 교정 기능 `space()`가 있다). (3) 최소한 이 실험처럼 일부를 원본과 대조해 오류율을 보고한다. 아래 그림의 왼쪽은 줄과 절의 관계, 오른쪽은 이어 붙이는 규칙에 따른 일치율이다.
+
+![](images/sr_pdf.svg){fig-align="center" width="95%"}
+
+원래 노트의 결과 해석에 있던 설명 몇 가지는 그대로 유효하다. `requests.get(pdf_url)`은 HTTP GET 요청으로 PDF를 바이트로 내려받고, `BytesIO(response.content)`는 그 바이트를 메모리 안의 파일 객체로 바꿔 디스크에 저장하지 않고 바로 처리하게 해 준다. `response.raise_for_status()`는 다운로드가 실패(404 등)하면 예외를 일으켜, 오류 페이지의 HTML을 PDF로 착각하고 진행하는 일을 막는다. `if page_text:` 또는 `or ""`는 글자 없이 그림만 있는 페이지에서 `extract_text()`가 `None`을 돌려주는 경우를 막는 장치다. 그런 페이지가 많다면 스캔 문서이므로 OCR을 고려해야 한다.
 
 ### 3. 데이터 유형 변환
 
-Python에서 텍스트 데이터는 문자열(str), 리스트(list), 데이터프레임(DataFrame) 세 가지 형태로 관리된다. 분석 목적에 따라 적합한
-형태로 상호 변환하는 방법을 숙지해야 한다.
+Python에서 텍스트는 문자열(str), 리스트(list), 데이터프레임(DataFrame)의 세 가지 형태로 관리되며, 분석 단계마다 알맞은 형태로 바꿔 가며 쓴다. 정규식 전처리는 문자열에서, 단위별 반복은 리스트에서, 메타정보와 분석 결과를 붙인 집계는 데이터프레임에서 하는 식이다. 변환 자체는 한 줄이지만, **변환은 정보를 잃을 수 있다**는 점을 알고 써야 한다.
 
 #### 1. 문자열 → 리스트 변환
 
+문자열을 리스트로 바꾸는 기본 연산은 `split()`이다. `text.split('\n')`은 줄바꿈 기준으로, `text.split()`(인자 없음)은 모든 공백 문자 기준으로 나눈다. 줄 단위로는 `text.splitlines()`가 더 낫다. `\n`, `\r\n`, `\r`을 모두 줄바꿈으로 처리하므로 윈도우식 파일에서 `\r`이 남지 않는다.
+
 ```python
-# 문자열(str) 데이터 -> 리스트(list) 변환
-# 줄 단위로 리스트 생성
-text_list = text.split('\n')
-# 공백 제거 + 빈 행 제거
-text_list = [x.strip() for x in text_list if x.strip() != '']
-
-# 확인
-print(type(text_list))   # <class 'list'>
-print(text_list[:5])     # 앞 5개 출력
-print(len(text_list))    # 전체 개수
-```
-```text
-<class 'list'>
-['창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라', '창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라', '창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고', '창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사', '창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이 되니 이는 첫째 날']
-2398
+# 문자열(str) -> 리스트(list): 줄 단위, 공백 제거 + 빈 행 제거
+text_list = [x.strip() for x in text.splitlines() if x.strip()]
 ```
 
-**결과 해석:** PDF에서 추출한 텍스트는 TXT 파일(1,534행)보다 많은 2,398행이 나왔다. 이는 PDF의 페이지 레이아웃에 따라 줄바꿈이 추가로 발생했기 때문이다. 실제 창세기 절 수는 1,534개이므로, 이후 전처리 단계에서 중복·오류 행을 제거해야 한다.
+원래 노트는 PDF에서 뽑은 문자열을 이렇게 나누어 2,398개의 원소를 얻고 "실제 절 수는 1,534개이므로 이후 전처리에서 중복·오류 행을 제거해야 한다"고 했다. 앞 절에서 본 대로 바르게 말하면, 실제 절 수는 1,533개이고 나머지 865개 원소는 지울 것이 아니라 앞 원소에 **이어 붙일** 것이다. 줄 단위로 나눈 리스트는 "줄의 리스트"이지 "절의 리스트"가 아니다. 분석 단위가 줄과 다르면 먼저 문자열 상태에서 단위의 경계를 다시 만들고(4절의 정규식) 그다음에 나누어야 한다. 문장 단위로 나누고 싶다면 마침표 기준의 단순 분리보다 형태소 분석기의 문장 분리(Kiwi의 `split_into_sents()`)가 한국어에서 더 정확하다. 한국어 문장은 "…하시니라"처럼 마침표 없이 끝나는 경우가 많고, 이 본문에는 마침표가 거의 없다.
 
 #### 2. 리스트 → 문자열 변환
 
+리스트를 다시 하나의 문자열로 이을 때는 `'구분자'.join(리스트)`를 쓴다. `'\n'.join(text_list)`는 원소를 줄바꿈으로 잇는다. 원래 노트는 이를 "`split('\n')`의 반대 연산으로 원본 문자열을 복원할 때 활용한다"고 했는데, 1절 2항의 실험이 보여 주듯 **복원되지 않는다**. 나눈 뒤 `strip()`으로 줄 끝의 `\r`과 공백을 지우고 빈 줄을 걸러냈기 때문에 99,581글자가 98,048글자로 줄었다. `split`과 `join`이 서로의 역연산이 되는 것은 중간에 아무것도 지우지 않았을 때뿐이다.
+
 ```python
-# 리스트(list) -> 문자열(str) 재변환
-text_recovered = '\n'.join(text_list)
-# 확인
-print(type(text_recovered))   # <class 'str'>
-print(text_recovered[:200])  # 앞 200자 출력
-```
-```text
-<class 'str'>
-창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라
-창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라
-창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고
-창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사
-창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고
+# 리스트(list) -> 문자열(str)
+text_recovered = "\n".join(text_list)
+print(text_recovered == text)       # False: strip과 빈 줄 제거로 정보가 사라졌다
+print(text.split("\n") == text_recovered.split("\n"))   # False
 ```
 
-**코드 설명:** `'\n'.join(text_list)`는 리스트의 각 요소를 줄바꿈 문자로 이어 붙여 하나의 문자열로 만드는 역변환이다. `split('\n')`의 반대 연산으로, 원본 문자열을 복원할 때 활용한다.
-
-**결과 해석:** `<class 'str'>`로 다시 변환된 문자열이 원본과 동일한 형식으로 출력된다. 문자열 형태는 `re.sub()` 등 정규식 기반 전처리나 전체 텍스트를 한 번에 저장할 때 유용하다.
+이것이 실무에서 중요한 이유는 **원문 위치**다. 분석 결과(예: 감성 단어, 개체명)를 원문에 다시 표시해야 할 때, 정제된 문자열에서의 위치는 원문에서의 위치와 다르다. 그래서 원문은 바꾸지 말고 그대로 보관하고, 정제본은 별도의 열이나 변수로 만들며, 필요하면 원문에서의 시작 위치를 함께 기록한다. 4절의 파이프라인이 `raw_text`, `text`, `text_clean`을 따로 두는 이유가 그것이다. 문자열 형태는 `re.sub()` 같은 정규식 전처리나 전체 본문을 한 번에 저장할 때 유용하다.
 
 #### 3. 리스트 → 데이터프레임 변환
 
+리스트를 데이터프레임으로 바꾸면 pandas의 필터링, 정렬, 그룹화, 열 추가 기능을 쓸 수 있다. 감성점수, 형태소, 토픽 같은 분석 결과를 새 열로 덧붙여 가며 확장하기 좋은 구조다.
+
 ```python
-# 리스트(list) -> 데이터프레임(DataFrame) 변환
 import pandas as pd
-# 데이터프레임 생성
-df = pd.DataFrame(text_list, columns=['text'])
-# 확인
-print(type(df))      # <class 'pandas.core.frame.DataFrame'>
-
-print(df.head())     # 상위 5개 출력
-print(df.shape)      # 행, 열 개수
-```
-```text
-<class 'pandas.core.frame.DataFrame'>
-                                                text
-0                   창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라
-1  창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운...
-2                   창1:3 하나님이 이르시되 빛이 있으라 하시니 빛이 있었고
-3             창1:4 빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사
-4  창1:5 하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이...
-(2398, 1)
+df = pd.DataFrame(text_list, columns=["text"])
+df["n_char"] = df["text"].str.len()                 # 행마다 글자 수
+cv = df["text"].str.extract(r"^창(\d+):(\d+)")      # 장, 절 번호
+df[["chapter", "verse"]] = cv.astype("Int64")       # 결측을 허용하는 정수
+print(df.dtypes)
+print(df["verse"].isna().sum())                     # 1: 35:22의 뒷부분
 ```
 
-**코드 설명:** `pd.DataFrame(text_list, columns=['text'])`는 리스트의 각 요소를 `text` 열의 행 값으로 하는 DataFrame을 생성한다. `df.head()`는 상위 5행, `df.shape`는 (행 수, 열 수) 튜플을 반환한다.
-
-**결과 해석:** 리스트를 DataFrame으로 변환하면 pandas의 다양한 기능(필터링, 정렬, 그룹화, 열 추가)을 활용할 수 있다. 감성분석, 형태소 분석 결과를 새 열로 추가하며 확장하기 좋은 구조다.
+`pd.DataFrame(text_list, columns=['text'])`는 리스트의 각 원소를 `text` 열의 값으로 하는 데이터프레임을 만들고, `df.head()`는 앞 5행, `df.shape`는 (행 수, 열 수)를 돌려준다. 원래 노트의 출력은 PDF에서 나눈 리스트를 그대로 넣어 `(2398, 1)`이었는데, 이 표의 한 행은 절이 아니라 조판된 줄이다. 데이터프레임은 형식을 바꿔 줄 뿐 단위를 바로잡아 주지 않는다. 두 가지를 덧붙인다. 첫째, 문자열 열의 자료형이다. pandas는 전통적으로 문자열을 `object` 자료형으로 저장했지만, 최근 판(3.0)에서는 전용 문자열 자료형(`str`)이 기본이 되어 결측을 일관되게 다루고 메모리를 덜 쓴다. 둘째, 위 코드처럼 장·절 번호를 정수로 바꿀 때 절 번호를 잃은 행(35:22의 뒷부분)은 절이 결측이 되므로, 결측을 허용하는 `Int64` 자료형을 쓰거나 결측 행을 먼저 처리해야 한다. 그냥 `astype(int)`를 쓰면 오류가 나는데, 그 오류는 자료에 문제가 있다는 유용한 신호다.
 
 ### 4. 전체 흐름: PDF 읽기 → 문자열 → 리스트 → 데이터프레임
-창세기.pdf 읽어 텍스트를 추출하고 전처리를 거쳐 형태소 분석에 적합한 데이터프레임으로 만드는 전체 흐름의 파이프라인을 구축해보자.
 
-##### 1. Colab 한글 폰트 설정 (선택 사항)
+창세기 PDF를 읽어 텍스트를 추출하고, 전처리를 거쳐 형태소 분석에 알맞은 데이터프레임으로 만드는 전체 파이프라인을 구축해 보자. 앞의 세 절이 각각의 부품이었다면, 이 절은 그 부품을 이어 하나의 재현 가능한 흐름으로 만드는 단계다.
+
+#### 1. Colab 한글 폰트 설정 (선택 사항)
+
+그래프에 한글을 쓰려면 한글 글꼴이 필요하다. Colab에서는 나눔 글꼴을 설치하고 matplotlib에 등록한다. 원래 노트의 코드는 다음과 같다.
+
 ```python
-# Colab 한글 폰트 강제 재설정
-
+# Colab 한글 폰트 설치 (최초 1회) 후 런타임 다시 시작
 !apt-get update -qq
 !apt-get install -y fonts-nanum fonts-nanum-extra > /dev/null
 !fc-cache -fv > /dev/null
 !rm -rf ~/.cache/matplotlib
 
 import os
-os.kill(os.getpid(), 9)
+os.kill(os.getpid(), 9)        # 런타임을 강제로 다시 시작한다
 ```
+
 ```python
+# 다시 시작한 뒤: 글꼴을 등록하고 기본 글꼴로 지정
 import matplotlib.pyplot as plt
 import matplotlib.font_manager as fm
 
-font_path = '/usr/share/fonts/truetype/nanum/NanumGothic.ttf'
-
+font_path = "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"
 fm.fontManager.addfont(font_path)
-
-plt.rcParams['font.family'] = 'NanumGothic'
-plt.rcParams['axes.unicode_minus'] = False
-
-print("현재 폰트:", plt.rcParams['font.family'])
+plt.rcParams["font.family"] = "NanumGothic"
+plt.rcParams["axes.unicode_minus"] = False     # 음수 부호 깨짐 방지
+print("현재 폰트:", plt.rcParams["font.family"])
 ```
-런타임 -> 다시 시작한 후 
+
+첫 코드의 마지막 줄 `os.kill(os.getpid(), 9)`는 현재 파이썬 프로세스를 강제로 끝내 Colab이 런타임을 새로 시작하게 만드는 요령이다. matplotlib은 시작할 때 글꼴 목록을 캐시하므로, 새로 설치한 글꼴을 인식시키려면 캐시를 지우고 다시 시작해야 했다. 두 번째 코드처럼 `fm.fontManager.addfont()`로 글꼴 파일을 직접 등록하면 대개 다시 시작하지 않아도 되지만, 환경에 따라 다르므로 원래 순서를 따르는 것이 안전하다. `axes.unicode_minus = False`는 한글 글꼴에 유니코드 마이너스 기호(−)가 없어 음수 눈금이 네모로 깨지는 것을 막는다. 로컬 환경이라면 `koreanize-matplotlib` 같은 패키지가 이 과정을 한 줄로 대신한다.
+
+한 가지 실무 조언을 덧붙인다. 보고서나 논문에 들어갈 그림이라면 축 이름과 제목은 영어로, 한국어 단어는 번역이나 로마자 표기를 함께 쓰는 편이 글꼴 문제에서 자유롭다. 다른 컴퓨터에서 같은 코드를 돌리거나 그림을 SVG로 저장해 공유할 때, 받는 쪽에 그 한글 글꼴이 없으면 글자가 깨지기 때문이다. 이 장의 그림이 영어 표기를 쓰는 이유이기도 하다.
 
 #### 2. 텍스트 추출 → 전처리 → 형태소 분석용 DataFrame 만들기
 
 이 파이프라인은 PDF에서 원시 텍스트를 추출한 뒤, 정규식으로 전처리하고, 장(chapter)·절(verse)·본문을 분리한 후 형태소 분석까지 한 번에 수행한다. 각 단계의 역할은 다음과 같다.
 
-| 단계 | 역할 |
-|------|------|
-| 1–2 | URL에서 PDF 다운로드 → 텍스트 추출 |
-| 3 | 불필요한 공백·줄바꿈 정리, PDF 조판으로 끊어진 절 이어붙이기 |
-| 4 | 절 단위 리스트 변환 |
-| 5–6 | DataFrame 생성 후 정규식으로 `창X:Y` 패턴에서 장·절·본문 분리 |
-| 7 | `<...>` 형식의 소제목 추출 후 본문에서 제거 |
-| 8 | NLP용 텍스트 정제: 한글·숫자·공백만 남기고 글자 수·단어 수 계산 |
-| 9 | Okt 형태소 분석기로 형태소·명사·품사 태깅 |
+| 단계 | 역할 | 이 장에서 확인한 함정 |
+|:---|:---|:---|
+| 1–2 | URL에서 PDF 다운로드 → 텍스트 추출 | 줄 2,398개는 절이 아니다 |
+| 3 | 불필요한 공백·줄바꿈 정리, PDF 조판으로 끊어진 절 이어붙이기 | 이을 때 띄어쓰기가 틀린다(1,050/1,533절만 일치) |
+| 4 | 절 단위 리스트 변환 | 번호 잃은 35:22 뒷부분은 앞 절에 붙는다 |
+| 5–6 | DataFrame 생성 후 정규식으로 `창X:Y` 패턴에서 장·절·본문 분리 | 패턴 실패 행을 `dropna`로 지우기 전에 몇 개인지 본다 |
+| 7 | `<...>` 형식의 소제목 추출 후 본문에서 제거 | 소제목은 본문이 아니라 메타정보다 |
+| 8 | NLP용 텍스트 정제: 한글·숫자·공백만 남기고 글자 수·단어 수 계산 | 문장부호를 지우면 문장 경계와 인용이 사라진다 |
+| 9 | Okt 형태소 분석기로 형태소·명사·품사 태깅 | "명사"의 상당수가 명사가 아니다(5.2절) |
+
+원래 노트의 파이프라인 코드는 위의 2절(PDF 추출과 절 단위로 다시 잇기, 함수 `verses()`)과 1절의 패턴 `pat`을 그대로 쓰고, 그 뒤에 다음 단계를 붙인 것이다. 형태소 분석기 Okt는 KoNLPy 패키지에 들어 있으며 자바 가상 머신(JVM)이 있어야 동작한다.
 
 ```python
-# =====================================================
-# 창세기.pdf → 텍스트 추출 → 전처리 → 형태소 분석용 DataFrame
-# =====================================================
-
-!pip install pdfplumber konlpy requests
-
-import re
-import pandas as pd
-import pdfplumber
-import requests
-from io import BytesIO
-
-# -----------------------------------------------------
-# 1. PDF 경로 (URL)
-# -----------------------------------------------------
-pdf_url = 'https://by-sekwon.github.io/api/genesis.pdf'
-
-# URL에서 PDF 다운로드 → BytesIO 객체로 변환
-response = requests.get(pdf_url)
-response.raise_for_status()
-pdf_file = BytesIO(response.content)
-
-# -----------------------------------------------------
-# 2. PDF에서 문자열 추출
-# -----------------------------------------------------
-text = ""
-
-with pdfplumber.open(pdf_file) as pdf:
-    for page in pdf.pages:
-        page_text = page.extract_text()
-        if page_text:
-            text += page_text + "\n"
-
-print(type(text))
-print(text[:500])
-
-# -----------------------------------------------------
-# 3. 기본 전처리
-# -----------------------------------------------------
-text_clean = text.replace('\xa0', ' ')
-text_clean = re.sub(r'[ \t]+', ' ', text_clean)
-
-# PDF 줄바꿈 때문에 끊어진 구절 이어붙이기
-text_clean = re.sub(r'\n(?!창\d+:\d+)', ' ', text_clean)
-
-# 각 절 앞에서 줄바꿈 넣기
-text_clean = re.sub(r'(창\d+:\d+)', r'\n\1', text_clean)
-
-text_clean = text_clean.strip()
-
-# -----------------------------------------------------
-# 4. 줄 단위 리스트 변환
-# -----------------------------------------------------
-lines = text_clean.split('\n')
-lines = [line.strip() for line in lines if line.strip()]
-
-print(len(lines))
-print(lines[:5])
-
-# -----------------------------------------------------
-# 5. DataFrame 생성
-# -----------------------------------------------------
-df = pd.DataFrame(lines, columns=['raw_text'])
-
-# -----------------------------------------------------
-# 6. 장, 절, 본문 분리
-# -----------------------------------------------------
-pattern = r'^창(\d+):(\d+)\s*(.*)$'
-df[['chapter', 'verse', 'text']] = df['raw_text'].str.extract(pattern)
-
-# 패턴 매칭 실패(NaN) 행 제거
-df = df.dropna(subset=['chapter', 'verse']).reset_index(drop=True)
-
-# 장/절 숫자형 변환
-df['chapter'] = df['chapter'].astype(int)
-df['verse'] = df['verse'].astype(int)
-
-# -----------------------------------------------------
-# 7. 제목 분리
-# -----------------------------------------------------
-df['section_title'] = df['text'].str.extract(r'<([^>]+)>')
-
-# 본문에서 제목 제거
-df['text'] = df['text'].str.replace(r'<[^>]+>', '', regex=True).str.strip()
-
-# -----------------------------------------------------
-# 8. NLP용 텍스트 전처리
-# -----------------------------------------------------
-df['text_clean'] = df['text'].fillna('')
-
-# 한글, 숫자, 공백만 남기기
-df['text_clean'] = df['text_clean'].str.replace(r'[^가-힣0-9\s]', ' ', regex=True)
-
-# 중복 공백 제거
-df['text_clean'] = df['text_clean'].str.replace(r'\s+', ' ', regex=True).str.strip()
-
-# 글자 수, 단어 수
-df['char_count'] = df['text_clean'].str.len()
-df['word_count'] = df['text_clean'].str.split().str.len().fillna(0).astype(int)
-
-# -----------------------------------------------------
-# 9. 형태소 분석
-# -----------------------------------------------------
+# 원래 노트의 파이프라인(PDF -> 절 -> 정제 -> Okt 형태소)을 그대로 재현한다
 from konlpy.tag import Okt
-
+df = pd.DataFrame(pv, columns=["raw_text"])
+df[["chapter", "verse", "text"]] = df["raw_text"].str.extract(pat)
+df = df.dropna(subset=["chapter", "verse"]).reset_index(drop=True)
+df[["chapter", "verse"]] = df[["chapter", "verse"]].astype(int)
+df["section_title"] = df["text"].str.extract(r"<([^>]+)>")
+df["text"] = df["text"].str.replace(r"<[^>]+>", "", regex=True).str.strip()
+df["text_clean"] = (df["text"].fillna("")
+                    .str.replace(r"[^가-힣0-9\s]", " ", regex=True)
+                    .str.replace(r"\s+", " ", regex=True).str.strip())
 okt = Okt()
-
-df['morphs'] = df['text_clean'].apply(lambda x: okt.morphs(x) if x else [])
-df['nouns']  = df['text_clean'].apply(lambda x: okt.nouns(x)  if x else [])
-df['pos']    = df['text_clean'].apply(lambda x: okt.pos(x)    if x else [])
-
-# -----------------------------------------------------
-# 10. 확인
-# -----------------------------------------------------
-print(df.shape)
-display(df.head())
-
-# -----------------------------------------------------
-# 11. 형태소 분석용 최종 컬럼
-# -----------------------------------------------------
-df_nlp = df[[
-    'chapter',
-    'verse',
-    'section_title',
-    'text',
-    'text_clean',
-    'morphs',
-    'nouns',
-    'pos',
-    'char_count',
-    'word_count'
-]]
-
-display(df_nlp.head())
-
-# -----------------------------------------------------
-# 12. 저장
-# -----------------------------------------------------
-# save_path = '/content/drive/MyDrive/eBook python codes/genesis_nlp_df.csv'
-# df_nlp.to_csv(save_path, index=False, encoding='utf-8-sig')
-# print("저장 완료:", save_path)
-```
-```text
-<class 'str'>
-창1:1 <천지 창조> 태초에 하나님이 천지를 창조하시니라
-창1:2 땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라.
+df["nouns"] = df["text_clean"].apply(okt.nouns)
+df_nlp = df.copy()
+print("df_nlp:", df_nlp.shape, "| section titles:",
+      df_nlp["section_title"].notna().sum())
+print("35:22 ->", df_nlp.query("chapter == 35 and verse == 22")
+      ["text_clean"].iloc[0][-22:])
+s = df_nlp.loc[3, "text_clean"]
+print("Okt nouns of 1:4:", okt.nouns(s))
 ```
 
-**코드 설명:** `requests.get(pdf_url)`은 HTTP GET 요청으로 PDF 파일을 바이트로 다운로드하고, `BytesIO(response.content)`는 바이트를 메모리 내 파일 객체로 변환해 디스크에 저장 없이 바로 처리할 수 있게 한다. `pdfplumber.open()`으로 PDF를 열고 `page.extract_text()`로 페이지별 텍스트를 추출한다. `if page_text:`는 빈 페이지(이미지만 있는 페이지)에서 `None`이 반환되는 경우를 방어하는 처리다.
+```{.default}
+df_nlp: (1533, 7) | section titles: 91
+35:22 ->  들었더라 창35 야곱의 아들은 열둘이라
+Okt nouns of 1:4: ['빛', '하나님', '하나님', '빛과', '어둠']
+```
 
-**결과 해석:** PDF에서 추출한 텍스트가 TXT 파일과 동일한 형식의 문자열로 정상 출력되었다. PDF는 페이지 단위로 텍스트가 나뉘어 있어 추출 시 줄바꿈이 불규칙하게 발생할 수 있으므로, 이후 전처리에서 끊어진 구절을 이어붙이는 작업이 필요하다.
+최종 데이터프레임은 1,533행으로 창세기의 절 수와 정확히 같다. 소제목은 91개 절에 붙어 있다(`<천지 창조>`, `<가인과 아벨>` 같은 단락 제목). 주목할 것은 35장 22절이다. PDF에서는 번호를 잃은 뒷부분 `창35:야곱의 …`가 `창\d+:\d+` 패턴에 맞지 않으므로 3단계에서 앞 절에 이어 붙었다. 결과적으로 절 수는 맞았지만, 본문 끝에 "창35 야곱의 아들은 열둘이라"처럼 원래 본문에 없던 '창35'가 섞여 들어갔다(정제 단계에서 쌍점만 지워졌다). 우연히 맞은 결과는 검증하지 않으면 우연인지 모른다. 실습문제 12는 이런 줄을 찾아 의도적으로 고치는 함수를 만든다.
 
-![](images/sentiment_pipeline.png){fig-align="center" width="100%"}
+마지막 줄은 1장 4절 "빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사"의 Okt 명사 추출이다. '빛', '하나님', '어둠'은 맞지만 '빛과'는 명사 '빛'에 조사 '과'가 붙은 어절을 통째로 명사로 돌려준 것이다. 이런 오류는 빈도 분석에서 '빛'과 '빛과'를 다른 단어로 세게 만든다. 5.2절에서 이 문제를 체계적으로 본다.
+
+파이프라인 전체에 대한 조언 세 가지. 첫째, **원문 열을 지우지 않는다.** `raw_text`(추출 원문), `text`(소제목을 뺀 본문), `text_clean`(정제본)을 따로 두면, 나중에 어느 단계에서 무엇이 바뀌었는지 추적할 수 있다. 둘째, **단계마다 개수를 출력한다.** 줄 수, 패턴 일치 수, 결측 수, 빈 문서 수가 예상과 다르면 그 자리에서 멈춘다. 원래 노트의 파이프라인은 마지막에 `display(df.head())`만 보여 주었기 때문에 1,534와 1,533의 차이도, 빈 문서 25개도 드러나지 않았다. 셋째, **결과를 저장할 때 형식을 고른다.** 원래 노트의 마지막 단계처럼 CSV로 저장하면 형태소 리스트 같은 열이 문자열 `"['빛', '하나님']"`으로 바뀌어 다시 읽을 때 파싱이 필요하다. 리스트 열을 보존하려면 Parquet이나 pickle을, 엑셀에서 열어야 한다면 `encoding='utf-8-sig'`의 CSV를 쓴다.
+
+```python
+# 저장: 리스트 열을 보존하려면 Parquet, 엑셀용이면 BOM 붙은 UTF-8 CSV
+df_nlp.to_parquet("genesis_nlp.parquet")                 # 리스트 열 유지
+df_nlp.drop(columns=["nouns"]).to_csv("genesis_nlp.csv", index=False,
+                                      encoding="utf-8-sig")
+```
 
 ### 5. 감성분석
 
+이 절은 단원의 뒤 노트(형태소분석, 감성분석)에서 자세히 다룰 분석들을 미리 한 번 훑는다. 원래 노트가 보여 준 순서, 곧 사전 기반 감성점수 → 빈도와 워드 클라우드 → 장별 분포 → 토픽모델링 → 문장 임베딩 → 군집을 그대로 따르되, 각 결과를 "그 숫자가 정말 그것을 재는가"라는 질문으로 다시 채점한다. 결론부터 말하면, 앞의 읽기·변환 단계에서 생긴 작은 선택(부분 문자열, 글자 수 필터, 문서 단위)이 뒤의 결론을 크게 바꾼다.
+
 #### 1. 긍정/부정 단어사전 기반 감성점수 계산
 
-사전 기반(Lexicon-based) 감성분석은 미리 정의한 긍정·부정 단어 목록으로 각 문장의 감성 극성을 계산하는 가장 간단한 방법이다. 머신러닝 없이도 도메인 특화 단어를 직접 통제할 수 있는 것이 장점이다.
+사전 기반(lexicon-based) 감성분석은 미리 정한 긍정·부정 단어 목록으로 각 문장의 감성 극성을 계산하는 가장 단순한 방법이다. 학습 자료가 필요 없고, 도메인 특화 단어를 직접 통제할 수 있으며, 결과를 단어 단위로 설명할 수 있다는 장점이 있다. 한국어용으로는 군산대의 KNU 한국어 감성사전처럼 공개된 사전도 있다. 원래 노트는 창세기에 맞춘 작은 사전(긍정 12개, 부정 11개)을 만들고, 각 절에 사전 단어가 "포함되는지"를 세어 점수 = 긍정 수 − 부정 수로 정의했다.
 
 ```python
-# =====================================================
-# 감성분석 예제: 긍정/부정 단어사전 기반
-# =====================================================
-
-import pandas as pd
-
-# -----------------------------------------------------
-# 1. 간단한 감성사전 만들기
-# -----------------------------------------------------
-
-positive_words = [
-    '좋다', '좋았더라', '복', '생명', '창조', '번성',
-    '충만', '은혜', '사랑', '기쁨', '평안', '구원'
-]
-
-negative_words = [
-    '혼돈', '공허', '흑암', '저주', '죽음', '죄',
-    '악', '두려움', '근심', '고통', '심판'
-]
-
-# -----------------------------------------------------
-# 2. 감성점수 계산 함수
-# -----------------------------------------------------
+# 원래 노트의 감성사전과 부분 문자열 일치로 감성점수를 다시 계산한다
+from collections import Counter
+positive_words = ["좋다", "좋았더라", "복", "생명", "창조", "번성",
+                  "충만", "은혜", "사랑", "기쁨", "평안", "구원"]
+negative_words = ["혼돈", "공허", "흑암", "저주", "죽음", "죄",
+                  "악", "두려움", "근심", "고통", "심판"]
 
 def sentiment_score(text):
-    pos_count = sum(word in text for word in positive_words)
-    neg_count = sum(word in text for word in negative_words)
+    pos = sum(w in text for w in positive_words)
+    neg = sum(w in text for w in negative_words)
+    return pos, neg, pos - neg
+df_nlp[["pos", "neg", "score"]] = df_nlp["text_clean"].apply(
+    lambda t: pd.Series(sentiment_score(t)))
+ch = df_nlp.groupby("chapter").agg(verses=("verse", "count"),
+                                   pos=("pos", "sum"), neg=("neg", "sum"),
+                                   total=("score", "sum"),
+                                   mean=("score", "mean"))
+print(ch.head().round(3).to_string())
+lab = pd.cut(df_nlp["score"], [-9, -0.5, 0.5, 9], labels=["neg", "neu", "pos"])
+print("label shares:", lab.value_counts(normalize=True).round(3).to_dict())
 
-    score = pos_count - neg_count
-
-    if score > 0:
-        label = '긍정'
-    elif score < 0:
-        label = '부정'
-    else:
-        label = '중립'
-
-    return pd.Series([pos_count, neg_count, score, label])
-
-# -----------------------------------------------------
-# 3. 감성분석 적용
-# -----------------------------------------------------
-
-df_nlp[['positive_count', 'negative_count', 'sentiment_score', 'sentiment_label']] = (
-    df_nlp['text_clean'].apply(sentiment_score)
-)
-
-# -----------------------------------------------------
-# 4. 결과 확인
-# -----------------------------------------------------
-
-df_nlp.head()
+# 부분 문자열 일치가 실제로 무엇을 세었는가: 단어별로 걸린 어절을 모은다
+hits = {}
+for w in positive_words + negative_words:
+    toks = [t for s in df_nlp["text_clean"] for t in s.split() if w in t]
+    hits[w] = Counter(toks)
+for w in ["악", "복", "죄", "창조", "생명", "좋다"]:
+    c = hits[w]
+    print(f"{w:3s} total {sum(c.values()):3d} | top: "
+          + ", ".join(f"{t}({n})" for t, n in c.most_common(4)))
 ```
-**코드 설명:** `sentiment_score()` 함수는 문장(`text`)에 각 단어가 포함되는지 확인하여 긍정·부정 단어 수를 센다. `sum(word in text for word in positive_words)`는 불리언 합산으로, `True`가 1로 계산되어 등장 단어 수가 집계된다. 최종 점수는 `긍정 수 - 부정 수`이며, 양수면 긍정, 음수면 부정, 0이면 중립으로 분류한다. `pd.Series()`로 반환해 `apply()`와 함께 쓰면 여러 열을 동시에 생성할 수 있다.
 
-**결과 해석:** 각 절에 긍정 단어 수(`positive_count`), 부정 단어 수(`negative_count`), 감성점수(`sentiment_score`), 감성 레이블(`sentiment_label`)이 새 열로 추가된다. 단어 기반 방식이므로 단어가 포함된 절만 점수가 부여되고, 대부분의 절은 중립(`score=0`)으로 분류된다.
+```{.default}
+         verses  pos  neg  total   mean
+chapter                                
+1            31   19    3     16  0.516
+2            25    3    2      1  0.040
+3            24    2    5     -3 -0.125
+4            26    0    3     -3 -0.115
+5            32    3    1      2  0.062
+label shares: {'neu': 0.849, 'pos': 0.108, 'neg': 0.042}
+악   total  34 | top: 선악을(4), 악을(4), 죄악이(3), 포악함이(2)
+복   total 104 | top: 복을(36), 축복하여(5), 의복을(5), 축복하고(5)
+죄   total  27 | top: 죄를(9), 죄가(3), 죄악이(3), 죄짐을(2)
+창조  total  10 | top: 창조하시니라(1), 창조하시니(1), 창조하시되(1), 창조하시고(1)
+생명  total  24 | top: 생명을(9), 생명이(4), 생명의(4), 생명(3)
+좋다  total   0 | top: 
+```
 
-![](images/sentiment_score.png){fig-align="center" width="100%"}
+장별 요약은 원래 노트와 정확히 같다. 1장(창조)은 긍정 19, 부정 3으로 평균 +0.52, 3장(타락)은 −0.13, 4장(가인과 아벨)은 긍정 0, 부정 3이다. 전체 절의 85%가 중립(점수 0)인데, 사전이 작고 서사 본문에는 감정 단어가 드물기 때문이다.
+
+그러나 출력의 아래쪽, 곧 **사전 단어가 실제로 무엇에 걸렸는지**를 보면 문제가 드러난다. `word in text`는 단어가 아니라 **부분 문자열**을 찾는다. '복'은 104번 걸렸는데 '복을'(36), '축복하여'처럼 의도한 경우도 있지만 '의복을'(옷, 5번)도 섞여 있다. '악'은 '선악을'(선과 악을 아는 나무), '죄악이', '포악함이'에서 걸렸는데, '죄악'은 부정 사전의 '죄'와 '악'에 동시에 걸려 −2가 된다. 반대로 사전의 '좋다'는 **한 번도** 걸리지 않았다. 본문에는 '좋았더라', '좋지', '좋은' 같은 활용형만 있고 기본형 '좋다'는 없기 때문이다. 원래 노트가 '좋았더라'를 따로 넣은 것은 이 문제를 손으로 메운 흔적이다. 한국어는 어간에 어미가 붙어 형태가 바뀌는 교착어이므로, 사전은 **형태소의 원형**과 맞춰야 한다.
+
+형태소 분석기 Kiwi로 각 절을 원형으로 바꾼 뒤 사전을 맞추고, 감성 용언 바로 뒤 세 형태소 안에 '아니하', '않', '못하'가 오면 극성을 뒤집는 간단한 부정 처리를 붙여 보자.
 
 ```python
-# 장별 감성점수 요약
+# 형태소(Kiwi)의 원형으로 사전을 맞추고, 바로 뒤의 부정어를 반영한다
+from kiwipiepy import Kiwi
+kiwi = Kiwi()
+POS = {"좋", "복", "축복", "생명", "창조", "번성", "충만", "은혜", "사랑",
+       "기쁨", "기쁘", "기뻐하", "평안", "구원"}
+NEG = {"혼돈", "공허", "흑암", "저주", "죽음", "죽", "죄", "죄악", "악",
+       "악하", "두려움", "두렵", "두려워하", "근심", "고통", "심판"}
+NEGATOR = {"아니하", "않", "못하"}           # '좋지 아니하니'의 '아니하'
 
-chapter_sentiment = (
-    df_nlp
-    .groupby('chapter')
-    .agg(
-        verse_count=('verse', 'count'),
-        positive_total=('positive_count', 'sum'),
-        negative_total=('negative_count', 'sum'),
-        sentiment_total=('sentiment_score', 'sum'),
-        sentiment_mean=('sentiment_score', 'mean')
-    )
-    .reset_index()
-)
+def lex_score(text):
+    toks = kiwi.tokenize(text)
+    pos = neg = flips = 0
+    for i, t in enumerate(toks):
+        if not t.tag.startswith(("NN", "VV", "VA", "XR")):
+            continue
+        sign = 1 if t.form in POS else -1 if t.form in NEG else 0
+        if sign and t.tag.startswith(("VV", "VA")) and any(
+                u.form in NEGATOR for u in toks[i + 1:i + 4]):
+            sign, flips = -sign, flips + 1
+        pos += sign > 0
+        neg += sign < 0
+    return pos, neg, pos - neg, flips
 
-chapter_sentiment.head()
+r = df_nlp["text_clean"].apply(lambda t: pd.Series(lex_score(t)))
+df_nlp[["pos2", "neg2", "score2", "flip"]] = r.values
+lab2 = pd.cut(df_nlp["score2"], [-9, -0.5, 0.5, 9],
+              labels=["neg", "neu", "pos"])
+print("label shares:", lab2.value_counts(normalize=True).round(3).to_dict())
+print("verses whose label changed:", (lab != lab2).sum(), "of", len(lab),
+      "| negations flipped:", int(df_nlp["flip"].sum()))
+for c, v in [(2, 18), (24, 53), (36, 33)]:
+    row = df_nlp.query("chapter == @c and verse == @v").iloc[0]
+    print(f"  {c}:{v} substring {row['score']:+d} -> morpheme "
+          f"{int(row['score2']):+d} | {row['text_clean'][:22]}")
+
+ch2 = df_nlp.groupby("chapter")[["score", "score2"]].sum()
+print("chapter totals, correlation of the two methods:",
+      round(ch2["score"].corr(ch2["score2"]), 3))
+print("most negative chapters, substring:",
+      ch2["score"].nsmallest(5).index.tolist())
+print("most negative chapters, morpheme :",
+      ch2["score2"].nsmallest(5).index.tolist())
+n36 = sum(t.form == "죽" for s in df_nlp.query("chapter == 36")["text_clean"]
+          for t in kiwi.tokenize(s))
+print("chapter 36 (a king list): '죽' occurs", n36, "times")
 ```
-```text
-chapter	verse_count	positive_total	negative_total	sentiment_total	sentiment_mean
-0	1	31	19	3	16	0.516129
-1	2	25	3	2	1	0.040000
-2	3	24	2	5	-3	-0.125000
-3	4	26	0	3	-3	-0.115385
-4	5	32	3	1	2	0.062500
+
+```{.default}
+label shares: {'neu': 0.806, 'pos': 0.108, 'neg': 0.087}
+verses whose label changed: 150 of 1533 | negations flipped: 7
+  2:18 substring +0 -> morpheme -1 | 여호와 하나님이 이르시되 사람이 혼자 사
+  24:53 substring +1 -> morpheme +0 | 은금 패물과 의복을 꺼내어 리브가에게 주
+  36:33 substring +0 -> morpheme -1 | 벨라가 죽고 보스라 사람 세라의 아들 요
+chapter totals, correlation of the two methods: 0.837
+most negative chapters, substring: [3, 4, 15, 18, 44]
+most negative chapters, morpheme : [44, 23, 36, 50, 4]
+chapter 36 (a king list): '죽' occurs 7 times
 ```
 
-**코드 설명:** `groupby('chapter').agg()`는 장별로 절 수, 긍정·부정 단어 합계, 감성점수 합계와 평균을 한 번에 집계한다. `agg()` 안에서 `열명=(대상열, 집계함수)` 형식으로 새 열 이름을 지정할 수 있다.
+1,533절 가운데 150절(9.8%)의 라벨이 바뀌었다. 세 예가 그 성격을 보여 준다. 2장 18절 "사람이 혼자 사는 것이 좋지 아니하니"는 부분 문자열 방식에서 0점(‘좋다’가 걸리지 않음)이었지만, 원형 '좋'을 찾고 뒤의 '아니하'로 뒤집어 −1이 되었다. 24장 53절 "은금 패물과 의복을 꺼내어"는 '의복'의 '복' 때문에 +1이었다가 0이 되었다. 36장 33절 "벨라가 죽고 … 대신하여 왕이 되었고"는 0점에서 −1이 되었다. 부정 사전의 '죽음'은 명사형이라 "죽고"를 잡지 못했는데, 원형 '죽'을 쓰자 잡힌 것이다.
 
-**결과 해석:**
+마지막 예가 더 깊은 문제를 보여 준다. 원형 방식에서 가장 부정적인 장 다섯은 44장(요셉의 은잔 사건), 23장(사라의 죽음), 36장(에서의 족보와 에돔 왕 목록), 50장(야곱과 요셉의 죽음), 4장(가인)이다. 36장에서 '죽'이 일곱 번 나오는 것은 "○○가 죽고 △△가 대신하여 왕이 되었고"라는 왕위 계승 목록의 정형구 때문이다. 이것은 슬픔의 표현이 아니라 사건의 서술이다. **사전 기반 점수는 "감정"이 아니라 "사전 단어의 출현"을 잰다.** 정밀한 사전과 형태소 분석으로 측정 오차를 줄일 수는 있지만, 무엇을 감정으로 볼지라는 구성 개념의 문제는 남는다. 두 방법의 장별 합계 상관은 0.84로 큰 흐름은 비슷하지만, "가장 부정적인 장"의 목록은 거의 겹치지 않는다(4장만 공통). 결론이 방법의 세부에 민감하다는 뜻이다.
 
-- **1장(창조 서사):** 긍정 단어 19개 vs 부정 3개, 평균 감성점수 +0.52로 가장 긍정적이다. '창조', '좋았더라', '번성' 등 긍정 단어가 집중된다.
-- **3장(타락 서사):** 긍정 2개 vs 부정 5개, 평균 −0.13으로 부정 전환. '저주', '죄', '고통' 등이 등장하는 에덴동산 추방 이야기다.
-- **4장(가인과 아벨):** 긍정 단어 0개, 부정 3개로 평균 −0.12. 최초의 살인 사건이 담긴 장으로 부정 감성이 두드러진다.
-- **2장·5장:** 감성점수가 0에 가깝고, 에덴동산 묘사(2장)와 족보(5장) 같은 중립적 서술 위주다.
-
-```python
-
-import matplotlib.pyplot as plt
-
-plt.figure(figsize=(12, 5))
-plt.plot(chapter_sentiment['chapter'], chapter_sentiment['sentiment_total'], marker='o')
-plt.axhline(0, linestyle='--')
-plt.xlabel('Chapter')
-plt.ylabel('Sentiment Score')
-plt.title('Genesis Sentiment Score by Chapter')
-plt.show()
-```
-**결과 해석:** 창세기 전체 감성 흐름을 보면 1장(창조)에서 가장 높은 긍정 점수를 보이고, 3~4장(타락·살인)에서 음수로 떨어진다. 이후 족장 서사(아브라함, 야곱, 요셉)가 전개되는 중반부에서는 점수가 등락을 반복하며, 전반적으로 중립에 가까운 서술이 많다. 이 단순한 사전 기반 방식은 한계가 있지만, 성경 서사의 대략적인 감성 흐름을 포착한다.
-
-![](images/sentiment_score02.png){fig-align="center" width="100%"}
-
-```python
-# =====================================================
-# 형태소 기반 빈도분석 예제
-# =====================================================
-
-from collections import Counter
-import pandas as pd
-
-# -----------------------------------------------------
-# 1. 전체 명사 리스트 만들기
-# -----------------------------------------------------
-
-all_nouns = []
-
-for nouns in df_nlp['nouns']:
-    all_nouns.extend(nouns)
-
-print(all_nouns[:20])
-
-# -----------------------------------------------------
-# 2. 불용어 제거
-# -----------------------------------------------------
-
-stopwords = [
-    '하나님', '이르시되', '그', '저', '것',
-    '수', '자기', '때', '곳', '날', '사람'
-]
-
-filtered_nouns = [
-    word for word in all_nouns
-    if len(word) >= 2 and word not in stopwords
-]
-
-# -----------------------------------------------------
-# 3. 단어 빈도 계산
-# -----------------------------------------------------
-
-word_freq = Counter(filtered_nouns)
-
-# 상위 20개
-top20 = word_freq.most_common(20)
-
-print(top20)
-
-# -----------------------------------------------------
-# 4. 데이터프레임 변환
-# -----------------------------------------------------
-
-freq_df = pd.DataFrame(top20, columns=['word', 'frequency'])
-
-display(freq_df)
-
-# -----------------------------------------------------
-# 5. 막대그래프 시각화
-# -----------------------------------------------------
-
-plt.figure(figsize=(12,6))
-
-plt.bar(freq_df['word'], freq_df['frequency'])
-
-plt.xlabel('단어')
-plt.ylabel('빈도수')
-plt.title('창세기 상위 빈도 단어')
-
-plt.xticks(rotation=45)
-
-plt.show()
-```
-```text
-['태초', '하나님', '천지', '창조', '땅', '혼돈', '흑암', '위', '하나님', '영은', '수면', '위', '운행', '하나님', '빛', '빛', '빛', '하나님', '하나님', '빛과']
-[('아들', 247), ('아버지', 219), ('야곱', 209), ('우리', 203), ('요셉', 188), ('너희', 174), ('여호와', 162), ('모든', 154), ('아브라함', 132), ('아내', 113), ('이름', 108), ('이삭', 105), ('애굽', 95), ('바로', 93), ('당신', 91), ('족속', 78), ('하리', 74), ('거기', 69), ('아브람', 65), ('라반', 60)]
-
-**코드 설명:** `all_nouns.extend(nouns)`는 각 절의 명사 리스트를 `all_nouns`에 이어 붙인다(`append`는 리스트를 통째로 추가하므로 `extend`를 사용). 불용어(`stopwords`) 제거와 2글자 이상 필터로 조사·접속사 등 분석에 불필요한 단어를 걸러낸다. `Counter.most_common(20)`은 빈도 순 상위 20개 (단어, 빈도) 튜플 리스트를 반환한다.
-
-**결과 해석:** 창세기 전체에서 가장 많이 등장하는 명사는 **아들(247회)**, **아버지(219회)**, **야곱(209회)**, **요셉(188회)** 순으로, 창세기가 족장들의 가족 서사를 중심으로 전개됨을 잘 보여준다. 여호와(162회)와 아브라함(132회)이 중반을 차지하며, 애굽(95회)·바로(93회)는 요셉 이야기(37~50장)의 비중을 반영한다.
-word	frequency
-0	아들	247
-1	아버지	219
-2	야곱	209
-3	우리	203
-4	요셉	188
-5	너희	174
-6	여호와	162
-7	모든	154
-8	아브라함	132
-9	아내	113
-10	이름	108
-11	이삭	105
-12	애굽	95
-13	바로	93
-14	당신	91
-15	족속	78
-16	하리	74
-17	거기	69
-18	아브람	65
-19	라반	60
-```
-![](images/sentiment_frequency.png){fig-align="center" width="100%"}
+감성점수를 제대로 평가하려면 사람이 붙인 정답 라벨이 필요하다. 100\~200개 절을 무작위로 뽑아 두 사람이 독립적으로 긍정·부정·중립을 붙이고, 둘의 일치도(코헨의 카파)를 먼저 잰 뒤, 그 라벨로 사전 방식의 정확도를 계산하는 것이 표준 절차다. 영화평이나 상품평처럼 감정이 분명한 자료에서는 사전 학습 언어모형(KcELECTRA, KLUE-RoBERTa 등)을 미세조정한 분류기가 사전 방식보다 훨씬 정확하며, 요즘은 대형 언어모형에 지시문만 주고 분류하는 제로샷 방식도 쓰인다. 이 방법들은 단원의 셋째 노트(감성분석)에서 다룬다.
 
 #### 2. 워드 클라우드
+
+워드 클라우드는 단어 빈도를 글자 크기로 보여 주는 그림이다. 그림의 바탕이 되는 것은 빈도표이므로, 먼저 빈도표가 믿을 만한지 봐야 한다. 원래 노트는 Okt의 명사 추출 결과에서 두 글자 이상이고 불용어가 아닌 단어만 남겨 빈도를 셌다. 이를 재현하고, 상위 단어가 실제로 명사인지 Kiwi로 다시 확인해 보자.
+
 ```python
-# =====================================================
-# 워드클라우드
-# =====================================================
+# 명사 빈도: 원래 노트(Okt + 불용어)를 재현하고 Kiwi 명사와 비교한다
+stopwords = ["하나님", "이르시되", "그", "저", "것",
+             "수", "자기", "때", "곳", "날", "사람"]
+all_nouns = [w for ns in df_nlp["nouns"] for w in ns]
+okt_freq = Counter(w for w in all_nouns if len(w) >= 2 and w not in stopwords)
+def show(fq, n=20, per=5):
+    top = fq.most_common(n)
+    for i in range(0, n, per):
+        print("  " + "  ".join(f"{w}({c})" for w, c in top[i:i + per]))
+print("Okt top 20:")
+show(okt_freq)
 
-!pip install wordcloud
+# Okt '명사' 가운데 실제로는 명사가 아닌 것: Kiwi로 다시 분석해 본다
+def kiwi_tag(w):
+    t = kiwi.tokenize(w)
+    return "+".join(f"{x.form}/{x.tag}" for x in t)
+ctx = next(e for t in df_nlp["text_clean"] for e in t.split()
+           if okt.nouns(e)[:1] == ["하리"])
+print(f"  하리  Okt count {okt_freq['하리']:3d} | in context '{ctx}' -> Kiwi:",
+      kiwi_tag(ctx))
+for w in ["영은", "빛과", "물이", "모든", "우리", "너희", "당신"]:
+    print(f"  {w:3s} Okt count {okt_freq.get(w, 0):3d} | Kiwi: {kiwi_tag(w)}")
+print("Okt 'nouns' that are 1 char (dropped by len>=2):",
+      sum(len(w) == 1 for w in all_nouns), "of", len(all_nouns))
 
-from wordcloud import WordCloud
-
-wordcloud = WordCloud(
-    font_path='/usr/share/fonts/truetype/nanum/NanumGothic.ttf',
-    width=800,
-    height=400,
-    background_color='white'
-).generate_from_frequencies(word_freq)
-
-plt.figure(figsize=(15, 8))
-plt.imshow(wordcloud, interpolation='bilinear')
-plt.axis('off')
-plt.show()
+# Kiwi: 일반명사(NNG)와 고유명사(NNP)만, 한 글자도 남긴다
+df_nlp["kiwi_nouns"] = df_nlp["text_clean"].apply(
+    lambda s: [t.form for t in kiwi.tokenize(s) if t.tag in ("NNG", "NNP")])
+kstop = {"하나님", "것", "수", "때", "곳", "날", "사람", "자기"}
+kiwi_freq = Counter(w for ns in df_nlp["kiwi_nouns"] for w in ns
+                    if w not in kstop)
+print("Kiwi top 20:")
+show(kiwi_freq)
+print("'하나님' (removed as a stopword) occurs",
+      sum(ns.count("하나님") for ns in df_nlp["kiwi_nouns"]), "times")
 ```
-![](images/sentiment_wordcloud.png){fig-align="center" width="100%"}
 
-##### 3. 감성점수 분포 시각화
+```{.default}
+Okt top 20:
+  아들(247)  아버지(219)  야곱(209)  우리(203)  요셉(188)
+  너희(174)  여호와(162)  모든(154)  아브라함(132)  아내(113)
+  이름(108)  이삭(105)  애굽(95)  바로(93)  당신(91)
+  족속(78)  하리(74)  거기(69)  아브람(65)  라반(60)
+  하리  Okt count  74 | in context '하리니' -> Kiwi: 하/VV+리니/EC
+  영은  Okt count   1 | Kiwi: 영/NNP+은/JX
+  빛과  Okt count   2 | Kiwi: 빛/NNG+과/JC
+  물이  Okt count  19 | Kiwi: 물/NNG+이/JKS
+  모든  Okt count 154 | Kiwi: 모든/MM
+  우리  Okt count 203 | Kiwi: 우리/NP
+  너희  Okt count 174 | Kiwi: 너희/NP
+  당신  Okt count  91 | Kiwi: 당신/NP
+Okt 'nouns' that are 1 char (dropped by len>=2): 7587 of 17497
+Kiwi top 20:
+  땅(286)  아들(254)  아버지(219)  야곱(209)  요셉(188)
+  여호와(162)  말(143)  아브라함(132)  아내(114)  이름(108)
+  이삭(104)  종(96)  애굽(95)  딸(91)  주(87)
+  손(78)  족속(78)  집(77)  형(77)  앞(66)
+'하나님' (removed as a stopword) occurs 238 times
+```
+
+Okt의 상위 20개는 원래 노트와 정확히 같다(아들 247, 아버지 219, 야곱 209 …). 그런데 이 가운데 여섯 개는 명사가 아니다. '우리'(203), '너희'(174), '당신'(91)은 대명사, '모든'(154)은 관형사, '거기'(69)는 장소 대명사이고, '하리'(74)는 "하리니", "하리라"의 어간 '하'에 어미 '리니'가 붙은 조각이다. Okt가 명사로 돌려준 '물이'(19)는 '물'에 조사 '이'가 붙은 것이다. 원래 노트는 '아들, 아버지, 야곱, 요셉'의 순서로 "족장 가족 서사"를 읽어 냈는데, 그 해석 자체는 타당하지만 2위 그룹의 '우리', '너희', '모든'은 서사의 내용이 아니라 대화체 문장의 흔적이다.
+
+더 큰 문제는 **두 글자 이상** 필터다. 이 필터는 조사나 의존명사 같은 한 글자 잡음을 지우려는 의도였지만, Okt 명사 17,497개 가운데 7,587개(43%)를 지웠다. 그 가운데에는 창세기에서 가장 많이 나오는 명사 '땅'(286회)이 있고, '말'(143), '종'(96), '딸'(91), '손', '집', '형', '빛', '물', '피'도 있다. 한국어에는 의미가 무거운 한 글자 명사가 많다. Kiwi로 일반명사(NNG)와 고유명사(NNP)만 고르면 한 글자 명사를 지우지 않고도 대명사와 관형사가 저절로 빠진다. 품사로 거르는 것이 글자 수로 거르는 것보다 정확하다. 또 원래 노트는 '하나님'을 불용어로 지정했는데, 이 단어는 238번 나와 Kiwi 기준으로 '땅' 바로 다음이다. 너무 흔해서 변별력이 없다는 이유로 뺄 수는 있지만, 그 선택은 결과에 크게 영향을 주므로 근거와 함께 적어야 한다. 아래 그림은 두 빈도표를 나란히 놓은 것이다. 왼쪽의 빨간 막대는 명사가 아닌 "명사", 오른쪽의 주황 막대는 두 글자 필터가 지운 한 글자 명사다.
+
+![](images/sr_freq.svg){fig-align="center" width="95%"}
+
+빈도표가 정리되면 워드 클라우드는 다음 코드로 그린다. 한글을 그리려면 `font_path`에 한글 글꼴을 지정해야 하고, 지정하지 않으면 모든 글자가 네모로 나온다.
+
 ```python
-# =====================================================
-# 장별 키워드 변화 분석
-# =====================================================
-
-from collections import Counter
-import pandas as pd
+# 워드 클라우드: 빈도 사전(Counter)에서 바로 그린다
+from wordcloud import WordCloud
 import matplotlib.pyplot as plt
 
-# -----------------------------------------------------
-# 1. 불용어 정의
-# -----------------------------------------------------
-
-stopwords = [
-    '하나님', '이르시되', '그', '저', '것',
-    '수', '자기', '때', '곳', '날', '사람'
-]
-
-# -----------------------------------------------------
-# 2. 장별 상위 키워드 추출
-# -----------------------------------------------------
-
-chapter_keywords = []
-
-for chapter in sorted(df_nlp['chapter'].unique()):
-
-    # 해당 장 데이터
-    temp = df_nlp[df_nlp['chapter'] == chapter]
-
-    # 명사 수집
-    nouns = []
-
-    for n in temp['nouns']:
-        nouns.extend(n)
-
-    # 불용어 제거
-    nouns = [
-        word for word in nouns
-        if len(word) >= 2 and word not in stopwords
-    ]
-
-    # 빈도 계산
-    freq = Counter(nouns)
-
-    # 상위 10개
-    top10 = freq.most_common(10)
-
-    # 저장
-    for word, count in top10:
-
-        chapter_keywords.append({
-            'chapter': chapter,
-            'word': word,
-            'frequency': count
-        })
-
-# -----------------------------------------------------
-# 3. 데이터프레임 생성
-# -----------------------------------------------------
-
-chapter_keyword_df = pd.DataFrame(chapter_keywords)
-
-display(chapter_keyword_df.head(20))
-
-# -----------------------------------------------------
-# 4. 특정 키워드 장별 변화
-# -----------------------------------------------------
-
-target_word = '아브라함'
-
-target_df = (
-    chapter_keyword_df[
-        chapter_keyword_df['word'] == target_word
-    ]
-)
-
-plt.figure(figsize=(12,6))
-
-plt.plot(
-    target_df['chapter'],
-    target_df['frequency'],
-    marker='o'
-)
-
-plt.xlabel('장')
-plt.ylabel('빈도수')
-plt.title(f'{target_word} 장별 등장 빈도 변화')
-
-plt.grid(True)
-
+wc = WordCloud(font_path="/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+               width=800, height=400, background_color="white",
+               random_state=0)               # 배치를 재현 가능하게
+wc.generate_from_frequencies(kiwi_freq)
+plt.figure(figsize=(12, 6))
+plt.imshow(wc, interpolation="bilinear")
+plt.axis("off")
 plt.show()
 ```
-```text
-	chapter	word	frequency
-0	1	모든	12
-1	1	종류	10
-2	1	궁창	9
-3	1	하늘	8
-4	1	저녁	6
-5	1	아침	6
-6	1	그대로	6
-7	1	광명체	5
-8	1	번성	5
-9	1	창조	4
-10	2	여호와	11
-11	2	아담	9
-12	2	동산	5
-13	2	나무	5
-14	2	이름	5
-15	2	모든	4
-16	2	에덴	3
-17	2	각종	3
-18	2	취하	3
-19	2	천지	2
-```
-![](images/sentiment_frequency.png){fig-align="center" width="100%"}
 
-##### 4. 토픽모델링 LDA
+워드 클라우드는 발표 자료의 첫인상용으로는 쓸 만하지만 분석 도구로는 약점이 많다. 글자 크기를 빈도에 비례시켜도 사람은 넓이로 읽으므로 긴 단어가 실제보다 커 보이고, 색과 배치는 무작위라 아무 정보도 없으며, 두 단어의 빈도를 정확히 비교할 수 없다. 배치가 실행마다 달라지므로 `random_state`를 고정해야 재현된다. 정확한 비교가 필요하면 위 그림 같은 막대그래프가 낫다. 집단 사이의 차이(예: 1\~11장 대 37\~50장)를 보이려면 단순 빈도보다 TF-IDF나 로그 오즈비로 "그 집단에서 특히 많이 쓰인 단어"를 골라야 한다.
 
-LDA(Latent Dirichlet Allocation)는 문서 집합에서 잠재적인 주제(토픽)를 자동으로 발견하는 비지도 학습 모델이다. 각 문서가 여러 토픽의 혼합으로 이루어지고, 각 토픽은 단어의 확률 분포로 표현된다는 가정을 사용한다.
+#### 3. 감성점수 분포 시각화
+
+원래 노트의 이 제목 아래에는 장별 키워드 코드만 있었다. 제목에 맞게 먼저 장별 감성점수의 분포를 보고, 이어서 장별 키워드 변화를 다룬다. 아래 그림은 1절의 두 방법(부분 문자열 대 형태소 원형 + 부정 처리)으로 계산한 장별 감성 합계다.
+
+![](images/sr_lexicon.svg){fig-align="center" width="95%"}
+
+두 선은 큰 흐름에서 비슷하다. 1장(창조)이 가장 높고, 3\~5장(타락, 가인)이 음수로 내려가며, 27장(이삭의 축복을 둘러싼 야곱과 에서)이 '복'과 '축복'의 반복으로 다시 높아진다. 원래 노트의 해석처럼 "성경 서사의 대략적인 감성 흐름"을 어느 정도 포착한다고 말할 수 있다. 그러나 장마다 절 수가 다르므로(1장 31절, 24장 67절) 합계는 긴 장일수록 극단으로 간다. 장의 길이를 통제하려면 평균이나 "감성 단어 100개당 순점수"를 쓰고, 신뢰구간을 붙여야 한다. 또 형태소 방식에서 36장이 크게 떨어지는 것은 앞에서 본 왕 목록의 '죽고' 때문이다. 그래프의 골짜기는 반드시 원문으로 돌아가 확인해야 한다.
+
+다음은 장별 키워드 변화다. 원래 노트는 장마다 상위 10개 명사를 뽑아 표로 만든 뒤, 그 표에서 '아브라함'이 들어 있는 행만 골라 장별 빈도 선을 그렸다. 이 방식이 무엇을 놓치는지 확인해 보자.
 
 ```python
-# =====================================================
-# 4. 토픽모델링: LDA
-# =====================================================
+# 장별 키워드: '상위 10개 안에 든 장'만 그리면 무엇이 빠지는가
+rows = []
+for c, g in df_nlp.groupby("chapter"):
+    f = Counter(w for ns in g["nouns"] for w in ns
+                if len(w) >= 2 and w not in stopwords)
+    rows += [{"chapter": c, "word": w, "frequency": n}
+             for w, n in f.most_common(10)]
+chapter_keyword_df = pd.DataFrame(rows)
+top = chapter_keyword_df.query("word == '아브라함'")
+print("chapters with 아브라함 in top 10:", top["chapter"].tolist())
 
-!pip install gensim pyLDAvis
+full = pd.DataFrame({"chapter": range(1, 51)})
+for name in ["아브라함", "아브람"]:
+    full[name] = [sum(t.count(name) for t in g["text_clean"])
+                  for _, g in df_nlp.groupby("chapter")]
+nz = full.query("아브라함 > 0")
+print("chapters where 아브라함 actually occurs:", len(nz),
+      "| first", nz["chapter"].min(), "last", nz["chapter"].max())
+print("occurs but missing from the plot:",
+      sorted(set(nz["chapter"]) - set(top["chapter"])))
+print("아브람 (before 17:5):",
+      full.query("아브람 > 0").set_index("chapter")["아브람"].to_dict())
+print("chapter 16: 아브라함", full.loc[15, "아브라함"],
+      "| 아브람", full.loc[15, "아브람"])
+```
 
-import pandas as pd
+```{.default}
+chapters with 아브라함 in top 10: [17, 18, 20, 21, 22, 23, 24, 25, 26, 28]
+chapters where 아브라함 actually occurs: 17 | first 17 last 50
+occurs but missing from the plot: [19, 31, 32, 35, 48, 49, 50]
+아브람 (before 17:5): {11: 6, 12: 12, 13: 9, 14: 12, 15: 10, 16: 12, 17: 4}
+chapter 16: 아브라함 0 | 아브람 12
+```
+
+'아브라함'이 상위 10개에 든 장은 10개(17\~28장 일부)뿐이지만, 실제로 이 이름이 나오는 장은 17개다. 19장(소돔), 31\~32장(야곱이 "아브라함의 하나님"을 부르는 장면), 35장, 48\~50장(야곱의 축복과 장례)에서 아브라함은 한두 번씩 나오지만 그 장의 상위 10개에는 들지 못했다. 원래 노트의 그림은 이 장들을 빼고 남은 점들을 선으로 이었으므로, 독자는 19장과 27장에도 빈도가 있는 것처럼(선이 지나가므로) 읽게 된다. **상위 k개로 자른 표는 "없음"과 "적음"을 구별하지 못한다.** 특정 단어의 추이는 모든 장에서 직접 세어야 하고, 0인 장은 0으로 그려야 한다.
+
+둘째 문제는 **같은 대상의 다른 이름**이다. 아브라함은 17장 5절에서 이름이 바뀌기 전까지 '아브람'으로 불린다. 11\~17장의 '아브람' 65회를 합치지 않으면, 아브라함 이야기가 17장에서 갑자기 시작하는 것처럼 보인다. 16장은 '아브라함' 0회, '아브람' 12회다. 사라(사래), 이스라엘(야곱)도 마찬가지다. 텍스트 분석에서 이 작업을 개체 정규화(entity normalization)라고 하며, 뉴스 분석에서 "문재인 대통령", "문 대통령", "대통령"을 하나로 묶는 일과 같은 종류다. 아래 그림의 회색 막대가 '아브람', 파란 막대가 '아브라함', 주황 선이 원래 노트의 그림이다.
+
+![](images/sr_keyword.svg){fig-align="center" width="95%"}
+
+#### 4. 토픽모델링 LDA
+
+LDA(Latent Dirichlet Allocation, Blei 외, 2003)는 문서 집합에서 잠재적인 주제(토픽)를 자동으로 찾는 비지도 확률 모형이다. 각 문서는 여러 토픽의 혼합 $\theta_d\sim\text{Dirichlet}(\alpha)$이고, 각 토픽은 단어의 확률분포 $\beta_k\sim\text{Dirichlet}(\eta)$이며, 문서의 각 단어는 먼저 토픽을 $\theta_d$에서 뽑고 그 토픽의 $\beta_k$에서 단어를 뽑아 생성된다고 가정한다. 단어 순서는 무시한다(bag of words). 모형은 문서 안에서 **함께 나타나는 단어**의 패턴으로 토픽을 추정하므로, 문서 하나에 단어가 충분히 많아야 한다.
+
+원래 노트는 절 하나를 문서 하나로 보고, 명사 가운데 두 글자 이상이고 불용어가 아닌 단어로 LDA를 적합했다. 그대로 재현하고, 문서 길이와 토픽의 품질을 점검해 보자. 품질 지표로는 토픽 상위 단어들이 실제 문서에서 함께 나타나는 정도를 재는 NPMI 일관성(coherence)을 쓴다. −1에서 1 사이이고 클수록 좋다.
+
+```python
+# LDA: 원래 설정을 재현하고, 빈 문서와 문서 단위를 점검한다
 from gensim import corpora
 from gensim.models.ldamodel import LdaModel
-
-# 불용어
-stopwords = [
-    '하나님', '이르시되', '그', '저', '것',
-    '수', '자기', '때', '곳', '날', '사람',
-    '모든', '그대로', '여호와'
-]
-
-# 명사 기반 토픽 분석용 단어 리스트
-texts_for_lda = []
-
-for nouns in df_nlp['nouns']:
-    words = [
-        w for w in nouns
-        if len(w) >= 2 and w not in stopwords
-    ]
-    texts_for_lda.append(words)
-
-# 사전과 말뭉치 생성
+from gensim.models import CoherenceModel
+lda_stop = stopwords + ["모든", "그대로", "여호와"]
+texts_for_lda = [[w for w in ns if len(w) >= 2 and w not in lda_stop]
+                 for ns in df_nlp["nouns"]]
 dictionary = corpora.Dictionary(texts_for_lda)
 dictionary.filter_extremes(no_below=2, no_above=0.5)
+corpus = [dictionary.doc2bow(t) for t in texts_for_lda]
+lda = LdaModel(corpus=corpus, id2word=dictionary, num_topics=5,
+               random_state=42, passes=20, iterations=200)
+for k, words in lda.show_topics(num_words=6, formatted=False):
+    print(f"topic {k}:", " ".join(w for w, _ in words))
 
-corpus = [dictionary.doc2bow(text) for text in texts_for_lda]
+lens = pd.Series([sum(n for _, n in b) for b in corpus])
+print("tokens per verse after filtering: median", int(lens.median()),
+      "| empty verses:", (lens == 0).sum(), f"({(lens == 0).mean():.1%})")
+print("1:3 tokens:", texts_for_lda[2], "-> topics",
+      [(k, round(float(p), 2)) for k, p in lda.get_document_topics(corpus[2])])
 
-# LDA 모델
-num_topics = 5
+def dominant(bow):
+    t = lda.get_document_topics(bow)
+    return max(t, key=lambda x: x[1])
+dom = [dominant(b) for b in corpus]
+print("first five verses:", [(k, round(float(p), 4)) for k, p in dom[:5]])
+print("verses assigned with prob exactly 0.20:",
+      sum(abs(p - 0.2) < 1e-6 for _, p in dom))
 
-lda_model = LdaModel(
-    corpus=corpus,
-    id2word=dictionary,
-    num_topics=num_topics,
-    random_state=42,
-    passes=20,
-    iterations=200
-)
-
-# 토픽 출력
-for topic_id, topic_words in lda_model.print_topics(num_words=10):
-    print(f"\nTopic {topic_id}")
-    print(topic_words)
+def fit_eval(docs, k, seed):                    # 문서 단위를 바꿔 비교
+    d = corpora.Dictionary(docs)
+    d.filter_extremes(no_below=2, no_above=0.5)
+    bow = [d.doc2bow(x) for x in docs]
+    m = LdaModel(corpus=bow, id2word=d, num_topics=k, random_state=seed,
+                 passes=20, iterations=200)
+    cv = CoherenceModel(model=m, texts=docs, dictionary=d,
+                        coherence="c_npmi", processes=1).get_coherence()
+    return m, cv
+para = (df_nlp.assign(t=texts_for_lda, g=df_nlp["section_title"].notna()
+                      .cumsum()).groupby("g")["t"].sum().tolist())
+kst = kstop | {"여호와", "말"}
+kpara = (df_nlp.assign(t=[[w for w in ns if w not in kst]
+                          for ns in df_nlp["kiwi_nouns"]],
+                       g=df_nlp["section_title"].notna().cumsum())
+         .groupby("g")["t"].sum().tolist())
+print("documents: verses", len(texts_for_lda), "| sections", len(para))
+for name, docs in [("verse", texts_for_lda), ("section", para),
+                   ("section+Kiwi", kpara)]:
+    cvs = [fit_eval(docs, 5, s)[1] for s in (1, 2, 3)]
+    print(f"{name:12s} NPMI coherence, 3 seeds:",
+          " ".join(f"{c:+.3f}" for c in cvs))
+m, _ = fit_eval(kpara, 5, 1)
+for k, words in m.show_topics(num_words=7, formatted=False):
+    print(f"section+Kiwi topic {k}:", " ".join(w for w, _ in words))
 ```
-**코드 설명:** `corpora.Dictionary`는 전체 단어에 고유 ID를 부여한다. `filter_extremes(no_below=2, no_above=0.5)`로 2개 미만 문서에 나온 희귀 단어와 전체의 50% 이상 문서에 나온 너무 흔한 단어를 제거한다. `doc2bow()`는 각 문서를 `(단어ID, 빈도)` 쌍의 리스트로 변환하고, `LdaModel`은 이 말뭉치로 `num_topics=5`개의 잠재 토픽을 학습한다.
+
+```{.default}
+topic 0: 요셉 야곱 바로 너희 애굽 아들
+topic 1: 아버지 이삭 아내 당신 야곱 아들
+topic 2: 우리 아버지 너희 아브람 하리 아들
+topic 3: 아들 아브라함 족속 자손 거기 사라
+topic 4: 당신 족장 야곱 자녀 하늘 아람
+tokens per verse after filtering: median 5 | empty verses: 25 (1.6%)
+1:3 tokens: [] -> topics [(0, 0.2), (1, 0.2), (2, 0.2), (3, 0.2), (4, 0.2)]
+first five verses: [(3, 0.3996), (2, 0.5999), (0, 0.2), (0, 0.7324), (4, 0.8392)]
+verses assigned with prob exactly 0.20: 25
+documents: verses 1533 | sections 91
+verse        NPMI coherence, 3 seeds: -0.215 -0.222 -0.212
+section      NPMI coherence, 3 seeds: -0.124 -0.188 -0.159
+section+Kiwi NPMI coherence, 3 seeds: -0.146 -0.152 -0.115
+section+Kiwi topic 0: 아브라함 이삭 족속 아내 왕 아브람 족장
+section+Kiwi topic 1: 형 아브라함 요셉 양 야곱 이름 종
+section+Kiwi topic 2: 아버지 야곱 라반 외삼촌 딸 양 주
+section+Kiwi topic 3: 주인 요셉 종 집 노아 아내 딸
+section+Kiwi topic 4: 야곱 요셉 애굽 아버지 이름 이스라엘 레아
+```
+
+첫 다섯 절의 대표 토픽과 확률(토픽 3, 0.3996; 토픽 2, 0.5999; 토픽 0, 0.2; …)이 원래 노트와 정확히 같다. 원래 노트는 창1:3의 확률 0.2를 "여러 토픽에 걸쳐 있는 애매한 문장"으로 해석했다. 그러나 출력이 보여 주듯 이 절 "하나님이 이르시되 빛이 있으라 하시니 빛이 있었고"는 필터를 거친 뒤 **단어가 하나도 남지 않는다.** '하나님'과 '이르시되'는 불용어이고 '빛'은 한 글자라 지워졌기 때문이다. 단어가 없는 문서에 LDA는 사전분포 그대로 다섯 토픽에 똑같이 0.2를 주고, `max()`는 동점 가운데 첫째인 토픽 0을 고른다. 이런 빈 문서가 25절이고, 남은 절도 문서당 단어가 중앙값 5개에 불과하다. 다섯 단어로는 단어의 동시 출현을 배우기 어렵다.
+
+토픽의 상위 단어도 보자. 토픽 0은 '요셉, 야곱, 바로, 애굽'으로 요셉 이야기, 토픽 3은 '아브라함, 족속, 자손, 사라'로 아브라함 이야기처럼 읽히지만, 나머지는 '아버지, 너희, 당신, 우리, 하리' 같은 대명사와 어미 조각이 섞여 해석이 어렵다(5.2절의 문제가 그대로 넘어왔다). NPMI 일관성은 절 단위에서 −0.21 근처로 음수다. 상위 단어끼리 우연보다도 덜 함께 나온다는 뜻이다. 문서를 소제목 단위의 단락(91개)으로 키우면 −0.16 근처로, 단락 단위에 Kiwi 명사(한 글자 포함, 대명사 제외)를 쓰면 −0.14 근처로 나아진다. 여전히 음수인 것은 창세기 본문이 고유명사 중심이고 단락 수가 91개로 적기 때문이다. 단락 + Kiwi 토픽의 상위 단어('야곱, 라반, 외삼촌, 딸, 양'은 하란 체류기, '주인, 요셉, 종, 집'은 보디발의 집)는 서사 장면과 더 잘 맞는다.
+
+![](images/sr_lda.svg){fig-align="center" width="95%"}
+
+LDA를 쓸 때의 점검 사항을 정리하면 다음과 같다. (1) 문서 단위는 분석 질문과 문서 길이를 함께 고려해 정한다. 짧은 문장·댓글이라면 LDA보다 짧은 문서용 모형이나 임베딩 기반 방법(BERTopic)이 낫다. (2) 빈 문서와 아주 짧은 문서를 세고, 제외하거나 합친다. (3) 토픽 수는 일관성 지표와 해석 가능성을 함께 보고 고르며, 시드를 바꿔 토픽이 안정적인지 확인한다(위 출력의 세 시드 값이 흔들리는 폭이 그 불안정성이다). (4) 문서별 대표 토픽 하나만 보고하지 말고 토픽 비율 전체를 쓴다. LDA의 핵심 가정이 "문서는 여러 토픽의 혼합"이기 때문이다. 원래 노트의 장별·토픽별 문서 수 집계(`groupby(['chapter', 'lda_topic']).size()`)는 이 대표 토픽을 센 것이므로, 빈 문서 25개가 모두 토픽 0으로 세어진다는 점도 감안해야 한다.
+
+#### 5. 문장 임베딩 BERT
+
+Sentence-BERT(Reimers와 Gurevych, 2019)는 문장을 고정 길이의 밀집 벡터로 바꾸는 모형이다. BERT 계열 인코더의 출력을 평균해 문장 벡터를 만들고, 의미가 비슷한 문장 쌍의 벡터가 가깝도록(코사인 유사도가 크도록) 추가 학습한다. 단어 빈도(TF-IDF)와 달리 어순과 문맥, 동의어를 어느 정도 반영한다. 원래 노트가 쓴 `jhgan/ko-sroberta-multitask`는 한국어 RoBERTa를 한국어 자연어 추론(KorNLI)과 문장 유사도(KorSTS) 자료로 학습한 공개 모형으로, 768차원 벡터를 낸다.
 
 ```python
-# 각 문서별 대표 토픽 추출
-
-def get_dominant_topic(bow):
-    topics = lda_model.get_document_topics(bow)
-    if len(topics) == 0:
-        return None, 0
-    topic_id, prob = max(topics, key=lambda x: x[1])
-    return topic_id, prob
-
-topic_results = [get_dominant_topic(bow) for bow in corpus]
-
-df_nlp['lda_topic'] = [x[0] for x in topic_results]
-df_nlp['lda_topic_prob'] = [x[1] for x in topic_results]
-
-df_nlp[['chapter', 'verse', 'text_clean', 'lda_topic', 'lda_topic_prob']].head()
-```
-```text
-
-chapter	verse	text_clean	lda_topic	lda_topic_prob
-0	1	1	태초에 하나님이 천지를 창조하시니라	3	0.399643
-1	1	2	땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라	2	0.599910
-2	1	3	하나님이 이르시되 빛이 있으라 하시니 빛이 있었고	0	0.200000
-3	1	4	빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사	0	0.732417
-4	1	5	하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이 되니 이...	4	0.839185
-```
-
-**결과 해석:** `lda_topic`은 각 절의 대표 토픽 번호(0~4), `lda_topic_prob`는 해당 토픽에 속할 확률이다. 창1:2(혼돈·공허)는 토픽 2에 60% 확률로 배정되고, 창1:5(저녁·아침)는 토픽 4에 84%로 강하게 배정된다. `lda_topic_prob`가 높을수록 해당 절의 주제가 명확하게 특정 토픽에 집중됨을 의미한다. 반면 창1:3처럼 확률이 0.2로 낮으면 여러 토픽에 걸쳐 있는 애매한 문장이다.
-```python
-chapter_topic = (
-    df_nlp
-    .groupby(['chapter', 'lda_topic'])
-    .size()
-    .reset_index(name='count')
-)
-
-display(chapter_topic.head())
-```
-```text
-chapter	lda_topic	count
-0	1	0	5
-1	1	1	4
-2	1	2	3
-3	1	3	1
-4	1	4	18
-```
-##### 5. 문장 임베딩 BERT
-
-Sentence-BERT는 문장을 고정 크기의 밀집 벡터(dense vector)로 변환하는 모델이다. 단순 단어 빈도(TF-IDF)와 달리 문장의 의미와 문맥을 반영하여, 의미가 유사한 문장들이 벡터 공간에서 가깝게 위치하도록 학습되었다.
-
-```python
-# =====================================================
-# 5. 문장 임베딩: BERT / Sentence-BERT
-# =====================================================
-
-!pip install sentence-transformers
-
+# 문장 임베딩: 절마다 768차원 벡터를 만든다
+import numpy as np
 from sentence_transformers import SentenceTransformer
-
-# 한국어 문장 임베딩 모델
-model = SentenceTransformer('jhgan/ko-sroberta-multitask')
-
-sentences = df_nlp['text_clean'].fillna('').tolist()
-
-embeddings = model.encode(
-    sentences,
-    batch_size=32,
-    show_progress_bar=True
-)
-
-print(type(embeddings))
-print(embeddings.shape)
-```
-```python
-embedding_df = pd.DataFrame(
-    embeddings,
-    index=df_nlp.index
-)
-
-embedding_df.head()
-```
-```text
-
-0	1	2	3	4	5	6	7	8	9	...	758	759	760	761	762	763	764	765	766	767
-0	0.657276	-0.546065	0.575320	-0.760937	0.052703	-0.351884	0.611507	-0.762040	0.006926	-0.484765	...	-0.554226	-0.117167	0.219536	-0.019683	0.214115	-0.203540	-0.255385	-0.475184	-0.099631	-0.493210
-1	-0.184553	-0.351501	0.380491	-0.427170	-0.079727	-0.090988	0.187182	-0.844924	0.293355	-0.017009	...	0.120744	0.434955	0.002489	-0.019682	-0.349013	-0.045691	-0.147259	-0.075594	0.246253	0.380888
-2	0.758370	-0.652263	1.108464	-0.855262	0.231008	-0.236906	0.378050	-0.542576	-0.106845	-0.343743	...	0.148581	0.577243	-0.050418	-0.080464	-0.240892	-0.304653	-0.135681	-0.544312	0.023646	-0.319404
-3	0.434095	-0.498303	0.427033	-0.359444	-0.100046	-0.019342	0.540328	-0.493921	-0.261359	-0.635831	...	0.172899	0.765188	-0.364649	0.066002	0.201110	-0.355595	-0.298475	-0.571206	-0.213117	-0.488300
-4	0.408631	-0.339974	0.427144	-0.245519	0.395403	-0.183349	0.022358	-0.597163	-0.100317	-0.637899	...	0.512158	0.185646	-0.150315	-0.027679	-0.667175	-0.317640	-0.279046	-0.577720	-0.074026	-0.081071
-```
-
-**코드 설명:** `SentenceTransformer('jhgan/ko-sroberta-multitask')`는 한국어 특화 Sentence-BERT 모델을 로드한다. `model.encode()`는 각 문장을 768차원 실수 벡터로 변환하며, `batch_size=32`는 한 번에 32개씩 처리해 속도를 높인다.
-
-**결과 해석:** 각 행이 하나의 절, 각 열(0~767)이 벡터의 차원을 나타낸다. 이 벡터 자체는 해석이 어렵지만, 문장 간 코사인 유사도 계산이나 군집화·시각화에 활용된다. 예를 들어 "아들을 낳았다"류의 족보 절들은 서로 유사한 벡터값을 가질 것이다.
-
-##### 6. 군집화
-```python
-# =====================================================
-# 6. 문장 임베딩 기반 군집화
-# =====================================================
-
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
-
-X = embeddings
-
-cluster_results = []
-
-for k in range(2, 11):
-    kmeans = KMeans(
-        n_clusters=k,
-        random_state=42,
-        n_init=10
-    )
-
-    labels = kmeans.fit_predict(X)
-    score = silhouette_score(X, labels)
-
-    cluster_results.append({
-        'k': k,
-        'silhouette_score': score
-    })
-
-cluster_score_df = pd.DataFrame(cluster_results)
-
-display(cluster_score_df)
-```
-```text
-
-k	silhouette_score
-0	2	0.041970
-1	3	0.036374
-2	4	0.041329
-3	5	0.039459
-4	6	0.039548
-5	7	0.041848
-6	8	0.041340
-7	9	0.040706
-8	10	0.044076
+from sklearn.metrics import silhouette_score, adjusted_rand_score as ARI
+model = SentenceTransformer("jhgan/ko-sroberta-multitask")
+sentences = df_nlp["text_clean"].tolist()
+X = model.encode(sentences, batch_size=32)
+print("embeddings:", X.shape, "| mean norm", round(float(
+    np.linalg.norm(X, axis=1).mean()), 2))
+cos = (X[:3] @ X[:3].T) / np.outer(*[np.linalg.norm(X[:3], axis=1)] * 2)
+print("cosine similarity of 1:1, 1:2, 1:3:")
+print(np.round(cos, 3))
 ```
 
-**코드 설명:** K-Means는 데이터를 k개의 군집으로 나누는 알고리즘이다. 실루엣 점수(Silhouette Score)는 각 데이터가 자신의 군집에 얼마나 잘 속하고 다른 군집과 얼마나 잘 분리되는지를 −1~1 범위로 측정한다. 1에 가까울수록 군집 구분이 명확하다.
-
-**결과 해석:** 실루엣 점수가 전 구간에서 0.036~0.044로 매우 낮다. 이는 창세기 문장들이 의미적으로 유사한 표현("하나님이 이르시되", 족보 형식 등)을 반복 사용해 군집 간 경계가 불분명하기 때문이다. k=10일 때 0.044로 가장 높지만 절대값이 낮으므로, 군집 수보다 군집 결과의 내용적 해석에 집중하는 것이 더 유효하다.
-```python
-# 실루엣 점수 시각화
-import matplotlib.pyplot as plt
-
-plt.figure(figsize=(10, 5))
-
-plt.plot(
-    cluster_score_df['k'],
-    cluster_score_df['silhouette_score'],
-    marker='o'
-)
-
-plt.xlabel('군집 수 k')
-plt.ylabel('Silhouette Score')
-plt.title('군집 수별 실루엣 점수')
-
-plt.grid(True)
-plt.show()
+```{.default}
+embeddings: (1533, 768) | mean norm 10.49
+cosine similarity of 1:1, 1:2, 1:3:
+[[1.    0.398 0.354]
+ [0.398 1.    0.34 ]
+ [0.354 0.34  1.   ]]
 ```
-![](images/sentiment_silhouette.png){fig-align="center" width="100%"}
+
+1,533절이 각각 768차원 벡터가 되었다. 각 차원은 그 자체로 해석되지 않으며, 벡터 사이의 **거리나 각도**만 의미가 있다. 창1:1, 1:2, 1:3의 코사인 유사도는 0.34\~0.40이다. 이 값의 절대 크기는 모형마다 기준이 달라서 그 자체로 "얼마나 비슷한가"를 말해 주지 않고, 같은 모형 안에서 다른 문장 쌍과 비교할 때만 의미가 있다. 벡터의 길이(노름)가 평균 10.49로 1이 아니라는 점도 기억해 두자. 코사인 유사도는 길이를 무시하지만, 다음 절의 K-평균은 유클리드 거리를 쓰므로 길이의 차이가 군집에 섞여 들어간다. 그래서 군집 전에 벡터를 단위 길이로 정규화하는 것이 흔한 관행이다.
+
+2년 사이 문장 임베딩 모형은 크게 바뀌었다. 다국어 모형(multilingual-e5, BGE-M3 등)이 한국어 검색과 유사도 평가에서 한국어 전용 모형과 비슷하거나 더 좋은 성능을 내고, 더 긴 입력(수천 토큰)을 받는다. 어느 모형이 내 자료에 맞는지는 공개 순위표보다 내 자료의 작은 평가 집합(비슷한 문장 쌍과 다른 문장 쌍)으로 직접 확인하는 것이 확실하다.
+
+#### 6. 군집화
+
+K-평균은 자료를 $k$개 군집으로 나누어 군집 안의 제곱거리 합을 최소화한다. 실루엣 점수는 각 점이 자기 군집에 얼마나 가깝고 가장 가까운 다른 군집에서 얼마나 먼지를 −1\~1로 잰 값의 평균으로, 1에 가까우면 군집이 뚜렷하고 0 근처면 군집 사이의 경계가 없다는 뜻이다. 원래 노트의 결과를 재현하고, 군집이 서사 구분과 얼마나 맞는지 교차표로 보자. 서사 구분은 창세기의 통상적인 네 구간, 곧 원역사(1\~11장), 아브라함(12\~25장), 이삭과 야곱(26\~36장), 요셉(37\~50장)으로 둔다.
 
 ```python
-#최종 군집화
-# 원하는 군집 수 선택
-best_k = 5
+# 군집: 원래 결과를 재현하고, 서사 구분과 얼마나 맞는지 잰다
+sil = {k: silhouette_score(X, KMeans(k, random_state=42, n_init=10)
+                           .fit_predict(X)) for k in range(2, 11)}
+print("silhouette k=2..10:", " ".join(f"{v:.3f}" for v in sil.values()))
 
-kmeans = KMeans(
-    n_clusters=best_k,
-    random_state=42,
-    n_init=10
-)
-
-df_nlp['cluster'] = kmeans.fit_predict(X)
-
-df_nlp[['chapter', 'verse', 'text_clean', 'lda_topic', 'cluster']].head()
+block = pd.cut(df_nlp["chapter"], [0, 11, 25, 36, 50],
+               labels=["primeval 1-11", "Abraham 12-25",
+                       "Isaac-Jacob 26-36", "Joseph 37-50"])
+print("verses per block:", block.value_counts(sort=False).tolist())
+km5 = KMeans(5, random_state=42, n_init=10).fit_predict(X)
+df_nlp["cluster"] = km5
+print(pd.crosstab(km5, block.values, rownames=["cluster"],
+                  colnames=["block"]).to_string())
 ```
-```text
 
-chapter	verse	text_clean	lda_topic	cluster
-0	1	1	태초에 하나님이 천지를 창조하시니라	3	2
-1	1	2	땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라	2	2
-2	1	3	하나님이 이르시되 빛이 있으라 하시니 빛이 있었고	0	2
-3	1	4	빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사	0	2
-4	1	5	하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이 되니 이...	4	2
+```{.default}
+silhouette k=2..10: 0.042 0.036 0.041 0.039 0.040 0.042 0.041 0.041 0.044
+verses per block: [299, 394, 391, 449]
+block    primeval 1-11  Abraham 12-25  Isaac-Jacob 26-36  Joseph 37-50
+cluster                                                               
+0                   95             70                 87            32
+1                   19            153                149            44
+2                  157             52                 41            72
+3                   28            119                110           145
+4                    0              0                  4           156
 ```
-```python
-# 군집별 대표 문장 보기
 
-for c in sorted(df_nlp['cluster'].unique()):
-    print(f"\n==============================")
-    print(f"Cluster {c}")
-    print("==============================")
+실루엣 점수가 $k=2$에서 10까지 0.036\~0.044로, 원래 노트와 같다. 원래 노트는 "k=10일 때 가장 높지만 절대값이 낮으므로 군집 수보다 내용 해석에 집중하자"고 했는데, 0.04는 "낮은" 정도가 아니라 **군집 구조가 사실상 없다**는 수준이다. 점들이 768차원 공간에 연속적으로 퍼져 있고, K-평균은 그 덩어리를 어디선가 잘랐을 뿐이다. 교차표가 그것을 보여 준다. 군집 4는 거의 전부(160절 가운데 156절) 요셉 이야기로 뚜렷하지만, 군집 1은 아브라함과 이삭·야곱 구간에 반씩, 군집 3은 세 구간에 퍼져 있고, 군집 0은 네 구간에 고루 흩어져 있다. 원래 노트의 결론 "군집 결과가 성경 내러티브의 주요 단락(창조→홍수→족장→요셉)과 상당히 일치한다"는 요셉 군집 하나를 빼면 지지되지 않는다.
 
-    sample_texts = (
-        df_nlp[df_nlp['cluster'] == c]
-        [['chapter', 'verse', 'text_clean']]
-        .head(10)
-    )
-
-    display(sample_texts)
-```
-```text
-
-==============================
-Cluster 0
-==============================
-chapter	verse	text_clean
-41	2	11	첫째의 이름은 비손이라 금이 있는 하윌라 온 땅을 둘렀으며
-75	3	20	아담이 그의 아내의 이름을 하와라 불렀으니 그는 모든 산 자의 어머니가 됨이더라
-81	4	2	그가 또 가인의 아우 아벨을 낳았는데 아벨은 양 치는 자였고 가인은 농사하는 자였더라
-96	4	17	아내와 동침하매 그가 임신하여 에녹을 낳은지라 가인이 성을 쌓고 그의 아들의 이름으...
-97	4	18	에녹이 이랏을 낳고 이랏은 므후야엘을 낳고 므후야엘은 므드사엘을 낳고 므드사엘은 라...
-98	4	19	라멕이 두 아내를 맞이하였으니 하나의 이름은 아다요 하나의 이름은 씰라였더라
-99	4	20	아다는 야발을 낳았으니 그는 장막에 거주하며 가축을 치는 자의 조상이 되었고
-101	4	22	씰라는 두발가인을 낳았으니 그는 구리와 쇠로 여러 가지 기구를 만드는 자요 두발가인...
-104	4	25	아담이 다시 자기 아내와 동침하매 그가 아들을 낳아 그의 이름을 셋이라 하였으니 이...
-105	4	26	셋도 아들을 낳고 그의 이름을 에노스라 하였으며 그 때에 사람들이 비로소 여호와의 ...
-
-==============================
-Cluster 1
-==============================
-chapter	verse	text_clean
-64	3	9	여호와 하나님이 아담을 부르시며 그에게 이르시되 네가 어디 있느냐
-76	3	21	여호와 하나님이 아담과 그의 아내를 위하여 가죽옷을 지어 입히시니라
-80	4	1	아담이 그의 아내 하와와 동침하매 하와가 임신하여 가인을 낳고 이르되 내가 여호 와...
-83	4	4	아벨은 자기도 양의 첫 새끼와 그 기름으로 드렸더니 여호와께서 아벨과 그의 제물은 ...
-85	4	6	여호와께서 가인에게 이르시되 네가 분하여 함은 어찌 됨이며 안색이 변함은 어찌 됨이냐
-95	4	16	가인이 여호와 앞을 떠나서 에덴 동쪽 놋 땅에 거주하더니
-134	5	29	이름을 노아라 하여 이르되 여호와께서 땅을 저주하시므로 수고롭게 일하는 우리를 이 ...
-145	6	8	그러나 노아는 여호와께 은혜를 입었더라
-160	7	1	여호와께서 노아에게 이르시되 너와 네 온 집은 방주로 들어가라 이 세대에서 네가 내...
-198	8	15	하나님이 노아에게 말씀하여 이르시되
-
-==============================
-Cluster 2
-==============================
-chapter	verse	text_clean
-0	1	1	태초에 하나님이 천지를 창조하시니라
-1	1	2	땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 영은 수면 위에 운행하시니라
-2	1	3	하나님이 이르시되 빛이 있으라 하시니 빛이 있었고
-3	1	4	빛이 하나님이 보시기에 좋았더라 하나님이 빛과 어둠을 나누사
-4	1	5	하나님이 빛을 낮이라 부르시고 어둠을 밤이라 부르시니라 저녁이 되고 아침이 되니 이...
-5	1	6	하나님이 이르시되 물 가운데에 궁창이 있어 물과 물로 나뉘라 하시고
-6	1	7	하나님이 궁창을 만드사 궁창 아래의 물과 궁창 위의 물로 나뉘게 하시니 그대로 되니라
-7	1	8	하나님이 궁창을 하늘이라 부르시니라 저녁이 되고 아침이 되니 이는 둘째 날이니라
-8	1	9	하나님이 이르시되 천하의 물이 한 곳으로 모이고 뭍이 드러나라 하시니 그대로 되니라
-9	1	10	하나님이 뭍을 땅이라 부르시고 모인 물을 바다라 부르시니 하나님이 보시기에 좋았더라
-
-==============================
-Cluster 3
-==============================
-chapter	verse	text_clean
-48	2	18	여호와 하나님이 이르시되 사람이 혼자 사는 것이 좋지 아니하니 내가 그를 위하여 돕...
-53	2	23	아담이 이르되 이는 내 뼈 중의 뼈요 살 중의 살이라 이것을 남자에게서 취하였은즉 ...
-54	2	24	이러므로 남자가 부모를 떠나 그의 아내와 합하여 둘이 한 몸을 이룰지로다
-59	3	4	뱀이 여자에게 이르되 너희가 결코 죽지 아니하리라
-66	3	11	이르시되 누가 너의 벗었음을 네게 알렸느냐 내가 네게 먹지 말라 명한 그 나무 열매...
-70	3	15	내가 너로 여자와 원수가 되게 하고 네 후손도 여자의 후손과 원수가 되게 하리니 여...
-71	3	16	또 여자에게 이르시되 내가 네게 임신하는 고통을 크게 더하리니 네가 수고하고 자식을...
-84	4	5	가인과 그의 제물은 받지 아니하신지라 가인이 몹시 분하여 안색이 변하니
-86	4	7	네가 선을 행하면 어찌 낯을 들지 못하겠느냐 선을 행하지 아니하면 죄가 문에 엎드려...
-87	4	8	가인이 그의 아우 아벨에게 말하고 그들이 들에 있을 때에 가인이 그의 아우 아벨을 ...
-
-==============================
-Cluster 4
-==============================
-chapter	verse	text_clean
-854	30	24	그 이름을 요셉이라 하니 여호와는 다시 다른 아들을 내게 더하시기를 원하노라 하였더라
-855	30	25	라헬이 요셉을 낳았을 때에 야곱이 라반에게 이르되 나를 보내어 내 고향 나의 땅으로...
-967	33	7	레아도 그의 자식들과 더불어 나아와 절하고 그 후에 요셉이 라헬과 더불어 나아와 절하니
-1035	35	24	라헬의 아들들은 요셉과 베냐민이며
-1085	37	2	야곱의 족보는 이러하니라 요셉이 십칠 세의 소년으로서 그의 형들과 함께 양을 칠 때...
-1086	37	3	요셉은 노년에 얻은 아들이므로 이스라엘이 여러 아들들보다 그를 더 사랑하므로 그를 ...
-1088	37	5	요셉이 꿈을 꾸고 자기 형들에게 말하매 그들이 그를 더욱 미워하였더라
-1089	37	6	요셉이 그들에게 이르되 청하건대 내가 꾼 꿈을 들으시오
-1092	37	9	요셉이 다시 꿈을 꾸고 그의 형들에게 말하여 이르되 내가 또 꿈을 꾼즉 해와 달과 ...
-1096	37	13	이스라엘이 요셉에게 이르되 네 형들이 세겜에서 양을 치지 아니하느냐 너를 그들에게로...
-```
+그렇다면 군집 4는 무엇을 잡았는가. 원래 노트의 주요 명사 표에서 '요셉'이 183번으로 1위인 군집이다. 군집이 문장의 **의미**를 잡았는지 **이름**을 잡았는지 가려 보자. 군집과 네 서사 구간의 일치도를 조정 랜드 지수(ARI, 우연한 일치를 0, 완전한 일치를 1로 보정한 지수)로 재고, 같은 일을 고유명사를 '아무개'로 가린 문장, 단어 빈도(TF-IDF), 고유명사만 쓴 표현에서도 해 본다. 마지막으로 문서 단위를 장으로 키워 본다.
 
 ```python
-#군집별 주요 명사
-from collections import Counter
+# 군집이 '의미'를 잡았는가, '이름'을 잡았는가: 네 가지 표현을 비교한다
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import normalize
 
-cluster_keywords = []
+def mask_names(s):                              # 고유명사를 '아무개'로
+    out, last = [], 0
+    for t in kiwi.tokenize(s):
+        if t.tag == "NNP":
+            out += [s[last:t.start], "아무개"]
+            last = t.start + t.len
+    return "".join(out) + s[last:]
+masked = [mask_names(s) for s in sentences]
+print("masked 37:3 ->", masked[df_nlp.query("chapter == 37 and verse == 3")
+                                .index[0]][:30])
+Xm = model.encode(masked, batch_size=32)
+tf = TfidfVectorizer(analyzer=lambda d: d)
+nnp = [[t.form for t in kiwi.tokenize(s) if t.tag == "NNP"] for s in sentences]
+reps = {"SBERT": X, "SBERT, unit length": normalize(X),
+        "SBERT, names masked": Xm,
+        "TF-IDF nouns": tf.fit_transform(df_nlp["kiwi_nouns"]),
+        "proper nouns only": TfidfVectorizer(analyzer=lambda d: d)
+        .fit_transform(nnp)}
+res = {}
+for name, R in reps.items():
+    a = [ARI(block, KMeans(4, random_state=s, n_init=10).fit_predict(R))
+         for s in range(5)]
+    res[name] = a
+    print(f"{name:20s} ARI vs 4 narrative blocks: mean {np.mean(a):.3f}"
+          f"  (5 seeds {min(a):.3f}-{max(a):.3f})")
+print("share of verses with no proper noun:",
+      round(np.mean([len(x) == 0 for x in nnp]), 3))
 
-for c in sorted(df_nlp['cluster'].unique()):
-
-    temp = df_nlp[df_nlp['cluster'] == c]
-
-    words = []
-
-    for nouns in temp['nouns']:
-        words.extend([
-            w for w in nouns
-            if len(w) >= 2 and w not in stopwords
-        ])
-
-    freq = Counter(words).most_common(10)
-
-    for word, count in freq:
-        cluster_keywords.append({
-            'cluster': c,
-            'word': word,
-            'frequency': count
-        })
-
-cluster_keyword_df = pd.DataFrame(cluster_keywords)
-
-display(cluster_keyword_df)
-```
-```text
-
-cluster	word	frequency
-0	0	아들	100
-1	0	이름	46
-2	0	족속	44
-3	0	족장	42
-4	0	아내	36
-5	0	자녀	25
-6	0	자손	25
-7	0	아브람	23
-8	0	야곱	17
-9	0	애굽	15
-10	1	야곱	160
-11	1	아브라함	105
-12	1	아들	70
-13	1	이삭	67
-14	1	아버지	49
-15	1	이름	39
-16	1	라반	38
-17	1	아브람	34
-18	1	아내	33
-19	1	거기	33
-20	2	우리	30
-21	2	일곱	28
-22	2	너희	27
-23	2	나무	25
-24	2	하늘	22
-25	2	노아	21
-26	2	물이	19
-27	2	짐승	19
-28	2	하리	19
-29	2	종류	18
-30	3	우리	135
-31	3	아버지	115
-32	3	너희	98
-33	3	당신	63
-34	3	아들	54
-35	3	하리	34
-36	3	아내	33
-37	3	하라	26
-38	3	아우	21
-39	3	바로	21
-40	4	요셉	183
-41	4	애굽	42
-42	4	바로	41
-43	4	아버지	37
-44	4	너희	29
-45	4	아들	20
-46	4	우리	17
-47	4	이스라엘	14
-48	4	야곱	13
-49	4	당신	11
+# 문서 단위를 절에서 장으로 키우면: 장마다 절 임베딩을 평균한다
+chX = normalize(pd.DataFrame(X).groupby(df_nlp["chapter"].values).mean())
+chXm = normalize(pd.DataFrame(Xm).groupby(df_nlp["chapter"].values).mean())
+chb = pd.cut(range(1, 51), [0, 11, 25, 36, 50], labels=False)
+for name, R in [("chapter mean", chX), ("chapter mean, masked", chXm)]:
+    a = [ARI(chb, KMeans(4, random_state=s, n_init=10).fit_predict(R))
+         for s in range(5)]
+    print(f"{name:20s} ARI (50 chapters): mean {np.mean(a):.3f}")
+lab4 = KMeans(4, random_state=0, n_init=10).fit_predict(chX)
+print("chapter clusters:", "".join(str(x) for x in lab4))
 ```
 
-**결과 해석:** k=5 군집의 내용적 의미를 키워드로 해석하면 다음과 같다.
+```{.default}
+masked 37:3 -> 아무개은 노년에 얻은 아들이므로 아무개이 여러 아들들보
+SBERT                ARI vs 4 narrative blocks: mean 0.084  (5 seeds 0.080-0.086)
+SBERT, unit length   ARI vs 4 narrative blocks: mean 0.085  (5 seeds 0.083-0.087)
+SBERT, names masked  ARI vs 4 narrative blocks: mean 0.037  (5 seeds 0.034-0.041)
+TF-IDF nouns         ARI vs 4 narrative blocks: mean 0.041  (5 seeds 0.031-0.053)
+proper nouns only    ARI vs 4 narrative blocks: mean 0.034  (5 seeds 0.025-0.044)
+share of verses with no proper noun: 0.312
+chapter mean         ARI (50 chapters): mean 0.408
+chapter mean, masked ARI (50 chapters): mean 0.156
+chapter clusters: 33322333322222222222222022020000002210111111121121
+```
 
-| 군집 | 핵심 키워드 | 내용 |
-|------|------------|------|
-| Cluster 0 | 아들, 이름, 족속, 족장, 자손 | 족보·계보 서술 (5장, 10장, 36장 등) |
-| Cluster 1 | 야곱, 아브라함, 이삭, 라반 | 족장들의 여정 이야기 (야곱·아브라함·이삭 서사) |
-| Cluster 2 | 우리, 일곱, 나무, 노아, 물, 짐승, 종류 | 창조(1장) 및 홍수(6~9장) 서사 |
-| Cluster 3 | 우리, 아버지, 너희, 당신, 아우 | 대화 중심 장면 (가족 간 대화, 소돔·고모라 등) |
-| Cluster 4 | 요셉, 애굽, 바로 | 요셉 이야기 (37~50장) |
+절 단위 SBERT 군집의 ARI는 0.084로 우연보다 조금 나은 수준이고, 벡터를 단위 길이로 정규화해도 같다(0.085). 고유명사를 가리면 0.037로 절반 이하가 되어, 단어 빈도(0.041)나 고유명사만 쓴 표현(0.034)과 비슷해진다. 곧 SBERT 군집이 서사 구분과 맞았던 부분의 절반 이상이 **이름**에서 왔다. 절의 31%에는 고유명사가 하나도 없는데, 그런 절은 "그가 이르되 …" 같은 문장이라 어느 이야기에 속하는지 문장만으로는 알 수 없다. 짧은 절 하나는 서사 구간을 판별하기에 정보가 너무 적다.
 
-군집 결과가 성경 내러티브의 주요 단락(창조→홍수→족장→요셉)과 상당히 일치하여, BERT 임베딩이 의미적 유사성을 효과적으로 포착했음을 알 수 있다.
+문서 단위를 장으로 키우면(장마다 절 벡터를 평균) ARI가 0.408로 크게 오른다. 장 단위 군집은 1\~11장, 12\~25장 대부분, 37\~50장을 대체로 구분한다(아래 그림 오른쪽). 그러나 이름을 가리면 0.156으로 다시 떨어진다. 장 단위에서도 군집의 상당 부분은 등장인물이 만든다. 아래 두 그림의 왼쪽은 실루엣 점수와 여러 표현의 ARI, 오른쪽은 절 임베딩의 2차원 주성분 그림(서사 구간별 색)과 장 단위 군집이다. 주성분 그림에서 요셉 구간(빨강)만 아래쪽으로 조금 치우쳐 있고 나머지는 한데 섞여 있다. 768차원을 2차원으로 줄이면 분산의 일부만 남으므로, 주성분 그림에서 겹친다고 원래 공간에서도 겹친다는 뜻은 아니지만, 실루엣 점수와 함께 보면 군집 구조가 약하다는 결론은 일관된다.
+
+![](images/sr_cluster.svg){fig-align="center" width="95%"}
+
+![](images/sr_pca.svg){fig-align="center" width="95%"}
+
+원래 노트의 군집별 대표 문장과 주요 명사 표(군집 0: 족보, 1: 족장 여정, 2: 창조·홍수, 3: 대화, 4: 요셉)는 군집에 이름을 붙이는 좋은 연습이다. 다만 대표 문장으로 `head(10)`, 곧 **각 군집에서 앞쪽에 나오는 절**을 보여 주었으므로, 군집 2의 대표 문장이 모두 1장이고 군집 4가 30장부터 시작하는 것은 본문 순서 때문이지 그 군집의 전형이어서가 아니다. 대표 문장은 군집 중심에 가장 가까운 절이나 무작위 표본으로 고르는 것이 맞다. 그리고 군집 해석은 "이 군집은 요셉 이야기다"처럼 단정하기보다 "이 군집에는 요셉 구간의 절이 97% 들어 있다"처럼 교차표의 숫자로 말해야 한다.
+
+### 6. 이 장의 확장: 2년 사이 달라진 텍스트 수집·전처리 도구
+
+이 장의 실험은 원래 노트의 도구(urllib, pdfplumber, Okt, gensim, Sentence-BERT)를 그대로 쓰되, 필요한 곳에 최근의 도구를 나란히 놓았다. 지난 2년 사이 텍스트 분석의 앞단에서 달라진 것을 다섯 가지로 정리한다.
+
+**형태소 분석기.** KoNLPy는 Okt, Kkma, Komoran, Hannanum, Mecab을 하나의 인터페이스로 묶어 오랫동안 한국어 분석의 표준 입구였지만, 대부분 자바 가상 머신이 필요하고 Okt(Open Korean Text)는 오랫동안 갱신되지 않았다. 이 장에서도 자바가 없는 컴퓨터에서는 Okt가 바로 돌지 않아 별도의 JDK를 내려받아야 했다. Kiwi(`kiwipiepy`)는 파이썬 패키지 하나로 설치되고, 세종 품사 체계를 따르며, 띄어쓰기 교정(`space`), 문장 분리(`split_into_sents`), 사용자 사전, 오타 교정을 함께 제공한다. 이 장의 실험에서도 Okt가 명사로 잘못 돌려준 대명사·관형사·어미 조각을 Kiwi는 바르게 태깅했다. 어느 분석기든 고어체, 신조어, 전문 용어에서는 오류가 나므로, 분석 대상의 표본 수십 문장을 직접 눈으로 확인하는 과정은 생략할 수 없다.
+
+**PDF와 문서 추출.** PyMuPDF는 빠르고, 최근에는 대형 언어모형에 넣기 좋은 마크다운으로 바꿔 주는 `pymupdf4llm`과 표·제목 구조를 살리는 레이아웃 분석이 추가되었다. 표가 많은 문서에는 `pdfplumber`의 표 추출이, 스캔 문서에는 OCR(Tesseract, 또는 문서 이해용 딥러닝 모형)이 필요하다. 한국의 공공 문서는 HWP로 작성된 경우가 많은데, HWPX(개방형 XML 형식)는 압축을 풀어 XML에서 바로 본문을 읽을 수 있으므로 PDF로 변환해 다시 추출하는 것보다 정확하다. 어느 경우든 2절의 실험처럼 일부를 원본과 대조해 추출 오류율을 재는 것이 원칙이다.
+
+**감성분석 방법.** 사전 기반 방법은 설명 가능하고 빠르지만, 5.1절에서 본 대로 활용형·부정·문맥·구성 개념의 문제를 안고 있다. 표준은 사전 학습 언어모형(KLUE-RoBERTa, KcELECTRA 등)을 라벨 자료(네이버 영화평 NSMC 등)로 미세조정한 분류기이고, 최근에는 대형 언어모형에 지시문과 몇 개의 예시만 주어 분류하는 방법도 널리 쓰인다. 대형 언어모형 분류는 라벨 자료 없이도 시작할 수 있지만, 지시문의 작은 차이에 결과가 흔들리고, 같은 입력에 다른 답을 내기도 하며, 비용과 자료 유출 문제가 있다. 어느 방법이든 사람이 붙인 평가 집합으로 정확도를 재고, 집단(연령, 지역, 주제)별 오류도 함께 봐야 한다.
+
+**토픽과 임베딩.** BERTopic은 문장 임베딩 → 차원 축소(UMAP) → 밀도 기반 군집(HDBSCAN) → 군집별 c-TF-IDF로 토픽 단어 추출의 순서로 토픽을 만들며, 짧은 문서에서 LDA보다 해석하기 쉬운 토픽을 내는 경우가 많다. 다만 5.6절의 교훈은 그대로 적용된다. 임베딩 군집은 이름 같은 표면 단서에 끌리고, 군집 구조가 약해도 알고리즘은 항상 군집을 만들어 낸다. 군집과 토픽은 외부 기준(이 장의 서사 구간 같은)이나 사람의 판단으로 검증해야 한다.
+
+**자료 윤리.** 텍스트 자료에는 저작권과 개인정보가 함께 들어 있다. 웹 수집은 사이트의 이용 약관과 `robots.txt`를 확인하고, 공개된 글이라도 개인을 식별할 수 있는 정보(이름, 연락처, 계정)는 분석 전에 가리거나 지운다. 개인정보 보호법은 가명처리한 정보를 통계 작성과 과학적 연구에 쓸 수 있게 하지만, 가명처리의 적정성과 재식별 위험을 관리할 의무를 함께 둔다. 5.6절에서 고유명사를 '아무개'로 가린 처리는 분석 기법이기도 하지만, 실제 자료에서는 개인정보 보호의 첫걸음이기도 하다.
+
+::: {.callout-tip icon=false title="실무 순서: 텍스트 자료를 읽어 분석 단위로 만들기"}
+1. **원본을 보관한다.** 내려받은 파일을 바이트 그대로 저장하고, 출처·날짜·이용 조건을 기록한다.
+2. **인코딩을 판별한다.** UTF-8(BOM 포함)과 CP949를 차례로 시도하거나 판별기를 쓰고, `errors='ignore'`로 오류를 숨기지 않는다. 읽은 뒤 NFC로 정규화하고 줄바꿈을 `splitlines()`로 처리한다.
+3. **분석 단위를 정의한다.** 줄, 문장, 절, 단락, 문서 가운데 무엇이 분석 단위인지 정하고, 파일의 단위(줄, 페이지)와 다르면 경계를 다시 만든다.
+4. **규칙으로 검증한다.** 패턴 일치 수, 번호 연속성, 중복, 빈 단위, 길이 분포를 출력하고, 예상과 다르면 멈춘다.
+5. **PDF는 원본과 대조한다.** 일부를 원본(TXT, HTML, HWPX)이나 눈으로 확인한 본문과 비교해 추출 오류율(특히 띄어쓰기)을 잰다.
+6. **원문·정제본·분석 결과를 다른 열에 둔다.** 정제 규칙(남긴 문자, 지운 패턴)을 코드와 문서에 적는다.
+7. **형태소 분석 결과를 표본으로 확인한다.** 품사로 거르고(글자 수 필터 대신), 불용어 목록과 그 근거를 적고, 같은 대상의 다른 이름을 정규화한다.
+8. **분석 결과는 원문으로 돌아가 확인한다.** 그래프의 봉우리와 골짜기, 군집의 대표 문장, 토픽의 상위 문서를 원문에서 읽는다.
+:::
+
+::: {.callout-warning title="보고 점검표"}
+- 자료의 출처, 수집 날짜, 저작권·이용 조건, 개인정보 처리 방법을 적었는가
+- 인코딩을 어떻게 판별했는지, 유니코드 정규화를 했는지 적었는가
+- 분석 단위(절·문장·문서)의 정의와 개수, 그리고 파일의 줄 수와의 차이를 설명했는가
+- 패턴에 맞지 않은 행, 빈 문서, 중복을 몇 개 발견했고 어떻게 처리했는지(삭제·병합) 보고했는가
+- PDF 추출을 썼다면 원본과 대조한 오류율이나 표본 점검 결과가 있는가
+- 형태소 분석기와 버전, 품사 필터, 불용어 목록, 개체 정규화 규칙을 밝혔는가
+- 사전 기반 감성점수라면 사전의 출처와 크기, 일치 방식(원형·부분 문자열), 부정 처리, 사람 라벨과의 비교 결과를 적었는가
+- 빈도와 키워드 그림에서 0인 값을 0으로 그렸는가(상위 k개로 자른 표에서 그리지 않았는가)
+- 토픽모델링의 문서 단위, 문서 길이 분포, 토픽 수 선택 근거(일관성 지표), 시드 안정성을 보고했는가
+- 군집 결과를 실루엣 같은 내부 지표와 외부 기준(ARI 등)으로 함께 평가하고, 대표 문장을 무작위나 중심 기준으로 골랐는가
+:::
+
+::: {.callout-note title="이 장의 정리"}
+- 파일은 바이트다. 이 창세기 TXT는 CP949로 저장되어 있어 UTF-8로는 9번째 바이트에서 실패한다. 인코딩은 외우지 말고 판별하며, 읽은 뒤에는 `\r\n`과 유니코드 정규화(NFC)를 처리한다.
+- 줄은 문장이 아니다. TXT 1,534줄 가운데 한 줄은 번호를 잃은 35장 22절의 뒷부분이고, 창세기는 1,533절이다. PDF의 2,398줄 가운데 865줄은 지울 오류가 아니라 이어 붙일 절의 뒷부분이다.
+- PDF에서 다시 이은 절은 글자는 1,533절 모두 맞지만, 띄어쓰기까지 맞는 것은 1,050절이다. 줄 끝 공백의 정보는 추출에서 사라진다.
+- 문자열·리스트·데이터프레임의 변환은 형식을 바꿀 뿐 단위를 바로잡지 않으며, `strip`과 빈 줄 제거를 거친 `join`은 원문을 복원하지 못한다. 원문과 정제본을 따로 둔다.
+- 부분 문자열 일치의 감성사전은 '의복'의 '복'을 세고 '좋다'를 한 번도 세지 못한다. 형태소 원형과 부정 처리로 150절의 라벨이 바뀌었고, 그래도 "죽고"가 반복되는 왕 목록이 부정적인 장이 된다. 사전 점수는 감정이 아니라 사전 단어의 출현을 잰다.
+- Okt 상위 명사의 여섯은 명사가 아니었고, 두 글자 필터는 명사의 43%와 최빈 명사 '땅'을 지웠다. 품사로 거르고, 불용어와 개체 정규화(아브람 = 아브라함)의 근거를 적는다.
+- LDA의 0.2는 애매함이 아니라 빈 문서 25절의 사전분포다. 절 단위 문서는 너무 짧고(중앙값 5단어), 단락 단위가 더 일관된 토픽을 낸다.
+- 문장 임베딩 군집의 실루엣은 0.04, 서사 구간과의 ARI는 0.084이고 이름을 가리면 0.037이다. 군집을 해석하기 전에 군집 구조가 있는지, 무엇이 군집을 만들었는지부터 확인한다.
+:::
+
+## 실습문제 {.unnumbered}
+
+::: {.callout-note icon=false}
+## 문제 1. 바이트와 글자
+창세기 TXT는 99,581글자이고 CP949로 165,924바이트다. 글자 가운데 한글(가\~힣)은 66,343자, 나머지 33,238자는 모두 ASCII(숫자, 쌍점, 공백, `<`, `>`, `\r`, `\n`)다. (1) CP949에서 한글은 2바이트, ASCII는 1바이트임을 써서 165,924바이트를 확인하시오. (2) 같은 본문을 UTF-8로 저장하면 몇 바이트가 되는가? (3) UTF-8로 저장된 파일을 CP949로 읽으면 어떤 일이 생길 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $66{,}343\times2+33{,}238\times1=132{,}686+33{,}238=165{,}924$바이트. (2) UTF-8은 한글 한 글자를 3바이트로 쓰므로 $66{,}343\times3+33{,}238=232{,}267$바이트로, 약 40% 커진다. 실제로 `text.encode('utf-8')`의 길이도 232,267이다. (3) UTF-8의 3바이트 한글은 CP949의 2바이트 단위와 경계가 맞지 않으므로, 대개 어딘가에서 해독 오류(`UnicodeDecodeError`)가 나거나, 오류 없이 읽히더라도 엉뚱한 한자·기호가 섞인 "깨진 글자"가 된다. 오류가 나면 차라리 다행이다. 오류 없이 깨진 글자가 분석에 들어가는 경우가 더 위험하므로, 읽은 뒤 앞부분을 출력해 눈으로 확인하고, 가능하면 판별기로 인코딩을 추정한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2. 보이지 않는 `\r`
+이 파일의 줄바꿈은 모두 `\r\n`이다. 다음 코드의 결과를 예측하고 이유를 설명하시오. 그리고 두 가지 고치는 방법을 쓰시오.
 
 ```python
-# =====================================================
-# 군집을 PCA 2차원 시각화
-# =====================================================
-
-from sklearn.decomposition import PCA
-
-pca = PCA(n_components=2, random_state=42)
-X_pca = pca.fit_transform(X)
-
-df_nlp['pca1'] = X_pca[:, 0]
-df_nlp['pca2'] = X_pca[:, 1]
-
-plt.figure(figsize=(10, 7))
-
-for c in sorted(df_nlp['cluster'].unique()):
-    temp = df_nlp[df_nlp['cluster'] == c]
-    plt.scatter(
-        temp['pca1'],
-        temp['pca2'],
-        label=f'Cluster {c}',
-        alpha=0.7
-    )
-
-plt.xlabel('PCA1')
-plt.ylabel('PCA2')
-plt.title('창세기 문장 임베딩 기반 군집화')
-plt.legend()
-plt.grid(True)
-plt.show()
+lines = text.split("\n")
+print(sum(line.endswith("니라") for line in lines))
 ```
-**코드 설명:** PCA(주성분 분석)는 768차원의 고차원 임베딩 벡터를 2차원으로 압축해 시각화한다. `pca.fit_transform(X)`는 분산이 가장 큰 두 방향(PCA1, PCA2)으로 데이터를 투영하며, 각 점이 하나의 절을 나타낸다.
+:::
 
-**결과 해석:** 2차원 산점도에서 군집별로 색상이 구분된 점들의 분포를 확인할 수 있다. Cluster 4(요셉 이야기)와 Cluster 2(창조·홍수)처럼 내러티브가 뚜렷이 다른 군집은 공간적으로 분리되는 경향이 있다. 반면 실루엣 점수가 낮았던 것처럼 군집 간 경계가 완전히 분리되지 않고 겹치는 영역이 존재하는데, 이는 창세기 전반에 걸쳐 반복되는 유사한 문장 패턴 때문이다.
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+결과는 0이다(마지막 줄 하나만 `\r`이 없으므로, 그 줄이 "니라"로 끝나면 1). `split("\n")`은 `\n`에서만 자르므로 각 줄 끝에 `\r`이 남고, "…하시니라\r"은 "니라"로 끝나지 않는다. 화면에 출력하면 `\r`이 보이지 않아 원인을 찾기 어렵다. 고치는 방법은 (1) `text.splitlines()`를 쓴다. `\r\n`, `\n`, `\r`을 모두 줄바꿈으로 처리한다. (2) 각 줄에 `strip()`(또는 `rstrip("\r")`)을 적용한다. 정규식에서도 같은 문제가 생긴다. `re.search(r"니라$", line)`은 `\r` 때문에 실패하므로, 줄 단위 처리 전에 줄바꿈을 정리해 두는 것이 원칙이다.
+:::
 
-![](images/sentiment_embeding.png){fig-align="center" width="100%"}
+::: {.callout-note icon=false}
+## 문제 3. 1,534줄과 1,533절
+TXT를 줄 단위 데이터프레임으로 읽으면 1,534행인데 창세기는 1,533절이다. (1) 이 차이를 찾아내는 검증 방법 두 가지를 쓰시오. (2) 번호를 잃은 행(`창35:야곱의 <야곱의 아들들(대상 2:1-2)> 아들은 열둘이라`)을 처리하는 방법으로 "삭제"와 "앞 절에 병합"을 비교하시오. (3) 원래 노트의 파이프라인에서 `dropna`가 이 행을 어떻게 처리했을지 설명하시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 첫째, 모든 행이 `^창(\d+):(\d+)` 패턴에 맞는지 검사해 맞지 않는 행의 수와 내용을 출력한다(1행). 둘째, 장마다 절 번호가 1부터 최댓값까지 빠짐없이, 중복 없이 이어지는지 검사한다. 이 자료에서는 빠진 번호가 없으므로 문제의 행이 "새 절"이 아니라 어느 절의 조각임을 알 수 있다. 외부 기준(창세기 1,533절)과 비교하는 것도 방법이다. (2) 삭제하면 35장 22절의 뒷부분 "야곱의 아들은 열둘이라"가 본문에서 사라진다. 짧은 조각이지만 이 장(章)의 열두 아들 목록을 여는 문장이다. 병합하면 본문은 온전해지지만, 소제목 `<야곱의 아들들…>`이 절 중간에 끼어 있으므로 소제목을 메타정보로 분리하고 '창35:' 접두어를 지워야 한다(실습문제 12). 원칙은 "지우기 전에 무엇인지 확인하고, 본문이면 살린다"이다. (3) TXT를 줄 단위로 나눈 데이터에 패턴을 적용했다면 이 행은 장·절이 결측이 되어 `dropna`로 **조용히 삭제**된다. 원래 노트는 PDF 경로에서 줄을 먼저 이어 붙였기 때문에 이 행이 우연히 앞 절에 병합되었지만, 본문에 '창35'라는 잔여물이 남았다. 어느 경우든 몇 행이 제거·병합되었는지 출력하지 않으면 알 수 없다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4. PDF의 줄바꿈을 어떻게 이을까
+PDF에서 1장 5절은 "…저녁이 되고 아침이 되니 이는 첫째 날"과 "이니라"의 두 줄로 추출되었다. (1) 두 줄을 공백으로 이을 때와 공백 없이 이을 때 각각 어떤 오류가 생기는가? (2) 이 장의 실험에서 두 규칙의 일치율은 1,050절과 1,175절이었고, 공백을 무시하면 1,533절 모두 같았다. 이 결과가 말하는 것은? (3) TXT 원본이 없을 때 쓸 수 있는 대책 두 가지를 쓰시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 공백으로 이으면 단어 중간에서 끊긴 곳에 없던 공백이 생긴다("첫째 날 이니라"). 공백 없이 이으면 단어 사이에서 끊긴 곳의 공백이 사라져 두 단어가 붙는다("…부르시니라저녁이"). (2) 글자는 하나도 틀리지 않았고 띄어쓰기만 틀렸다. 줄 끝에 공백이 있었는지에 대한 정보가 PDF 추출 단계에서 사라졌기 때문에 어떤 고정 규칙도 완벽할 수 없다. 공백 없이 잇는 쪽이 조금 낫다는 것은, 이 조판에서 단어 중간에서 끊긴 줄이 단어 사이에서 끊긴 줄보다 많았다는 뜻이다. (3) 첫째, 형태소 분석기의 띄어쓰기 교정(Kiwi의 `space()`)을 이은 문장에 적용한다. 둘째, 공백 없이 이은 뒤 사전에 있는 단어로 분리를 시도하거나, 줄 끝 글자와 다음 줄 첫 글자의 조합이 사전에 있으면 붙이고 아니면 띄우는 규칙을 만든다. 어느 방법이든 표본 수십 절을 사람이 확인해 오류율을 재고 보고한다. 분석이 띄어쓰기에 둔감한 방법(형태소 기반 명사 추출)이라면 영향이 작지만, 어절 단위 빈도나 TF-IDF는 크게 영향을 받는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5. `split`과 `join`은 언제 역연산인가
+`'\n'.join(text.split('\n')) == text`는 항상 참인가? 그렇다면 이 장의 실험에서 `'\n'.join(text_list) == text`가 거짓이었던 이유는 무엇인가? 원문 위치를 보존해야 하는 분석(예: 감성 단어를 원문에 색칠하기)에서는 어떻게 해야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+`'\n'.join(text.split('\n')) == text`는 항상 참이다. `split`이 구분자를 지우고 `join`이 같은 구분자를 다시 끼우기 때문이다(빈 문자열 원소까지 보존된다). 실험에서 거짓이었던 것은 중간에 `strip()`으로 각 줄 끝의 `\r`과 앞뒤 공백을 지우고, 빈 줄을 걸러냈기 때문이다. 정보를 지우는 연산이 끼면 역연산이 성립하지 않는다(99,581 → 98,048글자). 원문 위치가 필요하면 원문 문자열은 그대로 두고, 정제는 별도의 변수나 열에서 하며, 단위(절)마다 원문에서의 시작 위치(오프셋)를 함께 기록한다. 형태소 분석기도 각 형태소의 시작 위치와 길이를 돌려주므로(Kiwi의 `start`, `len`), 정제하지 않은 원문에 바로 분석기를 적용하면 위치를 그대로 쓸 수 있다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 6. 같은 점수, 다른 이유
+2장 17절 "선악을 알게 하는 나무의 열매는 먹지 말라 네가 먹는 날에는 반드시 죽으리라 하시니라"의 감성점수를 (1) 원래 노트의 부분 문자열 방식과 (2) Kiwi 원형 방식으로 각각 계산하시오. Kiwi는 '선악'을 명사 하나로, '죽으리라'를 '죽(동사) + 으리라'로 분석한다. 두 점수가 같다면, 그것이 두 방법이 모두 옳다는 뜻인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 부분 문자열 방식: 부정 사전의 '악'이 '선악을'에 포함되어 부정 1, '죽음'은 '죽으리라'에 포함되지 않으므로 세지 않는다. 긍정은 없다. 점수 −1. (2) Kiwi 원형 방식: '선악'은 하나의 명사라 사전의 '악'과 일치하지 않는다. 동사 원형 '죽'이 부정 사전에 있으므로 부정 1. 점수 −1. 두 점수가 같지만 **이유가 다르다.** 부분 문자열 방식은 "선과 악"이라는 개념어의 일부 글자를 세었고, 원형 방식은 "죽으리라"라는 경고를 세었다. 맞는 답을 틀린 이유로 낸 경우를 걸러내려면 점수만이 아니라 **어느 단어가 점수를 만들었는지**를 기록하고 표본을 확인해야 한다. 집계 결과(장별 합계 상관 0.84)가 비슷하다는 것만으로 방법의 타당성이 확인되지 않는 이유다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7. 부정어 처리의 경계
+5.1절의 부정 처리는 감성 용언 뒤 세 형태소 안에 '아니하', '않', '못하'가 오면 극성을 뒤집었다. 15장 1절 "아브람아 두려워하지 말라 나는 네 방패요 너의 지극히 큰 상급이니라"는 이 방식에서 몇 점인가? 이 결과가 적절한지 논하고, 규칙을 어떻게 고칠 수 있는지, 그리고 그 고침이 새로 만드는 문제는 무엇인지 쓰시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+'두려워하'(동사)가 부정 사전에 있고, 뒤의 '지', '말', '라' 가운데 부정어 목록(아니하, 않, 못하)에 든 것이 없으므로 뒤집히지 않아 −1점이다(부분 문자열 방식에서는 '두려움'이 '두려워하지'에 포함되지 않아 0점). 그러나 이 절은 "두려워하지 말라"는 위로와 "방패", "큰 상급"이라는 약속으로, 사람이 읽으면 긍정적이다. 금지의 보조용언 '말다'(-지 말라)를 부정어 목록에 넣으면 이 절은 +1이 되어 나아진다. 그러나 같은 규칙은 2장 17절 "먹지 말라"처럼 감성 단어가 아닌 동사에는 영향이 없고, "사랑하지 말라"처럼 긍정어를 금지하는 문장은 부정으로 뒤집는데, 이것이 맞는지는 문맥에 따라 다르다. 또 "상급", "방패" 같은 긍정적 단어는 사전에 없어 여전히 세지 못한다. 규칙을 하나 더할 때마다 다른 곳에서 예외가 생기는 것이 규칙 기반 방법의 한계이며, 그래서 사람 라벨로 평가해 규칙의 순효과를 재야 한다. 문맥을 통째로 보는 언어모형 분류기가 이런 문장에서 강한 이유이기도 하다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8. 글자 수 필터 대 품사 필터
+원래 노트는 Okt 명사 가운데 `len(word) >= 2`인 것만 남겼다. (1) 이 필터의 의도는 무엇이었는가? (2) 실험에서 이 필터가 지운 것은 무엇인가? (3) 품사 필터(Kiwi의 NNG·NNP)가 더 나은 이유와, 품사 필터로도 남는 문제를 쓰시오. (4) '하나님'(238회)을 불용어로 둘지 결정하는 기준을 제시하시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 형태소 분석기가 명사로 잘못 돌려준 한 글자 조각(조사, 어미, 의존명사 '것', '수', '때')을 손쉽게 지우려는 것이다. (2) Okt 명사 17,497개 가운데 7,587개(43%)를 지웠고, 그 안에 최빈 명사 '땅'(286)과 '말', '종', '딸', '손', '집', '형', '빛', '물' 같은 내용어가 들어 있다. 반면 두 글자인 '우리', '너희', '모든', '당신', '하리'는 남았다. 의도한 잡음은 덜 지우고 의도하지 않은 내용어를 더 지운 셈이다. (3) 품사로 거르면 길이와 관계없이 명사만 남고 대명사(NP)·관형사(MM)·어미가 빠진다. 남는 문제는 의존명사(NNB '것', '수')와 일반적이지만 변별력 없는 명사('말', '앞', '때')다. 이것은 불용어 목록이나 문서 빈도 기준(`no_above`)으로 다룬다. 분석기 자체의 오류(고어체 '하리'를 고유명사로 보는 경우 등)는 표본 점검으로 찾는다. (4) 기준은 분석 질문이다. "장마다 어떤 장면이 펼쳐지는가"(토픽, 군집)를 묻는다면 거의 모든 장에 나오는 '하나님'은 장면을 구별하지 못하므로 빼도 된다. 반대로 "신의 등장이 서사에서 어떻게 변하는가"를 묻는다면 핵심 변수다. 원역사(1\~11장)에 집중되고 요셉 이야기에서는 드문 분포를 보면 오히려 변별력이 있을 수도 있다. 어느 쪽이든 뺀 단어와 그 근거를 보고서에 적는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9. 상위 k개 표에서 추이를 그리면
+원래 노트는 장별 상위 10개 명사 표 `chapter_keyword_df`에서 `word == '아브라함'`인 행만 골라 장별 선그래프를 그렸다. (1) 이 그림이 독자를 어떻게 오도하는지 실험 결과(상위 10개에 든 장 10개, 실제 등장 장 17개)로 설명하시오. (2) 올바른 코드를 쓰시오. (3) '아브람'을 합쳐야 하는 이유와 일반적인 해결 방법은?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 상위 10개에 들지 못한 장(19, 31, 32, 35, 48\~50장)이 표에 없으므로 그림에서도 사라지고, 선은 17\~28장의 점들만 이어 그린다. 독자는 선이 지나가는 27장에도 값이 있다고 읽고(실제로는 0), 29장 이후에는 아브라함이 전혀 나오지 않는다고 읽는다(실제로는 31, 32, 35, 48\~50장에 나온다). 상위 k개로 자른 표는 "0"과 "작은 값"을 구별하지 못한다. (2) 모든 장에서 직접 센다.
+
+```python
+counts = (df_nlp.groupby("chapter")["text_clean"]
+          .apply(lambda s: s.str.count("아브라함").sum())
+          .reindex(range(1, 51), fill_value=0))
+counts.plot(kind="bar")      # 0인 장도 막대 0으로 보인다
+```
+
+형태소 결과를 쓴다면 `nouns` 열의 리스트에서 `count`를 센다. 장의 길이가 다르므로 절 100개당 빈도처럼 정규화한 값을 함께 보이면 더 좋다. (3) 아브람과 아브라함은 같은 인물이며 17장 5절에서 이름이 바뀐다. 따로 세면 11\~17장의 이야기(65회)가 아브라함의 추이에서 빠져, 그가 17장에서 처음 등장하는 것처럼 보인다. 일반적인 해결은 **개체 정규화**로, 같은 대상을 가리키는 표현을 하나의 표준형에 대응시키는 사전(아브람 → 아브라함, 사래 → 사라, 이스라엘(인물) → 야곱)을 만들어 분석 전에 적용한다. 이스라엘처럼 인물과 민족을 함께 가리키는 이름은 문맥에 따라 다르므로 자동 치환에 주의한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10. LDA의 0.2
+5개 토픽의 LDA에서 창1:3의 대표 토픽 확률은 0.2였다. (1) 이 절의 명사 '하나님', '빛', '빛'이 필터를 거친 뒤 어떻게 되는지 설명하시오. (2) 단어가 없는 문서의 토픽 분포가 왜 $(0.2,0.2,0.2,0.2,0.2)$가 되는가? (3) 원래 노트처럼 "여러 토픽에 걸친 애매한 문장"으로 해석하면 무엇이 틀리는가? 빈 문서 25개는 장별·토픽별 문서 수 집계에 어떤 흔적을 남기는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) '하나님'은 불용어로, '빛'은 한 글자라 `len(w) >= 2` 필터로 지워진다. '이르시되'도 불용어다. 남는 단어가 없어 이 절은 빈 문서가 된다. (2) LDA에서 문서의 토픽 비율은 사전분포 $\text{Dirichlet}(\alpha)$에서 출발해 문서의 단어로 갱신된다. 단어가 없으면 갱신할 정보가 없으므로 사후분포는 사전분포 그대로이고, gensim의 기본값처럼 대칭 사전분포($\alpha_k$가 모두 같음)면 기댓값이 $1/K=0.2$로 모든 토픽에 같다. (3) "애매하다"는 해석은 문장의 내용이 여러 주제에 걸쳐 있다는 뜻인데, 실제로는 모형이 이 문장에서 **아무것도 보지 못했다**는 뜻이다. 동점에서 `max()`는 첫 번째 토픽(0)을 고르므로, 빈 문서 25개가 모두 토픽 0에 배정된다. 장별·토픽별 문서 수를 세면 토픽 0이 실제보다 25개 많아지고, 특히 짧은 절이 많은 장(1장의 "빛이 있으라" 같은)에서 토픽 0이 부풀려진다. 빈 문서는 분석 전에 세어 제외하거나, 이웃 절과 합쳐 더 긴 문서로 만든다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11. 군집을 평가하는 두 가지 눈
+5.6절에서 문장 임베딩 군집의 실루엣 점수는 0.04, 네 서사 구간과의 ARI는 0.084(이름을 가리면 0.037), 장 단위 군집의 ARI는 0.408(이름을 가리면 0.156)이었다. (1) 실루엣과 ARI는 각각 무엇을 재는가? (2) 이 결과로 원래 노트의 결론 "BERT 임베딩이 의미적 유사성을 효과적으로 포착해 군집이 서사 단락과 상당히 일치한다"를 평가하시오. (3) "임베딩이 이야기의 의미를 잡는가"를 더 공정하게 시험하려면 어떤 설계가 필요한가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 실루엣은 **내부 지표**로, 정답 없이 군집이 얼마나 뚜렷이 분리되는지(자기 군집과의 거리 대 가장 가까운 다른 군집과의 거리)를 잰다. 0.04는 군집 구조가 거의 없다는 뜻이다. ARI는 **외부 지표**로, 군집이 주어진 기준(서사 구간)과 얼마나 일치하는지를 우연한 일치를 보정해 잰다. 0이면 우연 수준, 1이면 완전 일치다. (2) 절 단위 ARI 0.084는 우연보다 조금 나은 수준이고, 교차표에서 뚜렷한 군집은 요셉 군집 하나뿐이다. 이름을 가리면 ARI가 절반 이하로 떨어지므로, 일치의 상당 부분은 의미가 아니라 고유명사라는 표면 단서에서 왔다. 결론은 "요셉 이야기는 이름으로 잘 구별되고, 나머지 구간은 절 단위로 구별되지 않는다" 정도로 고쳐야 한다. 장 단위로 키우면 일치가 커지지만(0.408) 여기서도 이름의 기여가 크다. (3) 첫째, 고유명사를 가린 상태를 기본으로 평가해 표면 단서를 통제한다. 둘째, 문서 단위를 단락(소제목) 수준으로 맞춘다. 셋째, 비교 기준선(TF-IDF, 무작위 군집)과 여러 임베딩 모형을 같은 조건에서 비교한다. 넷째, 군집 대신 직접적인 과제, 예를 들어 "같은 단락의 두 절이 다른 단락의 절보다 더 가까운가"를 모든 쌍에 대해 세는 순위 평가를 쓰면 군집 알고리즘의 임의성을 피할 수 있다. 다섯째, 시드를 바꿔 결과의 범위를 보고한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12. 파이썬 실습: 읽기·검증·수리 함수 만들기
+URL의 TXT를 읽어 절 단위 데이터프레임을 돌려주는 함수를 작성하시오. 요구 사항은 다음과 같다. (1) UTF-8(BOM 포함)과 CP949를 차례로 시도하고, 둘 다 실패하면 판별기를 쓴다. (2) NFC로 정규화하고 `splitlines()`로 나눈다. (3) `창장:절` 패턴에 맞지 않는 줄은 앞 절에 붙이되 '창35:' 같은 접두어는 지우고, 그런 줄의 목록을 돌려준다. (4) 중복 절과 빠진 절 번호를 검사하는 함수를 따로 만든다. 마지막으로 NFD로 쓴 "창세기"가 NFC로 쓴 "창세기"와 같은지 확인하시오.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+# 실습문제 12: 인코딩 판별 -> 정규화 -> 절 파싱 -> 검증 -> 수리
+import re, unicodedata, urllib.request
+import pandas as pd
+from charset_normalizer import from_bytes
+
+def load_text(url):
+    raw = urllib.request.urlopen(url).read()
+    for enc in ("utf-8-sig", "cp949"):          # 흔한 순서로 시도
+        try:
+            return raw.decode(enc), enc
+        except UnicodeDecodeError:
+            pass
+    return str(from_bytes(raw).best()), "guessed"
+
+def parse_verses(text, book="창"):
+    text = unicodedata.normalize("NFC", text)   # 자모 분리형을 완성형으로
+    rows, orphans = [], []
+    for line in (x.strip() for x in text.splitlines()):
+        if not line:
+            continue
+        m = re.match(rf"^{book}(\d+):(\d+)\s*(.*)$", line)
+        if m:
+            rows.append([int(m[1]), int(m[2]), m[3]])
+        elif rows:                              # 번호 잃은 줄은 앞 절에 붙인다
+            orphans.append(line[:16])
+            rows[-1][2] += " " + re.sub(rf"^{book}\d+:", "", line)
+    df = pd.DataFrame(rows, columns=["chapter", "verse", "text"])
+    return df, orphans
+
+def check(df):
+    dup = df[df.duplicated(["chapter", "verse"], keep=False)]
+    gaps = {c: sorted(set(range(1, g.max() + 1)) - set(g))
+            for c, g in df.groupby("chapter")["verse"]}
+    return len(dup), {c: g for c, g in gaps.items() if g}
+
+text, enc = load_text("https://by-sekwon.github.io/api/genesis.txt")
+df, orphans = parse_verses(text)
+print("encoding:", enc, "| verses:", len(df), "| orphan lines:", orphans)
+print("duplicates, gaps:", check(df))
+print("35:22 ends with:", df.query("chapter == 35 and verse == 22")
+      ["text"].iloc[0][-24:])
+
+nfd = unicodedata.normalize("NFD", "창세기")   # macOS 파일명에서 흔한 형태
+print("NFD '창세기': len", len(nfd), "| == '창세기'?", nfd == "창세기",
+      "| after NFC:", unicodedata.normalize("NFC", nfd) == "창세기")
+```
+
+```{.default}
+encoding: cp949 | verses: 1533 | orphan lines: ['창35:야곱의 <야곱의 아들들']
+duplicates, gaps: (0, {})
+35:22 ends with:  아들들(대상 2:1-2)> 아들은 열둘이라
+NFD '창세기': len 7 | == '창세기'? False | after NFC: True
+```
+
+인코딩은 CP949로 판별되었고, 번호를 잃은 줄 하나(`창35:야곱의 <야곱의 아들들…`)가 35장 22절에 병합되어 1,533절이 되었으며, 중복과 빠진 번호는 없다. 병합된 35장 22절은 "…아들들(대상 2:1-2)> 아들은 열둘이라"로 끝나므로, 다음 단계에서 `<…>` 소제목을 메타정보 열로 옮기면 본문이 깨끗해진다. 4절의 파이프라인이 PDF에서 우연히 해 준 병합을 여기서는 의도적으로, 기록을 남기며 했다는 점이 핵심이다(파이프라인은 '창35'라는 잔여물을 남겼다).
+
+마지막 줄은 유니코드 정규화의 효과다. NFD로 분해한 "창세기"는 자모 7개(ㅊㅏㅇ, ㅅㅔ, ㄱㅣ)로 길이가 7이고, 화면에는 같아 보이지만 NFC의 "창세기"(길이 3)와 비교하면 다르다. 맥에서 만든 파일 이름이나 일부 웹 문서에서 이런 형태가 들어오면 검색·집계·병합이 조용히 실패한다. NFC로 정규화하면 같아진다. 함수의 첫 줄에서 정규화하는 이유다. 이 함수에 추가할 만한 기능은 소제목 분리, 빈 절 검사, 장별 절 수를 외부 기준(성경 장절표)과 대조하는 검사다.
+:::
