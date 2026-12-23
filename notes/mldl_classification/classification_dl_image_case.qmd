@@ -1,10 +1,45 @@
 ---
-title: "MLDL 딥러닝 분류 - 사례분석 이미지 분류"
+title: "분류. 9. 딥러닝 이미지 분류 사례: '개선 모형'이 왜 더 나빴는가"
 author: "권세혁"
 number-sections: true
 ---
 
+::: {.callout-note icon=false title="이 장에서 배우는 것"}
+- CIFAR-10(32×32 컬러 사진 6만 장, 10종)으로 합성곱 신경망(CNN)을 학습하고, 정확도·혼동행렬·사후확률을 넘어 **NLL·보정 오차(ECE)·구간**까지 함께 평가하는 법
+- 2년 전 보고서의 "Improved CNN"(BN+L2+GAP)이 기준 모형보다 **27%포인트 낮았던 이유**를 원래 코드에서 찾아내는 과정: 에폭당 스텝 상한이 실제로는 아무것도 줄이지 않았다는 계산, `cache()`가 섞기를 얼려 버리는 파이프라인, ±36°나 되는 "작은 회전", 그리고 수용 영역이 좁은 얕은 망에 전역 평균 풀링을 붙인 설계
+- **한 번에 하나씩 바꾸는** 소거 실험(ablation)으로 폭·깊이·증강·헤드의 효과를 분리하는 법, 같은 시드로도 결과가 달라지는 GPU 학습에서 조기 종료가 흔들리는 모습
+- 시험 1만 장 정확도의 붓스트랩 구간과 두 모형을 짝지어 비교하는 McNemar 검정, 온도 스케일링으로 확률의 눈금 맞추기, 시험 시 증강
+- 잡음·흐림·밝기·대비를 바꾼 사진에서 정확도와 **확신이 함께 무너지지 않는** 현상, 시험 사진과 거의 같은 학습 사진(근사 중복)
+- 2년 사이 표준이 된 **사전학습 모형의 전이학습**(ImageNet ResNet-18의 선형 탐침과 미세조정), ViT·ConvNeXt·CLIP 제로샷, CIFAR-10.1·CIFAR-10-C 같은 재검증 자료
+:::
+
+요즘 아파트 단지나 주민센터 앞에서 캔과 페트병을 넣으면 포인트를 쌓아 주는 무인 회수기를 흔히 본다. 투입구에 들어온 물건을 카메라로 찍어 캔인지, 투명 페트병인지, 받을 수 없는 물건인지를 순식간에 가르는 것이 이 기계의 핵심이고, 그 판단을 맡는 것이 이미지 분류 모형이다. 이런 모형에게 필요한 것은 실험실의 정확도 하나가 아니다. 찌그러진 캔, 라벨이 반쯤 뜯긴 병, 조명이 어두운 저녁의 사진처럼 학습 사진과 조금 다른 입력에서도 버텨야 하고, 확신이 없을 때는 "받을 수 없음"으로 돌려보낼 줄 알아야 하며, 회수기 수천 대에 들어가려면 가볍고 빨라야 한다. 이 장은 작은 컬러 사진 분류의 표준 교재인 CIFAR-10으로 이 요구들을 하나씩 확인한다.
+
+CIFAR-10은 Krizhevsky(2009)가 공개한 자료로, 인터넷에서 모은 "8천만 장의 작은 이미지(80 Million Tiny Images)" 가운데 비행기, 자동차, 새, 고양이, 사슴, 개, 개구리, 말, 배, 트럭의 10종 사진을 사람이 확인해 골라 만들었다. 사진은 32×32 픽셀의 RGB 컬러이고, 클래스마다 6,000장씩, 학습 50,000장과 시험 10,000장으로 나뉜다. 시험 자료는 클래스마다 정확히 1,000장이다. 2010년대 내내 합성곱 신경망의 발전을 재는 잣대로 쓰였고, 지금은 대형 사전학습 모형이 99%를 넘기는 "풀린 문제"에 가깝지만, 노트북에서 몇 분이면 모형을 학습해 볼 수 있다는 점에서 여전히 최고의 실습 자료다.
+
+2년 전 이 노트는 같은 자료로 기준 CNN(Baseline)과 개선 CNN(Improved: 배치 정규화, L2 규제, 전역 평균 풀링, 데이터 증강)을 학습하고, 개선 모형이 **오히려 크게 나빴다**(시험 정확도 0.7531 대 0.4845)는 결과를 정직하게 보고했다. 결과를 감추지 않은 것은 좋은 태도였다. 그러나 원인을 "모델 폭 축소, 학습 스텝 제한, 강한 규제, 증강 강도의 복합 조건"이라고 추정만 하고 확인하지 않았다. 이번에 원래 코드를 같은 설정으로 다시 돌리고 한 번에 하나씩 바꾸어 보니, 추정 가운데 일부는 맞고 일부는 틀렸으며, 보고서가 짚지 못한 원인도 있었다.
+
+**첫째, "학습 스텝 제한"은 실제로 아무것도 제한하지 않았다.** 원래 코드는 빠른 실습을 위해 `steps_per_epoch=200`을 주었는데, 배치 256으로 학습 자료 4만 장을 나누면 157개 배치뿐이다. 200은 157보다 크므로 매 에폭은 여전히 학습 자료 전체를 한 번 본다. 로그에 찍힌 "input ran out of data" 경고는 이 불일치(157 < 200)의 흔적이지 자료를 덜 쓴 흔적이 아니다. 보고서의 주의 상자(caution)에 적힌 "에폭당 학습 데이터 40,000장 중 일부만 사용"은 계산과 맞지 않는다. **둘째, 입력 파이프라인이 섞기를 얼려 버렸다.** `shuffle(...).batch(...).cache()` 순서로 쓰면 `cache()`가 첫 에폭에 섞인 배치 순서를 그대로 저장하고, 둘째 에폭부터는 저장된 순서를 재생한다. `reshuffle_each_iteration=True`가 무력해지는 것이다(TensorFlow 문서는 `cache()`를 `shuffle()` 앞에 두라고 권한다). **셋째, "작은 회전"은 작지 않았다.** `RandomRotation(0.1)`의 0.1은 각도가 아니라 한 바퀴($2\pi$)에 대한 비율이므로 **±36°** 회전이다. 32×32 사진에서 36°를 돌리면 모서리를 반사로 채운 부분이 커지고, 배와 비행기처럼 수평선이 단서인 사진의 성질이 바뀐다.
+
+**넷째, 가장 큰 원인은 설계 자체에 있었다.** 개선 모형은 속도를 위해 블록마다 합성곱을 한 번만 두고 폭을 0.75배로 줄인 뒤, 마지막에 Flatten 대신 전역 평균 풀링(GAP)을 붙였다. GAP는 마지막 특징 지도의 위치 정보를 모두 평균 내 버리므로, 그 앞의 합성곱 층들이 사진 전체를 볼 만큼 넓은 **수용 영역(receptive field)** 을 가져야 제 역할을 한다. 합성곱 세 번과 풀링 세 번으로는 한 특징이 보는 영역이 사진의 일부에 그쳐, 모형은 국소 질감에 기대게 되고 그 결과 질감이 복잡한 "개구리"로 예측이 쏠렸다(원래 혼동행렬에서 개구리로 예측된 사진이 3,118장으로, 실제 개구리 1,000장의 세 배다). **다섯째, 조기 종료가 시끄러운 검증 정확도에 끌려갔다.** 이번 재현에서 같은 코드와 같은 시드로 두 번 돌렸더니, 한 번은 10에폭에서 멈춰 시험 정확도 0.44, 한 번은 20에폭까지 가서 검증 0.61을 찍으며 아직 오르는 중이었다. 원래 코드처럼 모형을 먼저 만들고(초기 가중치와 증강 층의 난수 생성기가 이때 정해진다) 시드는 학습 직전에 고정하면, 초기값이 그 앞에 무엇을 실행했느냐에 따라 달라진다. 여기에 GPU 연산의 비결정성이 더해지고, 배치 정규화를 쓴 모형의 초반 검증 정확도는 에폭마다 크게 출렁인다. 참을성 4에폭의 조기 종료와 참을성 2에폭의 학습률 감소가 그 출렁임을 "개선 없음"으로 읽은 것이다.
+
+**여섯째, 평가 해석에 몇 가지 오해가 있었다.** 클래스가 정확히 균형인 시험 자료에서 매크로 재현율은 **정의상 정확도와 같고**, 가중 평균(weighted avg)은 매크로 평균과 **정의상 같다**. 그러니 "macro F1과 weighted F1이 같다"는 것은 모형이 고르게 분류한다는 증거가 아니라 산수의 결과다. 개선 모형의 평가 코드와 출력이 두 번 반복된 것, 원본 이미지 보기 코드가 자료를 다시 불러와 정규화까지 다시 한 것도 정리했다. **일곱째, 확률과 불확실성이 빠져 있었다.** 사후확률 표는 출력했지만 그 확률이 믿을 만한지(보정), 정확도 0.7531이 얼마나 흔들리는 숫자인지(구간), 두 모형의 차이가 우연을 넘는지(짝지은 검정)는 다루지 않았다.
+
+**여덟째, 2년 사이의 변화가 빠져 있었다.** 지금 이미지 분류를 처음부터 학습하는 일은 드물다. ImageNet 같은 큰 자료로 사전학습한 모형(ResNet, ConvNeXt, ViT)을 가져와 마지막 층만 바꾸거나 전체를 조금 더 학습하는 **전이학습**이 출발점이고, CLIP처럼 사진과 문장을 함께 학습한 모형은 클래스 이름만으로 분류하는 제로샷 분류까지 한다. 평가 쪽에서는 CIFAR-10 시험 자료를 새로 모은 CIFAR-10.1(Recht 외, 2018), 손상을 체계적으로 입힌 CIFAR-10-C(Hendrycks와 Dietterich, 2019), 시험 사진의 근사 중복을 바꿔 넣은 ciFAIR(Barz와 Denzler, 2020), 라벨 오류 분석(Northcutt 외, 2021)이 "시험 정확도 하나"의 한계를 보여 주었다. 이 장은 이 내용들을 실험과 함께 넣었다.
+
+| 절 | 주제 | 사례에서 다시 보는 것 |
+|:---:|:--------------------|:-----------------------------|
+| 1.1 | 데이터 | 자료의 출처와 한계, 원본 사진, 정규화와 층화 분할, 증강의 실제 크기(±36°) |
+| 1.2.1 | Baseline CNN | 원래 결과 재현, 파라미터 수 계산, 학습 곡선, 혼동행렬, 사후확률과 그 눈금 |
+| 1.2.2 | Improved CNN | 원래 설정 재현과 파이프라인의 두 문제, 한 번에 하나씩 바꾸는 소거 실험, 수용 영역과 GAP |
+| 1.2.3 | 학습 결과 비교 | 정확도의 구간과 McNemar 검정, 온도 스케일링, 시험 시 증강, 분포 이동, 근사 중복 |
+| 2 | 이 장의 확장 | 전이학습(선형 탐침과 미세조정), ViT·CLIP, CIFAR-10.1·10-C, 빠른 학습 기록 |
+
 ## 딥러닝 분류 사례분석 (이미지 분류)
+
+이미지 분류는 사진 한 장을 받아 미리 정한 클래스 중 하나를 고르는 문제다. 통계적으로는 3,072차원(32×32×3) 입력의 10범주 다항 분류이지만, 입력의 성질이 표 자료와 전혀 다르다. 이웃한 픽셀은 강하게 상관되어 있고, 같은 물체가 사진의 어디에 있든 같은 물체이며(이동 불변성), 의미는 개별 픽셀이 아니라 가장자리·질감·부분·전체의 위계에 있다. 합성곱 신경망은 이 세 성질을 구조에 넣은 모형이다. 작은 필터를 사진 전체에 같은 가중치로 미끄러뜨려(가중치 공유) 위치와 상관없이 같은 패턴을 찾고, 풀링으로 해상도를 줄이며 위계를 쌓는다. 합성곱과 풀링의 계산 자체는 [딥러닝 분류](classification_deeplearning.qmd) 노트에서 수치로 확인했으므로, 이 장은 그 모형을 실제 자료에 학습하고 평가하는 과정에 집중한다.
+
+이 장의 모든 코드는 하나의 이름공간에서 차례로 실행된다. 원래 보고서는 TensorFlow의 `tf.keras`로 쓰였지만, 이 장은 **Keras 3**(PyTorch 백엔드)로 옮겼고 Apple M4 노트북의 GPU(MPS)에서 돌렸다. 기준 CNN 한 에폭이 7초 안팎이다. 모형 정의는 원래와 같고, 원래 코드의 `tf.data` 파이프라인은 Keras 3의 PyTorch 백엔드에서 쓸 수 없으므로 같은 효과를 내는 방식으로 바꾸었다(1.2.2절).
 
 ### 데이터
 
@@ -15,167 +50,150 @@ number-sections: true
 
 | 항목 | 내용 |
 |------|------|
-| **이미지 크기** | 32×32 픽셀, RGB 3채널 (NHWC 포맷) |
-| **학습 데이터** | 50,000장 |
-| **테스트 데이터** | 10,000장 |
-| **클래스 수** | 10개 (균형 분포) |
-| **픽셀 범위** | 0~255 (uint8 원시값) |
+| **출처** | Krizhevsky(2009), "80 Million Tiny Images"에서 사람이 확인해 고른 10종 |
+| **이미지 크기** | 32×32 픽셀, RGB 3채널(높이·너비·채널 순서의 NHWC 배열) |
+| **학습 데이터** | 50,000장(클래스마다 5,000장) |
+| **테스트 데이터** | 10,000장(클래스마다 정확히 1,000장) |
+| **클래스 수** | 10개, 완전 균형 |
+| **픽셀 범위** | 0에서 255(uint8 원시값) |
+| **알려진 한계** | 시험 사진 일부가 학습 사진과 거의 같음(약 3%), 라벨 오류 약 0.5%, 원천 자료(80M Tiny Images)는 2020년 부적절한 라벨 문제로 철회됨 |
 
-**클래스 라벨**: 0=airplane, 1=automobile, 2=bird, 3=cat, 4=deer, 5=dog, 6=frog, 7=horse, 8=ship, 9=truck
+**클래스 라벨**: 0=airplane, 1=automobile, 2=bird, 3=cat, 4=deer, 5=dog, 6=frog, 7=horse, 8=ship, 9=truck. automobile은 승용차·SUV 같은 작은 차, truck은 큰 트럭만이며 픽업트럭은 어느 쪽에도 넣지 않았다.
 :::
 
-본 실습에서는 TensorFlow/Keras에서 제공하는 내장 데이터셋인 CIFAR-10을 사용한다. CIFAR-10은 32×32 크기의 RGB 컬러 이미지로 구성된 10개 클래스 분류 문제이며, 각 이미지는 (높이 32, 너비 32, 채널 3)의 형태를 가진다(NHWC 포맷).
+CIFAR-10은 `keras.datasets.cifar10.load_data()` 한 줄로 내려받는다. 학습용 50,000장과 시험용 10,000장이 (N, 32, 32, 3) 모양의 uint8 배열로, 라벨이 (N, 1) 모양의 정수 배열로 온다. 원래 코드는 라벨을 `reshape(-1)`로 1차원으로 펴고 클래스 이름 목록을 만들었다. 이 장은 같은 배열을 토론토 대학교의 원본 파일(`cifar-10-python.tar.gz`)에서 읽어 `cifar10.npz` 하나로 묶어 두고 쓴다. 배열의 순서(학습 배치 1부터 5, 그다음 시험 배치)와 값은 `load_data()`와 같다.
 
-코드에서 keras.datasets.cifar10.load_data()를 통해 학습용 데이터 50,000장과 테스트 데이터 10,000장을 로드하였다. 로드 직후 입력 데이터는 x_train_raw의 크기가 (50000, 32, 32, 3), x_test_raw의 크기가 (10000, 32, 32, 3)이며, 자료형(dtype)은 uint8이다. 이는 각 픽셀이 0~255 범위의 정수 값(원시 이미지 값)으로 저장되어 있음을 의미한다.
-
-정답 레이블은 y_train, y_test로 제공되며, 원래 (N, 1) 형태로 로드되기 때문에 reshape(-1)을 적용해 (N,) 형태의 1차원 벡터로 변환하였다. 변환 이후 y_train의 크기는 (50000,), y_test의 크기는 (10000,)이며, 레이블 값은 0부터 9까지의 정수로 구성된다. 각 정수 레이블은 class_names 리스트에 따라 0=airplane, 1=automobile, 2=bird, 3=cat, 4=deer, 5=dog, 6=frog, 7=horse, 8=ship, 9=truck에 대응한다.
-
-```python
-# =========================
-# (1) 데이터 불러오기
-# =========================
-import numpy as np
-import tensorflow as tf
-from tensorflow import keras
-
-# 재현성
-SEED = 42
-tf.keras.backend.clear_session()
-np.random.seed(SEED)
-tf.random.set_seed(SEED)
-
-# CIFAR-10 로드
-(x_train_raw, y_train), (x_test_raw, y_test) = keras.datasets.cifar10.load_data()
-y_train = y_train.reshape(-1)
-y_test  = y_test.reshape(-1)
-
-class_names = ["airplane","automobile","bird","cat","deer","dog","frog","horse","ship","truck"]
-
-print("Train raw:", x_train_raw.shape, y_train.shape, x_train_raw.dtype)
-print("Test  raw:", x_test_raw.shape,  y_test.shape,  x_test_raw.dtype)
-print("Labels:", np.unique(y_train))
-```
-```text
-Train raw: (50000, 32, 32, 3) (50000,) uint8
-Test  raw: (10000, 32, 32, 3) (10000,) uint8
-Labels: [0 1 2 3 4 5 6 7 8 9]
-```
+이 자료가 어떻게 만들어졌는지 알아 두면 결과를 읽는 눈이 달라진다. 원천인 80M Tiny Images는 영어 명사 7만여 개로 이미지 검색을 해서 나온 사진을 32×32로 줄여 모은 것이고, 라벨은 검색어였다. CIFAR-10은 그중 10개 범주의 사진을 학생들이 하나씩 보고 "그 물체가 주된 대상인가"를 확인해 남긴 것이다. 그래서 사진은 대체로 물체가 가운데 있고, 같은 검색 결과에서 온 비슷한 사진이 학습과 시험에 나뉘어 들어갔다. Barz와 Denzler(2020)는 CIFAR-10 시험 사진의 3.3%가 학습 사진과 사실상 같은 장면(같은 사진의 잘린 판, 색만 다른 판 등)임을 찾아내고, 이를 새 사진으로 바꾼 ciFAIR-10을 만들었다. 원천 자료인 80M Tiny Images는 2020년에 일부 검색어가 모욕적인 표현이었다는 지적을 받고 MIT가 공개를 철회했다. CIFAR-10 자체는 사람이 확인한 10개 범주만 담고 있어 지금도 쓰이지만, 자료의 출처를 따지는 일이 왜 필요한지 보여 주는 사례다.
 
 #### 원본 이미지 보기(optional)
 
-```python
-import numpy as np
-import matplotlib.pyplot as plt
-import tensorflow as tf
-from tensorflow import keras
+원래 보고서는 학습 사진 25장을 무작위로 골라 격자로 보여 주었다. 32×32 사진을 크게 그리면 기본 보간(interpolation) 때문에 흐릿하게 번져 보이므로, `interpolation="nearest"`로 픽셀을 그대로 키운 것이 좋은 선택이었다. 다만 원래 코드는 이 셀 안에서 자료를 다시 내려받고 정규화까지 다시 했다. 보기 위한 셀은 앞에서 만든 원본 배열(`x_train_raw`)을 그대로 쓰면 충분하고, 정규화를 여러 셀에서 반복하면 "한 번만 정규화한다"는 원칙이 흐려진다.
 
-# 1) CIFAR-10 로드
-(x_train, y_train), (x_test, y_test) = keras.datasets.cifar10.load_data()
-y_train = y_train.reshape(-1)
-y_test  = y_test.reshape(-1)
+![CIFAR-10 학습 사진 25장(원래 보고서의 그림). 32×32 픽셀을 보간 없이 키웠다. 물체가 대체로 가운데에 있고 배경이 다양하다.](images/classification_dl_case_image.png){fig-align="center" width="100%"}
 
-class_names = ["airplane","automobile","bird","cat","deer","dog","frog","horse","ship","truck"]
-
-# 2) 원본(0~255, uint8) 보존
-x_train_raw = x_train.copy()
-x_test_raw  = x_test.copy()
-
-# (선택) 이후 학습용 정규화는 별도로 수행
-x_train = x_train.astype("float32") / 255.0
-x_test  = x_test.astype("float32") / 255.0
-
-def show_grid_original(X_raw, y, n=25, seed=1, scale=6):
-    rng = np.random.default_rng(seed)
-    idx = rng.choice(len(X_raw), size=n, replace=False)
-
-    ncols = int(np.ceil(np.sqrt(n)))
-    nrows = int(np.ceil(n / ncols))
-
-    # scale을 키울수록 크게 보이지만 픽셀은 그대로(희미해지지 않음)
-    fig, axes = plt.subplots(nrows, ncols, figsize=(ncols*scale, nrows*scale))
-    axes = np.array(axes).reshape(-1)
-
-    for ax, i in zip(axes, idx):
-        ax.imshow(X_raw[i], interpolation="nearest")  # 핵심: 보간 끔
-        ax.set_title(class_names[int(y[i])], fontsize=10)
-        ax.axis("off")
-
-    # 남는 칸 지우기
-    for ax in axes[len(idx):]:
-        ax.axis("off")
-
-    plt.tight_layout()
-    plt.show()
-
-show_grid_original(x_train_raw, y_train, n=25, seed=1, scale=2.2)
-```
-![](images/classification_dl_case_image.png){fig-align="center" width="100%"}
+사진을 오래 보면 이 문제가 왜 어려운지 감이 온다. 고양이와 개는 32×32에서 귀와 주둥이의 몇 픽셀로만 갈리고, 새는 하늘·나뭇가지·풀밭 어디에나 있으며, 사슴과 말은 실루엣이 비슷하고, 비행기와 배는 파란 배경(하늘과 바다)을 공유한다. 사람의 정확도는 약 94%로 보고되었다(Karpathy가 2011년에 직접 400장을 분류해 본 결과). 사람이 틀리는 6%의 상당 부분은 해상도가 낮아 정말로 알아볼 수 없는 사진과 라벨 자체가 애매한 사진이다.
 
 #### 전처리: 정규화 0~1 + train/valid 분리 + augmentation
 
 ::: {.callout-tip}
 ## 전처리 3단계 원칙
 
-1. **픽셀 정규화** (딱 1번만): `float32` 변환 후 `/ 255.0` → 0~1 범위 → 최적화 수치 안정성 확보
-2. **층화 분리** (stratify): train 80% / val 20% — 클래스 비율 유지로 공정한 성능 비교
-3. **데이터 증강** (훈련시에만): RandomFlip + RandomRotation + RandomZoom → 모델 내부에서 적용, 검증/테스트에는 미적용
+1. **픽셀 정규화**(딱 한 번만): `float32`로 바꾼 뒤 255로 나누어 0에서 1 범위로 만든다. 채널별 평균과 표준편차로 표준화하는 방법(ImageNet 사전학습 모형은 반드시 그 모형의 평균·표준편차를 쓴다)도 흔하다.
+2. **층화 분리**(stratify): 학습 80%, 검증 20%. 클래스 비율을 유지한다. 검증 자료는 조기 종료·학습률 감소·온도 보정에 쓰고, 시험 자료는 마지막에 한 번만 채점한다.
+3. **데이터 증강**(학습할 때만): 좌우 반전, 회전, 확대·축소를 모형 안의 층으로 넣어 학습 단계에서만 무작위로 적용하고, 검증·시험에는 적용하지 않는다. 증강의 **크기를 실제 단위로 확인**한다. `RandomRotation(0.1)`은 ±36°다.
 
-**핵심 원칙**: 정규화 중복 금지 · 검증/테스트에 증강 미적용 · 재현성 위한 seed 고정
+**핵심 원칙**: 정규화 중복 금지 · 검증과 시험에 증강 미적용 · 재현을 위한 시드 고정(단, GPU에서는 같은 시드로도 결과가 조금씩 다르다)
 :::
 
-이 코드는 CIFAR-10 이미지 분류 실험을 위해 학습/평가에 사용할 입력 데이터를 전처리하는 단계로, (1) 픽셀값 정규화, (2) 학습/검증 분리, (3) 학습용 데이터 증강 모듈 정의의 세 부분으로 구성된다.
+전처리는 세 부분으로 이루어진다. 첫째, 원본 배열(uint8, 0에서 255)은 그대로 두고 학습에 쓸 배열을 새로 만든다. `float32`로 바꾸어 255로 나누면 픽셀이 0에서 1 사이가 된다. 입력의 척도가 수백이면 첫 층의 활성값이 커져 초기 학습이 불안정해지고, 학습률을 그 척도에 맞춰 다시 골라야 한다. 0에서 1로 맞추는 것은 이 문제를 피하는 가장 단순한 방법이다. 원래 코드가 최솟값과 최댓값(0.0과 1.0)을 출력해 확인한 것은 정규화를 빠뜨리거나 두 번 한 실수를 잡는 좋은 습관이다. 두 번 나누면 최댓값이 0.0039가 되어 사진이 거의 검게 되지만, 모형은 그래도 학습이 되므로 성능이 조금 떨어질 뿐 오류가 나지 않는다. 그래서 더 위험하다.
 
-먼저 x_train_raw, x_test_raw는 원본 이미지 배열(자료형 uint8, 픽셀 범위 0~255)로 유지해 두고, 모델 학습에 사용할 x_train, x_test를 새로 만든다. 이때 x_train_raw와 x_test_raw를 float32로 변환한 뒤 255.0으로 나누어 픽셀 값을 0~1 범위로 스케일링한다. 이렇게 정규화를 하면 입력 스케일이 안정화되어 최적화(경사하강) 과정이 수치적으로 더 안정적이고, 학습 속도 및 수렴 특성이 좋아지는 경향이 있다. 코드에 “정규화는 딱 1번만”이라고 주석을 둔 이유는, 이미 0~1로 스케일링된 데이터를 이후 단계에서 다시 나누거나 변환하는 중복 처리가 생기면 입력 분포가 의도와 다르게 바뀌어 성능 저하나 비교 불가능 문제가 발생할 수 있기 때문이다.
+둘째, `train_test_split`으로 학습 자료 5만 장을 학습 4만 장과 검증 1만 장으로 나눈다. CIFAR-10은 클래스가 완전 균형이라 층화를 하지 않아도 비율이 크게 흔들리지 않지만(무작위로 나누면 클래스별 검증 장수가 대략 1,000±30), 층화하면 검증 자료도 클래스마다 정확히 1,000장이 되어 클래스별 지표를 비교하기 쉽다. 시험 자료 1만 장은 이 단계에서 건드리지 않는다.
 
-다음으로 정규화가 올바르게 되었는지 확인하기 위해 x_train과 x_test의 최소값/최대값을 출력한다. 정상적인 경우 최소값은 0.0, 최대값은 1.0 근처(정확히 1.0까지 가능)가 되어야 하며, 이 출력은 전처리 오류(예: 정규화 누락, 자료형 문제, 잘못된 스케일링)가 없는지 빠르게 점검하는 안전장치 역할을 한다.
+셋째, 데이터 증강 모듈을 정의한다. 원래 코드는 `RandomFlip("horizontal")`, `RandomRotation(0.1)`, `RandomZoom(0.1)`을 묶은 `keras.Sequential`을 만들었다. 증강은 학습할 때마다 사진을 조금씩 다르게 변형해서, 모형이 "왼쪽을 보는 말"과 "오른쪽을 보는 말"을 같은 말로 배우게 하는 장치다. 좌우 반전은 CIFAR-10의 모든 클래스에서 의미를 바꾸지 않으므로 거의 공짜 이득이다. 반면 회전과 확대는 크기를 잘 골라야 한다. Keras의 `RandomRotation(factor)`은 factor를 $2\pi$의 비율로 해석하므로 0.1은 ±36°이고, 빈 모서리는 기본값으로 반사(reflect) 채움을 한다. `RandomZoom(0.1)`은 ±10% 확대·축소다. CIFAR-10에서 오랫동안 표준으로 쓰인 증강은 회전 없이 **좌우 반전과 4픽셀 이동**(사방에 4픽셀을 덧대고 32×32를 무작위로 잘라 내기)이었다. 이 장은 원래의 증강과 표준 증강을 1.2.2절에서 비교한다.
 
-그 다음 train_test_split을 사용하여 학습 데이터를 학습용(train_sub)과 검증용(val)으로 8:2 비율로 분리한다. random_state=SEED로 난수 시드를 고정해 매번 동일한 분할이 재현되도록 하고, stratify=y_train 옵션을 사용해 클래스 분포가 학습/검증 세트에서 원본과 유사하게 유지되도록 한다. CIFAR-10은 10개 클래스의 균형 데이터에 가깝지만, 실험 재현성과 공정한 성능 비교를 위해 층화 분리는 기본적으로 좋은 습관이다. 분리 후에는 각 세트의 shape를 출력해 분할이 기대한 크기(예: 40000/10000)로 되었는지 확인한다.
-
-마지막으로 data_augmentation이라는 이름의 keras.Sequential 모듈을 정의한다. 여기에는 (1) 좌우 반전(RandomFlip), (2) 작은 회전(RandomRotation), (3) 약간의 확대/축소(RandomZoom)가 포함되어 있으며, 이는 학습 과정에서 입력 이미지를 확률적으로 변형해 모델이 데이터의 작은 변형에 덜 민감하고 일반화 성능이 좋아지도록 돕는 목적이다. 이 모듈은 정의만 해두면 단독으로는 아무 변화도 일으키지 않으며, 이후 모델 설계 단계에서 입력단에 연결하여 학습 시에만 적용되도록 사용하는 것이 일반적이다. 검증/테스트 데이터에는 증강을 적용하지 않고 원본 분포 그대로 평가해야 모델의 실제 성능을 올바르게 측정할 수 있으므로, “훈련시에만 모델 내부에서 적용”이라는 운영 원칙과 맞물려 설계된다.
-
-요약하면, 이 전처리 코드는 원본 이미지를 0~1 범위로 표준 입력 형태로 변환하고(정규화), 학습 중 성능 모니터링을 위한 검증 세트를 층화 분리로 확보하며, 학습 전용 데이터 증강 모듈을 정의해 일반화 성능 향상을 준비하는 단계이다.
+이 장의 첫 코드는 자료를 읽고, 원래와 같이 정규화하고 나누고, 두 모형과 평가 도구를 정의한다. `build_baseline()`은 원래의 기준 CNN이고, `build_improved()`는 원래의 개선 CNN에 폭(`width`), 블록당 합성곱 수(`convs`), L2 강도(`wd`), 증강 여부(`aug`)를 인자로 바꿀 수 있게 했다. `train()`은 원래의 컴파일 설정(Adam 0.001, 정수 라벨의 교차엔트로피)과 콜백(검증 정확도 기준 학습률 반감, 참을성 2, 최소 $10^{-5}$와 조기 종료)을 그대로 쓴다. `report()`는 정확도, NLL(정답 클래스 확률의 음의 로그 평균), ECE(최대확률 기준 보정 오차, 15구간), 매크로 F1을 계산한다.
 
 ```python
-# =========================
-# (2) 전처리: 정규화 + train/valid 분리 + 증강
-# =========================
+# 이 장의 공통 준비: CIFAR-10, 원래 보고서와 같은 분할, 두 CNN, 평가 도구
+import os, time, numpy as np, pandas as pd, torch
+os.environ.setdefault("KERAS_BACKEND", "torch")
+import keras
+from keras import layers, regularizers
 from sklearn.model_selection import train_test_split
-from tensorflow import keras
-
-# (중요) 정규화는 "딱 1번만"
+from sklearn.metrics import f1_score, confusion_matrix
+d = np.load("cifar10.npz")            # keras.datasets.cifar10.load_data()와 같은 배열
+x_train_raw, y_train = d["x_train"], d["y_train"].astype(int)
+x_test_raw, y_test = d["x_test"], d["y_test"].astype(int)
+class_names = ["airplane", "automobile", "bird", "cat", "deer",
+               "dog", "frog", "horse", "ship", "truck"]
 x_train = x_train_raw.astype("float32") / 255.0
-x_test  = x_test_raw.astype("float32") / 255.0
+x_test = x_test_raw.astype("float32") / 255.0
+x_tr, x_val, y_tr, y_val = train_test_split(x_train, y_train, test_size=0.2,
+                                            random_state=42, stratify=y_train)
+print("학습", x_tr.shape, "검증", x_val.shape, "시험", x_test.shape)
+print("클래스별 시험 장수:", np.bincount(y_test))
+print("장치:", keras.config.backend(), "/",
+      "mps" if torch.backends.mps.is_available() else "cpu")
 
-# 범위 체크(0~1이어야 정상)
-print("Range train:", float(x_train.min()), float(x_train.max()))
-print("Range test :", float(x_test.min()),  float(x_test.max()))
+def build_baseline():                   # 원래 보고서의 Baseline CNN
+    i = keras.Input((32, 32, 3)); x = i
+    for f in [32, 64, 128]:
+        x = layers.Conv2D(f, 3, padding="same", activation="relu")(x)
+        x = layers.MaxPooling2D()(x)
+    x = layers.Flatten()(x)
+    x = layers.Dropout(0.3)(layers.Dense(128, activation="relu")(x))
+    return keras.Model(i, layers.Dense(10, activation="softmax")(x))
 
-# train/valid 분리
-x_train_sub, x_val, y_train_sub, y_val = train_test_split(
-    x_train, y_train,
-    test_size=0.2,
-    random_state=SEED,
-    stratify=y_train
-)
-print("Train sub:", x_train_sub.shape, y_train_sub.shape)
-print("Valid    :", x_val.shape,      y_val.shape)
+def build_improved(width=0.75, convs=1, wd=1e-4, drop=0.2, head_drop=0.4,
+                   aug=True):           # 원래의 Improved CNN(BN+L2+GAP), 선택지 추가
+    reg = regularizers.l2(wd) if wd else None
+    i = keras.Input((32, 32, 3)); x = i
+    if aug:
+        x = layers.RandomFlip("horizontal")(x)
+        x = layers.RandomRotation(0.1)(x); x = layers.RandomZoom(0.1)(x)
+    for f in [32, 64, 128]:
+        for _ in range(convs):
+            x = layers.Conv2D(int(f * width), 3, padding="same", use_bias=False,
+                              kernel_initializer="he_normal",
+                              kernel_regularizer=reg)(x)
+            x = layers.Activation("relu")(layers.BatchNormalization()(x))
+        x = layers.Dropout(drop)(layers.MaxPooling2D()(x))
+    x = layers.GlobalAveragePooling2D()(x)
+    x = layers.Dense(int(128 * width), use_bias=False,
+                     kernel_initializer="he_normal", kernel_regularizer=reg)(x)
+    x = layers.Activation("relu")(layers.BatchNormalization()(x))
+    x = layers.Dropout(head_drop)(x)
+    return keras.Model(i, layers.Dense(10, activation="softmax")(x))
 
-# 데이터 증강(훈련시에만 모델 내부에서 적용하는 용도)
-data_augmentation = keras.Sequential(
-    [
-        keras.layers.RandomFlip("horizontal"),
-        keras.layers.RandomRotation(0.1),
-        keras.layers.RandomZoom(0.1),
-    ],
-    name="data_augmentation"
-)
-data_augmentation
+def callbacks(patience):                # 원래와 같은 학습률 감소 + 조기 종료
+    return [keras.callbacks.ReduceLROnPlateau(monitor="val_accuracy", mode="max",
+                                              factor=0.5, patience=2, min_lr=1e-5),
+            keras.callbacks.EarlyStopping(monitor="val_accuracy", mode="max",
+                                          patience=patience,
+                                          restore_best_weights=True)]
+
+def train(m, epochs=30, batch=128, patience=6, seed=42, X=None, y=None,
+          shuffle=True):
+    keras.utils.set_random_seed(seed)
+    m.compile(optimizer=keras.optimizers.Adam(1e-3),
+              loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    t = time.time()
+    h = m.fit(x_tr if X is None else X, y_tr if y is None else y,
+              validation_data=(x_val, y_val), epochs=epochs, batch_size=batch,
+              callbacks=callbacks(patience), shuffle=shuffle, verbose=0)
+    return pd.DataFrame(h.history), time.time() - t
+
+def ece(p, y, bins=15):                 # 최대확률 기준 보정 오차
+    c, ok = p.max(1), p.argmax(1) == y; e = np.linspace(0, 1, bins + 1); s = 0.0
+    for lo, hi in zip(e[:-1], e[1:]):
+        k = (c > lo) & (c <= hi)
+        if k.any(): s += k.mean() * abs(ok[k].mean() - c[k].mean())
+    return s
+
+def report(p, y):                       # 정확도, NLL, ECE, 매크로 F1
+    yh = p.argmax(1)
+    nll = -np.log(np.clip(p[np.arange(len(y)), y], 1e-12, 1)).mean()
+    return dict(acc=(yh == y).mean(), nll=nll, ece=ece(p, y),
+                f1=f1_score(y, yh, average="macro"))
+
+proba = lambda m, X: m.predict(X, batch_size=512, verbose=0)
 ```
-```text
-Range train: 0.0 1.0
-Range test : 0.0 1.0
-Train sub: (40000, 32, 32, 3) (40000,)
-Valid    : (10000, 32, 32, 3) (10000,)
+
+```{.default}
+학습 (40000, 32, 32, 3) 검증 (10000, 32, 32, 3) 시험 (10000, 32, 32, 3)
+클래스별 시험 장수: [1000 1000 1000 1000 1000 1000 1000 1000 1000 1000]
+장치: torch / mps
+```
+
+원래 보고서의 '원본 이미지 보기' 셀에 해당하는 확인 하나를 덧붙인다. 학습 자료의 클래스별 장수다.
+
+```python
+# 원본 이미지 보기: 클래스마다 두 장씩
+print("클래스별 학습 장수:", np.bincount(y_train))
+```
+
+```{.default}
+클래스별 학습 장수: [5000 5000 5000 5000 5000 5000 5000 5000 5000 5000]
 ```
 
 ### CNN 모델 학습 및 평가
@@ -185,704 +203,739 @@ Valid    : (10000, 32, 32, 3) (10000,)
 ::: {.callout-note}
 ## Baseline CNN 구조 요약
 
-| 단계 | 구성 | 목적 |
-|------|------|------|
-| **합성곱 블록 1** | Conv2D(32, 3×3, ReLU) + MaxPooling | 저수준 특징(엣지, 색상) 추출 |
-| **합성곱 블록 2** | Conv2D(64, 3×3, ReLU) + MaxPooling | 중간 수준 특징 추출 |
-| **합성곱 블록 3** | Conv2D(128, 3×3, ReLU) + MaxPooling | 고수준 추상 특징 추출 |
-| **분류 헤드** | Flatten → Dense(128, ReLU) → Dropout(0.3) → Dense(10, softmax) | 클래스 확률 출력 |
+| 단계 | 구성 | 출력 모양 | 파라미터 | 목적 |
+|------|------|------|------|------|
+| **합성곱 블록 1** | Conv2D(32, 3×3, ReLU) + MaxPooling | 16×16×32 | 896 | 저수준 특징(가장자리, 색) |
+| **합성곱 블록 2** | Conv2D(64, 3×3, ReLU) + MaxPooling | 8×8×64 | 18,496 | 중간 수준 특징(모서리, 질감) |
+| **합성곱 블록 3** | Conv2D(128, 3×3, ReLU) + MaxPooling | 4×4×128 | 73,856 | 고수준 특징(부분) |
+| **분류 헤드** | Flatten(2,048) → Dense(128, ReLU) → Dropout(0.3) → Dense(10, softmax) | 10 | 263,562 | 위치별 특징을 조합해 클래스 확률 |
 
-**학습 설정**: Adam(lr=1e-3) · SparseCategoricalCrossentropy · EarlyStopping(patience=6) · ReduceLROnPlateau
+**학습 설정**: Adam(학습률 0.001) · SparseCategoricalCrossentropy · 배치 128 · 최대 30에폭 · EarlyStopping(검증 정확도, 참을성 6, 최고 가중치 복원) · ReduceLROnPlateau(검증 정확도, 참을성 2, 반감, 최소 $10^{-5}$)
+
+**눈여겨볼 점**: 전체 파라미터 356,810개 중 **74%(262,272개)가 Flatten 뒤의 Dense 한 층**에 있다. 합성곱 층 세 개를 다 합쳐도 93,248개다.
 :::
 
 **모델 학습**
 
-이 코드는 CIFAR-10 이미지 분류를 위한 기본형(Baseline) CNN을 구성하고, 학습용/검증용 데이터로 학습을 수행하는 전체 흐름을 담고 있다. 코드의 목적은 간단한 합성곱 신경망을 기준선 모델로 학습시켜 이후 개선 모델과 성능을 비교할 수 있도록 하는 것이다.
+기준 CNN은 합성곱-ReLU-최대 풀링 블록을 세 번 쌓고(채널 32→64→128), 마지막 특징 지도(4×4×128)를 Flatten으로 2,048개의 수로 편 뒤 은닉층 128개와 드롭아웃 0.3을 거쳐 softmax 10개로 확률을 낸다. 합성곱 층의 파라미터는 "필터 크기 × 입력 채널 × 출력 채널 + 편향"이다. 첫 층은 $3\times3\times3\times32+32=896$, 둘째 층은 $3\times3\times32\times64+64=18{,}496$, 셋째 층은 $3\times3\times64\times128+128=73{,}856$이다. 반면 Flatten 뒤의 Dense 층은 $2{,}048\times128+128=262{,}272$개로, 모형 전체의 4분의 3이다. 이 층은 "4×4 격자의 어느 칸에 어떤 특징이 있는가"를 클래스마다 따로 배운다. 사진의 위치 정보를 그대로 쓰는 셈이고, CIFAR-10처럼 물체가 대체로 가운데 있는 자료에서는 이것이 오히려 도움이 된다. 1.2.2절에서 개선 모형이 이 층을 전역 평균 풀링(GAP)으로 바꿀 때 무엇을 잃는지가 여기서 갈린다.
 
-1. 재현성 설정 및 세션 초기화
-   코드 첫 부분에서는 NumPy와 TensorFlow 관련 모듈을 불러온 뒤, SEED 값을 고정한다. tf.keras.backend.clear_session()으로 기존 그래프/모델 상태를 초기화하고, np.random.seed와 tf.random.set_seed를 통해 난수 생성이 가능한 한 동일하게 나오도록 설정한다. 이렇게 하면 같은 데이터와 같은 코드로 실행했을 때 모델 학습 결과가 크게 흔들리지 않도록 도움을 준다.
-
-2. 전처리/분할 변수 존재 여부 확인(안전장치)
-   이 코드는 학습에 필요한 x_train_sub, x_val, y_train_sub, y_val 변수가 이미 앞 셀에서 만들어졌다고 가정한다. 다만, 해당 변수가 현재 런타임에 없을 경우를 대비하여 if "x_train_sub" not in globals(): 조건문을 두고 있다.
-   조건이 참이면, 원본 학습/테스트 이미지(x_train_raw, x_test_raw)를 0~1 범위로 정규화한 뒤(train과 test를 각각 float32로 변환 후 255로 나눔), train_test_split을 이용해 학습용(train_sub)과 검증용(val)을 8:2 비율로 분리한다. 이때 stratify=y_train을 사용하여 클래스 비율이 학습/검증에 유사하게 유지되도록 한다.
-
-3. Baseline CNN 구조 정의(build_baseline_cnn)
-   build_baseline_cnn 함수는 입력 이미지(32×32×3)를 받아 10개 클래스에 대한 확률(softmax)을 출력하는 CNN 모델을 만든다.
-   모델의 합성곱 블록은 Conv2D(3×3, same padding, ReLU)와 MaxPooling2D를 반복하는 형태로 구성된다.
-   구체적으로는 32채널 → 64채널 → 128채널 순으로 특성 맵의 채널 수를 늘리며, 각 단계에서 풀링으로 공간 해상도를 줄여가면서 더 추상적인 특징을 학습한다.
-   이후 Flatten으로 2차원 특성맵을 1차원 벡터로 펼친 뒤 Dense(128, ReLU)로 분류에 필요한 표현을 만들고, Dropout(0.3)으로 과적합을 완화한다. 마지막 Dense(num_classes, softmax) 층은 10개 클래스에 대한 사후확률(모델이 추정한 클래스 확률)을 출력한다.
-
-4. 컴파일(최적화/손실/평가지표)
-   model.compile 단계에서는 Adam(학습률 1e-3)을 사용하고, 다중분류에 표준적으로 쓰이는 SparseCategoricalCrossentropy 손실을 사용한다. 라벨이 원-핫 인코딩이 아니라 정수 클래스(0~9)이므로 sparse 버전의 손실함수를 선택한 것이다. 평가지표는 accuracy를 사용해 분류 정확도를 모니터링한다.
-
-5. 콜백 설정(ReduceLROnPlateau, EarlyStopping)
-   cb_baseline에는 두 가지 콜백이 들어 있다.
-
-* ReduceLROnPlateau: 검증 정확도(val_accuracy)가 개선되지 않으면 학습률을 factor=0.5만큼 줄여 더 미세한 탐색을 유도한다. patience=2는 2번 연속 개선이 없을 때 학습률을 낮춘다는 의미이며, min_lr=1e-5로 학습률 하한을 둔다.
-* EarlyStopping: 검증 정확도 기준으로 성능 향상이 일정 기간 없으면 학습을 조기 종료한다. patience=6은 6 epoch 동안 개선이 없으면 멈춘다는 의미이며, restore_best_weights=True는 가장 성능이 좋았던 시점의 가중치를 마지막에 복원한다.
-
-6. 학습 실행(fit)
-   baseline_cnn.fit에서는 학습 데이터(x_train_sub, y_train_sub)로 모델을 학습하고, validation_data=(x_val, y_val)로 매 epoch마다 검증 성능을 계산한다. epochs=30은 최대 반복 횟수이며, 실제로는 EarlyStopping 조건이 먼저 만족되면 30보다 빨리 종료될 수 있다. batch_size=128은 한 번의 업데이트에 사용하는 샘플 묶음 크기이며, 값이 클수록 학습은 빠를 수 있으나 메모리 사용량이 증가한다.
-   학습 결과는 hist_baseline에 저장되어 epoch별 train/val loss와 accuracy 변화 추이를 이후에 그래프로 확인할 수 있다.
-
-정리하면, 이 Baseline CNN 코드는 (재현성 설정) → (데이터 정규화 및 학습/검증 분할 보장) → (간단한 CNN 모델 설계) → (표준 손실함수/최적화로 컴파일) → (학습률 조정과 조기 종료로 학습 안정화) → (학습 수행)이라는 흐름으로 구성되어 있으며, 개선 모델 대비 비교 기준선을 만들기 위한 목적에 맞게 설계되어 있다.
+`padding="same"`은 사진 가장자리에 0을 덧대어 합성곱 뒤에도 크기를 유지한다. 최대 풀링은 2×2 칸에서 가장 큰 값만 남겨 가로세로를 반으로 줄인다. 풀링을 거칠 때마다 다음 층의 3×3 필터가 원래 사진에서 보는 영역(수용 영역)이 넓어진다. 세 블록을 지난 뒤 4×4 격자의 한 칸은 원래 사진의 약 22×22 픽셀 영역에서 온 정보를 담는다(실습문제 12). 학습 설정은 원래와 같다. 학습률 감소는 검증 정확도가 2에폭 동안 나아지지 않으면 학습률을 반으로 줄이고, 조기 종료는 6에폭 동안 나아지지 않으면 멈추고 최고였던 에폭의 가중치를 되살린다.
 
 ```python
-import numpy as np
-import tensorflow as tf
-from tensorflow import keras
-from tensorflow.keras import layers
-
-SEED = 42
-tf.keras.backend.clear_session()
-np.random.seed(SEED)
-tf.random.set_seed(SEED)
-
-# (안전장치) 전처리/분할 변수가 없으면 여기서 만들어줌
-if "x_train_sub" not in globals():
-    from sklearn.model_selection import train_test_split
-
-    x_train = x_train_raw.astype("float32") / 255.0
-    x_test  = x_test_raw.astype("float32") / 255.0
-
-    x_train_sub, x_val, y_train_sub, y_val = train_test_split(
-        x_train, y_train, test_size=0.2, random_state=SEED, stratify=y_train
-    )
-
-# (Baseline) Conv-ReLU-Pool 중심 + (Flatten) + Softmax
-num_classes = 10
-input_shape = (32, 32, 3)
-
-def build_baseline_cnn():
-    inputs = keras.Input(shape=input_shape)
-    x = inputs
-
-    # (선택) 데이터 증강을 Baseline에는 "빼는" 게 비교가 깔끔합니다.
-    # 만약 넣고 싶으면 아래 2줄 주석 해제하고, data_augmentation 변수가 있어야 합니다.
-    # if "data_augmentation" in globals():
-    #     x = data_augmentation(x)
-
-    x = layers.Conv2D(32, 3, padding="same", activation="relu")(x)
-    x = layers.MaxPooling2D()(x)
-
-    x = layers.Conv2D(64, 3, padding="same", activation="relu")(x)
-    x = layers.MaxPooling2D()(x)
-
-    x = layers.Conv2D(128, 3, padding="same", activation="relu")(x)
-    x = layers.MaxPooling2D()(x)
-
-    x = layers.Flatten()(x)
-    x = layers.Dense(128, activation="relu")(x)
-    x = layers.Dropout(0.3)(x)
-    outputs = layers.Dense(num_classes, activation="softmax")(x)
-
-    model = keras.Model(inputs, outputs, name="baseline_cnn")
-    model.compile(
-        optimizer=keras.optimizers.Adam(1e-3),
-        loss=keras.losses.SparseCategoricalCrossentropy(),
-        metrics=["accuracy"],
-    )
-    return model
-
-baseline_cnn = build_baseline_cnn()
-baseline_cnn.summary()
-
-cb_baseline = [
-    keras.callbacks.ReduceLROnPlateau(
-        monitor="val_accuracy", mode="max",
-        factor=0.5, patience=2, min_lr=1e-5, verbose=1
-    ),
-    keras.callbacks.EarlyStopping(
-        monitor="val_accuracy", mode="max",
-        patience=6, restore_best_weights=True
-    ),
-]
-
-hist_baseline = baseline_cnn.fit(
-    x_train_sub, y_train_sub,
-    validation_data=(x_val, y_val),
-    epochs=30,
-    batch_size=128,
-    callbacks=cb_baseline,
-    verbose=1
-)
+# 원래 보고서 다시 돌리기 (1): Baseline CNN, 배치 128, 최대 30에폭
+base = build_baseline(); print("파라미터", base.count_params())
+H1, t1 = train(base, epochs=30, batch=128, patience=6)
+print(f"학습 {len(H1)}에폭, {t1:.0f}초 | 최고 검증 정확도 {H1.val_accuracy.max():.4f}"
+      f" ({H1.val_accuracy.argmax() + 1}에폭)")
+print(H1.iloc[[0, 4, 9, 14, 19, len(H1) - 1]][["accuracy", "val_accuracy",
+      "val_loss", "learning_rate"]].round(4).to_string())
+P_base = proba(base, x_test); R1 = report(P_base, y_test)
+print("시험:", {k: round(float(v), 4) for k, v in R1.items()})
 ```
-이번 Baseline CNN 모델은 CIFAR-10(32×32×3) 이미지를 입력으로 받아, Conv–ReLU–MaxPool 블록을 3회(채널 32→64→128) 반복한 뒤 Flatten → Dense(128) → Dropout(0.3) → Softmax(10)로 분류하는 구조로 설계되었다. 전체 파라미터 수는 356,810개(약 1.36MB)이며, 모두 학습 가능한(trainable) 파라미터로 구성되어 있다.
 
-학습은 초기 학습률 1e-3(Adam)로 시작되었다. Epoch 1에서는 정확도 0.2787, 검증 정확도 0.5203으로 출발했지만, 초반 몇 epoch 동안 손실이 빠르게 감소하며 성능이 급격히 향상되었다. Epoch 2~6 구간에서 훈련 정확도는 약 0.50 → 0.69로 상승했고, 검증 정확도도 0.59 → 0.71 수준까지 안정적으로 증가하면서 모델이 기본적인 특징(에지/텍스처 등)을 빠르게 학습하는 모습을 보였다.
-
-이후 Epoch 7~10에서는 훈련 정확도는 계속 상승(약 0.72 → 0.77)했지만, 검증 정확도는 0.71~0.718 부근에서 정체되는 양상이 나타났다. 이에 따라 Epoch 11에서 ReduceLROnPlateau가 동작해 학습률이 0.001 → 0.0005로 감소했고, 이는 ‘큰 보폭 학습’에서 ‘미세 조정’ 단계로 전환되었음을 의미한다. 학습률 감소 이후 Epoch 12~14 구간에서 검증 정확도는 다시 개선되어 최고 약 0.7454까지 상승했다.
-
-그러나 Epoch 15 이후부터는 훈련 정확도가 0.84 → 0.90+로 꾸준히 오르는 반면, 검증 정확도는 0.74~0.75대에서 큰 폭으로 개선되지 않고 오히려 미세한 등락을 반복했다. 이 구간에서 검증 손실(val_loss)이 0.78대에서 0.85대로 다소 증가하는 흐름도 보였는데, 이는 학습 데이터에는 더 잘 맞추지만 일반화 성능은 크게 좋아지지 않는, 즉 과적합의 신호로 해석할 수 있다.
-
-검증 정확도의 정체가 반복되면서 학습률은 추가로 여러 차례 감소했다(예: Epoch 16: 0.0005→0.00025, Epoch 19: 0.00025→0.000125, Epoch 23: 0.000125→6.25e-5, Epoch 25: 6.25e-5→3.125e-5, Epoch 28: 3.125e-5→1.5625e-5). 이러한 단계적 학습률 감소는 큰 개선이 나오지 않는 상황에서 파라미터를 더 세밀하게 조정하여 성능을 ‘조금씩’ 끌어올리는 역할을 한다. 최종적으로 Epoch 30에서 훈련 정확도는 0.9080, 검증 정확도는 0.7578을 기록하며 학습이 마무리되었다.
-
-정리하면, 본 학습 과정은 (1) 초반 빠른 수렴으로 기본 성능 확보 → (2) 중반 검증 성능 정체 발생 → (3) 학습률을 단계적으로 낮추며 미세 조정 → (4) 훈련 성능은 계속 상승하지만 검증 성능은 0.75대에서 제한되는 형태로 진행되었다. 따라서 Baseline CNN은 CIFAR-10에서 준수한 성능(검증 약 0.76)을 보였으나, 후반부 과적합 경향을 줄이기 위해서는 데이터 증강 강화, 정규화(BN), L2 규제, GAP 기반 헤드 등 추가 개선이 필요함을 시사한다.
-
-```text
-Model: "baseline_cnn"
-┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
-┃ Layer (type)                    ┃ Output Shape           ┃       Param # ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
-│ input_layer (InputLayer)        │ (None, 32, 32, 3)      │             0 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ conv2d (Conv2D)                 │ (None, 32, 32, 32)     │           896 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ max_pooling2d (MaxPooling2D)    │ (None, 16, 16, 32)     │             0 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ conv2d_1 (Conv2D)               │ (None, 16, 16, 64)     │        18,496 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ max_pooling2d_1 (MaxPooling2D)  │ (None, 8, 8, 64)       │             0 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ conv2d_2 (Conv2D)               │ (None, 8, 8, 128)      │        73,856 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ max_pooling2d_2 (MaxPooling2D)  │ (None, 4, 4, 128)      │             0 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ flatten (Flatten)               │ (None, 2048)           │             0 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense (Dense)                   │ (None, 128)            │       262,272 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dropout (Dropout)               │ (None, 128)            │             0 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense_1 (Dense)                 │ (None, 10)             │         1,290 │
-└─────────────────────────────────┴────────────────────────┴───────────────┘
- Total params: 356,810 (1.36 MB)
- Trainable params: 356,810 (1.36 MB)
- Non-trainable params: 0 (0.00 B)
-Epoch 1/30
-313/313 ━━━━━━━━━━━━━━━━━━━━ 109s 336ms/step - accuracy: 0.2787 - loss: 1.9401 - val_accuracy: 0.5203 - val_loss: 1.3502 - learning_rate: 0.0010
-Epoch 2/30
-(중간 생략)
-Epoch 30/30
-313/313 ━━━━━━━━━━━━━━━━━━━━ 91s 289ms/step - accuracy: 0.9080 - loss: 0.2692 - val_accuracy: 0.7578 - val_loss: 0.8503 - learning_rate: 1.5625e-05
+```{.default}
+파라미터 356810
+학습 30에폭, 230초 | 최고 검증 정확도 0.7594 (29에폭)
+    accuracy  val_accuracy  val_loss  learning_rate
+0     0.3645        0.5091    1.3531         0.0010
+4     0.6680        0.6717    0.9292         0.0010
+9     0.7632        0.7373    0.7755         0.0010
+14    0.8185        0.7454    0.7699         0.0010
+19    0.8937        0.7499    0.8796         0.0005
+29    0.9416        0.7564    0.9916         0.0001
+시험: {'acc': 0.7552, 'nll': 1.0236, 'ece': 0.1323, 'f1': 0.7554}
 ```
+
+재현 결과는 원래 보고서와 거의 같다. 시험 정확도는 원래 0.7531, 재현 0.7552이고, 최고 검증 정확도도 0.7578 대 0.7594로 비슷하다. 30에폭을 다 썼고 최고 검증 정확도는 29에폭에 나왔으니 조기 종료는 일어나지 않았다. 학습 곡선은 원래 보고서가 설명한 그대로다. 처음 10에폭 동안 학습·검증 정확도가 함께 오르다가(10에폭 검증 0.737), 그 뒤로 학습 정확도는 0.94까지 계속 오르는데 검증 정확도는 0.75 근처에 머문다. 같은 시기에 **검증 손실은 15에폭의 0.770에서 30에폭의 0.992로 오른다.** 정확도는 그대로인데 손실이 오른다는 것은 모형이 맞히는 사진 수는 같은데 틀리는 사진에 점점 더 높은 확신을 준다는 뜻이다. 학습률을 여러 번 반으로 줄여 마지막에는 $10^{-4}$ 아래까지 내려갔지만, 이것이 막은 것은 정확도의 하락이지 과신의 증가가 아니다. 원래 보고서는 이 구간을 "과적합의 신호"라고 바르게 읽었다. 이 장의 평가 출력은 그 신호의 크기를 숫자로 보여 준다. 시험 NLL 1.024와 ECE 0.132는, 이 모형의 확률을 그대로 믿으면 안 된다는 뜻이다(1.2.3절의 온도 스케일링).
+
+조기 종료의 기준을 검증 **정확도**로 둔 것도 이 결과에 한몫했다. 검증 손실을 기준으로 했다면 15에폭 근처에서 멈췄을 것이고, 정확도는 거의 같으면서 확률은 훨씬 덜 과신했을 것이다. 정확도는 0과 1로 끊긴 지표라 작은 개선을 잘 보지 못하고 과신을 전혀 보지 못한다. 확률을 쓸 계획이 있다면 조기 종료와 모형 선택은 검증 손실(NLL)로 하는 편이 낫다. 이 장의 실험은 원래 보고서와의 비교를 위해 검증 정확도 기준을 그대로 두었다.
 
 **평가결과**
 
-```python
-import pandas as pd
-from sklearn.metrics import confusion_matrix, classification_report, accuracy_score
+원래 보고서는 시험 정확도, 혼동행렬, 분류 리포트를 출력하고 클래스별 성능과 주요 혼동을 꼼꼼히 해석했다. 그 해석은 지금 봐도 정확하다. 차량(자동차, 트럭)과 배는 잘 맞히고, 고양이가 가장 어렵고, 새·개·사슴이 그다음이며, 고양이와 개가 서로 가장 많이 섞이고(원래 145건과 165건), 자동차와 트럭, 비행기와 배, 사슴과 말이 그 뒤를 잇는다. 아래 그림은 재현한 기준 모형의 혼동행렬을 행 비율(%)로 그린 것이다. 대각선 밖에서 가장 진한 칸들이 원래 보고서가 짚은 쌍과 같다. 클래스별 재현율과 가장 많이 섞이는 쌍의 수치는 1.2.3절의 출력에 있다.
 
-# 1) Test accuracy
-loss, acc = baseline_cnn.evaluate(x_test, y_test, verbose=0)
-print(f"[Baseline CNN] Test accuracy: {acc:.4f}")
+![재현한 Baseline CNN의 혼동행렬(행 비율, %). 4% 이상인 칸만 숫자를 적었다. 고양이↔개, 자동차↔트럭, 비행기↔배, 사슴↔말이 주된 혼동이다.](images/ic_confusion.svg){fig-align="center" width="70%"}
 
-# 2) Prediction
-y_prob = baseline_cnn.predict(x_test, batch_size=256, verbose=0)
-y_pred = np.argmax(y_prob, axis=1)
-
-# 3) Confusion Matrix (DataFrame)
-cm = confusion_matrix(y_test, y_pred)
-cm_df = pd.DataFrame(
-    cm,
-    index=[f"True_{c}" for c in class_names],
-    columns=[f"Pred_{c}" for c in class_names],
-)
-print("\n[Baseline CNN] Confusion Matrix")
-display(cm_df)
-
-# 4) Classification Report
-print("\n[Baseline CNN] Classification Report")
-print(classification_report(
-    y_test, y_pred,
-    target_names=class_names,
-    digits=4,
-    zero_division=0
-))
-```
-이번 Baseline CNN은 CIFAR-10 테스트셋에서 정확도 0.7531을 기록했습니다. 테스트 데이터가 각 클래스당 1000장으로 균등하므로, 전체 정확도 75.31%는 “10개 중 7~8개는 맞추는 수준”으로 해석할 수 있고, 클래스별 성능 차이(어떤 클래스가 특히 어려운지)가 결과 해석에서 핵심이 됩니다.
-
-분류 리포트의 macro avg와 weighted avg가 거의 동일한 값(precision 0.7534, recall 0.7531, f1 0.7531)으로 나온 이유도 바로 클래스가 균형이기 때문입니다. 즉, 특정 클래스가 데이터 수가 많아서 평균을 끌어올리거나(또는 끌어내리거나) 하는 효과가 거의 없고, 클래스별 성능을 공평하게 반영한 macro 지표가 전체 성능의 대표값으로 봐도 무방합니다.
-
-클래스별로 보면 automobile(정밀도 0.8660, 재현율 0.8530, F1 0.8594), ship(0.8604/0.8570/0.8587), truck(0.8451/0.8290/0.8370), horse(0.7994/0.7770/0.7880), frog(0.7854/0.8160/0.8004), airplane(0.7696/0.8050/0.7869)는 비교적 안정적으로 맞추는 편입니다. 반면 cat(0.5778/0.5870/0.5823)이 가장 어려웠고, bird(0.6636/0.6510/0.6572), dog(0.6680/0.6580/0.6630)도 상대적으로 낮은 성능을 보입니다. 전형적으로 배경 다양성이 크고, 형태가 비슷하거나(고양이-개), 시각적 단서가 작게 나타나는 클래스(새 등)에서 성능이 떨어진 패턴입니다.
-
-혼동행렬을 보면 어떤 실수가 많이 발생하는지 더 구체적으로 확인됩니다.
-
-cat ↔ dog 혼동이 가장 두드러집니다.
-고양이를 개로 예측한 사례가 145건이고(True_cat → Pred_dog), 개를 고양이로 예측한 사례가 165건(True_dog → Pred_cat)입니다. 즉, cat 클래스의 낮은 정밀도/재현율은 “개로 빨려 들어가는” 오분류가 큰 비중을 차지합니다. CIFAR-10의 해상도(32×32) 특성상 얼굴/귀/무늬 같은 미세 특징이 약해지고, 포즈와 배경의 영향이 커져서 이런 혼동이 쉽게 생깁니다.
-
-automobile ↔ truck 혼동이 큽니다.
-자동차를 트럭으로 74건, 트럭을 자동차로 56건 잘못 예측했습니다. 두 클래스는 모두 도로/차량이라는 공통 배경과 형태적 유사성이 있고, 특히 작은 이미지에서 화물칸/차체 비율 같은 단서가 흐려지면 상호 혼동이 잦아집니다. 그럼에도 두 클래스의 F1이 높은 것은, 큰 틀에서 “차량 계열은 잘 잡되 서로 헷갈리는” 성격을 보여준다고 해석할 수 있습니다.
-
-bird는 다양한 동물/자연 클래스와 넓게 섞입니다.
-새를 사슴으로 80건, 비행기로 63건, 개로 54건, 고양이로 50건, 개구리로 52건 등 오분류가 여러 방향으로 분산되어 있습니다. 이는 bird 클래스가 배경(하늘, 나뭇가지, 풀숲 등)에 따라 시각적 단서가 달라지고, 실루엣이 작거나 흐릿할 때 다른 클래스의 질감/색상 단서에 의해 흔들리기 쉬움을 시사합니다.
-
-deer는 horse/bird/cat 쪽으로 자주 새어 나갑니다.
-사슴을 말로 63건, 새로 63건, 고양이로 59건, 개구리로 52건 오분류했습니다. 특히 사슴-말은 다리/체형 실루엣이 비슷하게 잡히는 경우가 있고, 풀밭 배경이 공통으로 나타나는 경우도 많아 혼동이 증가합니다.
-
-airplane과 ship도 서로 및 bird와 혼동합니다.
-비행기는 새(50건)와 배(42건)로, 배는 비행기(59건)로 비교적 자주 잘못 예측됩니다. 물체가 작게 나타나거나 배경이 단순할 때(하늘/바다) 텍스처보다 형태 단서에 의존하게 되고, 그 형태 단서가 부족하면 이런 혼동이 생기기 쉽습니다.
-
-frog는 상대적으로 강하지만, cat/bird와 혼동이 남아 있습니다.
-개구리는 재현율이 0.816으로 높은 편(816건 정답)인데, 고양이(66건)와 새(48건)로의 오분류가 주된 실패 양상입니다. 즉, “개구리를 놓치는 경우”가 완전히 없지는 않지만, 다른 취약 클래스(cat, bird)만큼 구조적으로 무너지진 않습니다.
-
-정리하면, 이 모델은 차량(automobile/truck), 배(ship), 자동차/트럭, 그리고 비교적 형태가 뚜렷한 클래스에서 강점을 보이고, cat-dog처럼 미세 특징이 중요한 클래스, bird처럼 배경/포즈 변동이 큰 클래스에서 약점을 보입니다. 따라서 후속 개선을 한다면 cat·dog·bird·deer 쪽 성능을 올리는 방향(더 강한 데이터 증강, 정규화/규제 기법, 더 깊은 모델 또는 BN/GAP/Residual 계열, 학습률 스케줄, label smoothing 등)이 전체 성능을 끌어올리는 데 가장 효과적일 가능성이 큽니다.
-
-```text
-[Baseline CNN] Test accuracy: 0.7531
-[Baseline CNN] Confusion Matrix
-Pred_airplane	Pred_automobile	Pred_bird	Pred_cat	Pred_deer	Pred_dog	Pred_frog	Pred_horse	Pred_ship	Pred_truck
-True_airplane	805	16	50	17	24	7	9	5	42	25
-True_automobile	16	853	8	6	3	4	13	4	19	74
-True_bird	63	10	651	50	80	54	52	28	8	4
-True_cat	21	8	65	587	51	145	64	30	18	11
-True_deer	17	3	63	59	698	34	52	63	9	2
-True_dog	16	4	37	165	41	658	18	47	7	7
-True_frog	5	3	48	66	29	17	816	4	6	6
-True_horse	12	2	41	31	65	54	6	777	3	9
-True_ship	59	30	8	16	6	5	2	3	857	14
-True_truck	32	56	10	19	2	7	7	11	27	829
-[Baseline CNN] Classification Report
-              precision    recall  f1-score   support
-
-    airplane     0.7696    0.8050    0.7869      1000
-  automobile     0.8660    0.8530    0.8594      1000
-        bird     0.6636    0.6510    0.6572      1000
-         cat     0.5778    0.5870    0.5823      1000
-        deer     0.6987    0.6980    0.6983      1000
-         dog     0.6680    0.6580    0.6630      1000
-        frog     0.7854    0.8160    0.8004      1000
-       horse     0.7994    0.7770    0.7880      1000
-        ship     0.8604    0.8570    0.8587      1000
-       truck     0.8451    0.8290    0.8370      1000
-
-    accuracy                         0.7531     10000
-   macro avg     0.7534    0.7531    0.7531     10000
-weighted avg     0.7534    0.7531    0.7531     10000
-```
+원래 해석에서 하나는 고쳐야 한다. 보고서는 "macro avg와 weighted avg가 거의 동일한 값(precision 0.7534, recall 0.7531, f1 0.7531)으로 나온 이유도 바로 클래스가 균형이기 때문"이라고 바르게 쓴 뒤, 1.2.3절의 비교표에서는 "macro/weighted F1이 accuracy와도 비슷하다는 점은 Baseline 모델이 특정 클래스에만 편향되지 않고 전반적으로 비교적 고르게 분류하고 있음을 시사한다"고 했다. 앞 문장은 맞고 뒤 문장은 틀리다. 시험 자료가 클래스마다 정확히 1,000장이면, 가중 평균의 가중치가 모두 같으므로 **가중 평균은 정의상 매크로 평균과 같다.** 또 클래스 $k$의 재현율은 $TP_k/1000$이므로 매크로 재현율은 $\sum_k TP_k/10{,}000$, 즉 **정의상 정확도와 같다.** 원래 표의 recall 0.7531이 정확도 0.7531과 끝자리까지 같은 것은 산수다. 모형이 한쪽으로 쏠려 있어도 이 두 등식은 그대로 성립한다. 개선 모형의 경우 매크로 재현율 0.4845가 정확도 0.4845와 같지만 예측의 3분의 1 가까이가 개구리로 쏠려 있었다. 쏠림을 보려면 매크로 **정밀도**나 F1(개선 모형에서 0.5519와 0.4493), 또는 예측 클래스의 분포를 봐야 한다.
 
 **사후확률 출력**
-```python
-import numpy as np
-import pandas as pd
 
-# ✅ (중요) 학습한 모델 변수가 baseline_cnn인지 확인!
-# - baseline_cnn.fit(...) 끝난 뒤 실행하세요.
-# - x_test는 이미 0~1 정규화된 float32여야 합니다.
+원래 보고서는 시험 사진마다 10개 클래스의 softmax 확률, 최대확률, 상위 3개 클래스와 그 확률을 표로 보여 주었다. 확률의 합이 1(0.99999994처럼 부동소수점 오차 안에서)인지 확인한 것도 좋은 점검이다. 원래 표의 셋째 사진(실제 배)은 자동차 0.575, 비행기 0.182, 배 0.177로 틀렸지만 정답이 3위 안에 있었다. 이런 사진은 "상위 3개 중에 정답이 있는 비율(top-3 정확도)"이나 "확신이 낮으면 사람에게 넘기는" 규칙으로 구제할 수 있다.
 
-# 1) 테스트셋 사후확률 (N, 10)
-proba = baseline_cnn.predict(x_test, batch_size=256, verbose=0)
-print("proba shape:", proba.shape, "| row sum (first 3):", proba[:3].sum(axis=1))
+그런데 사후확률을 출력하는 것과 그 확률을 믿는 것은 다른 일이다. 위 재현 결과에서 기준 모형의 ECE는 0.132였다. 모형이 "90% 확신"이라고 한 사진들의 실제 정답률이 그보다 훨씬 낮다는 뜻이다. 원래 표의 둘째 사진(배)이 받은 0.999983 같은 값도, 이 모형이 0.99 넘는 확신을 준 사진 전체의 정답률과 비교해 보기 전에는 "거의 확실하다"고 읽으면 안 된다. 확률의 눈금을 바로잡는 온도 스케일링은 1.2.3절에서 한다.
 
-# 2) 예측 클래스 / 최대확률
-pred = np.argmax(proba, axis=1)
-conf = np.max(proba, axis=1)
-
-# 3) Top-3 클래스/확률 뽑기
-top3_idx = np.argsort(-proba, axis=1)[:, :3]
-top3_cls = np.vectorize(lambda i: class_names[i])(top3_idx)
-
-top3_prob = np.take_along_axis(proba, top3_idx, axis=1)
-
-# 4) 요약 테이블 (원하시면 row_id도 붙여드릴 수 있어요)
-df_post = pd.DataFrame({
-    "y_true": y_test,
-    "true_class": [class_names[i] for i in y_test],
-    "y_pred": pred,
-    "pred_class": [class_names[i] for i in pred],
-    "p_max": conf,
-    "top1": top3_cls[:,0], "p1": top3_prob[:,0],
-    "top2": top3_cls[:,1], "p2": top3_prob[:,1],
-    "top3": top3_cls[:,2], "p3": top3_prob[:,2],
-})
-
-display(df_post.head(5))
-
-# 5) (선택) 10개 클래스 확률까지 다 펼친 표(크니까 일부만 미리보기)
-df_proba_full = pd.DataFrame(proba, columns=[f"p_{c}" for c in class_names])
-display(df_proba_full.head(5))
-
-# 6) (선택) CSV로 저장
-# df_out = pd.concat([df_post, df_proba_full], axis=1)
-# df_out.to_csv("baseline_posterior_test.csv", index=False)
-# print("saved:", "baseline_posterior_test.csv")
-```
-
-```text
-proba shape: (10000, 10) | row sum (first 3): [1.         0.99999994 0.9999998 ]
-y_true	true_class	y_pred	pred_class	p_max	top1	p1	top2	p2	top3	p3
-0	3	cat	3	cat	0.858937	cat	0.858937	dog	0.138064	ship	2.706298e-03
-1	8	ship	8	ship	0.999983	ship	0.999983	automobile	0.000016	airplane	6.444214e-07
-2	8	ship	1	automobile	0.575449	automobile	0.575449	airplane	0.181981	ship	1.770541e-01
-3	0	airplane	0	airplane	0.978334	airplane	0.978334	ship	0.018194	automobile	2.495502e-03
-4	6	frog	6	frog	0.709844	frog	0.709844	cat	0.284362	deer	4.154720e-03
-
-p_airplane	p_automobile	p_bird	p_cat	p_deer	p_dog	p_frog	p_horse	p_ship	p_truck
-0	8.775511e-06	3.007165e-05	1.263697e-04	8.589367e-01	4.273423e-07	1.380642e-01	8.442276e-05	4.002472e-05	2.706298e-03	2.676775e-06
-1	6.444214e-07	1.604075e-05	1.157150e-11	4.172198e-10	4.067237e-15	1.935446e-12	6.580451e-13	9.225259e-15	9.999833e-01	1.616474e-09
-2	1.819807e-01	5.754491e-01	3.163953e-04	3.293752e-03	1.416876e-04	1.367454e-03	5.368760e-05	3.820267e-03	1.770541e-01	5.652267e-02
-3	9.783342e-01	2.495502e-03	2.775183e-04	1.507238e-05	1.984747e-04	7.650324e-08	8.786704e-06	1.045343e-09	1.819358e-02	4.767261e-04
-4	1.966741e-10	7.218498e-08	1.572623e-03	2.843625e-01	4.154720e-03	6.576478e-05	7.098442e-01	1.100643e-08	3.614207e-08	7.421475e-08
-```
 
 #### Improved CNN
 
 ::: {.callout-note}
 ## Improved CNN의 설계 전략
 
-**속도 개선**
-- `WIDTH_MULT`로 채널 폭 축소 → FLOPs 감소
-- 블록당 합성곱 1회로 경량화
-- `tf.data` cache/prefetch → 입력 파이프라인 병목 완화
-- Mixed precision → GPU 연산·메모리 효율 개선
+**속도 개선** (원래 의도와 이번 확인)
+
+- `WIDTH_MULT=0.75`로 채널 폭 축소 → 연산량은 약 0.56배가 되지만 파라미터도 112,106개에서 63,730개로 줄어 표현력이 함께 준다.
+- 블록당 합성곱 1회 → 빠르지만 마지막 특징 하나가 보는 영역(수용 영역)이 22×22 픽셀에 그친다. 블록당 2회면 36×36으로 사진 전체를 덮는다.
+- `tf.data`의 cache/prefetch → 입력 병목은 줄지만 `shuffle` 뒤의 `cache`는 배치 순서를 첫 에폭에 고정한다.
+- Mixed precision → NVIDIA GPU에서만 의미가 있다. CPU·Apple GPU에서는 켜지 않는 편이 안전하다.
+- `steps_per_epoch=200` → 실제 배치가 157개라 **아무것도 제한하지 않았다.**
 
 **일반화 개선**
-- BatchNormalization → 학습 안정화
-- L2 가중치 감쇠 + Dropout → 과적합 완화
-- 데이터 증강(RandomFlip/Rotation/Zoom) 적용
-- **Flatten 대신 GAP** → 파라미터 수 대폭 감소
 
-**핵심 차이**: Baseline은 Flatten, Improved는 Global Average Pooling(GAP) 사용
+- BatchNormalization → 학습 안정화, 더 큰 학습률 허용
+- L2 가중치 감쇠($10^{-4}$) + Dropout(0.2/0.4) → 과적합 완화
+- 데이터 증강(RandomFlip/Rotation/Zoom) → 단, `RandomRotation(0.1)`은 **±36°**
+- **Flatten 대신 GAP** → 분류 헤드의 파라미터가 263,562개에서 18,186개(폭 1.0 기준, Dense 128 + BN + Dense 10)로 줄지만 위치 정보를 버린다
+
+**핵심 차이**: Baseline은 Flatten으로 "어느 칸에 어떤 특징"을 쓰고, Improved는 GAP로 "어떤 특징이 얼마나"만 쓴다. GAP는 그 앞의 합성곱이 사진 전체를 볼 만큼 깊어야 제값을 한다.
 :::
 
-본 개선형 CNN은 baseline_cnn 대비 정확도를 유지하면서 학습 시간을 줄이기 위해 계산량과 학습 병목을 동시에 축소한 설계이다. 속도 측면에서는 (i) WIDTH_MULT로 채널 폭을 줄여 합성곱 연산량을 직접 감소시키고, (ii) 블록당 합성곱을 1회로 경량화하여 레이어 수 대비 FLOPs를 낮추며, (iii) tf.data의 cache/prefetch로 입력 파이프라인 병목을 줄이고, (iv) mixed precision을 통해 GPU에서 연산과 메모리 효율을 개선하며, (v) steps_per_epoch/validation_steps로 에폭당 처리 스텝을 제한해 학습 시간을 상한 관리하는 구조이다. 
+원래 보고서의 개선 모형은 두 목표를 함께 노렸다. 학습 시간을 줄이는 것과 일반화를 높이는 것이다. 속도 쪽의 수단은 채널 폭 축소, 블록당 합성곱 1회, 입력 파이프라인의 캐시와 미리 가져오기, 혼합 정밀도, 에폭당 스텝 상한이었다. 일반화 쪽의 수단은 배치 정규화, L2 규제, 드롭아웃, 데이터 증강, 전역 평균 풀링이었다. 수단 하나하나는 모두 표준적이다. 배치 정규화(Ioffe와 Szegedy, 2015)는 층마다 활성값을 표준화해 깊은 망의 학습을 안정시키고, GAP(Lin 외, 2014, Network in Network)는 마지막 특징 지도를 채널별로 평균 내 Flatten의 거대한 Dense 층을 없앤다. ResNet 이후 거의 모든 이미지 모형이 이 조합을 쓴다.
 
-일반화 측면에서는 BatchNormalization과 L2 가중치 감쇠, Dropout, 데이터 증강이 과적합을 완화하고, Flatten 대신 GAP를 사용해 파라미터 수를 줄여 작은 이미지 분류에서의 안정적인 일반화에 기여하는 구성이다.
+문제는 수단들이 서로 부딪혔다는 데 있다. 속도를 위해 깊이와 폭을 줄인 것이 GAP의 전제를 무너뜨렸다. GAP 뒤의 분류층은 채널마다 평균 하나만 받는다. 그러므로 "이 사진에 고양이 얼굴이 있다"는 판단이 이미 합성곱 층 안에서, 사진의 넓은 영역을 보고 끝나 있어야 한다. 블록당 합성곱이 한 번이면 마지막 특징 하나는 22×22 픽셀만 본다. 32×32 사진의 절반 남짓이다. 이런 특징을 평균 내면 남는 것은 "털 같은 질감이 얼마나 많은가", "초록과 갈색 얼룩이 얼마나 많은가" 같은 국소 질감의 양이다. Baseline도 수용 영역은 22×22로 같지만, Flatten 뒤의 Dense 층이 4×4 격자의 위치별 특징을 조합해 부족한 시야를 메운다. 개선 모형은 시야를 줄이고 동시에 그 보완 장치까지 떼어 낸 셈이다.
 
 **학습**
+
+원래 코드를 같은 설정으로 다시 돌렸다. 폭 0.75, 블록당 합성곱 1회, 배치 256, 최대 20에폭, 참을성 4, Keras 증강 층(RandomFlip·RandomRotation(0.1)·RandomZoom(0.1))이다. `cache()`가 첫 에폭의 순서를 고정한 효과는, 학습 자료를 한 번 섞은 뒤 에폭마다 같은 순서로 넣는 방식(`shuffle=False`)으로 흉내 냈다. 첫 줄은 원래 코드의 스텝 상한이 실제로 무엇을 했는지 보여 준다.
+
 ```python
-import numpy as np
-import tensorflow as tf
-from tensorflow import keras
-from tensorflow.keras import layers, regularizers
-
-# =========================
-# 0) 재현성 + (선택) 가속 설정
-# =========================
-SEED = 42
-keras.utils.set_random_seed(SEED)
-tf.keras.backend.clear_session()
-
-# (선택) GPU면 mixed precision으로 속도/메모리 개선 (GPU 없으면 자동으로 float32 유지)
-try:
-    gpus = tf.config.list_physical_devices("GPU")
-    if gpus:
-        from tensorflow.keras import mixed_precision
-        mixed_precision.set_global_policy("mixed_float16")
-        print("GPU detected -> mixed precision:", mixed_precision.global_policy())
-    else:
-        print("No GPU -> float32 (CPU)")
-except Exception as e:
-    print("Mixed precision skipped:", e)
-
-# =========================
-# 1) 속도 우선 하이퍼파라미터
-# =========================
-FAST_MODE = True
-
-num_classes = 10
-input_shape = (32, 32, 3)
-
-if FAST_MODE:
-    BATCH_SIZE = 256         # OOM이면 128로 낮추기
-    EPOCHS = 20              # 상한. EarlyStopping이 더 빨리 끊을 수 있음
-    WIDTH_MULT = 0.75        # 1.0이 원래 폭, 0.75/0.5로 줄이면 빨라짐
-    STEPS_PER_EPOCH = 200    # None이면 전체 데이터 1 epoch, 숫자면 시간 상한(빠른 실습용)
-    VAL_STEPS = 50
-    PATIENCE = 4
-else:
-    BATCH_SIZE = 128
-    EPOCHS = 50
-    WIDTH_MULT = 1.0
-    STEPS_PER_EPOCH = None
-    VAL_STEPS = None
-    PATIENCE = 8
-
-# =========================
-# 2) tf.data 파이프라인 (속도 개선)
-# =========================
-AUTOTUNE = tf.data.AUTOTUNE
-SHUFFLE = 20000
-
-train_ds = tf.data.Dataset.from_tensor_slices((x_train_sub, y_train_sub))
-train_ds = train_ds.shuffle(SHUFFLE, seed=SEED, reshuffle_each_iteration=True)
-train_ds = train_ds.batch(BATCH_SIZE).cache().prefetch(AUTOTUNE)
-
-val_ds = tf.data.Dataset.from_tensor_slices((x_val, y_val))
-val_ds = val_ds.batch(BATCH_SIZE).cache().prefetch(AUTOTUNE)
-
-# =========================
-# 3) 증강(훈련시에만 자동 적용)
-# =========================
-data_augmentation = keras.Sequential(
-    [
-        layers.RandomFlip("horizontal"),
-        layers.RandomRotation(0.1),
-        layers.RandomZoom(0.1),
-    ],
-    name="data_augmentation"
-)
-
-# =========================
-# 4) Improved CNN (BN + L2 + GAP) - 속도용으로 경량화 포함
-#    - 각 블록을 "Conv 2회" -> "Conv 1회"로 줄여 시간 단축
-#    - WIDTH_MULT로 채널 폭 축소 가능
-# =========================
-def conv_block(x, filters, wd=1e-4):
-    x = layers.Conv2D(
-        filters, 3, padding="same",
-        use_bias=False,
-        kernel_initializer="he_normal",
-        kernel_regularizer=regularizers.l2(wd)
-    )(x)
-    x = layers.BatchNormalization()(x)
-    x = layers.Activation("relu")(x)
-    return x
-
-def build_improved_cnn(wd=1e-4, dropout=0.2, head_dropout=0.4, width_mult=1.0):
-    f1 = int(32 * width_mult)
-    f2 = int(64 * width_mult)
-    f3 = int(128 * width_mult)
-    head = int(128 * width_mult)
-
-    inputs = keras.Input(shape=input_shape)
-    x = data_augmentation(inputs)  # training=True일 때만 랜덤 적용
-
-    # Block 1 (경량화: conv 1회)
-    x = conv_block(x, f1, wd)
-    x = layers.MaxPooling2D()(x)
-    x = layers.Dropout(dropout)(x)
-
-    # Block 2
-    x = conv_block(x, f2, wd)
-    x = layers.MaxPooling2D()(x)
-    x = layers.Dropout(dropout)(x)
-
-    # Block 3
-    x = conv_block(x, f3, wd)
-    x = layers.MaxPooling2D()(x)
-    x = layers.Dropout(dropout)(x)
-
-    # GAP Head
-    x = layers.GlobalAveragePooling2D()(x)
-    x = layers.Dense(
-        head, use_bias=False,
-        kernel_initializer="he_normal",
-        kernel_regularizer=regularizers.l2(wd)
-    )(x)
-    x = layers.BatchNormalization()(x)
-    x = layers.Activation("relu")(x)
-    x = layers.Dropout(head_dropout)(x)
-
-    # mixed precision 사용 시 출력은 float32로 고정(지표/손실 안정)
-    outputs = layers.Dense(num_classes, activation="softmax", dtype="float32")(x)
-
-    model = keras.Model(inputs, outputs, name="improved_cnn_bn_l2_gap_fast")
-    model.compile(
-        optimizer=keras.optimizers.Adam(1e-3),
-        loss=keras.losses.SparseCategoricalCrossentropy(),
-        metrics=["accuracy"],
-    )
-    return model
-
-improved_cnn = build_improved_cnn(wd=1e-4, width_mult=WIDTH_MULT)
-improved_cnn.summary()
-
-# =========================
-# 5) 콜백 (조기 종료 + LR 감소)
-# =========================
-cb_improved = [
-    keras.callbacks.ReduceLROnPlateau(
-        monitor="val_accuracy", mode="max",
-        factor=0.5, patience=2, min_lr=1e-5, verbose=1
-    ),
-    keras.callbacks.EarlyStopping(
-        monitor="val_accuracy", mode="max",
-        patience=PATIENCE, restore_best_weights=True
-    ),
-]
-
-# =========================
-# 6) 학습 (시간 상한 옵션 포함)
-# =========================
-fit_kwargs = dict(
-    validation_data=val_ds,
-    epochs=EPOCHS,
-    callbacks=cb_improved,
-    verbose=1,
-)
-
-if STEPS_PER_EPOCH is not None:
-    fit_kwargs["steps_per_epoch"] = STEPS_PER_EPOCH
-    fit_kwargs["validation_steps"] = VAL_STEPS
-
-hist_improved = improved_cnn.fit(train_ds, **fit_kwargs)
+# 원래 보고서 다시 돌리기 (2): Improved CNN의 FAST_MODE 설정 그대로
+print("학습 배치 수:", int(np.ceil(len(x_tr) / 256)), "| steps_per_epoch 200",
+      "| 검증 배치 수:", int(np.ceil(len(x_val) / 256)), "| validation_steps 50")
+imp = build_improved(width=0.75, convs=1); print("파라미터", imp.count_params())
+g = np.random.default_rng(42).permutation(len(x_tr))      # 첫 에폭 순서로 고정
+H2, t2 = train(imp, epochs=20, batch=256, patience=4, X=x_tr[g], y=y_tr[g],
+               shuffle=False)                              # cache()가 만든 효과
+print(f"학습 {len(H2)}에폭, {t2:.0f}초 | 최고 검증 정확도 {H2.val_accuracy.max():.4f}")
+P_imp = proba(imp, x_test); R2 = report(P_imp, y_test)
+print("시험:", {k: round(float(v), 4) for k, v in R2.items()})
+print("예측 클래스 분포:", np.bincount(P_imp.argmax(1), minlength=10))
 ```
-GPU 없이 CPU(float32) 환경에서 CIFAR-10 학습/검증 데이터를 입력으로, 데이터 증강(RandomFlip/Rotation/Zoom)과 BN+L2 정규화+GAP(Global Average Pooling)을 포함한 경량 CNN(improved_cnn_bn_l2_gap_fast, 약 6.37만 파라미터)을 구성해 20 epoch 동안 학습하였다.
-초기 학습률 1e-3에서 시작해 ReduceLROnPlateau가 검증 정확도 정체 시점(예: 5, 9, 14, 17 epoch)에 학습률을 1/2로 단계적으로 감소시켰고, 그 결과 손실은 감소하면서 정확도는 1 epoch 약 0.24 수준에서 점진적으로 상승해 후반부에 학습 정확도 약 0.52, 검증 정확도 약 0.48~0.49 수준에 도달하였다. 
 
-로그에 나타난 “input ran out of data” 경고는 steps_per_epoch를 고정(200 step)해 두었는데 데이터셋이 .repeat() 없이 구성되어 일부 epoch에서 설정한 step을 채우지 못해 조기 종료된 배치가 있었음을 의미하며, 필요하면 train_ds = train_ds.repeat() 또는 steps_per_epoch=None로 조정해 경고 없이 안정적으로 학습을 진행할 수 있습니다.
-
-```text
-Epoch 1/20
-200/200 ━━━━━━━━━━━━━━━━━━━━ 108s 512ms/step - accuracy: 0.2362 - loss: 2.2105 - val_accuracy: 0.1793 - val_loss: 2.5417 - learning_rate: 0.0010
-Epoch 2/20
-200/200 ━━━━━━━━━━━━━━━━━━━━ 101s 506ms/step - accuracy: 0.3467 - loss: 1.8224 - val_accuracy: 0.3290 - val_loss: 1.8517 - learning_rate: 0.0010
-(중간 생략)
-Epoch 20/20
-200/200 ━━━━━━━━━━━━━━━━━━━━ 101s 506ms/step - accuracy: 0.5186 - loss: 1.3772 - val_accuracy: 0.4840 - val_loss: 1.5281 - learning_rate: 6.2500e-05
+```{.default}
+학습 배치 수: 157 | steps_per_epoch 200 | 검증 배치 수: 40 | validation_steps 50
+파라미터 63730
+학습 10에폭, 266초 | 최고 검증 정확도 0.4460
+시험: {'acc': 0.441, 'nll': 1.5645, 'ece': 0.1337, 'f1': 0.4091}
+예측 클래스 분포: [ 284  873   63  241 1301  490 3405  972 1245 1126]
 ```
+
+학습 배치는 157개, 상한은 200이다. 상한이 배치 수보다 크므로 매 에폭은 학습 자료 4만 장을 모두 본다. 원래 보고서의 주의 상자가 첫 원인으로 든 "에폭당 일부만 사용"은 일어나지 않았다. 검증도 마찬가지로 40개 배치 전체를 썼다.
+
+결과는 원래보다 조금 더 나쁘다. 시험 정확도 0.441(원래 0.4845), 매크로 F1 0.409(원래 0.4493)이고, 예측이 개구리로 쏠린 모습은 더 심해져 시험 사진 10,000장 가운데 3,405장을 개구리로 예측했다(원래 3,118장, 실제 개구리는 1,000장). 학습은 10에폭에서 멈추었다. 최고 검증 정확도가 이른 에폭에 나온 뒤 4에폭 동안 그 값을 넘지 못했기 때문이다. 원래 결과와 끝자리가 다른 것은 들머리에서 말한 이유, 즉 모형을 시드 고정 전에 만들어 초기 가중치가 앞선 실행에 따라 달라지고 GPU 연산이 완전히 결정적이지 않기 때문이다. 같은 순서로 다시 돌리면 0.441이 다시 나왔지만, 이 모형 하나만 따로 돌렸을 때는 20에폭까지 가며 검증 0.607에 이르렀다. **이 정도로 결과가 흔들린다는 것 자체가 진단이다.** 학습 정확도가 0.5 근처에서 아직 오르는 중인 느린 모형에, 참을성 4의 조기 종료와 참을성 2의 학습률 감소를 붙이면 결과는 초기값의 운에 달린다.
+
+시간도 따져 볼 만하다. 이 모형은 Baseline보다 파라미터가 5.6분의 1인데 10에폭에 266초, 에폭당 27초로 Baseline(에폭당 약 8초)보다 세 배 느렸다. 원인은 Keras 3의 `RandomRotation`과 `RandomZoom`이 사진마다 따로 변환 행렬을 만들어 적용하는 데 있다. 증강 층이 학습 시간의 대부분을 차지한 것이다. "속도 개선" 설계가 실제로는 더 느렸다는 것은, 속도를 말하려면 벽시계 시간을 재야 한다는 교훈이다. 소거 실험에서는 같은 변환(좌우 반전, 회전, 확대·축소, 이동)을 배치 전체에 한 번의 아핀 변환으로 적용하는 증강 층을 직접 만들어 썼다. 회전 각도의 정의(인수 × $2\pi$)와 빈 곳을 반사로 채우는 방식은 Keras와 같다. 이렇게 하면 에폭당 7초 안팎이 된다.
+
+```python
+# 빠른 증강 층: RandomFlip+RandomRotation+RandomZoom과 같은 변환을 한 번의 아핀 변환으로
+import math, torch.nn.functional as F
+class FastAug(layers.Layer):
+    def __init__(self, rot=0.1, zoom=0.1, shift=0.0, flip=True, **kw):
+        super().__init__(**kw); self.rot, self.zoom = rot, zoom
+        self.shift, self.flip = shift, flip
+    def call(self, x, training=None):
+        if not training: return x
+        n = x.shape[0]; dev = x.device; u = lambda: torch.rand(n, device=dev) * 2 - 1
+        a = u() * self.rot * 2 * math.pi                 # Keras: factor×2π 라디안
+        s = 1 + u() * self.zoom; f = torch.ones(n, device=dev)
+        if self.flip: f = torch.where(torch.rand(n, device=dev) < .5, -f, f)
+        th = torch.stack([torch.stack([f * torch.cos(a) * s, -torch.sin(a) * s,
+                                       u() * self.shift], 1),
+                          torch.stack([f * torch.sin(a) * s, torch.cos(a) * s,
+                                       u() * self.shift], 1)], 1)
+        xc = x.permute(0, 3, 1, 2)
+        g = F.affine_grid(th, xc.shape, align_corners=False)
+        return F.grid_sample(xc, g, padding_mode="reflection",
+                             align_corners=False).permute(0, 2, 3, 1)
+```
+
+±36° 회전이 얼마나 큰지는 계산해 볼 수 있다. 32×32 사진을 36° 돌리면 원래 사진 밖에서 온 픽셀, 즉 가장자리를 반사해 채운 부분이 화면의 약 16.6%를 차지한다. 10°면 약 7.4%다(실습문제 2). 사진의 6분의 1이 만들어 낸 픽셀인 셈이고, 배와 비행기처럼 수평선이나 하늘의 방향이 단서인 사진은 36° 기울면 다른 사진이 된다. 사람이 쓰는 증강의 기준은 "변환한 사진을 사람이 보고도 같은 클래스라고 할 것인가"와 "시험 자료에 그런 사진이 나올 것인가"다. CIFAR-10의 사진은 대부분 똑바로 찍혀 있으므로 큰 회전은 두 번째 기준을 통과하지 못한다. CIFAR-10에서 오래 표준으로 쓰인 증강은 좌우 반전과 4픽셀 이동(또는 패딩 후 무작위 자르기)이다(He 외, 2016).
+
+이제 원인을 하나씩 확인한다. 원래 코드의 `FAST_MODE=False` 설정처럼 배치 128, 최대 50에폭, 참을성 8로 학습 조건을 넉넉히 주고, 폭은 1.0으로 되돌린 뒤 블록당 합성곱 횟수(1회, 2회)와 증강(±36° 회전, ±10° 회전, 반전+이동, 없음)을 한 번에 하나씩 바꾸었다. 마지막 줄은 Baseline에 반전+이동 증강만 붙인 것이다. 표의 "학습정확도"는 마지막 에폭의 증강된 학습 자료 정확도라 증강이 강할수록 낮게 나온다.
+
+```python
+# 한 번에 하나씩 바꾸기: 배치 128, 최대 50에폭, 참을성 8 (원래 코드의 FAST_MODE=False)
+def wrap(core, aug):                     # 증강 층을 모형 앞에 붙인다
+    i = keras.Input((32, 32, 3))
+    return keras.Model(i, core(FastAug(**aug)(i) if aug else i))
+A36, A10 = dict(rot=0.1, zoom=0.1), dict(rot=0.028, zoom=0.1)
+FC = dict(rot=0.0, zoom=0.0, shift=0.25)            # 좌우 반전 + 4픽셀 이동
+imp = lambda c: build_improved(1.0, c, aug=False)    # 폭 1.0, 블록당 합성곱 c회
+runs = [("Imp conv1 증강36°", lambda: wrap(imp(1), A36)),
+        ("Imp conv1 증강 없음", lambda: imp(1)),
+        ("Imp conv2 증강36°", lambda: wrap(imp(2), A36)),
+        ("Imp conv2 증강10°", lambda: wrap(imp(2), A10)),
+        ("Imp conv2 반전+이동", lambda: wrap(imp(2), FC)),
+        ("Imp conv2 증강 없음", lambda: imp(2)),
+        ("Baseline 반전+이동", lambda: wrap(build_baseline(), FC))]
+rows, M3, H3 = [], {}, {}
+for nm, mk in runs:
+    m = mk(); H, t = train(m, epochs=50, batch=128, patience=8)
+    p = proba(m, x_test); r = report(p, y_test); M3[nm], H3[nm] = m, H
+    rows.append([nm, m.count_params(), len(H), t, H.accuracy.iloc[-1],
+                 H.val_accuracy.max(), r["acc"], r["nll"], r["ece"]])
+T3 = pd.DataFrame(rows, columns=["모형", "파라미터", "에폭", "초", "학습정확도",
+                                 "검증최고", "시험정확도", "NLL", "ECE"])
+print(T3.round(4).to_string(index=False))
+```
+
+```{.default}
+             모형   파라미터  에폭        초  학습정확도   검증최고  시험정확도    NLL    ECE
+Imp conv1 증강36° 112106  23 153.7417 0.6317 0.6434 0.6411 1.0098 0.0321
+Imp conv1 증강 없음 112106  34 220.5866 0.6937 0.6986 0.6957 0.8556 0.0128
+Imp conv2 증강36° 306538  29 418.5098 0.7516 0.7816 0.7780 0.6609 0.0232
+Imp conv2 증강10° 306538  50 719.0162 0.8429 0.8396 0.8307 0.5000 0.0315
+Imp conv2 반전+이동 306538  34 497.4967 0.8461 0.8566 0.8508 0.4382 0.0141
+Imp conv2 증강 없음 306538  37 773.5706 0.8791 0.8466 0.8375 0.4863 0.0392
+ Baseline 반전+이동 356810  48 371.0383 0.8015 0.8077 0.7963 0.5948 0.0324
+```
+
+표는 원래 보고서의 추정을 하나씩 판정해 준다.
+
+- **학습 조건(참을성, 에폭)**: 원래 구조(블록당 1회, ±36°)에 폭 1.0과 넉넉한 학습 조건만 주어도 시험 정확도가 0.441에서 0.641로 오른다. 23에폭에서 멈추었으니 원래의 20에폭 상한과 참을성 4로는 도달할 수 없던 값이다. 원래 실패의 상당 부분은 모형이 아니라 학습을 너무 일찍 끊은 데 있었다.
+- **증강 강도**: 같은 얕은 구조에서 증강을 빼면 0.641이 0.696으로 오른다. 학습 정확도(0.632)가 검증 정확도(0.643)보다 낮은 것은 과적합이 아니라 과소적합의 신호다. 얕은 모형에게 ±36° 회전은 규제가 아니라 방해였다. 깊은 모형에서도 ±36°(0.778)는 ±10°(0.831)나 반전+이동(0.851)보다 확연히 나쁘다.
+- **깊이(수용 영역)**: 블록당 합성곱을 2회로 늘리면 ±36° 증강에서도 0.641이 0.778로, 증강 없이도 0.696이 0.838로 오른다. 이 표에서 가장 큰 단일 효과다. GAP 구조는 깊이가 받쳐 주면 제 역할을 한다.
+- **올바른 증강**: 깊은 개선 모형에 반전+이동을 붙인 것이 시험 0.851, NLL 0.438로 가장 좋다. 증강 없는 같은 모형(0.838)보다 정확도는 1.3%p, NLL은 0.05 낫고, 학습 정확도(0.846)와 검증 최고(0.857)가 붙어 있어 과적합이 거의 없다. 같은 증강을 Baseline에 붙이면 0.755가 0.796으로 4%p 오른다.
+
+결국 "BN/L2/GAP 자체가 나쁜 것이 아니라"는 원래 결론은 맞았다. 깊이를 지키고, 증강을 자료에 맞게 고르고, 충분히 학습하면 개선 모형은 파라미터가 Baseline보다 적으면서(306,538개 대 356,810개) 시험 정확도는 10%p 가까이 높다. 반대로 원래 보고서가 원인으로 든 "학습 스텝 제한"은 아무 역할을 하지 않았고, "강한 규제"는 이 표에서 독립된 원인으로 보이지 않는다. 같은 BN·L2·드롭아웃을 쓴 깊은 모형이 가장 좋았기 때문이다.
+
+아래 그림은 원래 Baseline, 원래 설정의 개선 모형, 검증 정확도로 고른 최종 모형의 학습 곡선이다. (a)의 점선은 학습 정확도, 실선은 검증 정확도다. 원래 Baseline은 10에폭 뒤 학습 정확도만 오르며 두 선이 벌어지고, (b)의 검증 손실은 15에폭 근처부터 다시 오른다. 원래 설정의 개선 모형은 두 선이 모두 낮은 곳에서 끊긴다. 최종 모형은 학습·검증 정확도가 끝까지 붙어 오르고, 검증 손실은 초반에 크게 출렁이지만(배치 정규화 모형의 전형적인 모습이다) 끝까지 내려가는 추세다. 과적합(Baseline)과 과소적합(원래 개선 모형)과 균형(최종 모형)이 한 그림에 있다.
+
+![학습 곡선. (a) 학습 정확도(점선)와 검증 정확도(실선), (b) 검증 손실(NLL). 원래 Baseline은 과적합, 원래 설정의 개선 모형은 과소적합 상태에서 조기 종료되었고, 블록당 합성곱 2회와 반전+이동 증강을 쓴 개선 모형은 두 곡선이 끝까지 붙어 오른다.](images/ic_curves.svg){fig-align="center" width="95%"}
+
+아래 그림은 소거 실험의 시험 정확도를 크기순으로 늘어놓은 것이다. 위로 갈수록 "블록당 2회"와 "반전+이동"이 함께 나타난다.
+
+![한 번에 하나씩 바꾼 모형들의 시험 정확도. 원래 설정의 개선 모형(0.441)에서 최종 모형(0.851)까지의 차이는 대부분 깊이와 증강 선택에서 나온다.](images/ic_ablation.svg){fig-align="center" width="85%"}
+
+한 가지는 조심해서 읽어야 한다. 이 표의 모형들은 시드 하나로 한 번씩 학습했다. 1%p 안쪽의 차이(예를 들어 ±10° 0.831과 증강 없음 0.838)는 시드를 바꾸면 순위가 뒤바뀔 수 있다. 시험 1만 장의 정확도 표준오차만 해도 약 0.004이고(실습문제 6), 학습 자체의 흔들림은 이보다 크다. 반대로 깊이의 효과(10%p 이상)와 ±36° 회전의 손해(5%p 이상)는 이 흔들림보다 한 자릿수 크다. 결론은 큰 효과에만 기대어 내렸다.
 
 **모델평가**
 
-```python
-import pandas as pd
-from sklearn.metrics import confusion_matrix, classification_report
-
-# 1) Test accuracy
-loss, acc = improved_cnn.evaluate(x_test, y_test, verbose=0)
-print(f"[Improved CNN] Test accuracy: {acc:.4f}")
-
-# 2) Prediction
-y_prob = improved_cnn.predict(x_test, batch_size=256, verbose=0)
-y_pred = np.argmax(y_prob, axis=1)
-
-# 3) Confusion Matrix (DataFrame)
-cm = confusion_matrix(y_test, y_pred)
-cm_df = pd.DataFrame(
-    cm,
-    index=[f"True_{c}" for c in class_names],
-    columns=[f"Pred_{c}" for c in class_names],
-)
-print("\n[Improved CNN] Confusion Matrix")
-display(cm_df)
-
-# 4) Classification Report
-print("\n[Improved CNN] Classification Report")
-print(classification_report(
-    y_test, y_pred,
-    target_names=class_names,
-    digits=4,
-    zero_division=0
-))
-```
-```text
-[Improved CNN] Test accuracy: 0.4845
-[Improved CNN] Confusion Matrix
-Pred_airplane	Pred_automobile	Pred_bird	Pred_cat	Pred_deer	Pred_dog	Pred_frog	Pred_horse	Pred_ship	Pred_truck
-True_airplane	416	41	12	1	44	0	45	21	353	67
-True_automobile	20	624	0	0	2	1	50	7	48	248
-True_bird	63	11	106	10	227	16	432	43	70	22
-True_cat	7	19	12	76	80	55	596	66	46	43
-True_deer	16	5	5	2	381	3	455	93	32	8
-True_dog	4	14	11	84	144	182	364	130	41	26
-True_frog	2	6	2	5	17	0	943	2	11	12
-True_horse	12	6	4	15	143	22	130	591	19	58
-True_ship	33	31	2	2	11	0	39	2	819	61
-True_truck	21	123	1	0	7	0	64	12	65	707
-
-[Improved CNN] Classification Report
-              precision    recall  f1-score   support
-
-    airplane     0.7003    0.4160    0.5220      1000
-  automobile     0.7091    0.6240    0.6638      1000
-        bird     0.6839    0.1060    0.1835      1000
-         cat     0.3897    0.0760    0.1272      1000
-        deer     0.3608    0.3810    0.3706      1000
-         dog     0.6523    0.1820    0.2846      1000
-        frog     0.3024    0.9430    0.4580      1000
-       horse     0.6112    0.5910    0.6009      1000
-        ship     0.5445    0.8190    0.6542      1000
-       truck     0.5647    0.7070    0.6279      1000
-
-    accuracy                         0.4845     10000
-   macro avg     0.5519    0.4845    0.4493     10000
-weighted avg     0.5519    0.4845    0.4493     10000
-```
+모형을 고를 때는 시험 자료를 보지 않았다. 일곱 모형 가운데 **검증** 정확도가 가장 높은 것을 골랐고, 그것이 블록당 합성곱 2회와 반전+이동 증강을 쓴 개선 모형(검증 0.857)이었다. 시험 정확도로 골랐어도 같은 모형이 뽑혔겠지만, 그것은 결과일 뿐 선택 근거가 될 수 없다. 원래 보고서는 개선 모형의 혼동행렬과 분류 리포트를 두 번 출력했다. 원래 결과의 요점은 한 번이면 충분하다. 개구리 열의 합이 3,118로 다른 열의 세 배에서 열 배였고, 고양이 재현율 0.076, 새 0.106, 개 0.182로 털과 깃털을 가진 동물이 가장 크게 무너졌으며, 그 사진들이 개구리와 사슴으로 흘러갔다. 국소 질감에 기댄 모형이 질감이 복잡한 클래스를 "기본 답"으로 쓰는 전형적인 모습이다. 선택된 모형과 Baseline을 같은 시험 사진 위에서 짝지어 비교하는 일은 다음 절에서 한다.
 
 #### 학습 결과 비교
+
+원래 비교표는 두 모형의 시험 정확도와 F1만 나란히 놓았다. 숫자 둘을 나란히 놓으면 차이가 보이지만, 그 차이가 얼마나 믿을 만한지는 보이지 않는다. 이 절은 원래 Baseline과 새로 고른 모형을 다섯 가지 방법으로 다시 비교한다. 정확도의 구간과 짝지은 검정, 확률의 눈금(보정), 시험 시 증강, 분포 이동, 시험 사진의 근사 중복이다.
+
 ```python
-import pandas as pd
-from sklearn.metrics import confusion_matrix, classification_report
-
-# 1) Test accuracy
-loss, acc = improved_cnn.evaluate(x_test, y_test, verbose=0)
-print(f"[Improved CNN] Test accuracy: {acc:.4f}")
-
-# 2) Prediction
-y_prob = improved_cnn.predict(x_test, batch_size=256, verbose=0)
-y_pred = np.argmax(y_prob, axis=1)
-
-# 3) Confusion Matrix (DataFrame)
-cm = confusion_matrix(y_test, y_pred)
-cm_df = pd.DataFrame(
-    cm,
-    index=[f"True_{c}" for c in class_names],
-    columns=[f"Pred_{c}" for c in class_names],
-)
-print("\n[Improved CNN] Confusion Matrix")
-display(cm_df)
-
-# 4) Classification Report
-print("\n[Improved CNN] Classification Report")
-print(classification_report(
-    y_test, y_pred,
-    target_names=class_names,
-    digits=4,
-    zero_division=0
-))
+# 시험 1만 장의 흔들림: 정확도의 붓스트랩 구간과 두 모형의 짝지은 비교(McNemar)
+from scipy.stats import binomtest
+best = T3.loc[T3["검증최고"].idxmax(), "모형"]; P_best = proba(M3[best], x_test)
+print("검증 정확도로 고른 모형:", best)
+ok_b, ok_m = P_base.argmax(1) == y_test, P_best.argmax(1) == y_test
+g = np.random.default_rng(0); B = g.integers(0, 10000, (2000, 10000))
+for nm, ok in [("Baseline", ok_b), ("선택 모형", ok_m)]:
+    a = ok[B].mean(1); lo, hi = np.quantile(a, [.025, .975])
+    print(f"{nm}: 정확도 {ok.mean():.4f}, 95% 구간 [{lo:.4f}, {hi:.4f}]")
+n01, n10 = int((ok_b & ~ok_m).sum()), int((~ok_b & ok_m).sum())
+print(f"Baseline만 맞힘 {n01}장, 선택 모형만 맞힘 {n10}장,",
+      f"McNemar p = {binomtest(n01, n01 + n10).pvalue:.2g}")
+cm = confusion_matrix(y_test, P_base.argmax(1)); rc = np.diag(cm) / 1000
+print("Baseline 클래스별 재현율:")
+for k in (0, 5):
+    print("  " + "  ".join(f"{c} {v:.3f}" for c, v in
+                           zip(class_names[k:k + 5], rc[k:k + 5])))
+off = [(cm[i, j] + cm[j, i], class_names[i], class_names[j])
+       for i in range(10) for j in range(i + 1, 10)]
+print("가장 많이 섞이는 쌍:", ", ".join(f"{a}-{b} {n}" for n, a, b in
+                                    sorted(off, reverse=True)[:4]))
+p_m = P_base.argmax(1); prec = np.diag(cm) / cm.sum(0)
+print(f"매크로 재현율 {rc.mean():.4f} = 정확도 {ok_b.mean():.4f} | 매크로 정밀도",
+      f"{prec.mean():.4f}")
 ```
+
+```{.default}
+검증 정확도로 고른 모형: Imp conv2 반전+이동
+Baseline: 정확도 0.7552, 95% 구간 [0.7466, 0.7636]
+선택 모형: 정확도 0.8508, 95% 구간 [0.8439, 0.8578]
+Baseline만 맞힘 454장, 선택 모형만 맞힘 1410장, McNemar p = 1.2e-113
+Baseline 클래스별 재현율:
+  airplane 0.796  automobile 0.852  bird 0.635  cat 0.591  deer 0.722
+  dog 0.661  frog 0.820  horse 0.794  ship 0.856  truck 0.825
+가장 많이 섞이는 쌍: cat-dog 331, automobile-truck 143, bird-deer 141, cat-deer 133
+매크로 재현율 0.7552 = 정확도 0.7552 | 매크로 정밀도 0.7562
+```
+
+붓스트랩 95% 구간은 Baseline이 [0.747, 0.764], 선택 모형이 [0.844, 0.858]로, 폭이 각각 ±0.0085 안팎이다. 이항 표준오차 $\sqrt{0.75\times0.25/10000}\approx0.0043$의 두 배와 맞는다. 원래 보고서처럼 "0.7531"을 넷째 자리까지 쓰는 것은 괜찮지만, 그 넷째 자리는 시험 사진을 새로 뽑으면 바뀌는 자리다. 두 모형이 **같은** 시험 사진 위에서 평가되었으므로, 차이의 검정은 두 정확도를 따로 비교하는 것보다 짝지어 비교하는 것이 맞다. McNemar 검정은 두 모형이 엇갈린 사진만 본다. Baseline만 맞힌 사진이 454장, 선택 모형만 맞힌 사진이 1,410장이다. 차이가 없다면 1,864장의 엇갈림이 반반으로 나뉘어야 하는데, 454 대 1,410이 우연일 확률은 $10^{-113}$ 수준이다. 반대로 선택 모형이 Baseline보다 일방적으로 나은 것도 아니다. Baseline만 맞힌 사진이 454장이나 있다는 것은 두 모형의 실수가 꽤 다르다는 뜻이고, 이것이 다음 절에서 볼 앙상블과 시험 시 증강이 효과를 내는 이유다.
+
+클래스별 재현율은 원래 해석을 그대로 확인해 준다. 자동차(0.852)와 배(0.856), 트럭(0.825)이 가장 쉽고, 고양이(0.591)와 새(0.635), 개(0.661)가 가장 어렵다. 가장 많이 섞이는 쌍은 고양이와 개(양방향 331건, 원래 145+165=310건)이고, 자동차와 트럭, 새와 사슴, 고양이와 사슴이 뒤를 잇는다. 마지막 줄은 앞 절에서 말한 등식의 확인이다. 매크로 재현율이 정확도와 끝자리까지 같다(0.7552). 쏠림을 보는 지표인 매크로 정밀도는 0.7562로 정확도와 거의 같으니, Baseline은 실제로 크게 쏠려 있지 않다. 원래 보고서의 결론("고르게 분류")은 맞았지만, 그 근거는 매크로 재현율이 아니라 매크로 정밀도나 예측 분포여야 했다.
+
+다음은 확률의 눈금이다. 앞에서 Baseline의 시험 ECE가 0.132였다. 모형의 확신과 실제 정답률의 차이가 평균 13%p라는 뜻이다. 온도 스케일링(Guo 외, 2017)은 softmax에 들어가기 직전의 값(로짓)을 하나의 수 $T$로 나눈다. $T>1$이면 확률이 평평해지고 $T<1$이면 뾰족해진다. 모든 클래스의 로짓을 같은 수로 나누므로 가장 큰 클래스의 순서는 바뀌지 않고, **정확도는 정의상 그대로다.** $T$는 시험 자료가 아닌 검증 자료의 NLL을 최소로 하도록 맞춘다. 모형이 출력하는 것은 softmax 확률이므로, 그 로그를 로짓으로 썼다. 로그 확률은 로짓과 클래스에 상관없는 상수만큼 다르고, 그 상수는 softmax에서 사라진다.
+
+```python
+# 확률의 눈금: 검증 자료로 온도 하나를 맞추는 온도 스케일링
+from scipy.optimize import minimize_scalar
+def logits_of(m, X):                     # softmax 직전의 값 = log p (상수 차이)
+    return np.log(np.clip(proba(m, X), 1e-12, 1))
+def fit_T(z, y):
+    f = lambda T: -(np.log(np.exp((z / T) - (z / T).max(1, keepdims=True)) /
+                    np.exp((z / T) - (z / T).max(1, keepdims=True)).sum(1,
+                    keepdims=True))[np.arange(len(y)), y]).mean()
+    return minimize_scalar(f, bounds=(0.05, 10), method="bounded").x
+sm = lambda z: np.exp(z - z.max(1, keepdims=True)) / np.exp(
+    z - z.max(1, keepdims=True)).sum(1, keepdims=True)
+rows, CAL = [], {}
+for nm, m in [("Baseline", base), ("선택 모형", M3[best])]:
+    zv, zt = logits_of(m, x_val), logits_of(m, x_test); T = fit_T(zv, y_val)
+    r0, r1 = report(sm(zt), y_test), report(sm(zt / T), y_test)
+    CAL[nm] = (sm(zt), sm(zt / T), T)
+    rows.append([nm, T, r0["acc"], r1["acc"], r0["nll"], r1["nll"],
+                 r0["ece"], r1["ece"]])
+cols = ["모형", "온도T", "정확도 전", "정확도 후", "NLL 전", "NLL 후", "ECE 전", "ECE 후"]
+print(pd.DataFrame(rows, columns=cols).round(4).to_string(index=False))
+```
+
+```{.default}
+      모형    온도T  정확도 전  정확도 후  NLL 전  NLL 후  ECE 전  ECE 후
+Baseline 2.3352 0.7552 0.7552 1.0236 0.7267 0.1323 0.0136
+   선택 모형 1.0645 0.8508 0.8508 0.4382 0.4364 0.0141 0.0099
+```
+
+Baseline은 $T=2.34$가 나왔다. 로짓을 두 배 넘게 줄여야 할 만큼 과신했다는 뜻이고, 앞에서 본 "정확도는 그대로인데 검증 손실이 오르는" 후반 에폭의 결과다. 온도 하나로 시험 NLL이 1.024에서 0.727로, ECE가 0.132에서 0.014로 줄었다. 정확도는 0.7552 그대로다. 선택 모형은 $T=1.06$으로 이미 눈금이 거의 맞아 있었고(ECE 0.014), 보정 뒤에도 조금만 나아졌다(0.010). 과적합하지 않은 모형은 확률도 덜 과신한다. 아래 그림의 신뢰도 도표가 이 차이를 보여 준다. 대각선 아래로 처진 막대는 모형이 실제보다 확신한 구간이다. Baseline은 보정 전 거의 모든 구간이 대각선 아래에 있고, 보정 뒤에는 대각선에 붙는다.
+
+![신뢰도 도표. 확신(최대 확률)을 15개 구간으로 나누어 구간별 실제 정확도를 그렸다. Baseline은 보정 전 과신(대각선 아래)하고, 온도 T=2.34로 나눈 뒤에는 대각선에 붙는다. 선택 모형은 보정 전부터 눈금이 거의 맞다.](images/ic_reliab.svg){fig-align="center" width="95%"}
+
+시험 시 증강(TTA)은 학습 때 쓴 변환을 시험 사진에도 적용해 확률을 평균하는 방법이다. 가장 단순한 것은 원래 사진과 좌우 반전 사진의 평균이다.
+
+```python
+# 시험 시 증강(TTA): 원래 사진과 좌우 반전 사진의 확률 평균
+for nm, m in [("Baseline", base), ("선택 모형", M3[best])]:
+    p0 = proba(m, x_test); p1 = proba(m, x_test[:, :, ::-1].copy())
+    acc = lambda p: (p.argmax(1) == y_test).mean()
+    print(f"{nm}: 원래 {acc(p0):.4f} → 반전 평균 {acc((p0 + p1) / 2):.4f}",
+          f"(반전 사진만 {acc(p1):.4f})")
+```
+
+```{.default}
+Baseline: 원래 0.7552 → 반전 평균 0.7728 (반전 사진만 0.7451)
+선택 모형: 원래 0.8508 → 반전 평균 0.8601 (반전 사진만 0.8499)
+```
+
+반전 사진 하나만 쓰면 정확도가 원래와 비슷하거나 조금 낮지만(반전 증강 없이 학습한 Baseline은 0.745로 1%p 낮다), 둘을 평균하면 Baseline은 0.755에서 0.773으로, 선택 모형은 0.851에서 0.860으로 오른다. 같은 모형의 두 예측이 서로 다른 실수를 하고, 평균이 그 실수 일부를 지운다. 재학습 없이 추론 비용 두 배로 얻는 개선이라 실무에서 자주 쓰인다. 다만 회수기처럼 사진 한 장에 수십 밀리초 안에 답해야 하는 환경에서는 비용이 두 배라는 점이 그대로 제약이 된다.
+
+이제 시험 자료를 벗어나 본다. 들머리의 회수기는 조명이 어둡거나 카메라가 흐리거나 잡음이 낀 사진을 받는다. 시험 사진에 가우스 잡음(표준편차 0.08), 3×3 평균 흐림, 밝기 +0.3, 대비 절반의 네 가지 변형을 주고 정확도·평균 확신·ECE를 다시 쟀다. CIFAR-10-C가 체계적으로 하는 일을 손으로 작게 해 본 것이다.
+
+```python
+# 분포 이동: 시험 사진에 잡음·흐림·밝기·대비 변화를 주면 정확도와 확신은 어떻게 되나
+def blur(x):                             # 3×3 평균 필터(가장자리 반사)
+    p = np.pad(x, ((0, 0), (1, 1), (1, 1), (0, 0)), mode="reflect")
+    return sum(p[:, i:i + 32, j:j + 32] for i in range(3) for j in range(3)) / 9
+g = np.random.default_rng(1)
+SH = {"원본": x_test,
+      "가우스 잡음 0.08": np.clip(x_test + g.normal(0, .08, x_test.shape), 0, 1),
+      "흐림 3×3": blur(x_test), "밝게 +0.3": np.clip(x_test + .3, 0, 1),
+      "대비 ×0.5": np.clip((x_test - .5) * .5 + .5, 0, 1)}
+rows = []
+for k, X in SH.items():
+    X = X.astype("float32")
+    for nm, m in [("Baseline", base), ("선택 모형", M3[best])]:
+        p = proba(m, X); r = report(p, y_test)
+        rows.append([k, nm, r["acc"], p.max(1).mean(), r["ece"]])
+T7 = pd.DataFrame(rows, columns=["변형", "모형", "정확도", "평균 확신", "ECE"])
+print(T7.round(4).to_string(index=False))
+```
+
+```{.default}
+         변형       모형    정확도  평균 확신    ECE
+         원본 Baseline 0.7552 0.8869 0.1323
+         원본    선택 모형 0.8508 0.8631 0.0141
+가우스 잡음 0.08 Baseline 0.6239 0.8706 0.2467
+가우스 잡음 0.08    선택 모형 0.4063 0.6944 0.2881
+     흐림 3×3 Baseline 0.5891 0.8063 0.2172
+     흐림 3×3    선택 모형 0.7262 0.7797 0.0541
+    밝게 +0.3 Baseline 0.6515 0.8440 0.1925
+    밝게 +0.3    선택 모형 0.8033 0.8322 0.0292
+    대비 ×0.5 Baseline 0.6078 0.7888 0.1810
+    대비 ×0.5    선택 모형 0.7907 0.8171 0.0266
+```
+
+결과는 한 방향이 아니다. 흐림, 밝기, 대비 변화에서는 선택 모형이 훨씬 잘 버틴다. 정확도가 0.85에서 0.73\~0.80으로 떨어지는 동안 Baseline은 0.76에서 0.59\~0.65로 떨어지고, 선택 모형의 ECE는 0.03\~0.05로 낮게 유지된다. 배치 정규화가 입력 크기의 변화를 일부 흡수하고, 이동 증강이 국소 변화에 대한 내성을 길러 준 결과로 보인다. 그런데 **가우스 잡음에서는 반대다.** 선택 모형의 정확도는 0.851에서 0.406으로 반 토막이 나고, Baseline(0.624)보다도 크게 낮다. 학습 때 한 번도 보지 못한 고주파 잡음이 깊은 모형의 여러 층을 거치며 증폭된 것으로 보인다. 층이 많을수록 국소 질감에 민감한 특징이 많아지고, 잡음은 바로 그 질감을 흔든다. 더 나쁜 것은 확신이다. 정확도가 0.41인데 평균 확신은 0.69로, ECE가 0.288이다. Baseline도 잡음 아래에서 정확도 0.62에 확신 0.87로 크게 과신한다.
+
+이 결과에서 배울 것은 둘이다. 하나는 **시험 정확도가 높은 모형이 모든 변화에 강하지는 않다**는 것이다. Hendrycks와 Dietterich(2019)가 CIFAR-10-C로 보인 것도 같다. 잡음 강건성은 따로 재야 하고, 필요하면 잡음을 증강에 넣어야 한다. 다른 하나는 **분포가 바뀌면 보정도 깨진다**는 것이다. 검증 자료로 맞춘 온도 $T$는 검증 자료와 같은 분포에서만 눈금을 보장한다(Ovadia 외, 2019). 회수기라면 설치 현장의 사진을 조금 모아 정기적으로 다시 보정하고, 확신의 분포가 평소와 달라지면 경보를 울리는 감시가 필요하다. 아래 그림의 (a)는 정확도, (b)는 과신의 크기(평균 확신 − 정확도)다.
+
+![단순 손상에서의 정확도(a)와 과신의 크기(b). 선택 모형은 흐림·밝기·대비 변화에 강하지만 가우스 잡음에서는 정확도가 0.41로 떨어지고 과신이 0.29까지 커진다.](images/ic_shift.svg){fig-align="center" width="95%"}
+
+마지막으로 시험 자료 자체를 들여다본다. CIFAR-10은 인터넷에서 모은 사진이라 같은 사진의 다른 크기나 거의 같은 장면이 학습과 시험 양쪽에 들어갔을 수 있다. Barz와 Denzler(2020)는 시험 사진의 3.3%가 학습 사진과 사실상 중복이라고 보고하고, 이를 새 사진으로 바꾼 ciFAIR-10을 만들었다. 여기서는 간단히 픽셀 코사인 유사도(사진마다 평균을 뺀 3,072차원 벡터의 코사인)로 시험 사진마다 학습 사진 5만 장 가운데 가장 가까운 것을 찾았다.
+
+```python
+# 시험 사진과 거의 같은 학습 사진: 픽셀 코사인 유사도로 가장 가까운 이웃 찾기
+def unit(X):
+    v = X.reshape(len(X), -1).astype("float32"); v = v - v.mean(1, keepdims=True)
+    return torch.tensor(v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-8))
+A, Bt = unit(x_test).to("mps"), unit(x_train).to("mps")
+best_s, best_j = [], []
+for k in range(0, len(A), 1000):
+    s = A[k:k + 1000] @ Bt.T; v, j = s.max(1)
+    best_s.append(v.cpu().numpy()); best_j.append(j.cpu().numpy())
+nn_s, nn_j = np.concatenate(best_s), np.concatenate(best_j)
+same = y_train[nn_j] == y_test
+for th in [0.90, 0.95, 0.98]:
+    k = nn_s >= th
+    print(f"유사도 ≥ {th}: {k.sum():4d}장, 이웃과 라벨 같음 {same[k].mean():.3f},",
+          f"Baseline 정확도 {ok_b[k].mean():.3f} (나머지 {ok_b[~k].mean():.3f})")
+```
+
+```{.default}
+유사도 ≥ 0.9:  281장, 이웃과 라벨 같음 0.904, Baseline 정확도 0.922 (나머지 0.750)
+유사도 ≥ 0.95:   77장, 이웃과 라벨 같음 0.974, Baseline 정확도 0.974 (나머지 0.754)
+유사도 ≥ 0.98:    8장, 이웃과 라벨 같음 1.000, Baseline 정확도 1.000 (나머지 0.755)
+```
+
+유사도 0.9 이상인 시험 사진이 281장, 0.95 이상이 77장, 0.98 이상이 8장이다. 픽셀 코사인은 잘라 내거나 이동한 사진을 잡지 못하므로 중복의 하한이다. 이 사진들에서 Baseline의 정확도는 0.922(0.9 이상)와 0.974(0.95 이상)로, 나머지 사진(0.750)보다 크게 높다. 가장 가까운 학습 사진과 라벨이 같은 비율도 0.90\~1.00이다. 모형이 일반화한 것이 아니라 거의 같은 사진을 기억했을 가능성이 있는 사진들이다. 이 효과가 전체 정확도에 주는 영향은 작다(281장 × 약 17%p ≈ 0.5%p). 그러나 모형 간 차이가 1%p 안쪽인 비교라면 무시할 수 없는 크기이고, 무엇보다 시험 자료가 "처음 보는 사진"이라는 가정이 생각만큼 깨끗하지 않다는 것을 보여 준다. 아래 그림은 유사도가 가장 높은 시험 사진과 그 이웃이다.
+
+![시험 사진(위)과 픽셀 코사인 유사도가 가장 높은 학습 사진(아래). 같은 장면의 거의 같은 사진이 학습과 시험 양쪽에 들어 있다.](images/ic_dups.svg){fig-align="center" width="95%"}
+
 ::: {.callout-important}
 ## 두 모델 성능 비교 결과
 
-| 모델 | 테스트 정확도 | macro F1 | weighted F1 | 비고 |
-|------|------------|---------|------------|------|
-| **Baseline CNN** | **0.7531** | **0.7531** | **0.7531** | 안정적, 전반적으로 고른 성능 |
-| Improved CNN | 0.4845 | 0.4493 | 0.4493 | 성능 저하 — 설정 재검토 필요 |
+| 모델 | 파라미터 | 시험 정확도 (95% 구간) | NLL | ECE (보정 후) | 비고 |
+|------|------:|------------|------:|------:|------|
+| Baseline CNN (원래) | 356,810 | 0.7552 [0.747, 0.764] | 1.024 | 0.132 (0.014) | 후반 과적합, $T=2.34$ |
+| Improved CNN (원래 FAST 설정) | 63,730 | 0.441 | 1.565 | 0.134 | 10에폭 조기 종료, 개구리 3,405장 |
+| Improved CNN (블록당 2회, 반전+이동) | 306,538 | **0.8508** [0.844, 0.858] | **0.438** | **0.014** (0.010) | 검증 정확도로 선택 |
 
-**결론**: 현재 설정에서 Improved CNN은 개선이 아닌 **성능 저하** — BN/L2/GAP 자체가 나쁜 것이 아니라, 모델 폭 축소 + 규제 강도 + 학습 스텝 제한의 복합 조건으로 **과소적합(underfitting)** 발생 가능성이 큼. 실무적으로는 현 시점에서 **Baseline CNN 채택이 더 합리적**.
+원래 보고서의 Baseline 0.7531, Improved 0.4845, 매크로 F1 0.7531과 0.4493은 재현 실험에서 0.7552, 0.441, 0.755와 0.409로 나왔다.
+
+**결론**: 원래 설정의 Improved CNN이 나빴던 것은 BN·L2·GAP 때문이 아니라 **얕은 구조(수용 영역 22픽셀)에 GAP를 붙인 설계, ±36° 회전, 너무 이른 조기 종료**의 조합 때문이었다. 이 셋을 고치면 개선 모형은 파라미터가 적으면서 Baseline보다 9.6%p 높고(McNemar $p\approx10^{-113}$), 확률의 눈금도 더 정확하다. 단, 가우스 잡음에는 Baseline보다 약하다.
 :::
 
-비교표 결과만 놓고 보면, Baseline CNN이 Improved CNN(BN+L2+GAP)보다 테스트 성능이 훨씬 안정적이고 우수합니다. Baseline CNN은 테스트 정확도(test_acc)가 0.7531로 10개 클래스 분류에서 약 75% 수준의 예측 성공률을 보였고, macro F1과 weighted F1도 0.7531로 동일하게 나타났다. CIFAR-10처럼 각 클래스가 거의 동일한 비중(클래스 균형)인 데이터에서는 macro/weighted F1이 서로 비슷하게 나오는 것이 자연스러운데, 이 값이 accuracy와도 비슷하다는 점은 Baseline 모델이 특정 클래스에만 편향되지 않고 전반적으로 비교적 고르게 분류하고 있음을 시사한다.
-
-반대로 Improved CNN은 테스트 정확도가 0.4845로 크게 낮아졌고, macro F1(0.4493)과 weighted F1(0.4493)도 함께 하락하였다. 이는 단순히 “맞춘 비율이 줄었다”를 넘어, 클래스별로 정밀도·재현율의 균형까지 나빠져서 클래스 전반에서 예측 품질이 떨어졌음을 의미한다. 특히 균형 데이터에서 weighted F1과 macro F1이 동일하게 낮게 나온 점은 “일부 클래스만 유독 나쁜 게 아니라, 전체적으로 분류 성능이 약화된 상태”에 가깝다는 해석이 가능하다.
+원래 보고서는 "실무적으로는 현 시점에서 Baseline CNN 채택이 더 합리적"이라고 결론지었다. 그 시점의 두 결과만 놓고 보면 맞는 판단이었다. 그러나 이 결론은 "개선 모형"을 원래 설정 하나로만 평가한 것이라, 개선 모형이라는 **설계**를 버리는 근거가 되지는 못한다. 위 표의 셋째 줄이 그 설계가 제대로 학습되었을 때의 모습이다. 원래 비교표의 둘째 문단, "균형 데이터에서 weighted F1과 macro F1이 동일하게 낮게 나온 점은 일부 클래스만 유독 나쁜 게 아니라 전체적으로 분류 성능이 약화된 상태"라는 해석은 고쳐야 한다. 두 값이 같은 것은 균형 자료의 산수이고, 원래 개선 모형은 실제로 **일부 클래스만 유독 나빴다**(고양이 재현율 0.076, 개구리 정밀도 0.302). 균형 여부는 클래스별 재현율과 정밀도, 예측 분포에서 읽어야 한다.
 
 ::: {.callout-caution}
 ## Improved CNN 성능 저하 원인 분석
 
-Improved CNN이 Baseline보다 낮은 성능을 보인 이유:
+원래 보고서가 든 원인과 이번 실험의 판정:
 
-- **모델 폭 축소** (`WIDTH_MULT=0.75`): 채널 수 감소로 표현력 제한
-- **학습 스텝 제한** (`STEPS_PER_EPOCH=200`): 에폭당 학습 데이터 40,000장 중 일부만 사용
-- **강한 규제** (BN + L2 + Dropout): 작은 모델에 과도한 규제 → 과소적합
-- **증강 강도**: 32×32 소형 이미지에서 회전/줌이 오히려 정보 손실 유발 가능
+- **모델 폭 축소** (`WIDTH_MULT=0.75`): 일부 맞음. 폭 축소보다 **깊이 축소(블록당 합성곱 1회)** 가 훨씬 큰 원인이었다. 폭 1.0으로 되돌려도 블록당 1회면 0.641\~0.696에 머물고, 2회로 늘리면 0.778\~0.851이 된다.
+- **학습 스텝 제한** (`STEPS_PER_EPOCH=200`): **틀림.** 배치가 157개뿐이라 상한이 작동하지 않았다. 실제로 학습을 줄인 것은 **최대 20에폭과 참을성 4의 조기 종료**였다.
+- **강한 규제** (BN + L2 + Dropout): 이 실험에서 독립된 원인으로 보이지 않는다. 같은 규제를 쓴 깊은 모형이 가장 좋았다.
+- **증강 강도**: 맞음. `RandomRotation(0.1)`은 ±36°이고, 이를 반전+이동으로 바꾸면 깊은 모형에서 0.778이 0.851이 된다.
+- **보고서가 놓친 원인**: `shuffle` 뒤 `cache`로 고정된 배치 순서, 모형 생성과 시드의 순서, GAP와 수용 영역의 관계.
 
-**개선 방향**: WIDTH_MULT=1.0 유지 + STEPS_PER_EPOCH=None + 규제 강도 완화
+**개선 방향**: 블록당 합성곱 2회(또는 잔차 블록), 좌우 반전 + 4픽셀 이동 증강, 검증 손실 기준의 넉넉한 조기 종료(참을성 8 이상), `cache()`는 `shuffle()` 앞에, 시드는 모형 생성 전에 고정.
 :::
 
-따라서 이 비교표의 결론은 명확히 ‘개선 모델’이 현재 설정에서는 개선이 아니라 성능 저하를 가져왔다는 것이다. 즉, BN/L2/GAP 자체가 나쁘다기보다는, 현재 구성(예: 모델 폭 축소, 규제 강도, 증강 강도, 학습 스텝 제한 등)에서 모델이 충분히 학습하지 못해 과소적합(underfitting) 또는 학습 조건 불리가 발생했을 가능성이 크며, 실무적으로는 현 시점에서 Baseline CNN을 채택하는 것이 더 합리적이라고 정리할 수 있다.
+따라서 이 비교의 결론은 두 겹이다. 원래 설정에서 개선 모형이 성능 저하를 가져왔다는 관찰은 맞고, 재현에서도 그대로 나왔다. 그러나 그 원인은 BN·L2·GAP라는 기법이 아니라 그 기법들을 얕은 구조와 강한 증강, 짧은 학습에 함께 넣은 구성에 있었다. 원인을 고친 개선 모형은 Baseline보다 정확하고 가볍고 확률도 더 정직하다. 실무의 결론은 "Baseline 채택"이 아니라 "원인을 고친 개선 모형 채택, 단 잡음 강건성은 따로 확인"이다. 그리고 다음 절에서 보듯이, 2026년의 실무라면 처음부터 학습하는 두 모형 모두 출발점이 아니다.
 
-```text
-[Improved CNN] Test accuracy: 0.4845
-[Improved CNN] Confusion Matrix
-Pred_airplane	Pred_automobile	Pred_bird	Pred_cat	Pred_deer	Pred_dog	Pred_frog	Pred_horse	Pred_ship	Pred_truck
-True_airplane	416	41	12	1	44	0	45	21	353	67
-True_automobile	20	624	0	0	2	1	50	7	48	248
-True_bird	63	11	106	10	227	16	432	43	70	22
-True_cat	7	19	12	76	80	55	596	66	46	43
-True_deer	16	5	5	2	381	3	455	93	32	8
-True_dog	4	14	11	84	144	182	364	130	41	26
-True_frog	2	6	2	5	17	0	943	2	11	12
-True_horse	12	6	4	15	143	22	130	591	19	58
-True_ship	33	31	2	2	11	0	39	2	819	61
-True_truck	21	123	1	0	7	0	64	12	65	707
+## 이 장의 확장: 전이학습, 새로 모은 시험 자료, 그리고 2026년의 출발점
 
-[Improved CNN] Classification Report
-              precision    recall  f1-score   support
+### 처음부터 학습하지 않기: 전이학습
 
-    airplane     0.7003    0.4160    0.5220      1000
-  automobile     0.7091    0.6240    0.6638      1000
-        bird     0.6839    0.1060    0.1835      1000
-         cat     0.3897    0.0760    0.1272      1000
-        deer     0.3608    0.3810    0.3706      1000
-         dog     0.6523    0.1820    0.2846      1000
-        frog     0.3024    0.9430    0.4580      1000
-       horse     0.6112    0.5910    0.6009      1000
-        ship     0.5445    0.8190    0.6542      1000
-       truck     0.5647    0.7070    0.6279      1000
+앞 절의 두 모형은 CIFAR-10의 학습 사진 4만 장만 보고 처음부터 배웠다. 지금의 실무는 거의 언제나 다른 곳에서 출발한다. ImageNet(1,000 클래스, 약 128만 장) 같은 큰 자료로 미리 학습한 모형은 가장자리, 질감, 부분, 물체 모양을 이미 알고 있다. 이 지식을 가져와 새 문제에 쓰는 것이 **전이학습**이다. 방법은 크게 둘이다. **선형 탐침(linear probe)** 은 사전학습 모형을 고정해 특징 추출기로만 쓰고, 그 위에 로지스틱 회귀 같은 선형 분류기만 학습한다. **미세조정(fine-tuning)** 은 마지막 층을 새 클래스 수에 맞게 바꾼 뒤 모든 층을 작은 학습률로 조금 더 학습한다.
 
-    accuracy                         0.4845     10000
-   macro avg     0.5519    0.4845    0.4493     10000
-weighted avg     0.5519    0.4845    0.4493     10000
+여기서는 torchvision의 ResNet-18(He 외, 2016, ImageNet 사전학습 가중치)을 썼다. ImageNet 모형은 224×224 사진에 맞춰져 있으므로 32×32 사진을 96×96으로 키우고, ImageNet의 채널 평균과 표준편차로 정규화했다. 선형 탐침은 마지막 풀링 뒤의 512차원 특징에 로지스틱 회귀를 맞췄다. 미세조정은 AdamW(가중치 감쇠 0.05), 한 주기(one-cycle) 학습률 일정, 반전+이동 증강으로 4에폭만 했다.
+
+```python
+# 전이학습: ImageNet으로 사전학습한 ResNet-18(torchvision)을 96×96으로 키워 쓰기
+import torch.nn as nn, torchvision
+from torchvision.models import resnet18, ResNet18_Weights
+from sklearn.linear_model import LogisticRegression
+dev = "mps"; torch.manual_seed(0)
+mu = torch.tensor([0.485, 0.456, 0.406], device=dev).view(1, 3, 1, 1)
+sd = torch.tensor([0.229, 0.224, 0.225], device=dev).view(1, 3, 1, 1)
+def prep(xb, train=False):              # NHWC [0,1] → 96×96, ImageNet 정규화
+    x = torch.as_tensor(xb, device=dev).permute(0, 3, 1, 2)
+    if train:                           # 좌우 반전 + 4픽셀 이동
+        x = torch.where(torch.rand(len(x), 1, 1, 1, device=dev) < .5,
+                        x.flip(3), x)
+        x = F.pad(x, (4, 4, 4, 4), mode="reflect"); i, j = np.random.randint(0, 9, 2)
+        x = x[:, :, i:i + 32, j:j + 32]
+    x = F.interpolate(x, size=96, mode="bilinear", align_corners=False)
+    return (x - mu) / sd
+def feats(net, X):
+    net.eval(); out = []
+    with torch.no_grad():
+        for k in range(0, len(X), 500): out.append(net(prep(X[k:k + 500])).cpu())
+    return torch.cat(out).numpy()
+net = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1); net.fc = nn.Identity()
+net = net.to(dev); t = time.time()
+Ftr, Fval, Fte = feats(net, x_tr), feats(net, x_val), feats(net, x_test)
+lp = LogisticRegression(C=0.5, max_iter=3000).fit(Ftr, y_tr)
+R_lp = report(lp.predict_proba(Fte), y_test)
+print(f"선형 탐침(특징 512개 + 로지스틱): {time.time() - t:.0f}초")
+print("선형 탐침 시험:", {k: round(float(v), 4) for k, v in R_lp.items()})
+net.fc = nn.Linear(512, 10).to(dev); EP = 4
+opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=0.05)
+sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=1e-3, total_steps=EP * 313)
+t = time.time()
+for ep in range(EP):                    # 미세조정: 모든 층을 4에폭
+    net.train(); perm = np.random.permutation(len(x_tr))
+    for k in range(0, len(perm), 128):
+        b = perm[k:k + 128]
+        loss = F.cross_entropy(net(prep(x_tr[b], True)),
+                               torch.as_tensor(y_tr[b], device=dev))
+        opt.zero_grad(); loss.backward(); opt.step(); sched.step()
+    pv = torch.softmax(torch.tensor(feats(net, x_val)), 1).numpy()
+    print(f"  에폭 {ep + 1}: 검증 정확도 {(pv.argmax(1) == y_val).mean():.4f}",
+          f"({time.time() - t:.0f}초)")
+P_ft = torch.softmax(torch.tensor(feats(net, x_test)), 1).numpy()
+R_ft = report(P_ft, y_test)
+print("미세조정 시험:", {k: round(float(v), 4) for k, v in R_ft.items()})
 ```
 
+```{.default}
+선형 탐침(특징 512개 + 로지스틱): 78초
+선형 탐침 시험: {'acc': 0.8306, 'nll': 0.5316, 'ece': 0.0372, 'f1': 0.8304}
+  에폭 1: 검증 정확도 0.7924 (120초)
+  에폭 2: 검증 정확도 0.8819 (234초)
+  에폭 3: 검증 정확도 0.9244 (388초)
+  에폭 4: 검증 정확도 0.9375 (571초)
+미세조정 시험: {'acc': 0.9393, 'nll': 0.1816, 'ece': 0.0129, 'f1': 0.939}
+```
+
+선형 탐침은 학습 없이 특징을 뽑고 로지스틱 회귀를 맞추는 데 78초가 걸렸고, 시험 정확도 0.831이다. 이 장에서 처음부터 학습한 최선의 모형(0.851, 학습 약 8분)에 조금 못 미치지만 원래 Baseline(0.755)보다는 훨씬 높다. ImageNet에서 배운 특징이 CIFAR-10의 클래스를 이미 거의 선형으로 가른다는 뜻이다. 미세조정은 4에폭, 약 10분 만에 시험 정확도 **0.939**, NLL 0.182, ECE 0.013에 이르렀다. 처음부터 학습한 최선의 모형보다 9%p 높고, 원래 보고서의 Baseline보다 18%p 높다. 확률의 눈금도 보정 없이 이미 좋다. 미세조정의 검증 정확도는 에폭마다 0.79, 0.88, 0.92, 0.94로 올랐다. 첫 에폭이 낮은 것은 한 주기 일정이 학습률을 처음에 올리며 사전학습 가중치를 크게 흔들기 때문이고, 학습률이 내려가는 후반에 정확도가 빠르게 오른다.
+
+아래 그림은 이 장의 모형들을 한 줄로 세운 것이다. 점선은 Karpathy(2011)가 CIFAR-10 시험 사진 일부를 직접 분류해 보고한 사람의 정확도 약 94%다. 한 사람이 한 번 해 본 어림이라 엄밀한 기준은 아니지만, 미세조정한 ResNet-18이 그 근처에 왔다.
+
+![처음부터 학습한 모형에서 사전학습 모형까지의 시험 정확도. 원래 설정의 개선 모형(0.441), 원래 Baseline(0.755), 처음부터 학습한 최선의 모형(0.851), ResNet-18 선형 탐침(0.831), 미세조정(0.939). 점선은 보고된 사람의 정확도 약 0.94.](images/ic_ladder.svg){fig-align="center" width="80%"}
+
+들머리의 회수기로 돌아가면, 처음부터 CNN을 설계하고 증강과 조기 종료를 손보는 데 들인 노력의 대부분은 사전학습 모형 하나를 미세조정하는 것으로 대신된다. 남는 일은 오히려 이 장의 후반부, 즉 구간과 짝지은 비교, 보정, 분포 이동과 잡음 강건성, 시험 자료의 중복 점검이다. 전이학습은 정확도를 올려 주지만 평가의 책임까지 덜어 주지는 않는다. 사전학습에 쓰인 자료에 시험 자료와 비슷한 사진이 섞였을 가능성(사전학습 자료 오염)도 새로 생기는 점검 항목이다.
+
+### 2026년의 모형들
+
+ResNet-18(2015년 설계, 1,100만 파라미터)은 지금 기준으로 작고 오래된 모형이다. 지난 몇 년 사이 이미지 분류의 출발점은 다음과 같이 바뀌었다.
+
+- **비전 트랜스포머(ViT, Dosovitskiy 외, 2021)**: 사진을 16×16 조각으로 잘라 단어처럼 트랜스포머에 넣는다. 합성곱의 지역성 가정이 없어 작은 자료에서는 CNN보다 약하지만, 큰 자료로 사전학습하면 CNN을 앞선다. 대형 자료로 사전학습한 ViT를 미세조정하면 CIFAR-10에서 99%를 넘긴다.
+- **ConvNeXt(Liu 외, 2022)**: ViT의 설계 요소(큰 커널, 층 정규화, 적은 활성화 함수)를 CNN에 옮겨 ViT와 비슷한 성능을 낸다. "CNN이냐 트랜스포머냐"보다 학습 방법과 사전학습 자료의 크기가 더 중요하다는 것을 보여 주었다.
+- **CLIP(Radford 외, 2021)과 그 후속 모형**: 인터넷의 사진-문장 쌍 4억 개로 사진과 문장을 같은 공간에 놓도록 학습한다. "a photo of a cat"처럼 클래스 이름을 문장으로 넣으면, CIFAR-10 사진을 한 장도 학습하지 않고(제로샷) 큰 모형에서 95% 안팎을 맞힌다. 회수기에 새 품목(예: 종이팩)을 추가할 때 학습 사진 없이 이름만으로 시작할 수 있다는 뜻이다.
+- **자기지도 사전학습(DINOv2, Oquab 외, 2023)**: 라벨 없이 사진만으로 학습한 특징 위에 선형 탐침만 올려도 CIFAR-10에서 99% 안팎이다. 이 장의 선형 탐침(0.831)과 같은 방법인데, 특징의 질이 다르다.
+- **효율적 배포**: 회수기 같은 기기에서는 MobileNet·EfficientNet 계열의 작은 모형, 8비트 양자화, 큰 모형의 지식을 작은 모형에 옮기는 지식 증류가 표준이다. 이 장에서 개선 모형이 노렸던 "가볍고 빠른 모형"은 지금은 큰 모형에서 증류하는 쪽이 보통이다.
+
+처음부터 학습하는 쪽에서도 기록이 크게 줄었다. Keller Jordan(2024)의 airbench는 CIFAR-10에서 94% 정확도에 이르는 학습을 A100 GPU 한 장에서 3.29초에 끝낸다. 비결은 이 장에서 다룬 요소들을 극단까지 다듬은 것이다. 블록마다 합성곱을 두 번 쓰는 얕고 넓은 망, 배치 정규화, 반전과 이동 증강, 시험 시 반전·이동 증강, 학습률 일정, 그리고 첫 층을 사진의 통계로 초기화하는 기법 등이다. 원래 보고서의 "개선 모형"이 가려던 방향(빠르고 정확한 모형)은 옳았고, 실패는 그 방향의 구체적인 선택에 있었다.
+
+### 시험 정확도 하나를 넘어서
+
+CIFAR-10은 10년 넘게 쓰이면서 그 자체가 연구 대상이 되었다. 이 장의 실험이 작게 흉내 낸 것들을 연구자들은 체계적으로 했다.
+
+- **CIFAR-10.1(Recht 외, 2018)**: 원래 수집 절차를 따라 새 시험 사진 2,000장을 모았다. 30여 개 모형의 정확도가 4%p에서 10%p 떨어졌지만 순위는 거의 그대로였다. 원래 정확도와 새 정확도가 거의 직선 관계라, 같은 시험 자료를 오래 쓴 탓의 과적합보다는 분포의 작은 차이가 하락의 주원인으로 해석되었다.
+- **CIFAR-10-C(Hendrycks와 Dietterich, 2019)**: 잡음, 흐림, 날씨, 디지털 손상 등 15종을 5단계 강도로 입혔다. 이 장의 손상 실험이 보인 "잡음에 약한 깊은 모형"은 이 자료에서 반복적으로 관찰된 현상이고, 잡음을 섞는 증강(AugMix 등)과 큰 사전학습이 이를 가장 많이 줄인다.
+- **ciFAIR-10(Barz와 Denzler, 2020)**: 시험 사진의 3.3%인 근사 중복을 새 사진으로 바꾸었다.
+- **라벨 오류(Northcutt 외, 2021)**: 신뢰 학습(confident learning)으로 후보를 찾고 사람이 확인한 결과, CIFAR-10 시험 자료의 약 0.54%(54장)가 잘못된 라벨이었다. 정확도 99% 근처의 모형 비교에서는 이 오류가 순위를 바꿀 수 있다.
+- **CIFAR-10H(Peterson 외, 2019)**: 시험 사진 1만 장마다 사람 약 50명의 판단을 모아 "이 사진이 고양이일 확률"을 만들었다. 정답 하나가 아니라 사람들의 불확실성 분포를 학습 목표로 쓰면 분포 이동에 더 강하고 보정이 좋은 모형이 된다고 보고되었다.
+
+::: {.callout-tip icon=false title="실무 순서: 이미지 분류 모형을 만들고 보고하기"}
+1. **자료 점검**: 클래스별 장수, 사진 크기와 범위, 학습-시험 근사 중복, 라벨 오류 표본 점검. 정규화는 한 번만, 검증 분할은 층화로.
+2. **출발점 고르기**: 사전학습 모형의 선형 탐침으로 기준선을 먼저 만든다. 대부분의 경우 미세조정이 출발점이고, 처음부터 학습하는 것은 자료가 사전학습 자료와 아주 다를 때다.
+3. **처음부터 학습한다면**: 블록당 합성곱 2회 이상(또는 잔차 블록), 배치 정규화, GAP를 쓴다면 수용 영역이 사진을 덮는지 계산한다.
+4. **증강 고르기**: "같은 클래스인가"와 "실제로 그런 사진이 나오는가"를 함께 따진다. CIFAR 계열은 좌우 반전 + 이동이 기본이다. Keras `RandomRotation`의 인수는 각도가 아니라 한 바퀴에 대한 비율이다.
+5. **입력 파이프라인**: `cache → shuffle → batch → prefetch` 순서. `steps_per_epoch`는 배치 수보다 작을 때만 의미가 있다. 증강이 학습 시간을 지배하지 않는지 벽시계로 잰다.
+6. **학습과 조기 종료**: 시드는 모형 생성 전에 고정. 검증 손실 기준, 넉넉한 참을성. 학습 곡선에서 과적합과 과소적합을 구분한다. 설계를 비교할 때는 학습 예산을 같게.
+7. **평가**: 정확도의 붓스트랩 구간, 같은 시험 자료 위의 McNemar 검정, 클래스별 재현율·정밀도와 예측 분포, 시드 여러 개의 흔들림.
+8. **확률**: NLL·ECE와 신뢰도 도표, 검증 자료로 온도 스케일링. 확신이 낮은 입력을 거절하는 규칙과 그 비율.
+9. **강건성과 운영**: 손상별 정확도(잡음, 흐림, 밝기, 대비)와 손상 아래의 ECE. 설치 후 확신 분포를 감시하고, 현장 사진으로 정기적으로 다시 보정·미세조정한다.
+:::
+
+::: {.callout-warning title="보고 점검표"}
+- `steps_per_epoch`, `validation_steps` 같은 상한이 실제 배치 수보다 작았는가? 아니라면 "학습 스텝 제한"을 원인으로 들지 않았는가?
+- 증강의 실제 크기(회전 각도, 이동 픽셀)를 라이브러리의 정의대로 적었는가?
+- 조기 종료가 실제로 멈춘 에폭과 그때의 학습 정확도를 보였는가? 과소적합 상태에서 멈추지 않았는가?
+- 두 설계에 같은 학습 예산(에폭, 참을성, 학습률 일정)을 주었는가?
+- 결론이 시드 하나의 결과인가? 1%p 안쪽의 차이에 의미를 두지 않았는가?
+- "macro와 weighted가 같다", "매크로 재현율이 정확도와 같다"를 균형 자료의 산수가 아니라 모형의 성질로 해석하지 않았는가?
+- 정확도에 구간을, 두 모형의 비교에 짝지은 검정을 붙였는가?
+- 사후확률을 보고했다면 보정 여부와 ECE를 함께 적었는가?
+- 시험 자료와 다른 조건(잡음, 조명)에서의 정확도를 따로 쟀는가?
+- 시험 사진의 근사 중복과 라벨 오류 가능성을 언급했는가? 사전학습 모형을 썼다면 사전학습 자료와 시험 자료의 겹침을 생각했는가?
+:::
+
+::: {.callout-note title="이 장의 정리"}
+- 원래 보고서의 Baseline CNN(시험 0.7531)과 Improved CNN(0.4845)은 재현 실험에서 0.7552와 0.441로 나왔다. 개선 모형은 예측의 3분의 1 가까이를 개구리로 보냈다.
+- 원래 보고서가 원인으로 든 "학습 스텝 제한"은 작동하지 않았다. 배치가 157개라 상한 200이 아무것도 자르지 않았다. `shuffle` 뒤의 `cache`는 배치 순서를 첫 에폭에 고정했고, `RandomRotation(0.1)`은 ±36° 회전이었다.
+- 한 번에 하나씩 바꾸는 소거 실험에서 가장 큰 원인은 **깊이**였다. 블록당 합성곱 1회의 수용 영역(22픽셀)에 GAP를 붙이면 국소 질감만 남는다. 2회(36픽셀)로 늘리면 증강 없이도 0.696이 0.838이 된다. 그다음은 **증강 선택**(±36° 0.778 대 반전+이동 0.851)과 **너무 이른 조기 종료**였다.
+- 원인을 고친 개선 모형은 Baseline보다 파라미터가 적으면서 시험 정확도가 9.6%p 높았다(0.8508 [0.844, 0.858] 대 0.7552 [0.747, 0.764], McNemar $p\approx10^{-113}$). BN·L2·GAP라는 설계는 옳았고, 실패는 구성에 있었다.
+- 균형 시험 자료에서 매크로 재현율은 정의상 정확도와 같고, 가중 평균은 매크로 평균과 같다. 쏠림은 매크로 정밀도와 예측 분포로 본다.
+- 과적합한 Baseline은 과신했다(ECE 0.132). 온도 $T=2.34$ 하나로 정확도는 그대로 둔 채 ECE가 0.014로 줄었다. 과적합하지 않은 개선 모형은 $T=1.06$으로 처음부터 눈금이 맞았다. 반전 TTA는 두 모형 모두 1\~2%p를 더했다.
+- 개선 모형은 흐림·밝기·대비 변화에 강했지만 가우스 잡음에서는 0.41로 떨어지며 크게 과신했다. 시험 정확도가 높은 모형이 모든 분포 이동에 강하지는 않고, 분포가 바뀌면 보정도 깨진다.
+- 시험 사진 281장은 학습 사진과 픽셀 코사인 0.9 이상으로 거의 같았고, 그 사진들의 정확도는 0.92였다. 시험 자료가 "처음 보는 사진"이라는 가정은 생각만큼 깨끗하지 않다.
+- ImageNet으로 사전학습한 ResNet-18은 선형 탐침만으로 0.831, 4에폭 미세조정으로 0.939에 이르렀다. 2026년의 출발점은 사전학습 모형이고, 이 장 후반의 평가 절차는 어떤 모형에도 그대로 필요하다.
+:::
+
+## 실습문제 {.unnumbered}
+
+::: {.callout-note icon=false}
+## 문제 1.
+원래 Improved CNN(폭 0.75, 블록당 합성곱 1회)은 채널이 24→48→96이고, 합성곱에 편향이 없으며(`use_bias=False`) 합성곱마다 배치 정규화가 붙는다. 헤드는 GAP → Dense(96, 편향 없음) → BN → Dense(10)이다. (1) 층별 파라미터를 세어 `count_params()`의 63,730을 확인하라. (2) 배치 정규화 한 층의 파라미터가 채널당 4개인 이유와, 그중 학습되는 것이 몇 개인지 설명하라. (3) 합성곱에 편향을 두지 않는 이유는 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 합성곱 1: $3\times3\times3\times24=648$, BN $4\times24=96$. 합성곱 2: $3\times3\times24\times48=10{,}368$, BN 192. 합성곱 3: $3\times3\times48\times96=41{,}472$, BN 384. 헤드 Dense: $96\times96=9{,}216$, BN 384. 출력층: $96\times10+10=970$. 합하면 $648+96+10{,}368+192+41{,}472+384+9{,}216+384+970=63{,}730$이다. 폭 1.0이면 같은 계산으로 112,106개, 블록당 2회면 306,538개다.
+
+(2) 배치 정규화는 채널마다 척도 $\gamma$, 위치 $\beta$를 학습하고, 추론 때 쓸 이동 평균과 이동 분산을 저장한다. 앞의 둘은 역전파로 학습되고, 뒤의 둘은 학습 중 배치 통계의 지수 이동 평균으로 갱신될 뿐 기울기를 받지 않는다. `count_params()`는 넷을 모두 세므로 학습되는 파라미터는 그보다 $2\times(24+48+96+96)=528$개 적은 63,202개다.
+
+(3) 배치 정규화는 채널마다 평균을 빼고 $\beta$를 더한다. 합성곱의 편향은 채널마다 상수를 더하는 것이라 평균을 빼는 순간 사라지고, 그 역할은 $\beta$가 대신한다. 편향을 두어도 결과는 같고 파라미터만 늘어난다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2.
+Keras의 `RandomRotation(factor)`는 $[-\text{factor}\times2\pi,\ \text{factor}\times2\pi]$에서 회전각을 고른다. (1) `RandomRotation(0.1)`의 최대 회전각은 몇 도인가? ±10°를 원했다면 인수는 얼마여야 하는가? (2) 정사각형 사진을 각도 $\theta$만큼 돌리면, 화면 가운데 놓인 원래 정사각형 밖에서 온 픽셀(반사로 채운 부분)의 비율은 36°에서 약 16.6%, 10°에서 약 7.4%다. 이 비율이 왜 각도에 따라 커지는지 그림으로 설명하라. (3) CIFAR-10에서 큰 회전이 해로운 이유를 "증강의 두 기준"으로 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $0.1\times360°=36°$이므로 ±36°다. ±10°라면 $10/360=0.0278$, 이 장의 소거 실험이 쓴 0.028이다.
+
+(2) 출력 화면의 각 점은 거꾸로 $-\theta$만큼 돌린 위치의 원래 픽셀을 가져온다. 화면 네 모서리 근처의 점은 거꾸로 돌리면 원래 정사각형 밖으로 나간다. 그런 점은 가장자리를 거울처럼 접어 채운다. 정사각형을 돌린 사본과 원래 정사각형이 겹치지 않는 네 귀퉁이 삼각형의 면적이 그 비율이고, 각도가 45°에 가까워질수록 귀퉁이가 커진다. 36°에서는 화면의 6분의 1, 10°에서는 14분의 1이 만들어 낸 픽셀이다.
+
+(3) 증강의 기준은 ① 변환한 사진이 여전히 같은 클래스인가, ② 시험이나 실제 사용에서 그런 사진이 나올 것인가다. 36° 기운 배와 비행기는 사람이 보기에 여전히 배와 비행기라 ①은 통과하지만, CIFAR-10의 사진은 대부분 수평으로 찍혀 있어 ②를 통과하지 못한다. 시험에 나오지 않을 사진을 학습시키는 것은 모형의 용량을 쓸모없는 불변성에 쓰게 하는 일이다. 소거 실험에서 ±36°는 같은 깊은 모형에서 반전+이동보다 7%p, 증강이 없을 때보다도 6%p 낮았다. 반면 좌우 반전은 ①과 ②를 모두 통과한다(왼쪽을 향한 말도 말이고, 그런 사진은 흔하다). 상하 반전은 ①은 통과하지만 ②를 통과하지 못한다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3.
+원래 코드는 학습 자료 40,000장을 배치 256으로 나누고 `steps_per_epoch=200`, 최대 20에폭으로 학습했다. (1) 실제 배치 수와, 상한 200이 의도대로 작동했다면 에폭당 본 사진 수를 구하라. (2) Keras 3가 이 상황에서 실제로 하는 일과, 로그에 "ran out of data" 경고가 찍히는 이유를 설명하라. (3) `ds.shuffle(10000).batch(256).cache()`와 `ds.cache().shuffle(10000).batch(256)`는 둘째 에폭부터 어떻게 다른가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\lceil 40{,}000/256\rceil=157$개다(마지막 배치는 64장). 상한 200은 157보다 크므로 아무것도 자르지 않는다. 상한이 의도대로 "200 스텝을 채운다"고 해석되면 $200\times256=51{,}200$장, 즉 1.28에폭에 해당한다. 어느 쪽이든 "40,000장 중 일부만 사용"은 일어나지 않는다.
+
+(2) Keras 3의 에폭 반복자는 지정한 스텝 수보다 자료가 먼저 끝나면 "input ran out of data" 경고를 내고 그 에폭을 끝낸다. 다음 에폭에는 반복자를 처음부터 다시 연다. 그래서 매 에폭 157개 배치, 즉 학습 자료 전체를 한 번 보았다. 경고는 자료가 부족하다는 뜻이 아니라 상한이 자료보다 크다는 뜻이다. 상한을 쓰려면 `steps_per_epoch`를 자료의 배치 수보다 작게 주거나, `ds.repeat()`로 무한 자료를 만든 뒤 상한을 줘야 한다.
+
+(3) 앞의 것은 첫 에폭에 섞어 묶은 **배치들**을 캐시에 저장하고, 둘째 에폭부터는 저장된 배치를 같은 순서로 재생한다. 섞기가 첫 에폭에 한 번만 일어나는 셈이다. 뒤의 것은 섞기 전의 원자료를 캐시하므로, 에폭마다 캐시에서 읽은 자료를 새로 섞고 새로 묶는다. TensorFlow 문서가 권하는 순서도 `cache → shuffle → batch → prefetch`다. 같은 순서를 매 에폭 반복하면 확률적 경사 하강법의 무작위성이 줄고, 순서에 따른 치우침(예를 들어 마지막 배치들의 영향)이 에폭마다 같은 방향으로 쌓인다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 4.
+시험 자료가 $K$개 클래스에 정확히 $n$장씩 있다. (1) 매크로 재현율이 정확도와 같음을 보여라. (2) 가중 평균(weighted avg)의 정밀도·재현율·F1이 매크로 평균과 같음을 보여라. (3) 원래 Improved CNN의 개구리 열 합은 3,118, 개구리 행의 대각 원소는 943이었다. 개구리의 정밀도를 구하고, 쏠림을 보는 데 매크로 재현율 대신 무엇을 봐야 하는지 말하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 클래스 $k$의 재현율은 $TP_k/n$이므로 매크로 재현율은 $\frac1K\sum_k TP_k/n=\sum_k TP_k/(Kn)$이다. 분모 $Kn$은 시험 사진 수이고 분자는 맞힌 사진 수이므로 정확도와 같다. 모형이 얼마나 쏠려 있든 이 등식은 성립한다.
+
+(2) 가중 평균은 클래스별 지표를 지지도(support) $n_k$로 가중 평균한 것이다. 모든 $n_k=n$이면 가중치가 모두 $1/K$이므로 단순 평균, 즉 매크로 평균과 같다. 원래 보고서의 macro avg와 weighted avg가 끝자리까지 같은 이유다.
+
+(3) 개구리 정밀도는 $943/3{,}118=0.302$다. 개구리로 예측된 사진의 70%가 개구리가 아니다. 쏠림은 예측 쪽(열)에서 나타나므로, 열 합의 분포(예측 클래스 분포), 클래스별 정밀도와 그 매크로 평균, F1을 봐야 한다. 원래 Improved CNN의 매크로 정밀도는 0.552로 정확도 0.4845와 크게 달랐고, 예측 분포는 개구리 3,118장 대 고양이 195장이었다. 재현된 Baseline은 매크로 정밀도 0.7562가 정확도 0.7552와 거의 같아 쏠림이 작다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 5.
+Baseline의 마지막 특징 지도는 4×4×128이다. (1) Flatten 뒤 Dense(128)의 가중치 수와, GAP 뒤 Dense(128)의 가중치 수를 구하라. (2) Flatten 헤드가 쓸 수 있고 GAP 헤드가 쓸 수 없는 정보는 무엇인가? (3) "GAP는 그 앞의 합성곱이 사진 전체를 볼 만큼 깊어야 한다"는 문장을 수용 영역(블록당 1회 22픽셀, 2회 36픽셀)과 소거 실험 결과로 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) Flatten: $4\times4\times128\times128=262{,}144$에 편향 128을 더해 262,272개. GAP: $128\times128=16{,}384$(편향 포함 16,512)개로 16분의 1이다.
+
+(2) 위치다. Flatten 헤드는 "왼쪽 위 칸에 하늘 색, 가운데 칸에 날개 모양"처럼 4×4 격자의 칸마다 다른 가중치를 줄 수 있다. GAP는 채널마다 16칸의 평균 하나만 남기므로 "날개 모양이 사진 어딘가에 얼마나"만 안다. CIFAR-10은 물체가 대체로 가운데 있어 위치 정보가 실제로 도움이 된다. 반대로 물체의 위치가 자유로운 자료에서는 GAP의 이동 불변성이 장점이 된다.
+
+(3) GAP 뒤의 분류층은 채널 평균만 받으므로, "고양이 얼굴이 있다" 같은 판단은 합성곱 층 안에서 끝나 있어야 한다. 그러려면 마지막 특징 하나가 물체 전체를 볼 만큼 넓은 영역을 봐야 한다. 블록당 1회의 22×22 픽셀은 32×32 사진의 일부라, 평균 내면 국소 질감의 양만 남는다. 원래 개선 모형이 질감이 복잡한 개구리로 쏠린 이유다. 블록당 2회의 36×36은 사진 전체를 덮는다. 소거 실험에서 블록당 1회는 증강 없이도 0.696에 머물렀고, 2회로 늘리자 0.838이 되었다. Baseline은 수용 영역이 22로 같지만 Flatten 헤드가 위치별 특징을 조합해 부족한 시야를 메운다(0.755).
+:::
+
+::: {.callout-note icon=false}
+## 문제 6.
+시험 사진 10,000장에서 정확도 0.75의 모형이 있다. (1) 사진들이 독립이라면 정확도의 표준오차와 근사 95% 구간의 폭은 얼마인가? (2) 원래 보고서의 Baseline 0.7531과 재현한 0.7552는 다른 모형이라고 할 수 있는가? (3) 이 구간이 반영하지 **못하는** 흔들림은 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\sqrt{0.75\times0.25/10{,}000}=0.00433$이고, 95% 구간은 $\pm1.96\times0.00433=\pm0.0085$다. 이 장의 붓스트랩 구간 [0.747, 0.764]와 맞는다. 정확도 0.85에서는 표준오차가 $\sqrt{0.85\times0.15/10{,}000}=0.0036$으로 조금 작다.
+
+(2) 차이 0.0021은 표준오차의 절반이다. 게다가 두 결과는 같은 시험 사진에서 나왔으므로 시험 표본의 흔들림이 아니라 학습의 흔들림(초기값, 배치 순서, GPU 비결정성)이 만든 차이다. 같은 설계를 다시 학습했을 때 나오는 범위 안의 차이로 보는 것이 맞다.
+
+(3) 붓스트랩과 이항 구간은 "모형을 고정하고 시험 사진만 새로 뽑으면"의 흔들림이다. 같은 설계를 다른 시드로 다시 학습할 때의 흔들림은 반영하지 않는다. 이 장의 원래 Improved CNN처럼 학습이 불안정한 모형은 시드에 따라 0.44에서 0.6 넘게까지 달라졌다. 설계를 비교하려면 시드를 여러 개 돌려 평균과 표준편차를 내야 한다. 또 시험 분포 자체가 바뀌는 경우(분포 이동, CIFAR-10.1)도 반영하지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 7.
+같은 시험 사진 10,000장에서 Baseline만 맞힌 사진이 454장, 선택 모형만 맞힌 사진이 1,410장이었다. (1) McNemar 검정의 귀무가설과 정규 근사 통계량을 구하라. (2) 두 정확도(0.7552, 0.8508)를 독립 표본의 두 비율로 보고 검정하는 것은 왜 맞지 않는가? (3) 454장이라는 숫자가 실무에 주는 시사점은 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 두 모형이 모두 맞히거나 모두 틀린 사진은 차이에 대해 아무 정보도 주지 않는다. 귀무가설은 "엇갈린 사진에서 어느 모형이 맞힐 확률이 반반"이다. 엇갈림 $n=1{,}864$장 가운데 454장이 Baseline 쪽이므로 $z=(1{,}410-454)/\sqrt{1{,}864}=22.1$이다. 정규 근사 양측 p값은 약 $10^{-108}$, 정확 이항 검정은 $1.2\times10^{-113}$이다.
+
+(2) 두 정확도는 같은 사진에서 계산되어 강하게 상관되어 있다(쉬운 사진은 둘 다 맞히고 어려운 사진은 둘 다 틀린다). 독립 두 비율 검정은 이 상관을 무시해 차이의 분산을 과대 추정하고, 차이가 작을 때 검정력을 잃는다. 여기서는 차이가 워낙 커서 결론이 같지만, 1%p 안쪽의 비교에서는 짝지은 검정만 차이를 잡아낸다.
+
+(3) 더 좋은 모형도 Baseline이 맞힌 사진 454장을 틀린다. 두 모형의 실수가 다르다는 뜻이고, 이것이 앙상블과 시험 시 증강이 효과를 내는 이유다. 모형을 교체할 때는 "새 모형이 새로 틀리는 사진"을 따로 뽑아 보는 것이 좋다. 그 사진들이 특정 클래스나 조건(어두운 사진 등)에 몰려 있다면 평균 정확도의 개선이 특정 사용자에게는 퇴보일 수 있다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 8.
+어떤 사진에서 Baseline의 softmax 확률이 (0.90, 0.09, 0.01, 나머지 0에 가까움)이었다. (1) 온도 $T=2.34$로 보정한 확률을 구하라(세 클래스만 고려). (2) 온도 스케일링이 정확도를 바꾸지 않는 이유를 설명하라. (3) Baseline은 $T=2.34$, 선택 모형은 $T=1.06$이 나왔다. 두 값의 차이를 학습 곡선과 연결해 해석하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 로그 확률(로짓과 상수만 다름)은 $(-0.105, -2.408, -4.605)$다. $T$로 나누면 $(-0.045, -1.029, -1.968)$이고, softmax를 취하면 $(0.659, 0.246, 0.096)$이다. "90% 확신"이 "66% 확신"으로 내려간다. $T=1.06$이면 $(0.885, 0.102, 0.013)$으로 거의 그대로다.
+
+(2) 모든 로짓을 같은 양수 $T$로 나누면 대소 순서가 그대로이므로 가장 큰 로짓의 클래스, 즉 예측이 바뀌지 않는다. 바뀌는 것은 확률의 날카로움뿐이다. 그래서 정확도는 0.7552 그대로이고 NLL과 ECE만 줄었다.
+
+(3) Baseline은 15에폭 뒤 학습 정확도가 0.94까지 오르는 동안 검증 손실이 0.770에서 0.992로 올랐다. 학습 사진을 거의 다 맞히도록 로짓의 크기를 키운 결과, 처음 보는 사진에도 과한 확신을 준다. $T=2.34$는 그 과신을 되돌리는 데 필요한 배율이다. 선택 모형은 학습과 검증 정확도가 끝까지 붙어 있었고 검증 손실도 계속 내려갔으므로 로짓이 부풀지 않았고, $T$가 1에 가깝다. 온도가 1에서 멀수록 과적합이 확률에 남긴 흔적이 크다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 9.
+원래 Improved CNN은 같은 코드로 한 번은 10에폭에서 멈춰 시험 0.44, 한 번은 20에폭까지 가 검증 0.61을 찍었다. (1) 원래 코드에서 모형 생성과 시드 고정의 순서가 왜 문제인가? (2) 참을성 4의 조기 종료와 참을성 2의 학습률 감소가 느린 모형에 어떤 일을 하는가? (3) 결과가 이렇게 흔들리는 실험을 보고할 때 지켜야 할 것을 세 가지 들어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 가중치 초기값과 증강 층의 난수 생성기는 모형을 **만드는** 순간 정해진다. 시드를 그 뒤에 고정하면 초기값은 그 앞에 무엇을 실행했느냐(앞 모형을 몇 개 만들었는가, 난수를 몇 번 썼는가)에 따라 달라진다. 노트북 셀을 다른 순서로 실행하면 다른 결과가 나오는 이유다. 시드는 모형 생성 전에 고정해야 하고, GPU에서는 그래도 완전한 재현이 보장되지 않는다는 점을 적어 둬야 한다.
+
+(2) 배치 정규화를 쓴 모형의 초반 검증 정확도는 배치 통계가 안정되기 전이라 에폭마다 크게 출렁인다. 학습률 감소는 2에폭만 개선이 없어도 학습률을 반으로 줄여, 아직 큰 걸음이 필요한 모형의 속도를 더 늦춘다. 조기 종료는 4에폭 동안 우연히 높았던 한 에폭을 넘지 못하면 멈춘다. 둘이 겹치면 학습이 계속 느려지다가 출렁임의 봉우리 하나에 붙잡혀 끝난다. 이 장의 소거 실험처럼 참을성을 8로 늘리자 같은 구조가 23에폭까지 가 0.641에 이르렀다.
+
+(3) ① 시드를 여러 개(최소 3\~5개) 돌려 평균과 표준편차를 보고한다. ② 조기 종료가 실제로 멈춘 에폭과 학습 곡선을 함께 보인다. 학습 정확도가 아직 오르는 중에 멈췄다면 "과소적합 상태에서 중단"이라고 적는다. ③ 비교하는 두 설계에 같은 학습 예산(에폭, 참을성, 학습률 일정)을 주고, 그 예산을 명시한다. 원래 비교는 Baseline에 30에폭·참을성 6, 개선 모형에 20에폭·참을성 4를 주어 예산부터 달랐다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 10.
+시험 사진에 가우스 잡음(표준편차 0.08)을 더하자 선택 모형의 정확도가 0.851에서 0.406으로, Baseline은 0.755에서 0.624로 떨어졌다. 선택 모형의 평균 확신은 0.69, ECE는 0.288이었다. (1) 이 결과는 "선택 모형이 Baseline보다 낫다"는 결론을 어떻게 제한하는가? (2) 검증 자료로 맞춘 온도 $T$가 이 상황에서 눈금을 지켜 주지 못하는 이유는 무엇인가? (3) 회수기 운영자에게 권할 대책을 셋 들어라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) "낫다"는 **시험 자료와 같은 분포에서** 낫다는 뜻이다. 흐림·밝기·대비 변화에서는 여전히 선택 모형이 낫지만, 고주파 잡음에서는 Baseline보다 22%p 낮다. 카메라 센서 잡음이 많은 저조도 환경이라면 결론이 뒤집힌다. 모형 비교의 결론에는 평가한 분포를 함께 적어야 한다.
+
+(2) 온도 스케일링은 검증 자료에서 "확신 0.9인 사진의 90%가 맞는" 관계를 맞춘다. 이 관계는 검증 자료와 같은 분포에서만 성립한다. 잡음이 끼면 정확도는 크게 떨어지는데 확신은 덜 떨어져(0.86→0.69), 같은 $T$로는 과신이 남는다. 분포 이동 아래에서 보정이 깨진다는 것은 Ovadia 외(2019)의 대규모 실험이 보인 일반적 현상이다.
+
+(3) ① 잡음·흐림·밝기 변화를 학습 증강에 넣고, CIFAR-10-C처럼 손상별 정확도를 따로 보고한다. ② 설치 현장의 사진을 조금씩 모아 라벨을 달고 정기적으로 다시 보정하거나 미세조정한다. ③ 확신의 분포(평균 최대 확률, 확신 낮은 사진의 비율)를 날마다 감시해 평소와 달라지면 경보를 울리고, 확신이 문턱보다 낮은 입력은 "받을 수 없음"으로 돌려보내는 거절 규칙을 둔다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 11.
+픽셀 코사인 유사도로 찾은 근사 중복 시험 사진은 유사도 0.9 이상이 281장(Baseline 정확도 0.922), 나머지 9,719장의 정확도는 0.750이었다. (1) 이 사진들이 전체 정확도를 얼마나 끌어올렸는지 어림하라. (2) 픽셀 코사인이 중복의 하한일 수밖에 없는 이유는 무엇인가? (3) Barz와 Denzler(2020)의 ciFAIR-10과 Recht 외(2018)의 CIFAR-10.1은 각각 무엇을 바로잡으려 했는가?
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 그 281장이 나머지와 같은 정확도였다면 맞힌 수가 $281\times(0.922-0.750)\approx48$장 적었을 것이다. 전체 정확도로는 약 0.5%p다. 모형 하나의 성적으로는 작지만, 1%p 안쪽의 모형 비교나 "최고 기록" 경쟁에서는 순위를 바꿀 수 있는 크기다.
+
+(2) 픽셀 코사인은 같은 위치의 픽셀끼리만 비교한다. 같은 사진을 몇 픽셀 옮기거나, 잘라 내거나, 좌우 반전하거나, 다시 압축한 사진은 픽셀 단위로는 크게 달라 유사도가 낮게 나온다. Barz와 Denzler는 학습된 특징 공간의 거리와 사람의 확인을 함께 써서 시험 사진의 3.3%를 근사 중복으로 찾았다. 이 장의 281장(2.8%)은 그보다 적다.
+
+(3) ciFAIR-10은 근사 중복 시험 사진을 같은 출처의 새 사진으로 바꾸어 "기억"이 아닌 일반화를 재게 했다. 모형들의 정확도가 조금씩 내려갔지만 순위는 대체로 유지되었다. CIFAR-10.1은 원래 수집 절차를 따라 시험 자료 2,000장을 새로 모았다. 모형들의 정확도가 4%p에서 10%p 떨어졌는데, 원래 정확도와 새 정확도가 거의 직선 관계여서 순위는 유지되었다. 연구자들이 같은 시험 자료로 수년간 모형을 고른 "적응적 과적합"보다, 새 수집 과정의 작은 분포 차이가 하락의 주원인이라고 해석되었다. 두 결과 모두 "시험 정확도 하나"를 그 자료 밖으로 일반화할 때 조심하라는 경고다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 12.
+(Python) 이 장의 공통 준비 코드(n0)를 실행한 상태에서 (1) Baseline CNN의 파라미터를 층별 공식으로 손으로 세어 `count_params()`와 비교하고, (2) (커널, 보폭) 목록으로 수용 영역을 계산하는 함수를 만들어 블록당 합성곱 1회와 2회 구조의 마지막 특징 하나가 보는 영역을 구하라. (3) 결과를 GAP의 전제와 연결해 해석하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+수용 영역은 층을 지날 때마다 $r \leftarrow r+(k-1)\cdot j$, $j\leftarrow j\cdot s$로 갱신된다. $r$은 수용 영역의 크기, $j$는 지금까지의 보폭의 곱(특징 지도의 한 칸이 원래 사진에서 몇 픽셀에 해당하는가), $k$와 $s$는 그 층의 커널 크기와 보폭이다.
+
+```python
+# 실습 12: 파라미터 수를 손으로 세고, 마지막 특징 하나가 보는 영역(수용 영역)을 계산
+def conv_params(k, cin, cout, bias=True):
+    return k * k * cin * cout + (cout if bias else 0)
+hand = (conv_params(3, 3, 32) + conv_params(3, 32, 64) + conv_params(3, 64, 128)
+        + (4 * 4 * 128) * 128 + 128 + 128 * 10 + 10)
+print("Baseline 손 계산", hand, "| Keras", build_baseline().count_params())
+def receptive(layers_):                  # (커널, 보폭) 목록 → 수용 영역 크기
+    rf, jump = 1, 1
+    for k, s in layers_:
+        rf += (k - 1) * jump; jump *= s
+    return rf
+C, P = (3, 1), (2, 2)
+for nm, L in [("Baseline·Improved(블록당 1회)", [C, P] * 3),
+              ("Improved(블록당 2회)", [C, C, P] * 3)]:
+    print(f"{nm}: 마지막 특징 하나의 수용 영역 {receptive(L)}×{receptive(L)} 픽셀")
+```
+
+```{.default}
+Baseline 손 계산 356810 | Keras 356810
+Baseline·Improved(블록당 1회): 마지막 특징 하나의 수용 영역 22×22 픽셀
+Improved(블록당 2회): 마지막 특징 하나의 수용 영역 36×36 픽셀
+```
+
+(1) 합성곱 세 층이 896, 18,496, 73,856개, Flatten 뒤 Dense가 $2{,}048\times128+128=262{,}272$개, 출력층이 1,290개로 합이 356,810개다. Keras의 값과 같다. (2) 블록당 1회는 3×3 합성곱(보폭 1)과 2×2 풀링(보폭 2)을 세 번 거쳐 22×22, 블록당 2회는 36×36이다. 2회 구조에서는 풀링 전 합성곱이 하나 더 있어 각 해상도에서 $2\cdot j$씩 더 넓어진다. (3) 36은 32보다 커서 마지막 특징 하나가 사진 전체를 덮는다. GAP는 이런 특징들을 평균하므로 각 특징이 이미 물체 전체를 보고 있다. 22는 사진의 절반 남짓이라, 평균 내면 국소 질감의 양만 남는다. 이론적 수용 영역은 상한이고 실제로 영향을 크게 주는 영역(유효 수용 영역)은 가운데가 진한 가우스 모양으로 그보다 좁으므로(Luo 외, 2016), 실제 차이는 이 숫자보다 더 크다.
+:::
