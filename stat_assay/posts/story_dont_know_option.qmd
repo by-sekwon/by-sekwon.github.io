@@ -36,24 +36,32 @@ plt.show()
 
 ## "모르겠다"는 선택지 하나로 숫자가 바뀐다
 
-이런 "지어낸 의견(pseudo-opinion)"을 줄이는 방법은 의외로 단순하다. 선택지에 "모르겠다/의견 없음"을 명시적으로 넣어주는 것이다. 종합사회조사(GSS)의 한 재현 연구는, 법원 관련 질문에 "모르겠다"는 선택지를 명시적으로 추가했더니 "모르겠다"는 응답이 **22%포인트** 더 늘었다고 보고했다. 선택지가 없었을 때는 어쩔 수 없이(혹은 무의식적으로) 의견을 "만들어" 답했던 사람들이, 선택지가 주어지자 정직하게 "모른다"고 답한 것이다.
+이런 "지어낸 의견(pseudo-opinion)"을 줄이는 방법은 의외로 단순하다. 선택지에 "모르겠다/의견 없음"을 명시적으로 넣어주는 것이다. 종합사회조사(GSS)의 한 재현 연구는, 법원 관련 질문에 "모르겠다"는 선택지를 명시적으로 추가했더니 "모르겠다"는 응답이 1974년 조사에서 6.8%에서 29.0%로 **22%포인트** 늘었다고 보고했다. 1982년에 되풀이한 실험에서도 3.8%에서 14.4%로 늘었다. 선택지가 없었을 때는 어쩔 수 없이(혹은 무의식적으로) 의견을 "만들어" 답했던 사람들이, 선택지가 주어지자 정직하게 "모른다"고 답한 것이다.
 
 ```{python}
 #| echo: false
-#| fig-cap: "법원 관련 GSS 문항에 '모르겠다' 선택지를 명시적으로 제공했을 때의 효과: 이 필터를 추가하자 '모르겠다' 응답 비율이 22%포인트 늘었다 — 그동안 지어낸 의견을 내놓던 일부 응답자가 정직하게 의견이 없다고 답하는 쪽으로 바뀐 것이다."
+#| fig-cap: "법원 관련 GSS 문항에 '모르겠다' 선택지를 명시적으로 제공했을 때의 효과. 1974년에는 '모르겠다' 응답이 6.8%에서 29.0%로, 1982년에는 3.8%에서 14.4%로 늘었다. 그동안 지어낸 의견을 내놓던 일부 응답자가 의견이 없다고 답하는 쪽으로 바뀐 것이다."
+import numpy as np
 import matplotlib.pyplot as plt
 
-labels = ["No explicit\n\"don't know\" option", "Explicit \"don't know\"\noption offered"]
-dk_share = [18, 40]
+years = ["1974", "1982"]
+standard = [6.8, 3.8]
+filtered = [29.0, 14.4]
 
-fig, ax = plt.subplots(figsize=(6, 4.6))
-bars = ax.bar(labels, dk_share, color=["#1e3a2f", "#7a1f2b"], width=0.5)
-for b, v in zip(bars, dk_share):
-    ax.annotate(f"{v}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
-                ha="center", fontsize=11)
-ax.set_ylabel("Share answering \"don't know\" (%)")
-ax.set_ylim(0, 55)
-ax.set_title("Offering the option explicitly raised \"don't know\" by 22 points (GSS courts item)", fontsize=9.6, color="#1e3a2f")
+x = np.arange(2)
+w = 0.34
+fig, ax = plt.subplots(figsize=(6.5, 4.6))
+for bars in (ax.bar(x - w/2, standard, w, color="#1e3a2f", label='No explicit "don\'t know" option'),
+             ax.bar(x + w/2, filtered, w, color="#7a1f2b", label='Explicit "don\'t know" option')):
+    for b in bars:
+        ax.annotate(f"{b.get_height():.1f}%", xy=(b.get_x() + b.get_width() / 2, b.get_height()), xytext=(0, 4),
+                    textcoords="offset points", ha="center", fontsize=10.5)
+ax.set_xticks(x)
+ax.set_xticklabels(years)
+ax.set_ylabel('Share answering "don\'t know" (%)')
+ax.set_ylim(0, 36)
+ax.set_title('Offering the option raised "don\'t know" answers (GSS courts item)', fontsize=10, color="#1e3a2f")
+ax.legend(frameon=False, fontsize=9)
 ax.spines[["top", "right"]].set_visible(False)
 plt.tight_layout()
 plt.show()
@@ -88,5 +96,5 @@ plt.show()
 ## 참고 자료
 
 - 1947년 "메탈릭 메탈스법" 실험(70%가 가상의 법에 의견을 밝힘)은 여론조사 방법론 문헌에 널리 인용되는 고전적 사례다: [Metallic Metals Act — 위키백과(영문)](https://en.wikipedia.org/wiki/Metallic_Metals_Act)
-- GSS 법원 관련 문항의 "모르겠다" 필터 효과(22%포인트 증가)와, 필터 적용 후 실질 응답 비율이 크게 달라지지 않는다는 결과는 다음을 참고했다: [Replication of the Two GSS Question Form Effect Experiments — Schuman & Scott, GSS Methodological Report](https://gss.norc.org/Documents/reports/methodological-reports/MR053%20Repliction%20of%20the%20Two%20GSS%20Question%20Form%20Effect%20Experiments%201974%20and%201982.pdf)
+- GSS 법원 관련 문항의 "모르겠다" 필터 효과(1974년 6.8%→29.0%, 1982년 3.8%→14.4%)와, 필터 적용 후 실질 응답 비율이 크게 달라지지 않는다는 결과는 다음을 참고했다: [Replication of the Two GSS Question Form Effect Experiments — Schuman & Scott, GSS Methodological Report](https://gss.norc.org/Documents/reports/methodological-reports/MR053%20Repliction%20of%20the%20Two%20GSS%20Question%20Form%20Effect%20Experiments%201974%20and%201982.pdf)
 :::

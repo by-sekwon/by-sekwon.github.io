@@ -6,7 +6,7 @@ title: "(위험과 불확실성을 이해하는 법) 보험회사는 어떻게 �
 author: "권세혁"
 date: "2026-10-21"
 categories: [통계기초, 확률]
-description: "보험회사는 '내 사고'를 예측하지 않는다. 수많은 계약자의 사고 빈도와 건당 손해액(심도)을 곱해 기대손실을 계산할 뿐이다. 자동차보험의 손익분기 손해율은 80% 안팎이고, 최근에는 사고 건수보다 건당 손해액의 변화가 손해율을 더 크게 흔든다."
+description: "보험회사는 '내 사고'를 예측하지 않는다. 수많은 계약자의 사고 빈도와 건당 손해액(심도)을 곱해 기대손실을 계산할 뿐이다. 자동차보험의 손익분기 손해율은 80% 안팎이고, 손해율이 움직였을 때는 사고 건수와 건당 손해액 가운데 무엇이 변했는지부터 나눠 봐야 한다."
 ---
 
 ## 보험료는 어떻게 정해질까
@@ -19,16 +19,16 @@ $$E[\text{손실}]=\underbrace{\text{사고 빈도}}_{\text{frequency}}\times\un
 
 ## 손해율: 보험회사가 보는 성적표
 
-보험회사는 실제로 받은 보험료 대비 지급한 손해액의 비율, 곧 **손해율**(발생손해액 ÷ 경과보험료)을 핵심 지표로 본다. 업계는 손익분기점을 대략 80% 선으로 본다. 손해율이 80%를 넘으면 사업비를 포함해 사실상 적자로 평가된다. 최근 국내 손해보험업계 보고서에 따르면, 대인배상 사고의 평균 보험금(심도)은 2022년 21.8만 원에서 2024년 16.2만 원으로 줄어든 것으로 나타났다. 심도가 줄면 같은 사고 건수에서도 기대손실이 줄어든다.
+보험회사는 실제로 받은 보험료 대비 지급한 손해액의 비율, 곧 **손해율**(발생손해액 ÷ 경과보험료)을 핵심 지표로 본다. 업계는 손익분기점을 대략 80% 선으로 본다. 손해율이 80%를 넘으면 사업비를 포함해 사실상 적자로 평가된다. 보험연구원 보고서에 따르면, 경상환자 1인당 부상보험금(심도)은 2022년 192.5만 원에서 2023년 185.2만 원으로 3.8% 줄었다. 심도가 줄면 같은 사고 건수에서도 기대손실이 줄어든다. 같은 보고서는 국내 대형 손해보험회사의 대인배상 **기대손해액**도 2022년 21.8만 원에서 2024년 16.2만 원으로 줄었다고 전한다.
 
 ```{python}
 #| echo: false
-#| fig-cap: "기대손실이 사고 빈도(청구 건수)와 심도(건당 평균 지급액)라는 두 요소로 어떻게 구성되는지 보여준다. 빈도는 같고 심도만 다른 두 시나리오를 통해, 평균 청구 규모 하나만 바뀌어도 기대손실이 어떻게 움직이는지 보여준다."
+#| fig-cap: "기대손실이 사고 빈도(청구 건수)와 심도(건당 평균 지급액)라는 두 요소로 어떻게 구성되는지 보여준다. 심도는 경상환자 1인당 부상보험금의 실제 값(2022년 192.5만 원, 2023년 185.2만 원)이고, 빈도 30건은 가상의 값이다. 빈도가 같아도 심도가 3.8% 줄면 기대손실도 3.8% 줄어든다."
 import matplotlib.pyplot as plt
 
-scenarios = ["2022 (severity 21.8)", "2024 (severity 16.2)"]
+scenarios = ["2022 (severity 192.5)", "2023 (severity 185.2)"]
 frequency = [30, 30]
-severity = [21.8, 16.2]
+severity = [192.5, 185.2]
 expected_loss = [f * s for f, s in zip(frequency, severity)]
 
 fig, ax = plt.subplots(figsize=(7, 4.4))
@@ -36,22 +36,23 @@ bars = ax.bar(scenarios, expected_loss, color=["#7a1f2b", "#1e3a2f"], width=0.5)
 for b, v in zip(bars, expected_loss):
     ax.annotate(f"{v:,.0f}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
                 ha="center", fontsize=10.5)
-ax.set_ylabel("Expected loss per 1,000 vehicles\n(illustrative frequency 30, won in 10k)")
+ax.set_ylabel("Expected loss per 1,000 vehicles\n(hypothetical frequency 30, 10k won)")
+ax.set_ylim(0, 6700)
 ax.set_title("Lower severity alone can cut expected loss, even with the same frequency", fontsize=9.8, color="#1e3a2f")
 ax.spines[["top", "right"]].set_visible(False)
 plt.tight_layout()
 plt.show()
 ```
 
-이 그림의 사고 빈도(1,000대당 30건)는 설명을 위한 가상의 숫자이고, 심도 두 값만 실제 통계를 반영했다. 빈도가 고정되어 있어도 심도가 줄면 기대손실이 비례해서 줄어든다는 구조를 보여준다. 실제로 최근 보고서는 사고 빈도보다 심도의 변화가 손해율에 더 크게 영향을 미쳤다고 분석한다.
+이 그림의 사고 빈도(1,000대당 경상환자 30명)는 설명을 위한 가상의 숫자이고, 심도 두 값만 실제 통계를 반영했다. 빈도가 고정되어 있어도 심도가 줄면 기대손실이 비례해서 줄어든다는 구조를 보여준다.
 
 ## 빈도와 심도는 따로 움직인다 — 2022년 두 차례 침수의 교훈
 
-빈도와 심도가 서로 독립적으로 움직인다는 것을 잘 보여주는 실제 사례가 있다. 2022년 8월 수도권 집중호우 때 손해보험업계에 접수된 차량 침수 피해는 2,718건, 추정 손해액은 384억 원이었다. 그런데 같은 해 9월 태풍 힌남노 때는 접수 건수가 6,762건으로 더 많았는데도, 추정 손해액은 546억 원으로 건당 손해액(심도)은 오히려 더 낮았다. 계산해 보면 8월 호우는 건당 평균 약 141만 원, 힌남노는 건당 평균 약 81만 원이다. **사고 건수(빈도)는 힌남노가 2.5배 많았지만, 건당 손해액(심도)은 오히려 8월 호우 쪽이 더 컸다.**
+빈도와 심도가 서로 독립적으로 움직인다는 것을 잘 보여주는 실제 사례가 있다. 2022년 8월 수도권 집중호우 때 손해보험업계에 접수된 차량 침수 피해는 2,718건, 추정 손해액은 384억 원이었다. 그런데 같은 해 9월 태풍 힌남노 때는 접수 건수가 6,762건으로 더 많았는데도, 추정 손해액은 546억 원으로 건당 손해액(심도)은 오히려 더 낮았다. 계산해 보면 8월 호우는 건당 평균 약 1,413만 원, 힌남노는 건당 평균 약 808만 원이다. **사고 건수(빈도)는 힌남노가 2.5배 많았지만, 건당 손해액(심도)은 오히려 8월 호우 쪽이 더 컸다.**
 
 ```{python}
 #| echo: false
-#| fig-cap: "2022년 한국에서 실제로 일어난 두 차례 홍수 사건을 빈도와 심도로 비교한다. 9월 태풍(힌남노)은 더 많은 청구를 냈지만, 8월 집중호우는 건당 평균 지급액이 더 높았다 — 빈도와 심도가 항상 함께 움직이는 것은 아니다."
+#| fig-cap: "2022년 한국에서 실제로 일어난 두 차례 홍수 사건을 빈도와 심도로 비교한다. 9월 태풍(힌남노)은 더 많은 청구를 냈지만, 8월 집중호우는 건당 평균 추정 손해액이 더 컸다 — 빈도와 심도가 항상 함께 움직이는 것은 아니다."
 import matplotlib.pyplot as plt
 
 events = ["Aug 2022\nheavy rain", "Sep 2022\nTyphoon Hinnamnor"]
@@ -68,9 +69,9 @@ axes[0].set_title("Frequency: Hinnamnor had more claims", fontsize=9.5, color="#
 
 b2 = axes[1].bar(events, severity, color=["#3a6b8c", "#a8790a"], width=0.5)
 for b, v in zip(b2, severity):
-    axes[1].annotate(f"{v:.0f}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
+    axes[1].annotate(f"{v:,.0f}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4), textcoords="offset points",
                       ha="center", fontsize=10)
-axes[1].set_ylabel("Average payout per claim (10k won)")
+axes[1].set_ylabel("Average estimated loss per claim (10k won)")
 axes[1].set_title("Severity: August rain cost more per claim", fontsize=9.5, color="#1e3a2f")
 for ax in axes:
     ax.spines[["top", "right"]].set_visible(False)
@@ -108,7 +109,7 @@ plt.show()
 ::: {.callout-note collapse="true"}
 ## 참고 자료
 
-- 손해율 정의와 손익분기 수준(약 80%), 대인배상 평균 보험금(심도) 2022년 21.8만 원 → 2024년 16.2만 원 추이는 보험연구원(KIRI) 리포트를 참고했다: [KIRI 리포트 포커스 — kiri.or.kr](https://www.kiri.or.kr/report/downloadFile.do?docId=638539)
-- 사고 빈도(1,000대당 30건)는 설명을 위한 가상의 숫자다.
+- 손해율 정의와 손익분기 수준(약 80%), 경상환자 1인당 부상보험금(2022년 192.5만 원 → 2023년 185.2만 원), 대인배상 기대손해액(2022년 21.8만 원 → 2024년 16.2만 원)은 보험연구원(KIRI) 리포트를 참고했다: [KIRI 리포트 포커스 — kiri.or.kr](https://www.kiri.or.kr/report/downloadFile.do?docId=638539)
+- 사고 빈도(1,000대당 30명)는 설명을 위한 가상의 숫자다.
 - 2022년 8월 집중호우 차량 침수 피해(2,718건, 384억 원)와 태풍 힌남노 차량 침수 피해(6,762건, 546억 3,200만 원)는 손해보험협회 집계를 인용한 다음 기사를 참고했다: [폭우로 쑥대밭 된 강남 — 헤럴드경제](https://biz.heraldcorp.com/article/2931110), [손보업계 "태풍 힌남노 차량 피해 6762건" — 아주경제](https://www.ajunews.com/view/20220907181256542)
 :::
