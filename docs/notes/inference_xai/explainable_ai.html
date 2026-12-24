@@ -468,21 +468,21 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<section id="chapter-1.-ml과-인과의-결합" class="level3">
-<h3 class="anchored" data-anchor-id="chapter-1.-ml과-인과의-결합">Chapter 1. ML과 인과의 결합</h3>
+<section id="chapter-1.-ml과-인과의-결합" class="level2">
+<h2 class="anchored" data-anchor-id="chapter-1.-ml과-인과의-결합">Chapter 1. ML과 인과의 결합</h2>
 <p>머신러닝(ML)은 <span class="math inline">\(\mathbb{E}[Y\mid X]\)</span>나 <span class="math inline">\(\mathbb{P}(Y=1\mid X)\)</span> 같은 예측 문제에서 뛰어난 성능을 보인다. 그러나 ML 모형을 그대로 인과효과 추정에 쓰면 편향이 생길 수 있다. 이유는 세 가지다.</p>
 <p>첫째, ML은 예측오차를 최소화하도록 학습되므로, 인과효과처럼 “미세한 평균 차이”를 안정적으로 식별하는 목표와 일치하지 않을 수 있다. 예측오차를 줄이는 데는 처치 변수 <span class="math inline">\(T\)</span>보다 강력한 예측변수가 훨씬 중요할 수 있고, 그러면 모형은 <span class="math inline">\(T\)</span>의 효과를 정확히 잡는 데 관심을 두지 않는다. 둘째, 관측자료에서는 처치 <span class="math inline">\(T\)</span>가 선택적으로 배정되므로 선택편의가 있고, 이를 제거하지 않은 채 예측력을 높이면 오히려 편향이 강화될 수 있다. 앞 노트에서 본 대로, 처치의 결과로 생긴 변수(매개변수, 충돌변수)를 예측력이 좋다는 이유로 넣으면 효과 추정이 망가진다. 셋째, Lasso나 능형 회귀 같은 규제(regularization) 기반 학습은 모형을 안정시키는 대신 계수를 수축(shrinkage)시키므로, 인과 모수(특히 <span class="math inline">\(\theta\)</span>나 <span class="math inline">\(\tau\)</span>)에 직접 적용하면 <strong>정규화 편향</strong>이 생긴다. 규제의 강도는 예측오차를 기준으로 고르므로, 인과 모수의 편향을 줄이는 방향과 일치할 이유가 없다.</p>
 <p>이 때문에 최근의 인과 ML 방법은 “인과식에서의 관심 모수”와 “복잡한 함수(교란과 예측 부분)”를 분리하고, 함수 추정은 ML로 유연하게 하되 관심 모수는 편향에 둔감한 형태로 추정하도록 설계한다. 이 장에서는 대표적으로 인과 숲(causal forest, 이질적 효과 추정)과 이중/비편향 머신러닝(DML, double/debiased machine learning)을 다룬다. 두 방법은 2018년 전후에 나왔지만(Wager와 Athey, 2018; Chernozhukov 외, 2018), 지난 2년 사이 <code>econml</code>, <code>DoubleML</code>, R의 <code>grf</code> 같은 패키지가 성숙하면서 정책 평가와 산업계 실험 분석의 표준 도구가 되었다. 표준 도구가 되었다는 것은 잘못 쓰기도 쉬워졌다는 뜻이다. 이 장의 실험은 각 장치를 하나씩 빼 보면서, 그 장치가 무엇을 막는지 확인한다.</p>
-<section id="배경-인과효과는-평균의-차이이며-ml은-예측오차-최소화-문제이다" class="level4">
-<h4 class="anchored" data-anchor-id="배경-인과효과는-평균의-차이이며-ml은-예측오차-최소화-문제이다">1. 배경: 인과효과는 평균의 차이이며, ML은 예측오차 최소화 문제이다</h4>
+<section id="배경-인과효과는-평균의-차이이며-ml은-예측오차-최소화-문제이다" class="level3">
+<h3 class="anchored" data-anchor-id="배경-인과효과는-평균의-차이이며-ml은-예측오차-최소화-문제이다">1. 배경: 인과효과는 평균의 차이이며, ML은 예측오차 최소화 문제이다</h3>
 <p>관측자료에서 ATE는 잠재결과로 <span class="math inline">\(\mathbb{E}[Y(1)-Y(0)]\)</span>이고, 앞 노트(인과추론 개념)의 식별 가정(조건부 교환가능성, 겹침, SUTVA) 아래에서는</p>
 <p><span class="math display">\[\text{ATE}=\mathbb{E}\big[\mu(1,X)-\mu(0,X)\big],\qquad \mu(t,x)=\mathbb{E}[Y\mid T=t,X=x]\]</span></p>
 <p>로 쓸 수 있다. 원래 노트는 결과모형을 <span class="math inline">\(m(t,x)\)</span>로 썼는데, 뒤에서 <span class="math inline">\(m\)</span>을 처치모형에 쓰므로 여기서는 <span class="math inline">\(\mu\)</span>로 바꾼다. 이 식은 결과모형 <span class="math inline">\(\mu(t,x)\)</span>를 정확히 추정하면 ATE를 구할 수 있다는 뜻이다(앞 노트의 g-계산). 그러나 실제로 <span class="math inline">\(\mu(t,x)\)</span>는 복잡하고 고차원일 수 있으며, <span class="math inline">\(\mu\)</span>를 잘 맞춘다고 효과가 자동으로 편향 없이 추정되는 것도 아니다.</p>
 <p>이유를 조금 더 정확히 쓰자. ML로 <span class="math inline">\(\hat\mu\)</span>를 학습해 그대로 평균 내는 <strong>대입(plug-in) 추정량</strong> <span class="math inline">\(\frac1n\sum_i[\hat\mu(1,X_i)-\hat\mu(0,X_i)]\)</span>의 오차는 대략 <span class="math inline">\(\hat\mu\)</span>의 오차에 비례한다. 유연한 ML 추정량은 오차가 <span class="math inline">\(n^{-1/2}\)</span>보다 느리게 줄어들므로(규제와 평활화가 편향을 남기기 때문이다), 대입 추정량의 편향도 <span class="math inline">\(n^{-1/2}\)</span>보다 느리게 줄고 신뢰구간이 엉뚱한 곳에 놓인다. 여기에 두 가지 편향이 겹친다. 하나는 <strong>정규화 편향</strong>이다. 변수 선택이나 수축이 교란변수의 계수를 0 쪽으로 당기면, 그 교란변수를 통해 들어오는 편향이 일부 남는다. 특히 처치 <span class="math inline">\(T\)</span>와 강하게 상관된 교란변수일수록 결과 예측에는 덜 필요해 보여(같은 정보를 <span class="math inline">\(T\)</span>가 주니까) 탈락하기 쉬운데, 바로 그 변수가 교란 통제에 가장 중요하다. 다른 하나는 <strong>과적합 편향</strong>이다. 같은 자료로 함수를 학습하고 그 자료에서 효과를 계산하면, 모형이 외운 잡음이 효과 추정에 스며든다.</p>
 <p>그래서 처치 배정 메커니즘, 곧 <span class="math inline">\(T\)</span>와 <span class="math inline">\(X\)</span>의 관계까지 고려해야 한다. DML과 이중 강건(AIPW) 추정량이 공통으로 쓰는 해법은 결과모형과 처치모형을 <strong>둘 다</strong> 추정해, 한쪽의 오차가 다른 쪽에 곱해져서만 효과에 들어가도록 식을 짜는 것이다. 두 모형의 오차가 각각 <span class="math inline">\(n^{-1/4}\)</span>보다 빨리 줄기만 하면, 그 곱은 <span class="math inline">\(n^{-1/2}\)</span>보다 빨리 줄어 효과 추정량은 마치 두 함수를 알고 있는 것처럼 행동한다. 이 성질을 <strong>네이만 직교성</strong>(Neyman orthogonality)이라고 하며, 3절에서 모의실험으로 확인한다. 따라서 “예측은 ML로 잘 된다”는 사실만으로 “인과도 ML로 된다”가 되지는 않는다. 예측은 ML에 맡기되, 효과를 뽑는 마지막 식은 따로 설계해야 한다.</p>
 </section>
-<section id="causal-forest-개념" class="level4">
-<h4 class="anchored" data-anchor-id="causal-forest-개념">2. Causal Forest 개념</h4>
+<section id="causal-forest-개념" class="level3">
+<h3 class="anchored" data-anchor-id="causal-forest-개념">2. Causal Forest 개념</h3>
 <p><strong>목표는 평균효과가 아니라 이질적 효과이다</strong></p>
 <p>인과 숲은 ATE 하나를 추정하는 데서 더 나아가, 공변량 <span class="math inline">\(X=x\)</span>를 가진 집단의 조건부 평균 처치효과(CATE)를 추정하는 것을 목표로 한다.</p>
 <p><span class="math display">\[\tau(x)=\mathbb{E}[Y(1)-Y(0)\mid X=x]\]</span></p>
@@ -652,8 +652,8 @@ window.Quarto = {
 <p>같은 자료로 재면 “효과 상위 20%”의 효과는 5.93, 나머지는 −0.21로, 존재하지 않는 이질성이 6.14만큼 나타났고 50번 모두 차이가 0.5를 넘었다. 학습에 쓰지 않은 자료로 재면 0.95 대 0.99로 차이가 사라진다(−0.05). 모형은 처치군에서 우연히 결과가 높았던 사람과 대조군에서 우연히 낮았던 사람을 “효과가 큰 사람”으로 골랐을 뿐이다. 이것이 정직성 원칙이 막는 현상이고, 이질성 보고에서 <strong>표본 분할</strong>이 선택이 아니라 필수인 이유다.</p>
 <p>그래서 교차검증, 보류(holdout) 검증, 외부 자료 재현, 사전 분석 계획(pre-analysis plan)으로 탐색 결과의 안정성을 확인하는 절차가 필요하다. 지난 몇 년 사이 그 절차가 구체적인 통계 도구로 정리되었다. Chernozhukov 외(2018년 초고, 2025년 Econometrica 출간)의 <strong>일반 ML 추론</strong>은 보류 자료에서 “추정 효과의 상위 집단과 하위 집단의 효과 차이”(GATES)와 “추정 효과가 참 효과를 얼마나 설명하는가”(BLP 계수)를 검정한다. Yadlowsky 외(2025)의 <strong>RATE</strong>(rank-weighted average treatment effect)는 추정 효과 순서대로 대상을 늘려 갈 때 얻는 이득 곡선(TOC)의 넓이로 “이 순위가 무작위 순위보다 나은가”를 검정한다. 두 도구 모두 질문을 “개인별 효과를 맞혔는가”(검증 불가능)에서 “이 순위로 대상을 고르면 이득이 있는가”(검증 가능)로 바꾼다는 점이 핵심이다. 정책 대상 선정에 실제로 필요한 것도 정확한 <span class="math inline">\(\tau(x)\)</span>가 아니라 좋은 순위다.</p>
 </section>
-<section id="double-machine-learningdml" class="level4">
-<h4 class="anchored" data-anchor-id="double-machine-learningdml">3. Double Machine Learning(DML)</h4>
+<section id="double-machine-learningdml" class="level3">
+<h3 class="anchored" data-anchor-id="double-machine-learningdml">3. Double Machine Learning(DML)</h3>
 <p><strong>문제의 핵심은 ’교란을 제거하는 함수’가 고차원이라는 점이다</strong></p>
 <p>관측자료에서 처치효과를 추정할 때는 결과모형과 처치모형을 함께 고려해야 한다. 원래 노트의 기호가 섞여 있었으므로 이 장에서는 다음과 같이 통일한다.</p>
 <table class="caption-top table">
@@ -788,13 +788,13 @@ window.Quarto = {
 <p>ML은 예측을 위해 설계된 도구이므로 이를 그대로 인과효과 추정에 쓰면 선택편의, 과적합, 정규화 편향이 인과 모수로 전이될 수 있다. 인과 숲은 조건부 평균 처치효과 <span class="math inline">\(\tau(x)\)</span>를 추정해 효과 이질성을 탐색하고 대상 선정을 가능하게 하지만, 같은 자료로 찾고 재면 없는 이질성도 만들어지므로 정직성과 보류 자료 검증(GATES, RATE)이 필수다. DML은 결과모형과 처치모형을 ML로 유연하게 추정하되, 직교화된 잔차 회귀와 교차적합으로 인과 모수 추정을 편향에 둔감하게 만드는 방법이다. 따라서 현대의 인과 ML 결합은 “인과 모수는 견고하게, 교란 함수는 유연하게”라는 원칙으로 요약된다. 2장은 방향을 바꾸어, 인과가 아니라 <strong>예측 모형 자체</strong>를 설명하는 도구를 다룬다. 그 도구들이 무엇을 말해 주고 무엇을 말해 주지 못하는지가 이 장과의 경계선이다.</p>
 </section>
 </section>
-<section id="chapter-2.-설명가능-ai-xai" class="level3">
-<h3 class="anchored" data-anchor-id="chapter-2.-설명가능-ai-xai">Chapter 2. 설명가능 AI (XAI)</h3>
+<section id="chapter-2.-설명가능-ai-xai" class="level2">
+<h2 class="anchored" data-anchor-id="chapter-2.-설명가능-ai-xai">Chapter 2. 설명가능 AI (XAI)</h2>
 <p>예측모형의 성능이 아무리 높아도, 그 예측이 어떤 근거로 나왔는지 설명되지 않으면 실제 의사결정에 쓰기 어렵다. 정책, 의료, 금융처럼 결정의 결과가 개인과 사회에 큰 영향을 주는 영역에서는 “정확한 예측”만으로는 충분하지 않고, 그 예측이 합리적이고 재현 가능하며 설명 책임(accountability)을 충족하는지까지 요구된다. 설명가능 AI(XAI)는 블랙박스 모형이 내린 예측을 사람이 이해할 수 있는 형태로 바꾸거나, 모형의 의사결정 구조를 요약해 제공하는 방법들의 모음이다.</p>
 <p>XAI의 방법은 두 축으로 정리하면 편하다. 하나는 <strong>범위</strong>다. 모형 전체가 평균적으로 무엇에 기대는지 요약하는 <strong>전역 설명</strong>(변수 중요도, 부분의존 그림)과, 한 관측치의 예측이 왜 그렇게 나왔는지 설명하는 <strong>국소 설명</strong>(LIME, SHAP, 반사실 설명)이 있다. 다른 하나는 <strong>접근</strong>이다. 모형의 내부 구조를 쓰는 모형 특화 방법(트리의 불순도 감소, TreeSHAP, 신경망의 기울기)과, 입력을 바꿔 출력을 관찰하기만 하는 모형 불문(model-agnostic) 방법(퍼뮤테이션 중요도, LIME, KernelSHAP)이 있다. 그리고 이 모든 것과 다른 길로, 처음부터 사람이 읽을 수 있는 모형을 쓰는 <strong>해석 가능한 모형</strong>(희소 선형모형, 얕은 나무, 점수표, 일반화 가법모형)이 있다. Rudin(2019)은 고위험 결정에서는 블랙박스를 사후에 설명하려 하지 말고 해석 가능한 모형을 쓰라고 주장했다. 표 형식 자료에서는 해석 가능한 모형과 블랙박스의 성능 차이가 생각보다 작은 경우가 많기 때문이다.</p>
 <p>다만 XAI는 “왜 그렇게 되었는가(인과)”를 직접 말해 주는 도구가 아니라, “모형이 무엇을 근거로 그렇게 예측했는가(예측 기여)”를 해석하는 도구라는 점을 분명히 해야 한다. XAI의 설명은 일반적으로 인과효과가 아니라 예측모형 내부의 의존 구조를 드러낸다. 이 장은 하나의 실제 자료로 여러 방법을 나란히 적용해, 그 설명들이 서로 얼마나 일치하고 어디서 갈라지는지 본다. 자료는 1990년 미국 인구조사의 캘리포니아 블록 그룹 20,640개로, 중위 소득·주택 연령·평균 방 수·인구·평균 가구원 수·위도·경도 8개 변수로 주택가격 중앙값(10만 달러 단위)을 예측한다(Pace와 Barry, 1997). 변수 사이에 강한 상관(위도와 경도, 방 수와 침실 수)이 있어 설명 방법의 차이가 잘 드러난다.</p>
-<section id="예측-설명과-인과-설명의-구분이다" class="level4">
-<h4 class="anchored" data-anchor-id="예측-설명과-인과-설명의-구분이다">1. 예측 설명과 인과 설명의 구분이다</h4>
+<section id="예측-설명과-인과-설명의-구분이다" class="level3">
+<h3 class="anchored" data-anchor-id="예측-설명과-인과-설명의-구분이다">1. 예측 설명과 인과 설명의 구분이다</h3>
 <p>예측모형 <span class="math inline">\(f(\cdot)\)</span>가 입력 <span class="math inline">\(x\)</span>에 대해 <span class="math inline">\(\hat y=f(x)\)</span>를 낼 때, XAI는 보통 다음 질문에 답한다.</p>
 <ul>
 <li>이 예측값 <span class="math inline">\(\hat y\)</span>는 입력 변수 가운데 무엇에 크게 좌우되었는가(기여)</li>
@@ -832,8 +832,8 @@ window.Quarto = {
 <p>원인 <span class="math inline">\(X_1\)</span>이 모형에 있으면 <span class="math inline">\(X_2\)</span>의 기여는 0.11로 작고, <span class="math inline">\(X_2\)</span>를 올려도 예측은 거의 변하지 않는다(+0.05). 그러나 <span class="math inline">\(X_1\)</span>이 측정되지 않으면 <span class="math inline">\(X_2\)</span>가 그 자리를 대신해 평균 SHAP 크기 1.55로 압도적인 1위가 되고, 모형은 “<span class="math inline">\(X_2\)</span>를 1 올리면 결과가 1.78 오른다”고 예측한다. 실제로는 아무 변화도 없다. 이 모형의 예측 성능은 첫 모형과 거의 같으므로, 성능이나 설명만 보고는 두 상황을 구별할 수 없다. 현실에서 진짜 원인은 대개 측정되지 않으므로(동기, 건강, 능력) 두 번째 상황이 더 흔하다.</p>
 <p>같은 현상의 유명한 실제 사례가 Caruana 외(2015)의 폐렴 사망 예측 모형이다. 해석 가능한 가법모형으로 학습했더니 “천식이 있으면 폐렴 사망 위험이 낮다”는 규칙이 나왔다. 천식이 보호 요인이어서가 아니라, 천식 환자는 폐렴으로 오면 곧바로 중환자실로 보내져 집중 치료를 받았기 때문이다. 이 모형을 “위험이 낮은 환자는 외래 치료”라는 결정에 쓰면 천식 환자를 집으로 돌려보내게 된다. 모형이 해석 가능했기 때문에 이 문제가 발견되었다는 점, 그리고 그 규칙은 <strong>예측으로는 정확했다</strong>는 점이 이 사례의 교훈이다. 대부분의 XAI 방법은 관측분포에서 함수 <span class="math inline">\(f\)</span>의 구조를 요약하며 변수 사이의 상관과 자료의 편향에 크게 영향을 받는다. XAI 결과를 정책의 개입 레버로 바로 읽으면 앞 장에서 논의한 인과적 오류가 그대로 생긴다.</p>
 </section>
-<section id="feature-importance" class="level4">
-<h4 class="anchored" data-anchor-id="feature-importance">2. Feature importance</h4>
+<section id="feature-importance" class="level3">
+<h3 class="anchored" data-anchor-id="feature-importance">2. Feature importance</h3>
 <p><strong>전역(global) 중요도의 의미</strong></p>
 <p>전역 중요도는 “전체 자료에서 어떤 변수가 평균적으로 모형 예측에 크게 기여했는가”를 요약하는 지표다. 트리 기반 모형(랜덤 포레스트, GBDT)에서는 불순도 감소(MDI, mean decrease in impurity) 중요도가 널리 쓰이고, 모형 불문의 방식으로는 퍼뮤테이션 중요도가 많이 쓰인다. 퍼뮤테이션 중요도는 특정 변수 <span class="math inline">\(X_j\)</span>의 값을 표본 사이에서 무작위로 섞어 <span class="math inline">\(X_j\)</span>와 <span class="math inline">\(Y\)</span>의 관계를 끊은 뒤, 모형 성능이 얼마나 떨어지는지 잰다(Breiman, 2001; Fisher 외, 2019). 성능이 크게 떨어지면 그 변수가 예측에 중요하다고 판단한다. 수식으로 쓰면, 손실함수 <span class="math inline">\(L\)</span>에 대해</p>
 <p><span class="math display">\[\text{Imp}(j)=\mathbb{E}\big[L(Y,f(X^{\pi(j)}))\big]-\mathbb{E}\big[L(Y,f(X))\big]\]</span></p>
@@ -894,8 +894,8 @@ window.Quarto = {
 <p>첫째, 변수 사이의 상관이 강하면 중요도가 왜곡된다. 위 출력의 마지막 줄이 그것이다. 중위 소득과 상관이 0.9997인 복사본을 넣자, 모형 성능은 그대로인데(<span class="math inline">\(R^2\)</span> 0.845) 중위 소득의 퍼뮤테이션 중요도는 0.405에서 0.169로 줄었고 복사본은 0.066을 받았다. 둘을 합쳐도 원래보다 훨씬 작다. 한 변수를 섞어도 다른 변수가 같은 정보를 주기 때문이다. 이 상태의 보고서는 “소득은 세 번째로 중요한 변수”라고 쓰게 된다. 퍼뮤테이션은 또 상관된 변수와의 조합을 깨뜨려 현실에 없는 자료점(위도는 북부, 경도는 남동부)을 만들고, 모형이 그런 점에서 어떻게 외삽하느냐가 중요도를 좌우한다(Hooker 외, 2021). 대안으로 상관된 변수를 묶어서 섞는 집단 퍼뮤테이션, 변수를 빼고 다시 학습하는 제거 중요도(LOCO), 조건부 분포에서 섞는 조건부 퍼뮤테이션이 있다.</p>
 <p>둘째, 중요도는 자료 분포에 의존한다. 어떤 변수는 특정 구간에서만 결정적인데 전역 평균으로 요약하면 그 구조가 사라진다. 셋째, 중요도는 인과적 영향이 아니라 예측 기여이므로, “이 변수를 정책으로 바꾸면 결과가 개선된다”는 결론으로 바로 가면 안 된다(1절). 넷째, 중요도 자체에도 표본 변동이 있다. 위 표의 표준편차(perm sd)처럼 반복이나 붓스트랩으로 불확실성을 함께 보고해야 한다. 다섯째, 같은 자료에 성능이 거의 같은 모형이 여럿 있을 수 있고(Rashomon 효과, Breiman, 2001), 그 모형들의 중요도는 서로 다를 수 있다. “이 모형에서 중요한 변수”와 “이 자료에서 중요한 변수”는 다른 질문이다.</p>
 </section>
-<section id="lime" class="level4">
-<h4 class="anchored" data-anchor-id="lime">3. LIME</h4>
+<section id="lime" class="level3">
+<h3 class="anchored" data-anchor-id="lime">3. LIME</h3>
 <p><strong>로컬(local) 설명의 목표</strong></p>
 <p>LIME(Local Interpretable Model-agnostic Explanations, Ribeiro 외, 2016)은 특정 관측치 <span class="math inline">\(x_0\)</span>에서 모형 예측 <span class="math inline">\(f(x_0)\)</span>가 왜 그렇게 나왔는지를 설명한다. 핵심 생각은 전역적으로 복잡한 모형이라도 <span class="math inline">\(x_0\)</span> 근방에서는 단순한 모형(선형모형)으로 근사할 수 있다는 것이다.</p>
 <p><strong>LIME의 최적화 문제</strong></p>
@@ -962,8 +962,8 @@ window.Quarto = {
 </div>
 <p>LIME에는 더 근본적인 약점도 있다. 근방 표본을 변수마다 <strong>독립적으로</strong> 만들므로, 위도와 경도처럼 상관된 변수에서는 바다 한가운데나 사막 같은 현실에 없는 점들이 많이 만들어지고, 설명은 그런 점에서 모형이 어떻게 행동하는지에 좌우된다. Slack 외(2020)는 이 약점을 이용해, 실제 자료에서는 인종으로 차별하면서 LIME·SHAP이 만드는 가짜 표본에서는 무해한 변수를 쓰는 모형을 만들어 설명을 속일 수 있음을 보였다. 그래서 LIME 설명은 하나의 정답처럼 제시하지 말고, 안정성(재현성) 점검과 함께 보조 근거로 써야 한다.</p>
 </section>
-<section id="shap" class="level4">
-<h4 class="anchored" data-anchor-id="shap">4. SHAP</h4>
+<section id="shap" class="level3">
+<h3 class="anchored" data-anchor-id="shap">4. SHAP</h3>
 <p><strong>기본 개념</strong></p>
 <p>SHAP(SHapley Additive exPlanations, Lundberg와 Lee, 2017)은 협력 게임 이론의 Shapley 값(Shapley, 1953)으로 예측값을 변수별 기여로 나눈다. 목표는 다음과 같은 가법 분해다.</p>
 <p><span class="math display">\[f(x)=\phi_0+\sum_{j=1}^{p}\phi_j(x)\]</span></p>
@@ -1067,8 +1067,8 @@ window.Quarto = {
 <p><strong>장점과 한계</strong></p>
 <p>SHAP의 강점은 공리적 근거와 가법 구조다. 기여를 더하면 예측을 정확히 재구성하고, 국소 설명을 모으면 전역 중요도(평균 <span class="math inline">\(\lvert\phi\rvert\)</span>), 의존 그림, 상호작용 값을 일관된 틀로 얻는다. 그러나 Shapley 값을 엄밀히 계산하려면 <span class="math inline">\(2^p\)</span>개 부분집합을 모두 고려해야 하므로 계산 비용이 매우 크다. 실무에서는 트리 모형의 다항 시간 알고리즘(TreeSHAP, Lundberg 외, 2020)이나 표본 기반 근사(KernelSHAP, 퍼뮤테이션 근사)를 쓴다. 한계는 앞에서 본 대로 <span class="math inline">\(v(S)\)</span>의 정의에 따라 결과가 달라진다는 점, 상관된 변수 사이의 기여 분배가 해석하기 어렵다는 점, 그리고 무엇보다 SHAP 값이 인과 기여가 아니라는 점이다(1절). Kumar 외(2020)는 Shapley 기반 설명이 사람들이 기대하는 “이 변수를 바꾸면 결과가 얼마나 바뀌는가”에 답하지 못한다고 비판했다. SHAP 값 <span class="math inline">\(+0.3\)</span>은 “이 변수를 바꾸면 예측이 0.3 바뀐다”가 아니라 “이 변수의 값이 기준값을 기준으로 예측을 0.3 움직이는 데 기여했다”는 회계적 분배다.</p>
 </section>
-<section id="현장에서-중요한-기준이다-번역-가능성과-안정성이다" class="level4">
-<h4 class="anchored" data-anchor-id="현장에서-중요한-기준이다-번역-가능성과-안정성이다">5. 현장에서 중요한 기준이다: 번역 가능성과 안정성이다</h4>
+<section id="현장에서-중요한-기준이다-번역-가능성과-안정성이다" class="level3">
+<h3 class="anchored" data-anchor-id="현장에서-중요한-기준이다-번역-가능성과-안정성이다">5. 현장에서 중요한 기준이다: 번역 가능성과 안정성이다</h3>
 <p>실무에서 XAI를 쓸 때는 방법 자체보다 “설명이 의사결정에 연결되는 방식”이 중요하다. 두 가지가 핵심이다.</p>
 <p><strong>첫째, 설명 결과가 정책 언어로 번역 가능한지 점검해야 한다.</strong> SHAP에서 “소득 변수가 +0.7만큼 기여했다”는 모형 내부의 언어이고, 정책 담당자는 이를 “어떤 소득 구간에서 위험이 높아지고, 어떤 조치가 가능한가”로 번역해야 한다. 그래서 변수 정의, 단위, 임계값, 구간별 패턴을 함께 제시해 설명을 의사결정 문장으로 바꾸는 작업이 필요하다. 구간별 패턴을 보여 주는 표준 도구가 <strong>부분의존 그림</strong>(PDP, Friedman, 2001)과 <strong>개별 조건부 기대 곡선</strong>(ICE, Goldstein 외, 2015)이다. PDP는 변수 <span class="math inline">\(X_j\)</span>를 격자값 <span class="math inline">\(z\)</span>로 바꾸고 나머지 변수는 자료 그대로 둔 채 예측을 평균한 곡선 <span class="math inline">\(\text{PD}_j(z)=\frac1n\sum_i f(z,x_{i,-j})\)</span>이고, ICE는 평균하기 전의 관측치별 곡선이다. ICE가 서로 평행하면 PDP가 대표성을 갖고, 엇갈리면 상호작용이 있다는 뜻이다. PDP는 퍼뮤테이션과 같은 약점, 곧 상관된 변수와의 비현실적 조합을 평균한다는 약점이 있으므로, 실제 자료의 조건부 분포 안에서 국소 변화만 누적하는 <strong>ALE 그림</strong>(accumulated local effects, Apley와 Zhu, 2020)이 대안이다.</p>
 <div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># PDP·ICE와 ALE: 상관된 변수(위도·경도)에서 PDP가 하는 외삽</span></span>
@@ -1136,11 +1136,11 @@ window.Quarto = {
 <p>설명가능 AI는 블랙박스 예측모형의 판단 근거를 사람이 이해할 수 있는 형태로 제공하는 도구 모음이다. 전역 중요도는 어떤 변수가 예측에 유용했는지 요약하지만 인과효과가 아니라 예측 기여라는 점을 항상 전제해야 하고, 상관된 변수가 있으면 정의에 따라 순위가 바뀐다. LIME은 국소 선형 근사로 설명을 주지만 커널 폭에 따라 설명의 정의가 바뀌며, SHAP은 Shapley 값으로 공리적 분해를 주지만 <span class="math inline">\(v(S)\)</span>의 정의와 계산 비용, 상관 구조의 해석이 어렵다. 현장에서는 설명이 정책 언어로 번역 가능한지와 설명이 안정적인지를 함께 점검해야 하며, XAI 결과는 인과추론과 결합될 때 비로소 개입 판단의 근거가 될 수 있다.</p>
 </section>
 </section>
-<section id="chapter-3.-책임-있는-ai" class="level3">
-<h3 class="anchored" data-anchor-id="chapter-3.-책임-있는-ai">Chapter 3. 책임 있는 AI</h3>
+<section id="chapter-3.-책임-있는-ai" class="level2">
+<h2 class="anchored" data-anchor-id="chapter-3.-책임-있는-ai">Chapter 3. 책임 있는 AI</h2>
 <p>책임 있는 AI(responsible AI)는 모형의 예측 정확도가 높다는 사실만으로 이루어지지 않는다. AI가 현실의 의사결정에 쓰이는 순간, 그 모형은 개인과 집단의 기회, 자원 배분, 위험 부담에 직접 영향을 주므로, 자료의 편향과 집단 간 불평등 가능성, 설명 책임, 운영 절차의 정당성까지 함께 요구된다. 정책·의료·금융·채용처럼 고위험(high-stakes) 영역에서는 “맞히는 모형”보다 “정당화할 수 있는 모형”이 더 중요할 수 있다. 이 장에서는 책임 있는 AI의 핵심 요소로 편향(bias), 공정성(fairness), 정책 적용 가능성(operationalization)을 다루고, 공정성 논쟁의 출발점이 된 실제 자료로 그 개념들을 계산해 본다.</p>
-<section id="편향bias은-어디에서-생기는가" class="level4">
-<h4 class="anchored" data-anchor-id="편향bias은-어디에서-생기는가">1. 편향(bias)은 어디에서 생기는가</h4>
+<section id="편향bias은-어디에서-생기는가" class="level3">
+<h3 class="anchored" data-anchor-id="편향bias은-어디에서-생기는가">1. 편향(bias)은 어디에서 생기는가</h3>
 <p>AI의 편향은 대개 “모형이 나빠서”가 아니라 “자료가 만들어지는 과정이 이미 편향되어 있어서” 생긴다. 자료는 사회를 관측한 결과이고, 관측 자체가 선택과 제도의 산물이다. 그래서 책임 있는 AI의 첫 단계는 편향이 들어오는 경로를 나누어 점검하는 것이다. Suresh와 Guttag(2021)는 이 경로를 기계학습 수명주기의 단계별로 정리했는데, 아래 네 가지가 그 가운데 자료 단계에 해당한다.</p>
 <p><strong>표본편향(sample selection bias)</strong></p>
 <p>표본편향은 학습 자료가 모집단을 대표하지 못할 때 생긴다. 온라인 설문으로 모은 자료는 디지털 접근성이 낮은 집단을 과소대표하고, 특정 지역·연령층의 표본이 충분하지 않으면 모형은 그 집단에서 성능이 떨어진다. 얼굴 인식 시스템의 성별·피부색별 오류율 격차를 보인 Buolamwini와 Gebru(2018)의 연구가 대표적이다. 피부색이 어두운 여성에서 오류율이 가장 높았고, 학습 자료의 구성이 그 원인으로 지목되었다. 수식으로는 학습분포 <span class="math inline">\(P_{\text{train}}(X,Y)\)</span>와 적용분포 <span class="math inline">\(P_{\text{deploy}}(X,Y)\)</span>가 다를 때 생기는 분포 이동(dataset shift)의 문제다. 전체 정확도가 높더라도 특정 집단에서는 오류가 체계적으로 늘어날 수 있으므로, 성능은 반드시 <strong>집단별로</strong> 보고해야 한다.</p>
@@ -1152,8 +1152,8 @@ window.Quarto = {
 <p>역사적 편향은 과거의 차별과 불평등이 자료에 쌓여 있는 경우다. 과거의 채용·대출·승진 기록이 특정 집단에 불리하게 누적되어 있으면, 모형은 그 패턴을 학습해 미래에도 같은 불평등을 재생산한다. 한 대형 기술 기업이 개발하다 폐기한 이력서 선별 도구가 과거 10년의 채용 자료에서 남성 지원자를 선호하는 패턴을 배워, “여성” 관련 단어가 들어간 이력서의 점수를 낮춘 사례(2018년 보도)가 자주 인용된다. 성별 변수를 빼도 성별과 상관된 단어(대리변수)가 그 역할을 대신한다. 책임 있는 AI는 “자료대로 학습”하는 데서 멈추지 않고, 어떤 목표를 사회적으로 채택할지(기회 확대, 위험 분산, 차별 감소)를 명시해야 한다.</p>
 <p>편향은 이처럼 인과의 언어로 정리하면 명확해진다. 표본편향은 표본에 들어오는 과정이 결과와 관련된 선택, 측정편향과 레이블 편향은 관측된 변수가 관심 개념의 집단별로 다른 대리변수인 문제, 역사적 편향은 과거의 처치(차별)가 현재의 특성과 결과에 남긴 효과다. 대리변수 문제는 2장 1절에서 본 것과 같은 구조다.</p>
 </section>
-<section id="공정성fairness의-다원성과-불가능성의-문제이다" class="level4">
-<h4 class="anchored" data-anchor-id="공정성fairness의-다원성과-불가능성의-문제이다">2. 공정성(fairness)의 다원성과 불가능성의 문제이다</h4>
+<section id="공정성fairness의-다원성과-불가능성의-문제이다" class="level3">
+<h3 class="anchored" data-anchor-id="공정성fairness의-다원성과-불가능성의-문제이다">2. 공정성(fairness)의 다원성과 불가능성의 문제이다</h3>
 <p>공정성은 하나의 수치로 정의되기 어렵다. “어떤 공정성을 원하는가”가 곧 가치 판단이고 정책 선택이며, 여러 공정성 기준은 동시에 만족되기 어렵다. 그래서 책임 있는 AI에서는 공정성 지표를 계산하는 것보다 어떤 지표를 채택하고 무엇을 포기하는지에 대한 설명이 핵심이다.</p>
 <p><strong>집단 공정성의 대표 지표들</strong></p>
 <p>이진 분류(승인/거절) 문제에서 예측 <span class="math inline">\(\hat Y\in\{0,1\}\)</span>, 실제 <span class="math inline">\(Y\in\{0,1\}\)</span>, 위험 점수 <span class="math inline">\(S\in[0,1]\)</span>, 보호집단 변수 <span class="math inline">\(A\in\{a,b\}\)</span>가 있다고 하자. 대표 지표는 넷이다.</p>
@@ -1313,8 +1313,8 @@ window.Quarto = {
 <p><strong>공정성 개입은 비용과 효과의 분배 문제이다</strong></p>
 <p>공정성 제약을 넣으면 전체 정확도나 효율이 줄 수 있고, 오류의 종류(FP/FN)와 그 부담이 집단 사이에 재분배된다. 위의 집단별 문턱은 흑인 피고인의 잘못된 고위험 판정을 줄이는 대신 백인 피고인의 잘못된 고위험 판정을 늘리고, 재범할 흑인 피고인을 놓치는 비율을 높인다(같은 로지스틱 점수에서 FNR 0.306 → 0.387). 대출 승인 모형에 공정성 제약을 걸면 어떤 집단의 승인율은 오르지만 연체 관리가 어려워질 수 있다. 오류 비용의 정의도 문제다. 재범 예측에서 거짓 양성은 무고한 사람의 구금이고 거짓 음성은 재범 피해자의 발생이다. 어느 오류를 얼마나 무겁게 볼지는 통계가 아니라 사회가 정한다. 그래서 공정성 설계는 “누가 어떤 오류를 부담하는가”라는 사회적 합의와 연결되어야 한다.</p>
 </section>
-<section id="정책-적용-가능성operationalization과-책임-구조이다" class="level4">
-<h4 class="anchored" data-anchor-id="정책-적용-가능성operationalization과-책임-구조이다">3. 정책 적용 가능성(operationalization)과 책임 구조이다</h4>
+<section id="정책-적용-가능성operationalization과-책임-구조이다" class="level3">
+<h3 class="anchored" data-anchor-id="정책-적용-가능성operationalization과-책임-구조이다">3. 정책 적용 가능성(operationalization)과 책임 구조이다</h3>
 <p>AI 모형이 정책이나 현장에 쓰이려면 수학적 정의나 코드 수준의 성능만으로는 부족하다. 모형이 제안하는 기준이 실제 제도와 행정 절차에서 구현 가능해야 하고, 그 과정에서 책임과 권한의 구조가 명확해야 한다.</p>
 <p><strong>모델 기준의 구현 가능성</strong></p>
 <p>모형이 쓰는 변수가 실제 행정 자료에서 안정적으로 수집되는지, 갱신 주기가 정책 결정 주기와 맞는지, 결측과 오류가 생겼을 때 대체 규칙이 있는지를 검토해야 한다. 학습 때는 있던 변수가 운영 때는 늦게 들어오거나(자료 지연), 결정 이후에야 알 수 있는 정보가 학습 자료에 섞여 있으면(누수) 실험실의 성능은 현장에서 재현되지 않는다.</p>
@@ -1329,7 +1329,7 @@ window.Quarto = {
 <p>모형은 배포 시점의 성능만 중요한 것이 아니다. 정책 변화, 경기 변화, 새 제도 도입으로 분포가 바뀔 때 성능과 공정성이 어떻게 변하는지 계속 감시해야 한다. 모형 자신이 자료를 바꾸는 되먹임 고리도 있다. 대출을 거절당한 사람은 상환 기록을 만들 기회가 없으므로, 거절된 집단에 대한 자료가 쌓이지 않는다(선택적 레이블). 이는 단발성 분석이 아니라 운영 체계(MLOps와 정책 거버넌스)의 문제다. 모형의 용도, 학습 자료, 집단별 성능, 한계를 표준 양식으로 적는 <strong>모형 카드</strong>(model cards, Mitchell 외, 2019)와 <strong>데이터시트</strong>(datasheets for datasets, Gebru 외, 2021)는 이런 감시와 책임의 기초 문서로 널리 쓰인다.</p>
 <p><strong>(예제) 공정성 지표 계산의 기본 형태</strong></p>
 <p>이진 분류에서 공정성 지표는 집단별 혼동행렬에서 출발한다. 집단 <span class="math inline">\(A=a\)</span>에서 TPR(민감도)은 <span class="math inline">\(\text{TPR}_a=P(\hat Y=1\mid Y=1,A=a)\)</span>, FPR(위양성률)은 <span class="math inline">\(\text{FPR}_a=P(\hat Y=1\mid Y=0,A=a)\)</span>, PPV는 <span class="math inline">\(P(Y=1\mid\hat Y=1,A=a)\)</span>다. 기회균등은 <span class="math inline">\(\text{TPR}_a=\text{TPR}_b\)</span>를, 오즈의 동등성은 <span class="math inline">\(\text{TPR}_a=\text{TPR}_b\)</span>와 <span class="math inline">\(\text{FPR}_a=\text{FPR}_b\)</span>를 함께, 예측 동등성은 <span class="math inline">\(\text{PPV}_a=\text{PPV}_b\)</span>를 요구한다. 위 COMPAS 출력의 <code>rates()</code> 함수가 바로 이 계산이다. 어떤 지표를 우선할지, 허용 가능한 차이를 어느 정도로 둘지(예: <span class="math inline">\(\lvert\text{TPR}_a-\text{TPR}_b\rvert\le\epsilon\)</span>, 또는 미국 고용 실무의 “5분의 4 규칙”처럼 승인율의 비가 0.8 이상)는 기술의 문제가 아니라 정책의 문제로 다루어야 한다. 차이에도 표본 변동이 있으므로 집단별 지표에 신뢰구간을 붙이고, 작은 집단에서는 특히 조심해야 한다.</p>
-<p>책임 있는 AI는 정확도만으로 평가되지 않는다. 자료의 편향이 모형을 통해 증폭되거나 재생산되지 않는지 점검하고, 집단 간 불평등을 어떻게 정의하고 관리할지 결정하며, 모형을 실제 정책·현장에 쓸 때 책임 구조와 이의제기, 사후 모니터링 체계를 함께 설계하는 접근이다. 편향은 표본·측정·레이블·역사의 경로로 들어오며, 공정성은 여러 정의가 공존하고 기저율이 다르면 수학적으로 상충하므로 어떤 정의를 채택할지 자체가 정책 선택이다. 모형의 기준은 구현 가능해야 하고, 설명 책임과 의사결정 책임은 명확히 나누어 규정되어야 하며, 이의제기 절차와 운영 단계의 지속적인 감시가 갖추어질 때 비로소 AI는 사회적으로 정당화될 수 있다. ### 이 장의 확장: 설명에서 개입으로, 사후 설명에서 해석 가능한 설계로</p>
+<p>책임 있는 AI는 정확도만으로 평가되지 않는다. 자료의 편향이 모형을 통해 증폭되거나 재생산되지 않는지 점검하고, 집단 간 불평등을 어떻게 정의하고 관리할지 결정하며, 모형을 실제 정책·현장에 쓸 때 책임 구조와 이의제기, 사후 모니터링 체계를 함께 설계하는 접근이다. 편향은 표본·측정·레이블·역사의 경로로 들어오며, 공정성은 여러 정의가 공존하고 기저율이 다르면 수학적으로 상충하므로 어떤 정의를 채택할지 자체가 정책 선택이다. 모형의 기준은 구현 가능해야 하고, 설명 책임과 의사결정 책임은 명확히 나누어 규정되어야 하며, 이의제기 절차와 운영 단계의 지속적인 감시가 갖추어질 때 비로소 AI는 사회적으로 정당화될 수 있다. ## 이 장의 확장: 설명에서 개입으로, 사후 설명에서 해석 가능한 설계로</p>
 <p>세 장을 지나며 반복된 메시지는 “설명은 원인이 아니다”였다. 마지막으로 그 경계를 넘거나 우회하려는 최근의 흐름 여섯 가지를 정리한다. 각각 이 장의 어느 한계에 대한 답인지 함께 적는다.</p>
 <p><strong>인과적 Shapley 값.</strong> 2장 4절의 <span class="math inline">\(v(S)\)</span> 논쟁에 대한 한 가지 답은, 변수 사이의 인과 그래프를 알면 <span class="math inline">\(v(S)=\mathbb{E}[f(X)\mid do(X_S=x_S)]\)</span>로 정의하자는 것이다(Heskes 외, 2020). 관측 정의는 대리변수에 기여를 나눠 주고, 개입 정의는 상관을 무시해 현실에 없는 점을 만드는데, 인과 정의는 원인 변수를 바꾸면 그 결과 변수도 함께 바뀐 점에서 예측을 평가한다. 비대칭 Shapley 값(Frye 외, 2020)은 원인 변수에 먼저 기여를 주는 순서만 허용한다. 둘 다 그래프를 알아야 한다는 조건이 붙으므로, 결국 앞 노트의 DAG 작업으로 돌아간다. 다만 이것도 <strong>모형</strong>의 인과적 설명이지 <strong>세계</strong>의 인과효과는 아니라는 점은 그대로다.</p>
 <p><strong>반사실 설명과 정책 학습.</strong> 은행 고객이 정말 원한 것은 “무엇을 바꾸면 승인되는가”였다. 3장 3절의 반사실 설명과 알고리즘적 구제가 그 질문에 답한다. 한 걸음 더 가면 “누구에게 어떤 처치를 줄 것인가”를 직접 최적화하는 <strong>정책 학습</strong>(policy learning, Athey와 Wager, 2021)이 있다. 1장의 AIPW 점수 <span class="math inline">\(\hat\psi_i\)</span>를 써서 정책 <span class="math inline">\(\pi(x)\)</span>의 가치를 추정하고, 얕은 나무 같은 해석 가능한 정책 가운데 가치가 가장 큰 것을 고른다. CATE를 추정해 문턱을 긋는 것보다 결정 문제에 직접 맞춰져 있고, 결과가 “소득 3천만 원 이하이고 나이 30세 미만이면 처치” 같은 읽을 수 있는 규칙이 된다.</p>
