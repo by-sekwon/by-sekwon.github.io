@@ -1,0 +1,112 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(표본과 여론, 그 이면) 층화추출부터 군집추출까지 — 표본추출 방법 총정리"
+author: "권세혁"
+date: "2026-12-29"
+categories: [통계기초, 표본조사]
+description: "11월에 하나씩 살펴본 층화추출, 군집추출, 다단계추출은 서로 다른 이야기처럼 보이지만, '설계효과'라는 숫자 하나로 한 줄에 세울 수 있다. 같은 2,000명을 조사해도 어떻게 뽑느냐에 따라, 실제 정밀도는 단순임의표본 1,026명짜리일 수도 1,379명짜리일 수도 있다."
+---
+
+## 서로 다른 방법을 하나의 잣대로 재는 법
+
+11월(표본을 뽑는 여러 방법)에 우리는 층화추출, 군집추출, 다단계추출을 각각 다른 날 하나씩 살펴봤다. 가계동향조사의 층화추출, 학업성취도평가의 학교 군집표집, 다단계로 조사구를 좁혀 가는 설계까지 — 방법은 저마다 달랐지만, 그 방법들을 "같은 예산으로 얼마나 정확한 추정을 주는가"라는 하나의 잣대로 비교할 방법이 있다. 그 잣대가 **설계효과(design effect, $d^2$)**다.
+
+설계효과는 어떤 표본설계의 분산이, **같은 크기의 단순임의추출(SRS)**에 비해 몇 배인지를 나타낸다. $d^2 = 1$이면 SRS와 같은 정밀도, $d^2 = 2$이면 SRS의 절반 크기 표본만큼의 정밀도밖에 주지 못한다는 뜻이다.
+
+## 군집추출: 같은 동네 사람은 서로 닮았다
+
+군집추출의 설계효과는 다음 식으로 근사된다.
+
+$$d^{2} = 1 + (b-1) \cdot roh$$
+
+여기서 $b$는 군집당 표본 수, $roh$는 **군집 내 동질성** — 같은 군집(동네, 학교) 사람들이 서로 얼마나 비슷한가를 나타낸다. 핵심은, $roh$가 아주 작아 보여도 군집당 표본 수 $b$가 커지면 설계효과가 빠르게 커진다는 점이다.
+
+예를 들어 2,000명을 조사한다고 하자. $roh = 0.05$라는 적당히 작은 동질성 아래에서, 군집 100개에 20명씩 배정하면 $d^2 = 1 + 19 \times 0.05 = 1.95$가 된다. 거의 SRS 분산의 두 배다. 유효 표본 크기 $n_{\text{eff}} = n/d^2$로 환산하면, 2,000명을 조사했지만 정밀도는 SRS 1,026명과 같다. 반대로 군집을 200개로 늘리고 군집당 10명씩만 뽑으면 $d^2 = 1 + 9 \times 0.05 = 1.45$로 줄어, 유효 표본은 1,379명이 된다. 조사원이 찾아갈 지점은 두 배로 늘어 비용이 커지지만, 같은 2,000명을 조사하고도 정밀도는 훨씬 좋아진다.
+
+```{python}
+#| echo: false
+#| fig-cap: "표본 2,000명을 군집추출로 뽑을 때, 군집당 표본 수(b)에 따라 설계효과와 유효 표본 크기가 어떻게 달라지는지 보여주는 그림(roh=0.05 가정, 강의노트의 예시 수치). 같은 roh라도 군집당 20명을 뽑으면 유효 표본이 1,026명으로 줄고, 10명씩 뽑으면 1,379명까지 늘어난다 — 뽑는 '숫자'는 같아도 뽑는 '방식'이 정밀도를 바꾼다."
+import matplotlib.pyplot as plt
+
+labels = ["SRS\n(baseline)", "Cluster: b=20\n(100 clusters)", "Cluster: b=10\n(200 clusters)"]
+n_eff = [2000, 1026, 1379]
+d2 = [1.0, 1.95, 1.45]
+
+fig, ax = plt.subplots(figsize=(8, 4.8))
+bars = ax.bar(labels, n_eff, color=["#1e3a2f", "#7a1f2b", "#3a6b8c"], width=0.5)
+for b, v, d in zip(bars, n_eff, d2):
+    ax.annotate(f"n_eff={v}\n(d²={d})", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 5),
+                textcoords="offset points", ha="center", fontsize=9.3)
+ax.axhline(2000, color="#8a9a90", linestyle="--", linewidth=1.2)
+ax.text(2.4, 2050, "n = 2,000 actually sampled", fontsize=7.8, color="#8a9a90", ha="right")
+ax.set_ylabel("Effective sample size (precision equivalent to SRS)")
+ax.set_title("Same 2,000 people, different cluster design, very different precision", fontsize=9.6, color="#1e3a2f")
+ax.set_ylim(0, 2300)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 네 가지 방법을 한 줄에 세우면
+
+이 하나의 숫자($d^2$)로 11월에 다룬 방법들을 다시 정리해 보자.
+
+- **단순임의추출(SRS):** 기준점. $d^2 = 1$. 모집단 전체에서 완전히 무작위로 뽑는다. 이론적으로 가장 단순하지만, 표본프레임이 전체를 담은 명부로 존재해야 해서 현실에서는 드물다.
+- **층화추출(stratified):** 모집단을 성별·지역 등으로 먼저 나누고 각 층에서 뽑는다. 층 내부가 균질할수록 $d^2 < 1$이 되어, 오히려 SRS보다 정밀도가 좋아질 수 있다. 가계동향조사가 대표적이다.
+- **군집추출(cluster):** 학교, 동네처럼 자연스러운 묶음을 통째로 뽑는다. 비용은 줄지만 군집 내 동질성 때문에 거의 항상 $d^2 > 1$이다. 학업성취도평가의 학교 군집표집이 대표적이다.
+- **다단계추출(multistage):** 큰 단위(조사구)를 먼저 뽑고, 그 안에서 다시 작은 단위(가구)를 뽑는다. 군집추출의 비용 절감과 층화추출의 정밀도를 함께 노리는 절충안이다. 가계동향조사의 "층화 2단 집락추출"이 이 방식이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "네 가지 표본추출 방법을 '현장 비용'과 '설계효과(SRS 대비 분산 배율)' 두 축으로 비교한 개념도. 군집추출은 비용은 낮지만 설계효과가 크고(정밀도 손해), 층화추출은 비용이 비슷하면서 설계효과가 1 미만으로 떨어질 수 있다(정밀도 이득). 다단계추출은 그 중간 어딘가에 자리한다 — '어느 방법이 최고인가'가 아니라 '이 조사에 무엇이 맞는가'를 묻는 그림이다."
+import matplotlib.pyplot as plt
+
+methods = ["SRS", "Stratified", "Multistage", "Cluster"]
+cost = [4.5, 4.0, 2.2, 1.3]
+deff = [1.0, 0.85, 1.4, 1.95]
+colors = ["#1e3a2f", "#3a6b8c", "#a8790a", "#7a1f2b"]
+
+fig, ax = plt.subplots(figsize=(7.5, 5.2))
+for m, c, d, col in zip(methods, cost, deff, colors):
+    ax.scatter(c, d, s=260, color=col, zorder=3)
+    ax.annotate(m, xy=(c, d), xytext=(8, 6), textcoords="offset points", fontsize=9.8, color=col, fontweight="bold")
+ax.axhline(1.0, color="#8a9a90", linestyle="--", linewidth=1.1)
+ax.text(0.9, 1.05, "d² = 1 (same as SRS)", fontsize=7.8, color="#8a9a90")
+ax.set_xlabel("Relative fieldwork cost (higher = more expensive per person)")
+ax.set_ylabel("Design effect d² (relative to SRS variance)")
+ax.set_title("Cost vs. precision trade-off across sampling methods", fontsize=9.8, color="#1e3a2f")
+ax.set_xlim(0.5, 5.2)
+ax.set_ylim(0.6, 2.2)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip}
+## 설계효과로 표본설계를 비교하는 법
+
+1. **표본 크기만 보지 말고 유효 표본 크기를 물어라.** 2,000명을 조사했다는 말은, 어떻게 뽑았는지에 따라 전혀 다른 정밀도를 의미할 수 있다.
+2. **군집당 표본 수가 늘수록 설계효과가 커진다는 점을 기억하라.** 같은 군집 안에서 많이 뽑을수록, 추가로 얻는 정보는 줄어든다.
+3. **비용과 정밀도를 함께 보라.** 설계효과가 작은 방법이 항상 옳은 것은 아니다 — 현장 비용까지 고려했을 때 최선인 방법을 찾는 것이 표본설계의 핵심이다.
+:::
+
+## 더 깊이: 설계효과(design effect)
+
+강의노트 [〈설문조사론 2. 표본설계 — 설계효과〉](../../notes/survey/sample_design.qmd#설계효과-design-effect)는 오늘 다룬 $d^2 = 1 + (b-1) \cdot roh$ 공식과, 과거 조사의 설계효과로 $roh$를 역산해 새로운 설계를 미리 예측하는 방법까지 정리한다. 11월에 각각 설명했던 방법들이 사실은 이 하나의 공식 위에서 서로 다른 지점을 차지하고 있을 뿐이라는 것이, 오늘 정리의 핵심이다.
+
+## SDV 관점: 표본설계는 자료가 태어나기 전의 가장 큰 가치화 결정이다
+
+표본설계는 **요약과 추론(1~2단계)**보다 앞선 단계처럼 보이지만, **SDV(통계적 데이터 가치화)** 관점에서는 전체 가치화 수익률을 가장 크게 좌우하는 결정이다. 같은 예산으로 설계효과를 1.95에서 1.45로 낮추는 선택 하나가, 유효 표본을 1,026명에서 1,379명으로 늘리는 것과 같은 효과를 낸다 — 추가로 돈을 들이지 않고도 데이터의 가치를 끌어올리는 방법이, 표본을 뽑는 방식 안에 이미 들어 있다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 방법은 다르지만, 질문은 하나였다
+
+나는 학생들에게 이번 정리를 통해 이렇게 말한다 — "층화추출, 군집추출, 다단계추출은 서로 다른 이름을 가진 다른 방법이지만, 결국 모두 '같은 돈으로 얼마나 정확하게 아는가'라는 하나의 질문에 대한 서로 다른 답일 뿐이다." 설계효과라는 숫자 하나가 그 답들을 한 줄에 세워 준다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 설계효과 공식과 roh=0.05, b=20/b=10 예시 수치는 강의노트([설문조사론 2. 표본설계](../../notes/survey/sample_design.qmd#설계효과-design-effect))의 worked example을 그대로 인용했다.
+- 두 번째 그림(비용-정밀도 비교)의 구체적인 좌표값은 네 가지 방법의 상대적 위치 관계를 보여주기 위한 설명용 예시다.
+:::
