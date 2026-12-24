@@ -233,7 +233,7 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <a class="nav-link" href="https://by--sekwon-github-io.translate.goog/?_x_tr_sl=ko&amp;_x_tr_tl=en&amp;_x_tr_hl=en" rel="noopener" target="_blank"> <i class="bi bi-globe" role="img" aria-label="Translate this page into English">
+    <a class="nav-link" href="../../#en"> <i class="bi bi-globe" role="img" aria-label="Translate this page into English">
 </i> 
 <span class="menu-text">English</span></a>
   </li>  
@@ -2953,23 +2953,78 @@ ROC-AUC vs PR-AP: 언제 어떤 것을 쓰나?
   });
 })();
 </script>
-<!-- 메뉴의 English 단추: 지금 보고 있는 페이지를 구글 번역 영어판으로 연다 -->
+<!-- 메뉴의 English 단추: 이 페이지를 구글 번역으로 바로 영어로 바꾼다. 누르기 전에는 구글 코드를 불러오지 않는다.
+     주소 끝에 #en을 붙여도 영어로 열린다. (translate.goog 주소 방식은 한국에서 막혀 쓰지 않는다) -->
+<div id="gt-holder" class="notranslate" style="display:none"></div>
+<style>
+  .skiptranslate > iframe, iframe.skiptranslate { display: none !important; }
+  body { top: 0 !important; }
+  #goog-gt-tt, .goog-te-balloon-frame { display: none !important; }
+  .goog-text-highlight { background: none !important; box-shadow: none !important; }
+  /* 영어 메뉴는 길어서 두 줄로 나눈다. 수식 앞뒤는 띄운다 */
+  @media (min-width: 992px) {
+    html.translated-ltr .navbar .navbar-nav > .nav-item > .nav-link { white-space: normal; font-size: 0.8rem; line-height: 1.3; }
+    html.translated-ltr .navbar .navbar-nav.ms-auto > .nav-item > .nav-link { white-space: nowrap; }
+  }
+  html.translated-ltr .math.inline { margin: 0 0.25em; }
+</style>
 <script>
 (function () {
-  var link = document.querySelector('.navbar a[href*="by--sekwon-github-io.translate.goog"]');
-  if (!link) return;
-  if (/\.translate\.goog$/.test(location.hostname)) {   // 이미 번역 화면이면 숨긴다
-    link.closest("li").style.display = "none";
-    return;
-  }
+  var icon = document.querySelector(".navbar .nav-link .bi-globe");
+  if (!icon) return;
+  var link = icon.closest("a"), label = link.querySelector(".menu-text"), KEY = "site-lang";
   link.classList.add("notranslate");
-  link.title = "View this page in English (Google Translate)";
-  function update() {
-    link.href = "https://by--sekwon-github-io.translate.goog" + location.pathname +
-      "?_x_tr_sl=ko&_x_tr_tl=en&_x_tr_hl=en" + location.hash;
+  link.href = "#en";
+  link.setAttribute("role", "button");
+  link.title = "Translate this page into English (Google Translate)";
+
+  function saved(v) {
+    try {
+      if (v === undefined) return sessionStorage.getItem(KEY);
+      if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY);
+    } catch (e) {}
+    return null;
   }
-  update();
-  window.addEventListener("hashchange", update);
+  function clearCookie() {
+    ["", "; domain=" + location.hostname, "; domain=." + location.hostname].forEach(function (d) {
+      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + d;
+    });
+  }
+  var on = false;
+  function toEnglish() {
+    if (on) return;
+    on = true;
+    label.textContent = "Loading…";
+    // 수식과 코드는 번역하지 않는다
+    document.querySelectorAll(".math, mjx-container, pre, code").forEach(function (e) { e.classList.add("notranslate"); });
+    document.cookie = "googtrans=/ko/en; path=/";
+    window.__gtInit = function () {
+      new google.translate.TranslateElement({ pageLanguage: "ko", includedLanguages: "en,ko", autoDisplay: false }, "gt-holder");
+    };
+    var s = document.createElement("script");
+    s.src = "https://translate.google.com/translate_a/element.js?cb=__gtInit";
+    s.onerror = fail;
+    document.body.appendChild(s);
+    var n = 0, t = setInterval(function () {
+      if (/translated-/.test(document.documentElement.className)) {
+        clearInterval(t); saved("en");
+        label.textContent = "한국어"; link.title = "한국어 원문으로 돌아가기";
+      } else if (++n > 60) { clearInterval(t); fail(); }
+    }, 250);
+  }
+  function fail() {
+    on = false; saved(""); clearCookie();
+    label.textContent = "English";
+    link.title = "Translation is unavailable right now. Please use your browser's translate menu.";
+  }
+  link.addEventListener("click", function (e) {
+    e.preventDefault();
+    if (!on) { toEnglish(); return; }
+    saved(""); clearCookie();
+    if (location.hash === "#en") history.replaceState(null, "", location.pathname + location.search);
+    location.reload();
+  });
+  if (saved() === "en" || location.hash === "#en") toEnglish(); else clearCookie();
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
