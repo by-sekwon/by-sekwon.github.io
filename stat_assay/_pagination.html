@@ -1,0 +1,55 @@
+<!-- 글 목록 아래 쪽 번호: 번호를 5개까지 보여 주고 이전·다음 단추를 단다 (Quarto 기본 번호는 숨긴다) -->
+<style>
+  #listing-pagination.has-pager > .pagination { display: none; }
+  .assay-pager { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 1.6rem 0; clear: both; }
+  .assay-pager button {
+    min-width: 2.6rem; height: 2.6rem; padding: 0 0.7rem; white-space: nowrap;
+    background: #fff; color: #1f4eb5; border: 1px solid #cfd6dd; border-radius: 4px; font-size: 1rem; line-height: 1;
+  }
+  .assay-pager button:hover { background: #eef4fd; }
+  .assay-pager button[aria-current] { background: #2467bd; border-color: #2467bd; color: #fff; font-weight: 700; }
+  @media (max-width: 480px) {
+    .assay-pager { gap: 0.3rem; }
+    .assay-pager button { min-width: 2.2rem; height: 2.4rem; padding: 0 0.45rem; font-size: 0.95rem; }
+  }
+</style>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  var ID = "listing-listing", SHOWN = 5;
+  var list = (window["quarto-listings"] || {})[ID];
+  var nav = document.getElementById("listing-pagination");
+  if (!list || !nav) return;
+
+  var pager = document.createElement("div");
+  pager.className = "assay-pager";
+  nav.appendChild(pager);
+  nav.classList.add("has-pager");
+
+  function add(text, page, current) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    if (current) b.setAttribute("aria-current", "page");
+    b.onclick = function () {
+      setPageHash(ID, page);  // quarto-listing.js의 함수: 주소에 쪽 번호를 남긴다
+      showPage(ID, page);
+    };
+    pager.appendChild(b);
+  }
+
+  function draw() {
+    var total = Math.ceil(list.matchingItems.length / list.page);
+    var now = Math.ceil(list.i / list.page);
+    pager.textContent = "";
+    if (total < 2) return;
+    var first = Math.max(1, Math.min(now - Math.floor(SHOWN / 2), total - SHOWN + 1));
+    var last = Math.min(total, first + SHOWN - 1);
+    if (now > 1) add("‹ 이전", now - 1);
+    for (var p = first; p <= last; p++) add(String(p), p, p === now);
+    if (now < total) add("다음 ›", now + 1);
+  }
+
+  list.on("updated", draw);
+  draw();
+});
+</script>
