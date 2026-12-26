@@ -1,0 +1,202 @@
+---
+title: "04. 대기 시간의 비밀"
+subtitle: "평균 10분 간격인데, 왜 5분보다 더 기다릴까?"
+author: 권세혁
+date: 2026-12-27
+episode: 4
+concept: "검사 역설"
+categories: [이야기로 읽는 통계 개념, 확률, 검사 역설]
+description: "평균 운행 간격은 10분, 승객이 마주치는 간격은 평균 12분 30초다. 다음 버스까지 얼마나 기다릴까?"
+lang: ko
+format: html
+jupyter: python3
+execute:
+  echo: false
+---
+
+“택시 탈까?”
+
+“버스 타자. 10분에 한 대씩 온다는데. 평균 5분만 기다리면 되잖아.”
+
+저녁을 먹고 친구와 정류장까지 걸어왔다. 도착 안내판에 뜬 숫자는 13분. 친구가 말없이 나를 쳐다본다.
+
+“오늘은 운이 좀 없네.”
+
+그렇게 말하고 나니 마음에 걸린다. 오늘 한 번 13분을 기다린다고 해서 평균 5분이라는 내 말이 틀렸다고 할 수는 없다. 그런데 나는 무엇을 믿고 그렇게 자신 있게 10을 2로 나누었을까?
+
+## 한 시간 동안 버스 간격을 적어 보았다
+
+다음 날 버스가 실제로 몇 시에 오는지 적어 보았다고 하자. 한 시간 동안의 가상 기록이다.
+
+| 도착 시각 | 7:00 | 7:05 | 7:20 | 7:25 | 7:40 | 7:45 | 8:00 |
+|:---|---:|---:|---:|---:|---:|---:|---:|
+| 앞차와의 간격(분) | — | 5 | 15 | 5 | 15 | 5 | 15 |
+
+한 시간에 간격이 여섯 개다. 60분을 6으로 나누면 정확히 10분이다. 그런데 정작 10분 간격으로 온 버스는 한 대도 없다.
+
+[지난 글 「심슨의 역설」](https://by-sekwon.github.io/stat_concept/posts/03_simpson_paradox.html)에서는 두 타자의 타율을 합칠 때 시즌별 타수에 따라 가중치가 달라졌다. 이번에는 내가 정류장에 걸어오는 것만으로 가중치가 달라진다.
+
+```{python}
+#| fig-cap: "한 시간에 짧은 간격도 세 번, 긴 간격도 세 번이다. 그러나 긴 간격이 차지하는 시간은 45분이다."
+#| fig-alt: "5분 구간과 15분 구간이 세 번씩 번갈아 이어지는 한 시간의 시간표."
+import matplotlib.pyplot as plt
+from matplotlib import font_manager as fm
+import numpy as np
+fonts={f.name for f in fm.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'sans-serif')
+plt.rcParams.update({'font.size':11,'axes.unicode_minus':False})
+navy,teal,rust='#19364C','#006D65','#B44924'
+gaps=np.array([5,15]*3)
+t=np.r_[0,gaps.cumsum()]
+fig,ax=plt.subplots(figsize=(9,2.1),layout='constrained')
+for start,h in zip(t,gaps):
+    ax.barh(0,h,left=start,color=teal if h==5 else navy,edgecolor='white',height=.68)
+    ax.text(start+h/2,0,f'{h}분',ha='center',va='center',color='white')
+ax.set(xlim=(0,60),ylim=(-.48,.48),yticks=[],xlabel='버스 도착 시각')
+ax.set_xticks(t,[f'{7+x//60}:{x%60:02d}' for x in t],fontsize=9)
+for sp in ax.spines.values(): sp.set_visible(False)
+plt.show()
+```
+
+이 시간표를 종이에 길게 인쇄해 놓고 두 가지 추첨을 해 보자.
+
+첫 번째는 가위로 여섯 조각을 잘라 상자에 넣는 방법이다. 종이를 똑같이 접어 잘 섞고 한 장을 뽑는다. 15분이라고 적힌 종이를 뽑을 확률은 6분의 3이다.
+
+두 번째는 종이를 자르지 않고 책상 위에 펼쳐 두는 방법이다. 가로 방향으로 어느 지점이든 똑같은 확률로 뽑히도록 점 하나를 찍는다. 점이 15분 구간에 놓일 확률은 60분의 45다.
+
+똑같은 시간표인데 한쪽에서는 50%, 다른 쪽에서는 75%다. 시간표를 보지 않고 아무 때나 정류장에 도착한 나는 어느 쪽 추첨에 참여한 셈일까?
+
+## 시계로 뽑는 표본, 검사 역설
+
+나는 두 번째 추첨에 참여했다. 버스가 지나간 횟수를 세어 그중 하나를 고른 적이 없다. 그저 한 시간 중 어느 한 시각에 정류장에 도착했을 뿐이다.
+
+> 길이가 다른 여러 구간을 임의의 시점에 관찰하면 긴 구간일수록 관찰될 가능성이 커진다. 그 결과 관찰자가 마주치는 구간의 평균 길이가 구간을 하나씩 세어 구한 평균보다 길어지는 현상을 검사 역설(inspection paradox)이라 한다.
+
+여기서 ‘검사’란 시계를 들여다보듯 어느 한 시점에 상태를 확인한다는 뜻이다. 긴 구간이 길이에 비례해 더 자주 표본에 들어오는 현상을 길이 편향(length bias)이라고 한다.
+
+이제부터는 승객이 오전 7시부터 8시 사이 어느 시각에나 같은 확률로 도착하고, 정류장에 온 뒤 처음 도착하는 버스에 탈 수 있다고 하자.
+
+| 무엇을 뽑았나 | 5분 구간일 확률 | 15분 구간일 확률 | 뽑힌 구간의 평균 길이 |
+|:---|---:|---:|---:|
+| 간격 여섯 개 중 하나 | 50% | 50% | 10분 |
+| 한 시간 중 한 시점이 속한 간격 | 25% | 75% | 12분 30초 |
+
+여기까지 계산한 12분 30초를 친구에게 문자로 보낼 뻔했다. 그런데 친구가 묻고 싶은 것은 앞차가 떠난 뒤부터 다음 차가 올 때까지의 시간이었을까?
+
+## 내가 오기 전에 지난 시간은 빼야 한다
+
+7시 5분에 버스가 떠났다. 다음 버스는 7시 20분에 온다. 내가 7시 7분에 정류장에 도착했다면 간격은 15분, 이미 지난 시간은 2분, 앞으로 기다릴 시간은 13분이다. 어제 안내판에서 본 바로 그 숫자다.
+
+```{python}
+#| fig-cap: "같은 15분 구간에 들어와도 정류장에 도착한 시각에 따라 남은 시간이 달라진다."
+#| fig-alt: "7시 5분부터 7시 7분까지 지난 2분과 7시 20분까지 남은 13분을 나눈 그림."
+fig,ax=plt.subplots(figsize=(8,2.3),layout='constrained')
+ax.barh(0,[2,13],left=[0,2],color=['#D8E4E6',rust],height=.5)
+for x,txt,c in [(1,'2분',navy),(8.5,'남은 13분','white')]:
+    ax.text(x,0,txt,ha='center',va='center',color=c)
+for x,txt,y in [(0,'7:05  앞차',-.5),(2,'7:07  나의 도착',.54),(15,'7:20  다음 차',-.5)]:
+    ax.text(x,y,txt,ha='center',va='center',color=navy)
+ax.plot([2,2],[-.28,.33],color=navy,lw=2)
+ax.set(xlim=(-1.4,16.6),ylim=(-.72,.8))
+ax.axis('off')
+plt.show()
+```
+
+15분 구간 안에서 내가 도착할 시각은 어디든 똑같이 가능하다. 구간이 시작되고 2분 뒤에 와서 13분을 기다릴 수도 있고, 13분 뒤에 와서 2분만 기다릴 수도 있다. 이렇게 짝을 지으면 평균 7분 30초다. 5분 구간에서는 평균 2분 30초다.
+
+이제 두 평균을 합칠 차례다. 5분 구간에 들어갈 확률은 4분의 1, 15분 구간에 들어갈 확률은 4분의 3이다. 초 단위로 바꾸면 계산이 간단하다.
+
+$$
+0.25 × 150 + 0.75 × 450 = 375
+$$
+
+375초, 곧 6분 15초다. 처음에 내가 장담한 5분보다 1분 15초 더 길다.
+
+내 계산에서 ‘반으로 나누기’는 맞았다. 반으로 나눌 숫자를 잘못 골랐다. 승객이 마주치는 평균 간격 12분 30초를 반으로 나누어야 했다.
+
+### 평균 배차 간격이 같아도 기다림은 달라진다
+
+버스 회사가 운행 횟수를 그대로 두고 간격만 조정할 수 있다면 어떨까? 세 시간표의 1시간 운행 간격을 각각 여섯 개로 맞추어 보자.
+
+```{python}
+#| fig-cap: "가상 시간표 세 가지. 평균 간격은 모두 10분이고, 승객은 한 시간 중 임의의 시각에 도착한다."
+def expected_wait(g):
+    h=np.asarray(g,dtype=float)
+    return np.average(h/2,weights=h)
+patterns=[[10,10],[5,15],[2,18]]
+waits=[expected_wait(g*3) for g in patterns]
+assert np.allclose(waits,[5,6.25,8.2])
+assert np.average(gaps,weights=gaps)==12.5
+fig,ax=plt.subplots(figsize=(8,3),layout='constrained')
+ax.barh([2,1,0],waits,height=.52,color=[teal,navy,rust])
+for y,w in zip([2,1,0],waits):
+    m,sec=divmod(round(60*w),60)
+    ax.text(w+.13,y,f'{m}분'+(f' {sec}초' if sec else ''),va='center')
+ax.set_yticks([2,1,0],['매번 10분','5분·15분 반복','2분·18분 반복'])
+ax.set(xlim=(0,10.4),xlabel='평균 대기 시간 (분)')
+for edge in ['left','right','top']: ax.spines[edge].set_visible(False)
+ax.tick_params(axis='y',length=0)
+plt.show()
+```
+
+5분과 15분을 번갈아 오던 버스가 10분마다 정확히 오면 승객 한 사람이 평균 1분 15초를 아낀다. 버스 한 대를 더 투입하지 않고도 가능한 절약이다. 물론 실제 도로에서 그 간격을 지키는 일은 또 다른 문제다.
+
+### 식으로 보면 왜 분산이 등장할까?
+
+각 운행 간격을 $h_i$라고 쓰자. 구간을 만날 확률은 그 길이에 비례하고, 그 안에서 기다릴 시간도 평균적으로 길이의 절반이다. 길이가 두 번 곱해져 제곱이 된다.
+
+$$
+E(W)=\sum_i \frac{h_i}{\sum_j h_j}\frac{h_i}{2}
+=\frac{\sum_i h_i^2}{2\sum_i h_i}
+=\frac{\mu}{2}+\frac{\sigma^2}{2\mu}.
+$$
+
+여기서 $\mu$는 간격들의 산술평균이고 $\sigma^2$은 각 간격의 제곱편차를 간격 수로 나눈 분산이다. 단위를 분으로 잡으면 5분과 15분의 평균은 10, 분산은 25다. 식의 첫 항은 5분, 둘째 항은 1.25분이다. 내 계산에서 빠진 1분 15초가 바로 둘째 항에 들어 있다.
+
+## 시애틀 정류장에서는 얼마나 기다렸을까?
+
+미국 시애틀 도심의 3번가와 파이크 거리 교차로에 있는 정류장에서 2016년 2분기에 기록한 버스 도착 자료가 있다. 제이크 밴더플래스는 이 자료로 래피드라이드 C·D·E 세 노선의 대기 시간을 분석했다.
+
+이번에도 시간표에서 10분 간격으로 운행하도록 예정된 경우만 골라 보자. 버스가 예정대로 정확히 도착한다면 무작위로 도착하는 승객은 평균 5분을 기다린다. 실제 도착 기록을 사용하면 어떨까?
+
+```{python}
+#| fig-cap: "시애틀 3번가·파이크 정류장, 2016년 2분기. 예정 간격이 10분인 경우의 모의 평균 대기 시간. VanderPlas(2018)의 출력표 15를 재구성했다."
+minutes=np.array([[7.8,6.2],[6.1,6.7],[5.5,6.8]])
+fig,ax=plt.subplots(figsize=(8,3.8),layout='constrained')
+ax.axvline(5,color=rust,ls='--',lw=1.7,label='정시 운행 기준 5분')
+for j,(label,col) in enumerate([('북행',navy),('남행',teal)]):
+    bars=ax.barh(np.array([2,1,0])+.18-.36*j,minutes[:,j],height=.30,color=col,label=label)
+    ax.bar_label(bars,fmt='%.1f',padding=4)
+ax.set_yticks([2,1,0],['C','D','E'])
+ax.set(xlim=(0,8.7),xlabel='모의 평균 대기 시간 (분)')
+ax.legend(ncol=3,loc='lower center',bbox_to_anchor=(.5,1),frameon=False,fontsize=10)
+for edge in ['left','top','right']: ax.spines[edge].set_visible(False)
+plt.show()
+```
+
+여섯 경우 모두 5분을 넘었다. 가장 짧은 E노선 북행은 5분 30초, 가장 긴 C노선 북행은 7분 48초였다. 같은 정류장에 붙은 ‘10분 간격’이라는 안내만으로는 알기 어려운 차이다.
+
+이 자료에서 실제로 기록한 것은 버스가 도착한 시각이다. 승객이 도착한 시각은 컴퓨터로 무작위로 뽑았다. 따라서 위 숫자는 실제 운행 기록에 가상의 승객을 세워 놓고 계산한 평균이다. 10분 역시 예정된 간격이므로 실제 평균 간격도 정확히 10분이었다고 가정해 초과분 전체를 분산 탓으로 돌릴 수는 없다.
+
+버스 앱을 보고 출발 시간을 맞추는 사람이라면 우리의 두 번째 추첨과도 달라진다. 그 사람의 평균 대기 시간을 알려면 정류장에 언제 도착하는지부터 새로 조사해야 한다.
+
+## 통계학자의 한마디
+
+친구가 묻는다.
+
+“그럼 버스 회사에 뭘 부탁할 건데?”
+
+나는 종이에 두 줄을 적었다.
+
+> 7시, 7시 5분, 7시 20분  
+> 7시, 7시 10분, 7시 20분
+
+두 번째 버스의 예정 시각을 5분 늦추면 첫 번째 간격은 5분 길어지고 다음 간격은 5분 짧아진다. 얼핏 보면 서로 상쇄될 것 같다. 그러나 15분짜리 빈틈을 줄이면 그만큼 긴 기다림을 겪을 사람도 줄어든다.
+
+“나는 가운데 버스 한 대가 5분 늦게 왔으면 좋겠어.”
+
+친구가 웃었다. “기다리기 싫다더니?”
+
+---
+
+자료 출처 · 5분과 15분이 교대로 이어지는 시간표와 대화는 가상 사례이다. 시애틀 사례는 Jake VanderPlas(2018)의 [The Waiting Time Paradox, or, Why Is My Bus Always Late?](https://jakevdp.github.io/blog/2018/09/13/waiting-time-paradox/)에 수록된 분석 결과를 이용하였다.
