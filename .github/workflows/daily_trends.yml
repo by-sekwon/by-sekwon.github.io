@@ -3,6 +3,9 @@ name: Daily Search Trends
 on:
   schedule:
     - cron: '0 23 * * *'   # 매일 08:00 KST(UTC+9) = 전날 23:00 UTC
+    # 아래 두 번은 재시도: 앞선 실행에서 실패한 포털만 다시 수집하고, 모두 성공했으면 바로 끝난다
+    - cron: '0 3 * * *'    # 12:00 KST
+    - cron: '0 7 * * *'    # 16:00 KST
   workflow_dispatch:            # 수동 실행 버튼
 
 permissions:
@@ -37,5 +40,6 @@ jobs:
             echo "no changes to commit"
           else
             git commit -m "chore: 오늘의 검색 트렌드 자동 갱신"
+            git pull --rebase --autostash
             git push
           fi

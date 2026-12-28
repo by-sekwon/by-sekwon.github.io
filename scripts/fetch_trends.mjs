@@ -214,13 +214,42 @@ async function main() {
   await mkdir(SRC_DATA_DIR, { recursive: true });
 
   const date = todayKST();
-  const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-setuid-sandbox"] });
+  const snapshotPath = path.join(SRC_DATA_DIR, `${date}.json`);
 
-  const [daum, zum, google] = await Promise.all([fetchDaum(browser), fetchZum(), fetchGoogleTrends()]);
+  // The workflow runs several times a day. Sources already collected today are
+  // kept as they are; only the ones that failed earlier are fetched again.
+  const collected = {};
+  let hasSnapshot = false;
+  try {
+    const prev = JSON.parse(await readFile(snapshotPath, "utf-8"));
+    hasSnapshot = true;
+    for (const { id, items, status } of prev.sources) {
+      if (status === "ok" && items?.length) collected[id] = { items, status };
+    }
+  } catch {}
+  const missing = ["google", "daum", "zum"].filter((id) => !collected[id]);
+  if (!missing.length) {
+    console.log(`All sources already collected for ${date}; nothing to do.`);
+    return;
+  }
+  console.log(`Fetching: ${missing.join(", ")}`);
 
-  if (daum.status === "ok") await attachNews(daum.items, fetchDaumNewsFor);
+  const collectDaum = async () => {
+    const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-setuid-sandbox"] });
+    try {
+      const result = await fetchDaum(browser);
+      if (result.status === "ok") await attachNews(result.items, fetchDaumNewsFor);
+      return result;
+    } finally {
+      await browser.close();
+    }
+  };
 
-  await browser.close();
+  const [daum, zum, google] = await Promise.all([
+    collected.daum ?? collectDaum(),
+    collected.zum ?? fetchZum(),
+    collected.google ?? fetchGoogleTrends(),
+  ]);
 
   for (const [name, result] of [["daum", daum], ["zum", zum], ["google", google]]) {
     if (result.status === "error") {
@@ -228,6 +257,12 @@ async function main() {
     } else {
       console.log(`[${name}] collected ${result.items.length} items`);
     }
+  }
+
+  const results = { daum, zum, google };
+  if (hasSnapshot && !missing.some((id) => results[id].status === "ok" && results[id].items.length)) {
+    console.log("No missing source could be recovered; keeping the existing snapshot.");
+    return;
   }
 
   const snapshot = {
@@ -240,7 +275,7 @@ async function main() {
     ],
   };
 
-  await writeFile(path.join(SRC_DATA_DIR, `${date}.json`), JSON.stringify(snapshot, null, 2));
+  await writeFile(snapshotPath, JSON.stringify(snapshot, null, 2));
 
   const manifestPath = path.join(SRC_DATA_DIR, "manifest.json");
   let dates = [];
