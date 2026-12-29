@@ -12,6 +12,7 @@ import path from "node:path";
 const SRC_DATA_DIR = path.resolve("trends/data");
 const OUT_DATA_DIR = path.resolve("docs/trends/data");
 const RETENTION_DAYS = 30;
+const EARLIEST_HOUR_KST = 7;
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
@@ -212,6 +213,14 @@ async function pruneOldFiles(dir, keepDates) {
 
 async function main() {
   await mkdir(SRC_DATA_DIR, { recursive: true });
+
+  // GitHub can start scheduled runs many hours late. A retry that slips past
+  // midnight would otherwise be saved as the next day's snapshot, and that
+  // morning's run would then skip the sources it had already filled.
+  if (Number(nowKSTIso().slice(11, 13)) < EARLIEST_HOUR_KST) {
+    console.log(`Before ${EARLIEST_HOUR_KST}:00 KST; skipping this late run.`);
+    return;
+  }
 
   const date = todayKST();
   const snapshotPath = path.join(SRC_DATA_DIR, `${date}.json`);
