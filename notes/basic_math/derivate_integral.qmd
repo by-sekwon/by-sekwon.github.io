@@ -1,0 +1,1249 @@
+---
+title: "수학의 기초 | 2. 미분적분"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+jupyter: python3
+execute:
+  echo: false
+---
+
+판매가격을 올리면 한 개를 팔 때 받는 금액은 늘어난다. 그러나 판매량이 줄어들면 하루 매출은 오히려 감소할 수 있다. 어느 가격에서 매출의 증가가 멈추는가? 그 가격을 추정하는 데 사용한 수요곡선은 어떤 기준으로 자료에 맞추었는가? 주문이 들어온 뒤 고객이 5분 이상 기다릴 확률은 얼마인가?
+
+첫 질문에서는 가격을, 두 번째 질문에서는 모형의 계수를, 세 번째 질문에서는 누적할 시간 구간을 바꾼다. 계산을 시작하기 전에 무엇이 주어져 있고 무엇을 움직이는지 구별하는 것이 이 장의 출발점이다. 매출과 주문 자료는 계산 원리를 보여 주기 위한 가상 자료이다.
+
+| 절 | 수업에서 확인할 내용 | 실습 |
+|:----|:------------------------------------------------|----:|
+| 1절 | 작은 가격 변화가 매출과 구매확률에 미치는 차이를 계산한다. | 4문항 |
+| 2절 | 제1장의 매장 회귀식을 도출하고 추정 기준을 비교한다. | 6문항 |
+| 3절 | 누적확률과 밀도를 오가며 대기시간과 결합확률을 계산한다. | 6문항 |
+
+각 절의 기본 수업은 60분을 기준으로 한다. 생산함수, 표를 이용한 부분적분과 Python 실습은 복습 때 따로 계산해 보아도 좋다.
+
+## 1절 변화율과 미분
+
+### 1.1 두 점의 기울기에서 접선의 기울기로
+
+가격 $p$를 천 원 단위로 측정하고 하루 예상 판매량을 $q(p)=120-4p$개로 놓자. 수요가 음수가 되지 않도록 $0\le p\le30$에서 생각한다. 하루 예상 매출의 단위도 천 원이다.
+
+$$R(p)=p\,q(p)=120p-4p^2.$$
+
+가격을 10에서 12로 올리면 판매량은 80개에서 72개로 줄지만 매출은 800에서 864로 늘어난다. 가격 인상 폭 2로 매출 차이 64를 나누면 평균변화율은 32이다. 같은 폭이라도 가격을 14에서 16으로 올리면 양 끝에서 매출이 모두 896이다. 이 구간의 평균변화율이 0이라는 사실만으로 구간 안에서도 매출이 일정하다고 볼 수 있을까?
+
+구간 $[a, b]$에서 함수 $f$의 평균변화율은 두 점을 잇는 할선(secant line)의 기울기이다.
+
+$$\text{평균변화율} = \frac{\Delta y}{\Delta x} = \frac{f(b) - f(a)}{b - a}$$
+
+```{python}
+#| fig-cap: "가격 14와 16에서 매출은 같지만 그 사이에 더 높은 값이 있다. 오른쪽은 가격 10을 고정하고 두 번째 점을 가까이 옮긴 결과이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+p=np.linspace(0,30,301)
+R=lambda p:120*p-4*p*p
+a.plot(p,R(p),color=c)
+a.scatter([14,16],[896,896],color=d)
+a.axvline(15,ls=':',color='gray')
+a.set(xlabel='가격 (천 원)',ylabel='하루 매출 (천 원)')
+p=np.linspace(8,15)
+b.plot(p,R(p),color=c,lw=2)
+for t,col in [(4,'gray'),(2,d),(0,'#224677')]:
+    b.plot(p,800+(40-4*t)*(p-10),'--',color=col,label=f'h={t}' if t else '접선')
+    b.scatter(10+t,R(10+t),color=col)
+b.set(xlabel='가격 (천 원)',ylabel='하루 매출 (천 원)')
+b.legend()
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+두 번째 가격을 $10+h$로 두면 $R(10+h)=800+40h-4h^2$이다. $h\ne0$에서 매출 차이를 $h$로 나누면 $40-4h$가 된다. $h$가 2, 1, 0.1일 때 기울기는 32, 36, 39.6이다. 가격을 내리는 쪽에서 $h=-0.1$로 접근하면 40.4이다. 양쪽에서 다가가는 값 40이 가격 10에서 접선의 기울기이다.
+
+### 1.2 도함수의 정의와 미분 가능성
+
+::: {.callout-note title="미분의 정의"}
+함수 $f(x)$의 점 $x = a$에서의 미분값(도함수값) $f'(a)$는 다음과 같이 정의된다.
+
+$$f'(a) = \lim_{h \to 0} \frac{f(a+h) - f(a)}{h}$$
+
+$\dfrac{f(a+h)-f(a)}{h}$를 Fermat's Difference Quotient라 하며, 평균 변화율을 나타낸다. 극한이 존재하면 $f'(a)$는 $x=a$에서 곡선의 접선 기울기이다.
+:::
+
+| 개념 | 설명 |
+|------|------|
+| 미분 가능성 | $f'(a)$가 존재하면 $f(x)$는 $x=a$에서 미분 가능 |
+| 기하학적 의미 | $f'(a)$는 곡선 $y=f(x)$의 $x=a$에서의 접선 기울기 |
+| 연속성과의 관계 | 미분 가능 → 연속 (역은 성립하지 않음) |
+
+정의의 식을 말로 풀면 이렇다. $x$를 $a$에서 $a + h$로 조금 움직였을 때 $y$가 $f(a+h) - f(a)$만큼 변했다면, 그 구간의 평균변화율은 '$y$의 변화 ÷ $x$의 변화'이다. 이제 간격 $h$를 점점 줄여 0에 한없이 가깝게 하면, 평균변화율은 그 한 점에서의 변화율(순간변화율)에 가까워진다. 이것이 미분값이다.
+
+::: {.callout-tip title="예제: 간격을 줄여 가며 미분값 구하기"}
+$f(x) = x^2$의 $x = 3$에서의 미분값을 간격 $h$를 줄여 가며 근사해 보자.
+
+| 간격 $h$ | $\dfrac{f(3+h) - f(3)}{h}$ |
+|:---:|:---:|
+| 1 | $(16 - 9)/1 = 7$ |
+| 0.1 | $(9.61 - 9)/0.1 = 6.1$ |
+| 0.01 | $(9.0601 - 9)/0.01 = 6.01$ |
+| 0.001 | $6.001$ |
+
+평균변화율이 6에 가까워지므로 $f'(3) = 6$이다. 식으로 계산하면 $\frac{(3+h)^2 - 9}{h} = \frac{6h + h^2}{h} = 6 + h \to 6$이다. $f(x) = x^2$의 그래프는 $x = 3$에서 '오른쪽으로 1 갈 때 6만큼 올라가는' 기울기를 갖는다.
+:::
+
+'미분 가능'은 그래프가 그 점에서 매끄럽다는 뜻이다. 뾰족하게 꺾이거나(절댓값 함수의 $x = 0$), 끊어져 있거나, 접선이 수직이면 미분할 수 없다. 끊어진 곳에서는 미분할 수 없으므로 미분 가능하면 반드시 연속이지만, 이어져 있어도 뾰족하면 미분할 수 없으므로 역은 성립하지 않는다. 머신러닝에서 많이 쓰는 ReLU 함수 $\max(0, x)$도 $x = 0$에서 뾰족하여 미분할 수 없지만, 그 한 점만 관례적으로 처리하고 사용한다.
+
+::: {.callout-important title="미분 가능성과 연속성"}
+미분 가능하면 반드시 연속이지만, 연속이라고 항상 미분 가능하지는 않다.
+
+예: $f(x) = |x|$는 $x=0$에서 연속이지만 미분 불가능 ($x=0$에서 뾰족점)
+:::
+
+제1장에서 절대오차합을 최소화할 때 중앙값을 찾았다. 이제 그 문제를 미분만으로 풀기 어려운 이유를 알 수 있다. $|x|$의 원점에서 차분몫은 $|h|/h$이다. 왼쪽에서는 $-1$, 오른쪽에서는 1이다. 두 값이 달라도 함수값은 원점에서 가장 작다. 따라서 기울기가 0인 곳만 찾는 방법으로는 중요한 해를 놓칠 수 있다.
+
+### 1.3 곱·몫·합성함수의 미분
+
+| 규칙 | 공식 |
+|------|------|
+| 상수 | $\dfrac{d}{dx}[c] = 0$ |
+| 거듭제곱 | $\dfrac{d}{dx}[x^n] = nx^{n-1}$ |
+| 상수배 | $\dfrac{d}{dx}[c\cdot f(x)] = c\cdot f'(x)$ |
+| 합/차 | $\dfrac{d}{dx}[f \pm g] = f' \pm g'$ |
+| 곱 | $\dfrac{d}{dx}[f\cdot g] = f'g + fg'$ |
+| 몫 | $\dfrac{d}{dx}\!\left[\dfrac{f}{g}\right] = \dfrac{f'g - fg'}{g^2},\; g \neq 0$ |
+| 로그 | $\dfrac{d}{dx}[\ln x] = \dfrac{1}{x}$, $\;\dfrac{d}{dx}[\log_a x] = \dfrac{1}{x\ln a}$ |
+| 지수 | $\dfrac{d}{dx}[e^x] = e^x$, $\;\dfrac{d}{dx}[a^x] = a^x \ln a$ |
+| 체인룰 | $\dfrac{d}{dx}[f(g(x))] = f'(g(x))\cdot g'(x)$ |
+
+미분할 때마다 정의(극한)로 계산할 필요는 없다. 위 규칙들은 정의로부터 한 번 증명해 두고 계속 쓰는 '공식'이다. 몇 가지는 직관적으로 이해해 두면 좋다.
+
+- 합의 법칙: 두 양이 함께 변하면 합의 변화율은 각 변화율의 합이다. 매출 = 온라인 매출 + 오프라인 매출이면 매출 증가 속도도 두 증가 속도의 합이다.
+- 곱의 법칙: 가로 $f$, 세로 $g$인 직사각형의 넓이 $fg$가 변하는 속도는 '가로가 늘어 생긴 띠($f'g$)'와 '세로가 늘어 생긴 띠($fg'$)'의 합이다. 매출 = 가격 × 판매량이면, 매출 변화율 = (가격 변화율 × 판매량) + (가격 × 판매량 변화율)이다.
+- 연쇄법칙: 변화율은 단계마다 곱해진다. 원/달러 환율이 1달러당 1,400원이고 달러/유로 환율이 1유로당 1.1달러이면, 원/유로 환율은 $1{,}400 \times 1.1 = 1{,}540$원이다. 마찬가지로 $y$가 $u$에 대해 $\frac{dy}{du}$의 속도로, $u$가 $x$에 대해 $\frac{du}{dx}$의 속도로 변하면 $y$는 $x$에 대해 $\frac{dy}{du}\cdot\frac{du}{dx}$의 속도로 변한다.
+
+::: {.callout-tip title="예제 1. 거듭제곱 미분"}
+$f(x) = 2\sqrt{x}$를 미분하시오.
+
+$$f'(x) = 2 \cdot \frac{1}{2} x^{1/2-1} = x^{-1/2} = \frac{1}{\sqrt{x}}$$
+:::
+
+::: {.callout-tip title="예제 2. 체인룰 (연쇄법칙)"}
+$f(x) = 2\sqrt{3x^2 - 1}$을 미분하시오.
+
+$$f(x) = 2\big(\underbrace{3x^2 - 1}_{\text{안쪽 } g(x)}\big)^{1/2} \qquad \Longrightarrow \qquad \text{바깥 } 2u^{1/2},\;\; u = g(x)$$
+
+바깥 함수를 미분하고, 안쪽 함수를 그대로 유지한 뒤, 안쪽 함수를 미분하여 곱한다.
+
+$$f'(x) = 2 \cdot \frac{1}{2}(3x^2-1)^{-1/2} \cdot 6x = \frac{6x}{\sqrt{3x^2-1}}$$
+:::
+
+::: {.callout-tip title="예제 3. 로그 미분 + 체인룰"}
+$f(x) = \ln(x^2 - 1)$을 미분하시오.
+
+$$f'(x) = \frac{1}{x^2-1} \cdot 2x = \frac{2x}{x^2-1}$$
+:::
+
+가격과 판매량의 곱을 직접 미분해 보자. 가격이 한 단위 변하면 기존 판매량에 적용되는 가격 변화와 판매량 자체의 변화가 동시에 생긴다.
+
+$$R'(p)=q(p)+pq'(p)=(120-4p)-4p=120-8p.$$
+
+가격 10에서 두 항은 각각 80과 $-40$이다. 합한 값 40은 1.1에서 극한으로 구한 값과 같다. 한편 총비용이 $C(q)=60+3q$이면 평균비용은 $C(q)/q$이다. 몫의 미분법을 쓰면
+
+$$\frac{d}{dq}\frac{C(q)}q=\frac{qC'(q)-C(q)}{q^2}=-\frac{60}{q^2},\quad q>0.$$
+
+한 개를 더 만드는 한계비용은 3으로 일정해도 평균비용은 감소한다. 고정비 60을 더 많은 제품에 나누어 부담하기 때문이다.
+
+### 1.4 시그모이드 곡선에서 확률의 변화율
+
+온라인 쇼핑몰에서 할인율 $x$를 퍼센트 단위로 입력한다고 하자. 10% 할인은 $x=10$이다. 구매확률을 $p(x)=1/(1+e^{-z})$, $z=-2+0.2x$로 가정한다. 할인율에 따른 확률의 변화를 구하려면 먼저 $z$에 대해 미분하고 다시 $z$가 얼마나 움직이는지를 반영한다.
+
+$$\frac{dp}{dz}=\frac{e^{-z}}{(1+e^{-z})^2}=p(1-p),\qquad
+\frac{dp}{dx}=0.2p(1-p).$$
+
+$p(1-p)=1/4-(p-1/2)^2$이므로 기울기는 $p=0.5$에서 가장 크다. 이 모형에서는 할인율 10%에서 그 값이 0.05이다. 할인율을 10%에서 11%로 1%포인트 높이면 구매확률이 약 5%포인트 높아진다는 국소 근사이다. 실제 모형값의 차이는 $1/(1+e^{-0.2})-0.5\approx0.04983$이다. 큰 변화에는 두 확률을 직접 계산해야 한다.
+
+```{python}
+#| fig-cap: "할인율이 10%일 때 구매확률은 50%이고 기울기는 가장 크다. 구매확률이 가장 높은 위치와 구별한다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+x=np.linspace(0,30,301)
+p=1/(1+np.exp(2-.2*x))
+for ax,y,title in [(a,p*100,'구매확률 (%)'),(b,20*p*(1-p),'할인율 1%p당 변화율 (%p)')]:
+    ax.plot(x,y,color=c)
+    ax.axvline(10,ls=':',color='gray')
+    ax.scatter(10,y[100],color=d,zorder=3)
+    ax.set(xlabel='할인율 (%)',ylabel=title)
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+### 1.5 이계도함수와 테일러 근사
+
+매출함수 $R$의 기울기는 가격이 1만큼 높아질 때마다 8씩 작아진다. 이 기울기의 변화율을 이계도함수라 하며 $R''(p)=-8$이다. 한 점의 기울기만으로 주변의 매출을 예측한 뒤 곡선이 휘는 정도를 더하면 오차를 줄일 수 있다. 함수가 기준점 근방에서 두 번 연속 미분 가능할 때 다음과 같이 근사한다.
+
+$$f(a+h)\approx f(a)+f'(a)h+\tfrac12 f''(a)h^2.$$
+
+이차항의 계수에 왜 $1/2$이 붙는가? $ch^2$을 두 번 미분하면 $2c$가 된다. 기준점에서 함수값, 기울기, 이계도함수까지 원래 함수와 일치시키려면 $c=f''(a)/2$이어야 한다. 이를 2차 테일러 근사라 한다.
+
+| 가격 변화 $h$ | 접선으로 예측한 매출 | 이차항을 포함한 매출 | 실제 모형값 |
+|---:|---:|---:|---:|
+| 0.1 | 804 | 803.96 | 803.96 |
+| 1 | 840 | 836 | 836 |
+| 2 | 880 | 864 | 864 |
+
+여기서 이차근사가 정확한 이유는 매출함수 자체가 이차식이기 때문이다. 로그함수에서는 $\ln(1+h)\approx h-h^2/2$이다. 매출 증가율 10%에 적용하면 0.095가 되어 일차근사 0.1보다 실제 로그증가율 0.09531에 가깝다.
+
+#### 한계효용체감의 법칙
+
+한계효용(marginal utility)은 재화 1단위 추가 소비 시 증가하는 총효용의 변화분이다. 인간은 가장 시급한 욕구부터 충족하는 특성 때문에, 소비량이 늘수록 한계효용은 감소한다. 더운 날 마시는 첫 잔의 물은 매우 시원하지만, 다섯째 잔은 별 감흥이 없다.
+
+미분의 언어로는 다음과 같다. 총효용 $TU(q)$의 도함수가 한계효용 $MU(q) = TU'(q)$이다. 한계효용이 감소한다는 것은 $MU'(q) = TU''(q) < 0$, 즉 총효용 곡선이 위로 볼록(concave)하다는 뜻이다. 한계효용이 0이 되는 점($TU'(q) = 0$)에서 총효용이 최대가 되며, 이것이 1차 미분 정리의 경제학적 해석이다.
+
+```{python}
+#| fig-cap: "총효용을 로그함수로 가정하면 소비량이 늘수록 추가 소비에 따른 효용 증가폭이 작아진다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+x=np.linspace(0,10,201)
+for ax,y,t in [(a,np.log1p(x),'총효용'),(b,1/(1+x),'한계효용')]:
+    ax.plot(x,y,color=c)
+    ax.set(xlabel='소비량',ylabel=t)
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+| 개념 | 설명 |
+|------|------|
+| 총효용 (Total Utility) | 특정 기간 동안 소비로 얻은 총 만족도 |
+| 한계효용 (Marginal Utility) | 마지막 1단위 추가 소비로 인한 총효용의 변화 |
+| 포화점 (Satiety Point) | 한계효용 = 0인 지점; 총효용이 최대 |
+| 한계효용 음수 구간 | 포화점 이후 추가 소비 시 총효용 감소 |
+
+### 1.6 실습문제와 풀이
+
+::: {.callout-note icon=false}
+## 문제 1-1. 미분의 정의
+미분의 정의 $f'(a) = \lim_{h \to 0}\dfrac{f(a+h) - f(a)}{h}$를 이용하여 $f(x) = x^2$의 $x = 3$에서의 미분값을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$$\frac{f(3+h) - f(3)}{h} = \frac{(9 + 6h + h^2) - 9}{h} = 6 + h \;\xrightarrow{h \to 0}\; 6$$
+
+따라서 $f'(3) = 6$이다. 거듭제곱 규칙 $f'(x) = 2x$에 $x = 3$을 넣은 값과 같다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 1-2. 미분 규칙과 시그모이드
+(1) $f(x) = x^3 e^{2x}$를 미분하라.
+
+(2) $g(x) = \ln(1 + e^x)$를 미분하고, 그 결과가 시그모이드 함수 $\sigma(x) = \dfrac{1}{1 + e^{-x}}$와 같음을 보여라.
+
+(3) $\sigma'(x) = \sigma(x)\{1 - \sigma(x)\}$임을 보여라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) 곱의 법칙과 체인룰: $f'(x) = 3x^2 e^{2x} + x^3 \cdot 2e^{2x} = x^2 e^{2x}(3 + 2x)$
+
+(2) 체인룰: $g'(x) = \dfrac{e^x}{1 + e^x}$. 분자·분모를 $e^x$로 나누면 $\dfrac{1}{e^{-x} + 1} = \sigma(x)$이다.
+
+(3) $\sigma(x) = (1 + e^{-x})^{-1}$을 체인룰로 미분하면
+
+$$\sigma'(x) = \frac{e^{-x}}{(1 + e^{-x})^2} = \frac{1}{1 + e^{-x}} \cdot \frac{e^{-x}}{1 + e^{-x}} = \sigma(x)\{1 - \sigma(x)\}$$
+
+이 성질 덕분에 로지스틱 회귀와 신경망에서 기울기를 간단히 계산할 수 있다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 1-3. 매출 변화
+
+가격을 10에서 11로 올릴 때 접선으로 예측한 매출 증가액과 실제 모형의 증가액을 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+$R'(10)=40$이므로 접선은 4만 원 증가를 예측한다. 실제 증가는 $836-800=36$천 원이다. 차이 4천 원은 이차항에서 생긴다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 1-4. 구매확률의 기울기
+
+1.4의 모형에서 구매확률이 0.2인 경우와 0.8인 경우의 변화율을 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+두 경우 모두 $0.2(0.2)(0.8)=0.032$이다. 할인율 1%포인트당 약 3.2%포인트에 해당하는 기울기이다.
+:::
+
+## 2절 미분과 통계적 추정
+
+### 2.1 극값의 조건과 경계점 확인
+
+통계학의 추정은 대부분 최적화 문제이다. 최소제곱법은 잔차제곱합을 가장 작게, 최대우도법은 우도를 가장 크게 만드는 모수를 찾는다. 머신러닝의 '학습'도 손실함수를 최소화하는 과정이다. 미분은 이런 최적값을 찾는 가장 기본적인 도구이다. 매끄러운 함수의 꼭대기나 바닥에서는 접선이 수평, 즉 기울기가 0이기 때문이다.
+
+최적값을 찾는 절차는 다음과 같다.
+
+1. 구간 내부에서 $f'(x)=0$인 점과 미분할 수 없는 점을 찾는다.
+2. 2차 미분이나 $f'$의 부호 변화로 극대·극소를 판정한다.
+3. 정의역의 끝점까지 함께 비교하여 최대·최소를 결정한다.
+
+::: {.callout-note title="1차 미분 정리 (페르마의 정리)"}
+함수 $f(x)$가 구간 $(a,b)$에서 미분 가능하고 점 $c$에서 극값을 가지면:
+
+$$f'(c) = 0$$
+
+단, $f'(c)=0$은 극값의 필요조건이지 충분조건은 아니다 (변곡점일 수 있음).
+:::
+
+**증가·감소 판단**
+
+| 조건 | 판단 |
+|------|------|
+| $f'(x) > 0$ | 구간 $I$에서 엄격히 증가 |
+| $f'(x) < 0$ | 구간 $I$에서 엄격히 감소 |
+| $f'(x) = 0$ | 극값 후보 (추가 검사 필요) |
+
+**오목성 (Concavity)**
+
+| 조건 | 의미 | 형태 |
+|------|------|------|
+| $f''(x) > 0$ | Concave up (아래로 볼록, convex) | ∪ |
+| $f''(x) < 0$ | Concave down (위로 볼록, concave) | ∩ |
+| $f''(x)$ 부호 변화 | 변곡점 | 오목성 전환점 |
+
+> 우리나라 교과서는 그래프가 볼록하게 튀어나온 방향으로 이름을 붙인다. $f''(x) > 0$이면 그래프가 아래쪽으로 볼록(∪)하므로 '아래로 볼록'이다. 최적화에서 말하는 볼록함수(convex function)가 바로 이 경우이며, 볼록함수는 극솟값이 곧 최솟값이다.
+
+::: {.callout-note title="2차 미분 테스트 (극값 판정)"}
+$f'(c) = 0$일 때:
+
+- $f''(c) > 0$ → $x=c$에서 극솟값
+- $f''(c) < 0$ → $x=c$에서 극댓값
+- $f''(c) = 0$ → 판정 불가 (고차 미분 또는 부호 변화 확인)
+:::
+
+1절의 매출은 $R'(p)=120-8p=0$에서 $p=15$이고 $R''(p)=-8$이다. 이때 하루 매출은 90만 원이다. 양 끝 $p=0,30$에서는 매출이 0이다. 그런데 본사가 가격을 10~14천 원으로 제한했다면 15는 선택할 수 없다. 이 구간에서 기울기는 계속 양수이므로 가격 14가 최선이다.
+
+목표를 매출에서 이익으로 바꾸면 어떨까? 제품 한 개의 원가를 4천 원, 하루 고정비를 6만 원으로 가정한다. 가격 제한을 다시 $[0,30]$으로 놓으면
+
+$$\pi(p)=(p-4)(120-4p)-60,\qquad \pi'(p)=136-8p.$$
+
+이익은 $p=17$에서 최대이다. $p=15$일 때 60개, $p=17$일 때 52개를 판다. 매출은 90만 원에서 88만 4천 원으로 줄지만 이익은 60만 원에서 61만 6천 원으로 늘어난다. 판매량이 줄면서 절감된 원가가 매출 감소액보다 크기 때문이다.
+
+```{python}
+#| fig-cap: "같은 수요곡선에서 매출 최대 가격은 15천 원, 이익 최대 가격은 17천 원이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+p=np.linspace(0,30,301)
+for ax,v,k,t in [(a,p*(120-4*p),15,'하루 매출'),(b,(p-4)*(120-4*p)-60,17,'하루 이익')]:
+    ax.plot(p,v,color=c)
+    ax.axvline(k,ls=':',color=d)
+    ax.scatter(k,v.max(),color=d)
+    ax.set(xlabel='가격 (천 원)',ylabel=t+' (천 원)',xticks=[0,10,k,25,30])
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+### 2.2 제곱오차합을 최소화하는 평균
+
+제1장에서 온라인 쇼핑몰의 주문 건수 60, 70, 75, 80, 90을 하나의 수로 요약하였다. 이번에는 완전제곱식을 만들지 않고 평균이 등장하는 과정을 살펴본다. 각 주문 건수 $y_i$는 이미 관측했으므로 상수이다. 매일 준비할 포장 상자 수 $a$만 바꾼다.
+
+$$
+\begin{aligned}
+S(a)&=\sum_{i=1}^n(y_i-a)^2,\\
+S'(a)&=-2\sum_{i=1}^n(y_i-a)=2n(a-\bar y),\\
+S''(a)&=2n>0.
+\end{aligned}
+$$
+
+$a<\bar y$이면 기울기가 음수여서 준비량을 늘릴 때 손실이 줄어든다. 반대로 $a>\bar y$이면 줄이는 편이 유리하다. 두 방향이 바뀌는 곳이 $a=\bar y=75$이다. 상자를 정수로만 주문할 수 있고 평균이 정수가 아니라면 평균 양쪽의 가장 가까운 정수 두 개에서 손실을 비교한다.
+
+### 2.3 편미분으로 구하는 회귀직선의 절편과 기울기
+
+통계 모형의 목적함수는 대부분 모수가 여러 개인 다변수 함수이다. 예를 들어 단순회귀의 잔차제곱합 $S(\beta_0, \beta_1)$는 두 변수의 함수이다. 이때 한 변수만 움직이고 나머지는 상수로 고정하여 미분하는 것을 편미분이라 한다.
+
+::: {.callout-note title="편미분의 정의"}
+$$\frac{\partial f}{\partial x}(x, y) = \lim_{h \to 0}\frac{f(x+h, y) - f(x, y)}{h}, \qquad \frac{\partial f}{\partial y}(x, y) = \lim_{h \to 0}\frac{f(x, y+h) - f(x, y)}{h}$$
+:::
+
+::: {.callout-tip title="예제: 편미분"}
+$f(x, y) = x^2 y + 3y^2$일 때
+
+$$\frac{\partial f}{\partial x} = 2xy \quad (y\text{는 상수 취급}), \qquad \frac{\partial f}{\partial y} = x^2 + 6y \quad (x\text{는 상수 취급})$$
+:::
+
+**그래디언트 (Gradient)**
+
+모든 편미분을 모아 만든 벡터를 그래디언트라 한다.
+
+$$\nabla f(\mathbf{x}) = \left(\frac{\partial f}{\partial x_1}, \frac{\partial f}{\partial x_2}, \ldots, \frac{\partial f}{\partial x_p}\right)^{T}$$
+
+- 그래디언트는 함수값이 가장 빠르게 증가하는 방향을 가리킨다. 반대 방향 $-\nabla f$는 가장 빠르게 감소하는 방향이다.
+- 다변수 함수의 극값 후보는 $\nabla f = \mathbf{0}$인 점이다. OLS의 정규방정식이 바로 $\nabla S = \mathbf{0}$이다.
+
+**헤시안 행렬 (Hessian)**
+
+2차 편미분을 모은 행렬로, 1변수의 2차 미분 테스트를 다변수로 확장한 것이다.
+
+$$H = \begin{pmatrix} \dfrac{\partial^2 f}{\partial x^2} & \dfrac{\partial^2 f}{\partial x \partial y} \\[2mm] \dfrac{\partial^2 f}{\partial y \partial x} & \dfrac{\partial^2 f}{\partial y^2} \end{pmatrix}$$
+
+- $\nabla f = \mathbf{0}$인 점에서 $H$가 양정치(모든 고유값 > 0)이면 극소, 음정치이면 극대이다.
+
+로그우도의 음의 헤시안을 관측정보행렬이라 한다. 통상적인 정칙조건에서 이를 모형에 따라 평균한 값이 피셔 정보행렬이다. 한 표본에서 계산한 값과 반복 표본에서의 기댓값을 구별한다.
+
+**단순 회귀모형**
+
+$$y_i = \beta_0 + \beta_1 x_i + \varepsilon_i, \quad i=1,2,\ldots,n$$
+
+잔차제곱합 $S(\beta_0, \beta_1) = \sum_{i=1}^{n}(y_i - \beta_0 - \beta_1 x_i)^2$을 최소화한다.
+
+**정규방정식 (편미분 = 0)**
+
+$$\frac{\partial S}{\partial \beta_0} = -2\sum_{i=1}^{n}(y_i - \beta_0 - \beta_1 x_i) = 0$$
+
+$$\frac{\partial S}{\partial \beta_1} = -2\sum_{i=1}^{n}x_i(y_i - \beta_0 - \beta_1 x_i) = 0$$
+
+첫째 방정식을 정리하면 $\sum y_i = n\beta_0 + \beta_1\sum x_i$, 양변을 $n$으로 나누면 $\bar{y} = \beta_0 + \beta_1\bar{x}$이다. 즉 회귀직선은 항상 평균점 $(\bar{x}, \bar{y})$를 지나고, 잔차의 합은 0이다. 이것을 둘째 방정식에 대입하여 $\beta_1$에 대해 풀면 아래의 추정치를 얻는다. $S$는 $\beta_0, \beta_1$에 대한 아래로 볼록한 2차식(볼록함수, convex)이므로 이 임계점이 곧 최솟값이다.
+
+**OLS 추정치**
+
+$$\hat{\beta}_1 = \frac{\sum_{i=1}^{n}(x_i - \bar{x})(y_i - \bar{y})}{\sum_{i=1}^{n}(x_i - \bar{x})^2} = \frac{\text{Cov}(x,y)}{\text{Var}(x)}, \qquad \hat{\beta}_0 = \bar{y} - \hat{\beta}_1\bar{x}$$
+
+기울기 추정식을 읽어 보자. 분자 $\sum(x_i - \bar{x})(y_i - \bar{y})$는 $x$가 평균보다 클 때 $y$도 평균보다 큰 경향이 있으면 양수, 반대 경향이면 음수가 된다(공분산). 분모는 $x$가 흩어진 정도(분산)이다. 따라서 기울기는 "$x$와 $y$가 함께 움직이는 정도를 $x$ 자체의 흩어짐으로 나눈 것", 즉 $x$ 1단위당 $y$가 함께 움직이는 양이다. 절편은 회귀직선이 평균점 $(\bar{x}, \bar{y})$를 지나도록 정해진다. 잔차를 제곱해서 더하는 이유는 양의 잔차와 음의 잔차가 서로 상쇄되지 않게 하고, 미분으로 간단히 풀 수 있게 하기 위해서이다.
+
+제1장의 매장 자료를 다시 사용하자. $x$는 영업면적(100㎡), $y$는 월매출(천만 원)이다. 두 매장이 같은 위치에 겹쳐 보이더라도 합계에는 두 번 반영한다.
+
+| 매장 | $x$ | $y$ | $x^2$ | $xy$ |
+|---|---:|---:|---:|---:|
+| A | 1 | 2.2 | 1 | 2.2 |
+| B | 2 | 3.3 | 4 | 6.6 |
+| C | 2 | 3.3 | 4 | 6.6 |
+| D | 3 | 5.2 | 9 | 15.6 |
+| 합계 | 8 | 14 | 18 | 31 |
+
+절편과 기울기의 두 편미분을 0으로 놓으면 $4\hat\beta_0+8\hat\beta_1=14$, $8\hat\beta_0+18\hat\beta_1=31$이다. 둘째 식에서 첫째 식의 두 배를 빼면 $2\hat\beta_1=3$이다. 따라서 $\hat y=0.5+1.5x$를 얻는다. 여기서 면적이 서로 다른 매장이 전혀 없으면 두 식이 독립적인 정보를 주지 못한다. 기울기 공식의 분모도 0이 된다.
+
+각 기울기 $b$에서 가장 좋은 절편은 $3.5-2b$이다. 이를 대입하면 잔차제곱합은 $0.16+2(b-1.5)^2$이다. 아래 오른쪽 그림에서는 기울기를 바꿀 때 절편도 함께 조정한다.
+
+```{python}
+#| fig-cap: "세로선은 실제 매출과 적합값의 차이이다. 기울기 1.5에서 잔차제곱합은 0.16이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+x=np.array([1,2,2,3])
+y=np.array([2.2,3.3,3.3,5.2])
+assert np.allclose(np.polyfit(x,y,1),[1.5,.5])
+a.plot(x,.5+1.5*x,color=c)
+a.vlines(x,y,.5+1.5*x,color=d,lw=3)
+a.scatter(x,y,color=d)
+a.annotate('B, C',(2,3.3),xytext=(8,-10),textcoords='offset points')
+a.set(xlabel='영업면적 (100㎡)',ylabel='월매출 (천만 원)')
+t=np.linspace(.5,2.5,101)
+b.plot(t,.16+2*(t-1.5)**2,color=c)
+b.scatter(1.5,.16,color=d)
+b.set(xlabel='기울기',ylabel='잔차제곱합')
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+#### Cobb-Douglas 생산함수
+
+$$Q = f(K, L) = A L^{\alpha} K^{\beta}$$
+
+$Q$: 생산량, $K$: 자본, $L$: 노동, $A, \alpha, \beta$: 모수
+
+양변에 로그를 취하면:
+
+$$\ln Q = \ln A + \alpha \ln L + \beta \ln K$$
+
+곱셈 관계인 생산함수가 로그를 취하자 덧셈 관계(선형식)로 바뀌었다. 그래서 기업 자료로 $\ln Q$를 $\ln L$, $\ln K$에 회귀하면 $\alpha$, $\beta$를 바로 추정할 수 있다. 앞 장에서 본 '로그는 곱을 합으로 바꾼다'는 성질의 응용이다.
+
+- $\dfrac{\partial \ln Q}{\partial \ln L} = \alpha$: 노동의 생산탄력성 — 노동을 1% 늘리면 생산량이 약 $\alpha\%$ 증가
+- $\dfrac{\partial \ln Q}{\partial \ln K} = \beta$: 자본의 생산탄력성 — 자본을 1% 늘리면 생산량이 약 $\beta\%$ 증가
+- 예: $Q = 2L^{0.7}K^{0.3}$이면 노동을 10% 늘릴 때 생산량은 약 7%, 자본을 10% 늘릴 때 약 3% 증가한다.
+- 한계생산(marginal product)은 탄력성과 다르다: $\dfrac{\partial Q}{\partial L} = \alpha\dfrac{Q}{L}$, $\dfrac{\partial Q}{\partial K} = \beta\dfrac{Q}{K}$
+- $\alpha + \beta = 1$이면 규모수익불변(모든 투입을 2배로 하면 생산량도 2배)
+
+로그-로그 회귀모형 $\ln y = \beta_0 + \beta_1 \ln x$의 계수 $\beta_1$이 탄력성으로 해석되는 것도 같은 원리이다.
+
+### 2.4 포아송 로그우도와 최대우도추정
+
+콜센터에 걸려 온 전화를 서로 겹치지 않는 1분 구간 다섯 개에서 세었더니 2, 3, 1, 4, 0건이었다. 구간별 전화 건수가 서로 독립이고 동일한 평균 $\lambda$의 포아송분포를 따른다고 하자. 여기서 관측된 건수는 고정하고 분당 평균 건수를 바꾼다. 이때 자료의 결합확률을 모수의 함수로 읽으면 우도이다.
+
+$$L(\lambda)=\prod_{i=1}^n\frac{e^{-\lambda}\lambda^{x_i}}{x_i!},
+\qquad \ell(\lambda)=-n\lambda+\left(\sum_i x_i\right)\ln\lambda-\sum_i\ln(x_i!).$$
+
+마지막 항은 자료가 같으면 변하지 않는다. 로그는 증가함수이므로 원래 우도와 로그우도는 같은 위치에서 최대가 된다.
+
+$$\ell'(\lambda)=-5+\frac{10}{\lambda},\qquad \ell''(\lambda)=-\frac{10}{\lambda^2}.$$
+
+기울기가 0인 곳은 $\hat\lambda=2$이다. 모든 양의 $\lambda$에서 이계도함수가 음수이므로 최댓값을 준다. 만약 다섯 구간 모두 0건이면 로그우도는 $-5\lambda$이다. 이때에는 $\lambda=0$까지 허용한 모형의 경계에서 최대가 된다.
+
+앞에서 제곱오차합을 최소화할 때에도 평균을 얻었다. 여기서는 건수가 포아송분포를 따른다는 가정으로 같은 결과에 도달했다. 관측 구간의 길이가 다르면 차이가 드러난다. 구간별 길이가 $t_i$분이고 평균 건수가 $\lambda t_i$이면 분당 발생률의 최대우도추정값은 $\sum x_i/\sum t_i$이다.
+
+```{python}
+#| fig-cap: "로그우도에서 최댓값을 빼면 정점의 높이가 0이 된다. 오른쪽 기울기의 부호가 양에서 음으로 바뀐다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+t=np.linspace(.4,5,301)
+a.plot(t,-5*(t-2)+10*np.log(t/2),color=c)
+b.plot(t,-5+10/t,color=c)
+for ax,title in [(a,'로그우도 차이'),(b,'로그우도의 기울기')]:
+    ax.axhline(0,color='gray',ls=':')
+    ax.scatter(2,0,color=d,zorder=4)
+    ax.set(xlabel='분당 평균 전화 건수',ylabel=title)
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+같은 절차를 고객 10명 중 7명이 구매한 경우에 적용해 보자. 고객별 구매 여부가 서로 독립이고 구매확률이 $p$로 같다면 관측 순서까지 고정한 우도는 $p^7(1-p)^3$이다. 구매자 수만 관측하면 이 식에 $\binom{10}{7}$을 곱한다. 이 상수는 최대 위치를 바꾸지 않는다.
+
+| $p$ | 0.3 | 0.5 | 0.7 | 0.9 |
+|:---:|:---:|:---:|:---:|:---:|
+| $L(p) = p^7(1-p)^3$ | 0.000075 | 0.000977 | 0.002224 | 0.000478 |
+
+::: {.callout-tip title="예제: 베르누이 분포의 MLE"}
+고객 $n$명의 구매 여부를 기록하여 구매하면 $x_i = 1$, 구매하지 않으면 $x_i = 0$이라 하자. $f(x;p) = p^{x}(1-p)^{1-x}$이고 $0<s<n$이라 하자.
+
+$$\ell(p) = \sum_{i=1}^{n}\left[x_i\ln p + (1-x_i)\ln(1-p)\right] = s\ln p + (n-s)\ln(1-p), \quad s = \sum x_i$$
+
+$$\frac{d\ell}{dp} = \frac{s}{p} - \frac{n-s}{1-p} = 0 \;\Longrightarrow\; \hat{p} = \frac{s}{n} = \bar{x}$$
+
+$\dfrac{d^2\ell}{dp^2} = -\dfrac{s}{p^2} - \dfrac{n-s}{(1-p)^2} < 0$이므로 극대이다. 즉 구매한 고객의 비율이 최대우도추정값이다.
+:::
+
+로그를 취해도 최댓값의 위치가 바뀌지 않는 이유는 $\ln$이 증가함수이기 때문이다. $L(p)$가 가장 큰 곳에서 $\ln L(p)$도 가장 크다. 대신 곱($\prod$)이 합($\sum$)으로 바뀌어 미분이 훨씬 쉬워지고, 아주 작은 확률을 반복해서 곱할 때 값이 0으로 처리되는 문제(언더플로)도 피할 수 있다.
+
+### 2.5 경사하강법과 학습률
+
+$\nabla f = \mathbf{0}$을 식으로 풀 수 없을 때(로지스틱 회귀, 신경망 등)는 반복 계산으로 최솟값을 찾는다. 현재 위치에서 기울기의 반대 방향으로 조금씩 이동한다.
+
+$$\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_{t} - \eta\,\nabla f(\boldsymbol{\theta}_{t})$$
+
+- $\eta$: 학습률(learning rate) — 한 번에 이동하는 보폭
+- 기울기가 양수이면 왼쪽으로, 음수이면 오른쪽으로 이동하며, 최솟값 근처에서는 기울기가 0에 가까워져 보폭도 자연히 줄어든다.
+
+```{python}
+#| fig-cap: "같은 출발점에서 학습률만 바꾸었다. 오른쪽 세로축은 최솟점에서 떨어진 거리의 절댓값이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+t=np.linspace(-1,7,150)
+a.plot(t,(t-3)**2+1,color=c)
+for eta,col in [(.1,c),(.8,d),(1.05,'#4d5094')]:
+    v=3-3*(1-2*eta)**np.arange(11)
+    b.plot(range(11),abs(v-3),'.-',color=col,label=str(eta))
+    if eta==.8:a.plot(v[:5],(v[:5]-3)**2+1,'o--',color=d)
+a.set(xlabel='모수',ylabel='손실')
+b.set(xlabel='반복 횟수',ylabel='최솟점까지 거리')
+b.legend(title='학습률')
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+::: {.callout-important title="학습률 선택"}
+- 너무 작으면: 수렴은 하지만 매우 느리다.
+- 너무 크면: 최솟값을 지나쳐 진동하다가 발산한다.
+- 위 예에서 $f(\theta) = (\theta-3)^2 + 1$이면 $\theta_{t+1} - 3 = (1 - 2\eta)(\theta_t - 3)$이므로 $|1 - 2\eta| < 1$, 즉 $0 < \eta < 1$일 때만 수렴한다.
+:::
+
+오차가 매번 이전의 몇 배가 되는지 계산하면 그림을 해석할 수 있다. 학습률 0.1에서는 0.8배, 0.8에서는 $-0.6$배이다. 두 번째 경우 방향이 바뀌어도 거리는 더 빨리 줄어든다. 1.05이면 $-1.1$배여서 반복할수록 멀어진다. 이 범위는 위 이차함수에만 해당한다. 잔차제곱합을 표본크기로 나누어도 최소점은 같지만 기울기는 달라지므로 학습률을 그대로 적용할 수 있는지 확인해야 한다.
+
+### 2.6 실습문제와 풀이
+
+::: {.callout-note icon=false}
+## 문제 2-1. 최댓값 — 연령과 소득
+연령 $x$(세)와 연소득 $y$(백만 원)의 관계가 $y = -0.04x^2 + 3.6x - 20$으로 추정되었다. 소득이 최대가 되는 연령과 그때의 연소득을 구하고, 2차 미분 테스트로 최댓값임을 확인하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$y' = -0.08x + 3.6 = 0$에서 $x = 45$세.
+
+$y'' = -0.08 < 0$이므로 $x = 45$에서 극대(최대)이다.
+
+$y(45) = -0.04 \times 2025 + 3.6 \times 45 - 20 = -81 + 162 - 20 = 61$, 즉 연소득 6,100만 원이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2-2. 편미분과 그래디언트
+$f(x, y) = x^2 y + 3y^2 - 2x$에 대하여 $\dfrac{\partial f}{\partial x}$, $\dfrac{\partial f}{\partial y}$를 구하고, 점 $(1, 2)$에서의 그래디언트 $\nabla f(1, 2)$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$$\frac{\partial f}{\partial x} = 2xy - 2, \qquad \frac{\partial f}{\partial y} = x^2 + 6y$$
+
+$$\nabla f(1, 2) = (2 \cdot 1 \cdot 2 - 2,\; 1 + 12) = (2,\; 13)$$
+
+점 $(1, 2)$에서 함수값이 가장 빠르게 증가하는 방향은 $(2, 13)$, 가장 빠르게 감소하는 방향은 $(-2, -13)$이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2-3. OLS 추정치 계산
+다음 자료로 단순회귀 $\hat{y} = \hat\beta_0 + \hat\beta_1 x$의 OLS 추정치를 구하라.
+
+| $x$ | 1 | 2 | 3 | 4 | 5 |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| $y$ | 2 | 4 | 5 | 4 | 5 |
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$\bar{x} = 3$, $\bar{y} = 4$
+
+| $x - \bar{x}$ | $-2$ | $-1$ | $0$ | $1$ | $2$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| $y - \bar{y}$ | $-2$ | $0$ | $1$ | $0$ | $1$ |
+
+$\sum(x - \bar{x})(y - \bar{y}) = 4 + 0 + 0 + 0 + 2 = 6$, $\sum(x - \bar{x})^2 = 10$
+
+$$\hat\beta_1 = \frac{6}{10} = 0.6, \qquad \hat\beta_0 = 4 - 0.6 \times 3 = 2.2$$
+
+추정식은 $\hat{y} = 2.2 + 0.6x$이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2-4. 최대우도추정 — 포아송 분포
+어느 콜센터에 1분 동안 걸려 온 전화 수를 5번 관측하였더니 $2, 3, 1, 4, 0$건이었다. 전화 수가 포아송 분포 $P(X = x) = \dfrac{e^{-\lambda}\lambda^{x}}{x!}$를 따른다고 할 때 $\lambda$의 최대우도추정값을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+$$\ell(\lambda) = \sum_{i=1}^{n}\left(-\lambda + x_i\ln\lambda - \ln x_i!\right) = -n\lambda + \left(\sum x_i\right)\ln\lambda - \sum\ln x_i!$$
+
+$$\frac{d\ell}{d\lambda} = -n + \frac{\sum x_i}{\lambda} = 0 \;\Longrightarrow\; \hat\lambda = \frac{\sum x_i}{n} = \bar{x}$$
+
+$\dfrac{d^2\ell}{d\lambda^2} = -\dfrac{\sum x_i}{\lambda^2} < 0$이므로 최대이다. 자료에서 $\hat\lambda = \dfrac{2 + 3 + 1 + 4 + 0}{5} = 2$건/분이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2-5. [Python 실습] 경사하강법으로 회귀계수 추정
+문제 2-3의 자료에 대해, 평균제곱오차 $\dfrac{1}{n}\sum(y_i - \beta_0 - \beta_1 x_i)^2$를 경사하강법으로 최소화하라. 초기값 $(\beta_0, \beta_1) = (0, 0)$, 학습률 $\eta = 0.05$로 2,000번 반복하고, 결과가 문제 2-3의 OLS 추정치와 같은지 확인한다.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+```python
+import numpy as np
+
+x = np.array([1, 2, 3, 4, 5], dtype=float)
+y = np.array([2, 4, 5, 4, 5], dtype=float)
+n = len(x)
+
+b0, b1 = 0.0, 0.0      # 초기값
+eta = 0.05             # 학습률
+
+for it in range(1, 2001):
+    resid = y - (b0 + b1 * x)
+    grad_b0 = -2 * resid.sum() / n          # ∂(RSS/n)/∂β0
+    grad_b1 = -2 * (x * resid).sum() / n    # ∂(RSS/n)/∂β1
+    b0 -= eta * grad_b0
+    b1 -= eta * grad_b1
+    if it in (1, 10, 100, 2000):
+        print(f"반복 {it:>4}: b0 = {b0:.4f}, b1 = {b1:.4f}")
+```
+
+```
+반복    1: b0 = 0.4000, b1 = 1.3200
+반복   10: b0 = 0.6072, b1 = 1.0412
+반복  100: b0 = 1.8566, b1 = 0.6951
+반복 2000: b0 = 2.2000, b1 = 0.6000
+```
+
+반복이 진행될수록 $(\hat\beta_0, \hat\beta_1) = (2.2, 0.6)$으로 수렴하여, 정규방정식으로 구한 OLS 해와 일치한다. 학습률을 0.2 정도로 키우면 이 자료에서는 발산하는데, 직접 바꿔 실행해 보자.
+:::
+
+::: {.callout-note icon=false}
+## 문제 2-6. 관측시간이 다른 두 매장
+
+매장 A에는 2시간에 8명, B에는 8시간에 16명이 방문하였다. 시간당 방문율이 같은 독립 포아송 모형에서 공통 방문율을 추정하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+총 10시간에 24명이므로 시간당 2.4명이다. 두 방문율 4와 2를 단순평균한 3은 각 매장을 관측한 시간의 차이를 반영하지 못한다.
+:::
+
+## 3절 적분과 확률
+
+### 3.1 구분구적법과 정적분
+
+쇼핑몰 관리 화면에 시간대별 주문 속도가 표시된다고 하자. 오전 10시에 시간당 60건이라는 숫자가 보인다고 해서 11시까지 주문 60건이 들어온다고 단정할 수는 없다. 한 시간 내내 같은 속도라는 보장이 없기 때문이다. 10분마다 주문 속도를 읽었다면 각 속도에 $1/6$시간을 곱한 뒤 더하여 그 시간의 주문 건수를 근사할 수 있다. 속도의 단위가 건/시간이므로 시간 간격을 곱하면 건수가 된다.
+
+구간 $[a, b]$를 $n$등분하여 각 소구간에서 직사각형 면적을 합산한 리만합(Riemann sum)의 극한이 정적분이다.
+
+$$\int_a^b f(x)\,dx = \lim_{n \to \infty} \sum_{i=1}^{n} f(x_i^*)\,\Delta x$$
+
+여기서 $\Delta x=(b-a)/n$이고 $x_i^*$는 각 소구간에서 고른 대표점이다. 예를 들어 $f(x)=x^2+\sqrt x$를 구간 $[0,1]$에서 적분하자. 소구간의 중점을 선택하면 근삿값은 다음과 같다.
+
+```{python}
+#| fig-cap: "중점에서 정한 직사각형의 높이로 넓이를 근사하였다. 두 패널의 제목은 계산한 중점합이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+x=np.linspace(0,1,401)
+f=lambda x:x**2+np.sqrt(x)
+for ax,n in [(a,4),(b,40)]:
+    t=(np.arange(n)+.5)/n
+    ax.bar(t,f(t),width=1/n,color='#acd9d0',edgecolor=c,lw=.5)
+    ax.plot(x,f(x),color=d)
+    ax.set(xlabel='x',ylabel='f(x)',title=f'{n}개  ·  {f(t).mean():.6f}')
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+함수가 $x$축 아래에 있는 부분은 높이가 음수이므로 음의 넓이로 더해진다. 그래서 정적분은 '부호 있는 넓이'이다. 확률밀도함수는 항상 $f(x) \geq 0$이므로 확률 계산에서는 이 점을 신경 쓸 필요가 없다.
+
+### 3.2 부정적분과 미적분학의 기본정리
+
+::: {.callout-note title="원시함수와 부정적분"}
+$F'(x) = f(x)$를 만족하는 $F(x)$를 $f(x)$의 원시함수(anti-derivative) 또는 부정적분이라 한다.
+
+$$\int f(x)\,dx = F(x) + C$$
+
+$C$는 적분상수이며, 임의의 상수를 가질 수 있다.
+:::
+
+부정적분은 미분을 거꾸로 하는 것, 즉 "미분해서 $f(x)$가 되는 함수 찾기"이다. 속도를 알 때 위치를 구하는 것, 한계비용을 알 때 총비용을 구하는 것이 그 예이다. 예를 들어 $\frac{d}{dx}x^2 = 2x$이므로 $\int 2x\,dx = x^2 + C$이다. 상수는 미분하면 사라지므로 $x^2 + 5$나 $x^2 - 3$도 미분하면 $2x$가 된다. 그래서 원시함수는 하나로 정해지지 않고 상수 $C$만큼의 자유가 남는다. 출발 위치(초기 조건)를 알면 $C$가 정해진다.
+
+**미적분학의 기본정리**
+
+연속함수의 누적적분을 미분하면 원래 함수가 된다.
+
+$$F(x) = \int_a^x f(t)\,dt \implies \frac{d}{dx}F(x) = f(x)$$
+
+$F(x)$를 '$a$부터 $x$까지 쌓인 양'이라고 생각하면 이해하기 쉽다. $x$를 조금 늘리면 새로 쌓이는 양은 그 지점의 높이 $f(x)$에 비례하므로, 누적량의 증가 속도는 현재 높이 $f(x)$와 같다. 통계에서 누적분포함수 $F(x)$를 미분하면 확률밀도함수 $f(x)$가 되는 것이 바로 이 정리이다.
+
+::: {.callout-important title="미적분학의 기본정리 (Newton-Leibniz)"}
+$f(x)$가 $[a,b]$에서 연속이고 $F'(x) = f(x)$이면:
+
+$$\int_a^b f(x)\,dx = F(b) - F(a) = \Big[F(x)\Big]_a^b$$
+:::
+
+두 진술의 관계는 누적량 $A(x)=\int_a^x f(t)\,dt$를 이용하면 분명해진다. $f$가 연속일 때
+
+$$\frac{A(x+h)-A(x)}{h}=\frac1h\int_x^{x+h}f(t)\,dt\longrightarrow f(x).$$
+
+짧은 구간에서의 평균 높이가 한 점의 높이에 가까워지므로 $A'(x)=f(x)$이다. 원시함수 $F$와 $A$의 미분값이 같아 두 함수의 차이는 상수이다. $A(a)=0$을 대입하면 $A(x)=F(x)-F(a)$이다. 앞의 중점합이 근사한 값도 바로 구할 수 있다.
+
+$$\int_0^1(x^2+\sqrt x)\,dx=\left[\frac{x^3}{3}+\frac23x^{3/2}\right]_0^1=1.$$
+
+예를 들어 $\int_1^3 2x\,dx$는 $F(x) = x^2$이므로 $F(3) - F(1) = 9 - 1 = 8$이다. 그래프로 보면 $x = 1$에서 높이 2, $x = 3$에서 높이 6인 사다리꼴의 넓이 $\frac{(2 + 6) \times 2}{2} = 8$과 같다. 적분상수 $C$는 $F(b) - F(a)$에서 서로 지워지므로 정적분에서는 신경 쓰지 않는다.
+
+#### 정적분 규칙
+
+| 규칙 | 공식 | 비고 |
+|------|------|------|
+| 점 적분 | $\int_a^a f(x)\,dx = 0$ | 연속 확률변수에서 점 확률 = 0 |
+| 구간 반전 | $\int_a^b f\,dx = -\int_b^a f\,dx$ | 방향을 바꾸면 부호 반전 |
+| 상수배 | $\int_a^b c\cdot f\,dx = c\int_a^b f\,dx$ | 상수는 밖으로 꺼냄 |
+| 합/차 | $\int_a^b (f \pm g)\,dx = \int_a^b f\,dx \pm \int_a^b g\,dx$ | 분배법칙 |
+| 구간 분할 | $\int_a^b f\,dx = \int_a^c f\,dx + \int_c^b f\,dx$ | 구간을 나눠 계산 |
+| 비음수 함수 | $f(x) \geq 0 \implies \int_a^b f\,dx \geq 0$ | 확률은 항상 ≥ 0 |
+| PDF 조건 | $\int_{-\infty}^{\infty} f(x)\,dx = 1$ | 확률의 총합 = 1 |
+
+이 규칙들은 모두 '넓이'로 생각하면 당연하다. 폭이 0이면 넓이도 0이고(점 적분), 넓이를 두 조각으로 나누어 더해도 같으며(구간 분할), 높이를 2배로 하면 넓이도 2배이다(상수배). 확률 계산에서 가장 자주 쓰는 것은 구간 분할이다. 예를 들어 누적분포함수를 이용한 $P(a \leq X \leq b) = F(b) - F(a)$는 $\int_{-\infty}^{b} = \int_{-\infty}^{a} + \int_{a}^{b}$에서 나온다. 또 상수배와 합의 규칙 덕분에 기댓값도 선형이다: $E(aX + b) = aE(X) + b$.
+
+**주요 함수의 적분 공식 ($a>0$, $a\ne 1$)**
+
+| 함수 | 적분 |
+|------|------|
+| $x^n\; (n \neq -1)$ | $\dfrac{x^{n+1}}{n+1} + C$ |
+| $\dfrac{1}{x}$ | $\ln\lvert x\rvert + C$ |
+| $e^x$ | $e^x + C$ |
+| $a^x$ | $\dfrac{a^x}{\ln a} + C$ |
+| $\ln x$ | $x\ln x - x + C$ |
+| $\log_a x$ | $\dfrac{x\ln x - x}{\ln a} + C$ |
+
+모든 함수의 원시함수를 공식으로 구할 수 있는 것은 아니다. 표준정규밀도에 비례하는 함수 $e^{-x^2/2}$는 원시함수를 초등함수로 쓸 수 없어서 정규분포표나 수치적분을 쓴다. 공식으로 풀 수 있는 경우에는 다음 두 기법이 가장 많이 쓰인다. 치환적분은 연쇄법칙을, 부분적분은 곱의 법칙을 거꾸로 적용한 것이다.
+
+**치환적분 (Substitution)**
+
+피적분함수 안에 '어떤 함수 $g(x)$와 그 도함수 $g'(x)$'가 함께 보이면 $u = g(x)$로 바꾼다. $u = g(x)$으로 치환하면 $du = g'(x)\,dx$:
+
+$$\int f(g(x))\cdot g'(x)\,dx = \int f(u)\,du$$
+
+::: {.callout-tip title="예제: 치환적분"}
+$\displaystyle\int x\,e^{x^2}dx$를 구하시오.
+
+$u = x^2$으로 치환 → $du = 2x\,dx$ → $x\,dx = \dfrac{1}{2}du$
+
+$$\int x\,e^{x^2}dx = \int e^u \cdot \frac{1}{2}\,du = \frac{1}{2}e^u + C = \frac{1}{2}e^{x^2} + C$$
+:::
+
+**부분적분 (Integration by Parts)**
+
+$$\int u\,dv = uv - \int v\,du$$
+
+곱의 법칙 $(uv)' = u'v + uv'$의 양변을 적분하여 정리한 식이다. 두 함수의 곱을 적분할 때, 미분하면 간단해지는 쪽(다항식, 로그)을 $u$로, 적분하기 쉬운 쪽(지수함수, 삼각함수)을 $dv$로 둔다. 통계에서는 지수분포·감마분포의 기댓값과 분산을 계산할 때 자주 쓴다.
+
+::: {.callout-tip title="예제: 부분적분"}
+$\displaystyle\int x e^x dx$를 구하시오.
+
+$u = x$, $dv = e^x dx$ → $du = dx$, $v = e^x$
+
+$$\int x e^x dx = xe^x - \int e^x dx = xe^x - e^x + C$$
+:::
+
+::: {.callout-tip title="예제: 정적분 계산"}
+$\displaystyle\int_0^1 \left(x^2 + \sqrt{x}\right)dx$를 구하시오.
+
+$$F(x) = \frac{x^3}{3} + \frac{2}{3}x^{3/2}$$
+
+$$\int_0^1 \left(x^2 + \sqrt{x}\right)dx = \Big[F(x)\Big]_0^1 = F(1) - F(0) = \frac{1}{3} + \frac{2}{3} = 1$$
+:::
+
+### 3.3 확률밀도와 누적분포의 관계
+
+제1장에서는 월매출이 기준액 이하인 매장의 비율을 세었다. 이번에는 연속적인 대기시간 $T$를 생각한다. $F(t)=P(T\le t)$이면 두 누적확률의 차이 $F(t+h)-F(t)$는 $t$분을 넘기고 $t+h$분 이내에 끝나는 확률이다. $h>0$으로 나누면 그 구간의 단위시간당 평균 확률이 된다. 밀도가 연속인 곳에서 이 비율의 극한이 밀도이다.
+
+$$F(t)=\int_{-\infty}^{t}f(u)\,du,\qquad F'(t)=f(t).$$
+
+| 구분 | 연속형 확률변수 | 이산형 확률변수 |
+|------|----------------|----------------|
+| 가능한 값 | 구간 안의 모든 실수 (셀 수 없이 많음) | 셀 수 있는 값 (0, 1, 2, …) |
+| 확률 함수 | 확률밀도함수 $f(x)$ | 확률질량함수 $P(X = x)$ |
+| 확률 계산 | 넓이: $\int_a^b f(x)\,dx$ | 합: $\sum_{a \leq x \leq b} P(X = x)$ |
+| 한 점의 확률 | $P(X = a) = 0$ | $P(X = a) \geq 0$ |
+| 누적분포함수 | $F(x) = \int_{-\infty}^{x} f(t)\,dt$ (매끄러운 곡선) | $F(x) = \sum_{t \leq x} P(X = t)$ (계단 모양) |
+
+$$P(a \leq X \leq b) = \int_a^b f(x)\,dx, \qquad \int_{-\infty}^{\infty} f(x)\,dx = 1$$
+
+연속형 확률변수에서 확률은 밀도곡선 아래의 넓이이다. 이산형에서 막대 높이를 더하던 것($\sum$)이 연속형에서는 넓이를 구하는 적분($\int$)으로 바뀐다. 한 점의 확률이 0인 것도 같은 이유이다. 폭이 0인 직사각형의 넓이는 0이므로, 키가 정확히 170.000…cm일 확률은 0이고 '169.5cm 이상 170.5cm 미만'처럼 구간에만 양의 확률이 있다.
+
+::: {.callout-tip title="예제: 표준정규분포"}
+$P(-1 \leq Z \leq 1) = \displaystyle\int_{-1}^{1} \phi(z)\,dz$, 단 $\phi(z) = \dfrac{1}{\sqrt{2\pi}}e^{-z^2/2}$
+
+```python
+from scipy.integrate import quad
+import numpy as np
+
+phi = lambda z: np.exp(-z**2/2) / np.sqrt(2*np.pi)
+result, _ = quad(phi, -1, 1)
+print(f"P(-1 ≤ Z ≤ 1) ≈ {result:.4f}")   # → 0.6827
+```
+:::
+
+```{python}
+#| fig-cap: "분당 평균 2건인 모형에서 첫 전화가 0.25분과 1분 사이에 걸려 올 확률은 왼쪽의 넓이이자 오른쪽의 높이 차이이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+t=np.linspace(0,2.5,501)
+f=2*np.exp(-2*t)
+a.plot(t,f,color=c)
+a.fill_between(t,f,where=(t>=.25)&(t<=1),color=c,alpha=.3)
+a.set(xlabel='대기시간 (분)',ylabel='밀도 (1/분)')
+b.plot(t,1-np.exp(-2*t),color=c)
+for v in [.25,1]:
+    y=1-np.exp(-2*v)
+    b.plot([0,v,v],[y,y,0],'--',color=d)
+b.set(xlabel='대기시간 (분)',ylabel='누적확률',ylim=(0,1.05))
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+왼쪽 밀도는 원점에서 2이다. 확률이 1을 넘는다는 뜻일까? 시간을 초로 바꾸면 같은 대기시간의 밀도는 원점에서 $2/60$이다. 높이는 단위에 따라 바뀌지만 15초에서 60초 사이의 면적은 동일하다. 두 시점의 누적확률을 빼면 $e^{-0.5}-e^{-2}\approx0.4712$이다.
+
+### 3.4 적분으로 계산하는 기댓값과 분산
+
+| 통계 개념 | 적분 표현 |
+|----------|----------|
+| 기댓값 | $E(X) = \displaystyle\int_{-\infty}^{\infty} x\,f(x)\,dx$ |
+| 분산 | $\text{Var}(X) = \displaystyle\int_{-\infty}^{\infty} (x-\mu)^2 f(x)\,dx$ |
+| CDF | $F(x) = \displaystyle\int_{-\infty}^{x} f(t)\,dt$ |
+| $P$번째 백분위 | $F(x_P) = \displaystyle\int_{-\infty}^{x_P} f(x)\,dx = \dfrac{P}{100}$ |
+
+기댓값의 적분식은 이산형의 $E(X) = \sum x\,P(X = x)$에서 합을 적분으로, 확률을 '밀도 × 폭' $f(x)\,dx$로 바꾼 것이다. 즉 기댓값은 각 값을 그 값이 나올 가능성으로 가중한 평균이며, 밀도곡선을 판자로 오려 냈을 때 균형이 잡히는 무게중심의 위치이다.
+
+::: {.callout-tip title="예제: 균일분포의 기댓값과 분산"}
+$X$가 $[0, 1]$에서 균일분포를 따르면 $f(x) = 1$ ($0 \leq x \leq 1$)이다.
+
+$$E(X) = \int_0^1 x \cdot 1\,dx = \frac{1}{2}, \qquad E(X^2) = \int_0^1 x^2\,dx = \frac{1}{3}, \qquad \text{Var}(X) = E(X^2) - \{E(X)\}^2 = \frac{1}{3} - \frac{1}{4} = \frac{1}{12}$$
+
+컴퓨터가 만드는 0과 1 사이의 난수가 바로 이 분포를 따르며, 난수 $n$개의 평균은 $1/2$ 근처, 분산은 $1/12 \approx 0.083$ 근처가 된다.
+:::
+
+쇼핑몰의 당일 반품률 $X$가 $0<x<1$에서 밀도 $f(x)=2(1-x)$를 따른다고 가정하자. 작은 반품률의 밀도가 높으므로 평균은 구간의 중점 0.5보다 작을 것으로 예상할 수 있다.
+
+$$E(X)=2\int_0^1(x-x^2)\,dx=\frac13,\qquad E(X^2)=2\int_0^1(x^2-x^3)\,dx=\frac16.$$
+
+따라서 분산은 $1/6-(1/3)^2=1/18$이다. 여기서 하루를 동일한 확률로 선택하였다. 주문량이 날마다 다르면 무작위로 고른 주문 한 건의 반품확률과 일별 반품률의 단순평균은 달라질 수 있다.
+
+### 3.5 지수분포로 계산하는 대기시간 확률
+
+2절에서 분당 전화 건수를 이용하여 추정한 평균은 2건이다. 이제 전화가 일정한 발생률 $\lambda$의 포아송 과정에 따라 도착한다고 가정한다. 서로 겹치지 않는 시간 구간의 도착 건수는 독립이며 길이 $t$인 구간의 건수 $N(t)$는 평균 $\lambda t$의 포아송분포를 따른다. 단순히 분당 평균만 안다고 해서 대기시간의 분포가 정해지는 것은 아니다.
+
+다음 전화가 오기까지 $t$분보다 더 기다려야 한다는 사건은 그동안 한 통도 오지 않았다는 사건과 같다.
+
+$$P(T>t)=P\{N(t)=0\}=e^{-\lambda t},\quad F(t)=1-e^{-\lambda t},\quad f(t)=\lambda e^{-\lambda t},\qquad t>0.$$
+
+분당 2건을 대입하면 다음 전화까지 1분을 넘게 기다릴 추정확률은 $e^{-2}\approx0.1353$이다. 부분적분을 이용하면 평균시간도 구할 수 있다.
+
+$$E(T)=\int_0^\infty t\lambda e^{-\lambda t}\,dt
+=\left[-te^{-\lambda t}\right]_0^\infty+\int_0^\infty e^{-\lambda t}\,dt=\frac1\lambda.$$
+
+평균은 0.5분, 즉 30초이다. 이는 전화가 걸려 오는 간격이다. 고객이 상담원과 연결될 때까지 기다리는 시간은 근무 인원과 상담 길이에도 영향을 받는다.
+
+```{python}
+#| fig-cap: "도착률이 커지면 다음 전화까지 기다릴 시간은 짧아진다. 점선과 만나는 곳은 대기시간의 중앙값이다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+t=np.linspace(0,4,401)
+for k,col in [(1,c),(2,d)]:
+    a.plot(t,np.exp(-k*t),color=col,label=f'분당 {k}건')
+    b.plot(t,1-np.exp(-k*t),color=col)
+    b.scatter(np.log(2)/k,.5,color=col)
+a.legend()
+a.set(xlabel='시간 (분)',ylabel='아직 전화가 오지 않을 확률')
+b.axhline(.5,ls=':',color='gray')
+b.set(xlabel='시간 (분)',ylabel='전화가 올 누적확률')
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+#### 표 적분 (Tabular Integration)
+
+부분적분을 반복 적용할 때 표로 정리하면 계산이 용이하다.
+
+- $u$: 미분하면 차수가 줄어드는 함수 (다항식 등)
+- $dv$: 반복 적분이 가능한 함수 ($e^x$, $\sin x$ 등)
+
+$$\int u\,dv = (u)(v_1) - (u')(v_2) + (u'')(v_3) - \cdots \Big|_a^b$$
+
+| 부호 | 미분 부분: $u$를 반복 미분 | 적분 부분: $dv$를 반복 적분 |
+|:---:|:---:|:---:|
+| $+$ | $u$ | $dv$ |
+| $-$ | $u'$ | $v_1 = \int dv$ |
+| $+$ | $u''$ | $v_2 = \iint dv$ |
+| $-$ | $u'''$ | $v_3$ |
+| $\vdots$ | $0$이 될 때까지 계속 | 계속 적분 |
+
+미분 열의 $k$번째 행과 적분 열의 $(k+1)$번째 행을 대각선으로 곱하고, 부호를 $+, -, +, \ldots$ 순서로 붙여 더한다.
+
+::: {.callout-tip title="예제: $\int_0^\infty xe^{-x}dx$"}
+| 부호 | 미분 부분 | 적분 부분 |
+|:---:|:---:|:---:|
+| $+$ | $x$ | $e^{-x}$ |
+| $-$ | $1$ | $-e^{-x}$ |
+| | $0$ | $e^{-x}$ |
+
+대각선 곱: $(+)\,x \cdot (-e^{-x}) \;+\; (-)\,1 \cdot e^{-x}$
+
+$$\Big[x(-e^{-x}) - e^{-x}\Big]_0^\infty = \Big[-xe^{-x} - e^{-x}\Big]_0^\infty = 0 - (-1) = 1$$
+:::
+
+::: {.callout-tip title="예제: $\int_1^2 \ln x dx$"}
+| 부호 | 미분 부분 | 적분 부분 |
+|:---:|:---:|:---:|
+| $+$ | $\ln x$ | $1$ |
+| | $\dfrac{1}{x}$ | $x$ |
+
+$\ln x$는 미분해도 0이 되지 않으므로, 첫 대각선 곱 $\ln x \cdot x$를 쓰고 마지막 행끼리의 곱 $\frac{1}{x}\cdot x = 1$은 적분으로 남긴다.
+
+$$\Big[\ln(x)\cdot x\Big]_1^2 - \int_1^2 1\,dx = \left(2\ln 2 - \ln 1\right) - \Big[x\Big]_1^2 = 2\ln 2 - 1 \approx 0.386$$
+:::
+
+### 3.6 이중적분과 결합·주변확률밀도
+
+온라인 고객의 상품 탐색 시간과 결제 소요시간을 각각 10분 단위로 나타낸 값을 $X,Y$라 하자. 두 시간이 각각 10분 이내인 상황을 가정하고 다음 결합밀도를 사용한다. 두 시간 모두 5분 이하라는 조건과 두 시간을 합쳐 10분 이하라는 조건을 좌표평면에 표시해 보자.
+
+두 연속형 확률변수 $X, Y$의 확률은 결합확률밀도함수 $f(x, y)$를 영역 위에서 두 번 적분하여 구한다. 안쪽 적분을 먼저 계산하고(나머지 변수는 상수 취급), 그 결과를 바깥 변수로 다시 적분한다.
+
+$$P\big((X, Y) \in A\big) = \iint_A f(x, y)\,dy\,dx, \qquad \int_{-\infty}^{\infty}\int_{-\infty}^{\infty} f(x, y)\,dy\,dx = 1$$
+
+주변밀도함수는 다른 변수를 적분하여 없앤 것이다: $f_X(x) = \displaystyle\int_{-\infty}^{\infty} f(x, y)\,dy$
+
+::: {.callout-tip title="예제: 결합확률 계산"}
+$f(x, y) = x + y$, $0 \leq x \leq 1$, $0 \leq y \leq 1$일 때
+
+- 전체 적분: $\displaystyle\int_0^1\int_0^1 (x + y)\,dy\,dx = \int_0^1\left(x + \frac{1}{2}\right)dx = \frac{1}{2} + \frac{1}{2} = 1$ → 확률밀도함수 조건 충족
+- 주변밀도: $f_X(x) = \displaystyle\int_0^1 (x + y)\,dy = x + \frac{1}{2}$
+- $P(X \leq 0.5,\, Y \leq 0.5) = \displaystyle\int_0^{0.5}\int_0^{0.5}(x + y)\,dy\,dx = \int_0^{0.5}\left(0.5x + 0.125\right)dx = 0.0625 + 0.0625 = 0.125$
+:::
+
+```{python}
+#| fig-cap: "왼쪽은 두 시간이 각각 5분 이하인 영역이고 오른쪽은 합계가 10분 이하인 영역이다. 색이 진할수록 결합밀도가 높다."
+#| fig-width: 8
+#| fig-height: 3.35
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+fonts={v.name for v in font_manager.fontManager.ttflist}
+plt.rcParams['font.family']=next((f for f in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if f in fonts),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+c,d='#086858','#bd511d'
+fig,(a,b)=plt.subplots(1,2,figsize=(8,3.35))
+
+u=np.linspace(0,1,301)
+x,y=np.meshgrid(u,u)
+for ax,mask,title in [(a,(x<=.5)&(y<=.5),'각각 5분 이하'),(b,x+y<=1,'합계 10분 이하')]:
+    ax.pcolormesh(x,y,np.where(mask,x+y,np.nan),cmap='BuGn',vmin=0,vmax=1,shading='auto')
+    ax.set(xlim=(0,1),ylim=(0,1),aspect='equal',xlabel='탐색시간 (10분 단위)',ylabel='결제시간 (10분 단위)',title=title)
+a.plot([0,.5,.5],[.5,.5,0],color=d)
+b.plot([0,1],[1,0],color=d)
+
+for ax in (a,b):
+    ax.spines[['top','right']].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(alpha=.16)
+fig.tight_layout()
+plt.show()
+```
+
+두 시간의 합을 제한하면 $x$가 정해졌을 때 가능한 $y$의 상한은 $1-x$이다. 직사각형에서 삼각형으로 바뀌면서 적분의 상한에도 변수가 들어간다.
+
+$$P(X+Y\le1)=\int_0^1\int_0^{1-x}(x+y)\,dy\,dx=\int_0^1\frac{1-x^2}{2}\,dx=\frac13.$$
+
+한편 주변밀도는 $f_X(x)=x+1/2$이고 같은 방식으로 $f_Y(y)=y+1/2$이다. 두 사건의 주변확률은 각각 $3/8$이다. 독립이라면 두 확률의 곱 $9/64$가 결합확률이어야 하지만 앞에서 구한 값은 $1/8$이다. 이 한 가지 불일치로도 독립이 아님을 알 수 있다.
+
+### 3.7 실습문제와 풀이
+
+::: {.callout-note icon=false}
+## 문제 3-1. 정적분 계산
+(1) $\displaystyle\int_0^2 (3x^2 - 2x)\,dx$
+
+(2) $\displaystyle\int_1^e \frac{1}{x}\,dx$
+
+(3) $\displaystyle\int_0^1 x e^{x}\,dx$ (부분적분)
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\Big[x^3 - x^2\Big]_0^2 = 8 - 4 = 4$
+
+(2) $\Big[\ln x\Big]_1^e = 1 - 0 = 1$
+
+(3) $u = x$, $dv = e^x dx$로 두면 $\displaystyle\int x e^x dx = xe^x - e^x$이므로 $\Big[xe^x - e^x\Big]_0^1 = (e - e) - (0 - 1) = 1$
+:::
+
+::: {.callout-note icon=false}
+## 문제 3-2. 확률밀도함수 — 상수, 확률, 기댓값, 분산
+확률변수 $X$의 밀도함수가 $f(x) = c\,x(2 - x)$, $0 \leq x \leq 2$ (그 밖에서는 0)이다.
+
+(1) 상수 $c$를 구하라.
+
+(2) $P(X \leq 0.5)$를 구하라.
+
+(3) $E(X)$와 $\text{Var}(X)$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\displaystyle\int_0^2 (2x - x^2)\,dx = \left[x^2 - \frac{x^3}{3}\right]_0^2 = 4 - \frac{8}{3} = \frac{4}{3}$이므로 $c = \dfrac{3}{4}$.
+
+(2) $\dfrac{3}{4}\left[x^2 - \dfrac{x^3}{3}\right]_0^{0.5} = \dfrac{3}{4}\left(0.25 - \dfrac{0.125}{3}\right) = \dfrac{3}{4} \times \dfrac{5}{24} = \dfrac{5}{32} \approx 0.156$
+
+(3) 밀도함수가 $x = 1$을 중심으로 대칭이므로 $E(X) = 1$. 적분으로 확인하면 $\dfrac{3}{4}\displaystyle\int_0^2 (2x^2 - x^3)\,dx = \dfrac{3}{4}\left(\dfrac{16}{3} - 4\right) = 1$.
+
+$E(X^2) = \dfrac{3}{4}\displaystyle\int_0^2 (2x^3 - x^4)\,dx = \dfrac{3}{4}\left(8 - \dfrac{32}{5}\right) = 1.2$이므로 $\text{Var}(X) = 1.2 - 1^2 = 0.2$.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3-3. 지수분포 — 대기시간
+다음 온라인 주문까지의 대기시간 $X$(분)가 지수분포 $f(x) = \lambda e^{-\lambda x}$ ($x \geq 0$), $\lambda = 0.5$를 따른다.
+
+(1) 3분 넘게 기다릴 확률 $P(X > 3)$을 구하라.
+
+(2) 부분적분으로 평균 대기시간 $E(X) = \dfrac{1}{\lambda}$임을 보여라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $P(X > 3) = \displaystyle\int_3^\infty 0.5e^{-0.5x}\,dx = \Big[-e^{-0.5x}\Big]_3^\infty = e^{-1.5} \approx 0.223$
+
+(2) $u = x$, $dv = \lambda e^{-\lambda x}dx$로 두면 $v = -e^{-\lambda x}$이므로
+
+$$E(X) = \Big[-xe^{-\lambda x}\Big]_0^\infty + \int_0^\infty e^{-\lambda x}\,dx = 0 + \frac{1}{\lambda}$$
+
+$\lambda = 0.5$이면 평균 대기시간은 2분이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3-4. 이중적분 — 결합밀도와 독립성
+$f(x, y) = c\,xy$, $0 \leq x \leq 1$, $0 \leq y \leq 2$일 때
+
+(1) 상수 $c$를 구하라.
+
+(2) $P(X \leq 0.5,\; Y \leq 1)$을 구하라.
+
+(3) 주변밀도 $f_X(x)$, $f_Y(y)$를 구하고 $X$와 $Y$가 독립인지 판단하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+(1) $\displaystyle\int_0^1\int_0^2 xy\,dy\,dx = \int_0^1 2x\,dx = 1$이므로 $c = 1$.
+
+(2) $\displaystyle\int_0^{0.5}\int_0^1 xy\,dy\,dx = \int_0^{0.5} x\,dx \times \int_0^1 y\,dy = 0.125 \times 0.5 = 0.0625$
+
+(3) $f_X(x) = \displaystyle\int_0^2 xy\,dy = 2x$ ($0 \leq x \leq 1$), $f_Y(y) = \displaystyle\int_0^1 xy\,dx = \dfrac{y}{2}$ ($0 \leq y \leq 2$).
+
+$f_X(x)f_Y(y) = 2x \cdot \dfrac{y}{2} = xy = f(x, y)$이므로 $X$와 $Y$는 독립이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3-5. 평균과 중앙값
+
+분당 전화 도착률이 2일 때 다음 전화까지 대기시간의 중앙값을 초 단위로 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+$1-e^{-2t}=0.5$이므로 $t=\ln(2)/2$분이다. 초로 바꾸면 약 20.8초로 평균 30초보다 짧다. 긴 대기시간이 평균을 높이는 오른쪽 꼬리 분포이다.
+:::
+
+::: {.callout-note icon=false}
+## 문제 3-6. 적분 순서 바꾸기
+
+탐색시간과 결제시간의 합이 10분 이하인 확률을 $x$부터 적분하여 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true"}
+## 풀이
+
+$y$가 정해지면 $0\le x\le1-y$이다. $\int_0^1\int_0^{1-y}(x+y)\,dx\,dy=\int_0^1(1-y^2)/2\,dy=1/3$이다.
+:::
+
+::: {.callout-tip title="다음 장으로 · 벡터"}
+제곱오차합을 최소화했을 때 얻은 두 조건은 $\sum e_i=0$과 $\sum x_i e_i=0$이다. 잔차를 한 줄로 모으면 첫 조건은 모든 성분이 1인 벡터와의 내적이 0이라는 뜻이고, 두 번째는 설명변수 벡터와의 내적이 0이라는 뜻이다. 다음 장에서는 이 두 식을 직교성과 정사영으로 해석한다.
+:::
