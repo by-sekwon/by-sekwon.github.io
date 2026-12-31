@@ -1,0 +1,1786 @@
+---
+title: "수리통계 제2부 | 6. 연속확률분포"
+subtitle: "시간당 주문 건수로 다음 주문까지의 시간을 예측할 수 있을까?"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+jupyter: python3
+execute:
+  echo: false
+---
+
+## 들어가는 이야기
+
+제5장의 상담실에서 두 사람이 오전 9시 정각에 동시에 시계를 눌렀다. 한 사람은 1분 동안 걸려 온 전화를 세고, 다른 사람은 세 번째 전화가 오는 순간 시계를 멈춘다. 다음은 어느 날의 가상 기록이다.
+
+| 도착 순서 | 첫 번째 | 두 번째 | 세 번째 | 네 번째 |
+|---|---:|---:|---:|---:|
+| 9시 이후 경과 시간 | 12초 | 41초 | 68초 | 95초 |
+
+첫 사람은 “1분 동안 두 통이 왔습니다”라고 보고하였다. 두 번째 사람은 “세 번째 전화까지 68초가 걸렸습니다”라고 답하였다. 첫 번째 보고서만 남았다면 두 번째 보고서의 내용을 어디까지 복원할 수 있을까?
+
+```{python}
+#| fig-cap: "1분까지 전화는 두 통이다. 세 번째 전화가 온 시각은 1분 경계의 오른쪽에 있다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.step([0,12,41,68,95,110],[0,1,2,3,4,4],where='post',color=teal,lw=2.4)
+ax.axvline(60,color='gray',ls='--',label='1분 경계')
+ax.scatter([60,68],[2,3],color=orange,zorder=4)
+ax.set_xticks([0,12,41,60,68,95,110])
+ax.set_yticks(range(5))
+ax.set(xlabel="9시 이후 경과 시간(초)",ylabel="누적 전화 수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+68초라는 숫자까지는 알 수 없다. 그러나 세 번째 전화가 오기까지 1분보다 오래 걸렸다는 사실은 확실하다. 이 한 가지 사실로 도착 건수의 분포에서 대기시간의 분포를 끌어낼 수 있다.
+
+온라인 매장에서는 시간당 평균 12건의 주문이 들어온다. 주인은 “평균 5분에 한 건이니 5분 정도 기다리면 주문이 하나는 오겠지요?”라고 묻는다. 첫 주문을 5분 넘게 기다릴 가능성이 얼마나 될지 먼저 짐작해 보자.
+
+## 이 장에서 답하고 싶은 질문
+
+- [한 시점을 무작위로 고르는 일과 다음 주문을 기다리는 일은 어떻게 다른가?](#uniform)
+- [구매 횟수가 24회 이하인데 정규근사에서는 왜 24.5를 사용하는가?](#approx)
+- [전화 건수로 세 번째 전화까지의 시간 분포를 구할 수 있는가?](#gamma)
+- [한 해를 무사히 사용한 제품은 새 제품보다 앞으로 더 오래 버틸까?](#weibull)
+- [로그매출의 평균에 지수함수를 적용하면 왜 원래 매출의 평균과 달라지는가?](#lognormal)
+- [0과 1 사이의 구매확률 자체가 불확실하면 어떻게 표현하는가?](#beta)
+
+## 이 장에서 배우는 것
+
+가능한 값의 범위, 관측 방식, 시간에 따른 위험의 변화로 연속분포를 구별한다. 표준화와 연속성 수정을 이용해 정규근사를 수행한다. 포아송 과정에서 지수분포와 감마분포를 유도하고 정규변수의 제곱으로 카이제곱분포를 얻는다. 베타분포로 구매확률에 대한 정보를 갱신하고 꼬리의 감소 속도와 적률의 존재를 연결한다.
+
+## 선수지식과 복습
+
+제3장의 밀도와 누적분포함수, 제4장의 기댓값과 적률생성함수, 제5장의 포아송 과정을 사용한다. 절대연속형 변수에서 $P(X=x)=0$이므로 구간 끝의 등호는 확률에 영향을 주지 않는다. 밀도의 높이에는 측정 단위의 역수가 붙고 구간의 확률은 넓이로 구한다.
+
+$$F(x)=P(X\le x),\qquad S(x)=P(X>x)=1-F(x),\qquad P(a<X\le b)=F(b)-F(a).$$
+
+수명 자료에서 $S$를 생존함수라 부른다. 이 장에서 $\log$는 자연로그이다. Python 실습에는 NumPy, SciPy, Matplotlib을 사용한다.
+
+## 이 장을 읽는 순서
+
+1절에서 구간의 넓이와 표준화를 익히고 2절에서 상담실 시계를 다시 살펴본다. 3절에서는 사용 기간에 따라 달라지는 위험을 비교하고 4절에서는 비율과 극단값으로 관심을 옮긴다. 다시 읽을 때에는 밀도식 옆에 가능한 값의 범위와 모수의 단위를 적어 보자. 특히 감마분포의 율과 척도는 서로 역수이다.
+
+## 1. 균일분포와 정규분포, 정규근사
+
+### 1.1 같은 길이에 같은 확률을 줄 때 {#uniform}
+
+10분 동안의 녹음 자료에서 임의의 한 시점을 균등하게 뽑는다. 시작부터 그 시점까지의 시간 $U$를 분으로 기록한다. 2분에서 5분 사이를 뽑을 확률은 $3/10$이다. 0분에서 3분 사이도 같은 확률을 갖는다.
+
+$a<b$일 때 $U\sim\operatorname{Unif}(a,b)$의 밀도는 $a<u<b$에서 $1/(b-a)$이고 그 밖에서는 0이다. 직사각형의 전체 넓이가 1이어야 하므로 높이가 결정된다.
+
+$$F_U(u)=\begin{cases}0&u<a,\\(u-a)/(b-a)&a\le u<b,\\1&u\ge b.\end{cases}$$
+
+```{python}
+#| fig-cap: "균등하게 시점을 고르면 길이 3분인 두 구간의 확률은 모두 0.3이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.fill_between([0,10],0,.1,color='#dae8e6')
+ax.fill_between([1,4],0,.1,color=teal)
+ax.fill_between([6,9],0,.1,color=orange)
+ax.set(xlim=(-.5,10.5),ylim=(0,.13),xticks=range(11))
+ax.set(xlabel="기록 시작 후 시간(분)",ylabel="밀도(분당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+$V\sim\operatorname{Unif}(0,1)$이면 $E[V]=\int_0^1v\,dv=1/2$, $E[V^2]=1/3$이므로 $\operatorname{Var}(V)=1/3-1/4=1/12$이다. $U=a+(b-a)V$로 범위를 옮기고 늘리면
+
+$$E[U]=\frac{a+b}{2},\qquad \operatorname{Var}(U)=\frac{(b-a)^2}{12}.$$
+
+10분 녹음의 평균 위치는 5분이다. 시간당 평균 12건의 동질 포아송 과정에서 첫 주문까지 걸리는 시간도 평균 5분이다. 그러나 녹음 안에서 뽑은 시점은 10분을 넘을 수 없고 첫 주문은 10분이 지나도 오지 않을 수 있다.
+
+#### 두 실험이 만나는 경우
+
+동질 포아송 과정에서 10분 동안 전화가 정확히 한 통 왔다는 정보를 얻었다. 그 한 통의 도착 시점은 어떨까? 제5장의 조건부 이항분포에 따르면 $0\le t\le10$에서
+
+$$P(N(t)=1\mid N(10)=1)=t/10.$$
+
+따라서 유일한 전화의 도착 시점은 0분에서 10분 사이에 균등하게 분포한다. 10분간의 총량을 아는 것이 분포를 바꾼 결정적인 정보이다.
+
+### 1.2 위치와 산포를 따로 읽는 정규분포 {#normal}
+
+한 충전기의 목표 충전량은 500mL이다. 충전량 $X$가 평균 500, 표준편차 4인 정규분포를 따른다고 가정하자. 목표보다 6mL 적다는 사실이 얼마나 이례적인지는 평소 변동의 크기에 달려 있다.
+
+정규분포(normal distribution)는 $X\sim N(\mu,\sigma^2)$로 쓴다. 둘째 인수는 분산이고 $\sigma>0$이다. 모든 실수 $x$에서
+
+$$f_X(x)=\frac{1}{\sigma\sqrt{2\pi}}\exp\left\{-\frac{(x-\mu)^2}{2\sigma^2}\right\}.$$
+
+평균 $\mu$는 곡선의 대칭 중심이다. $\sigma$가 커지면 가로로 퍼지고 최고점의 높이는 낮아진다. 정규모형은 음수에도 확률을 주므로 양수만 가능한 측정량에 적용할 때는 불가능한 영역의 확률이 무시할 만한지 점검해야 한다.
+
+```{python}
+#| fig-cap: "중심을 바꾸는 경우와 표준편차를 바꾸는 경우를 같은 측정 단위에서 비교한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+x=np.linspace(470,535,601)
+[ax.plot(x,norm.pdf(x,m,s),label=f'평균 {m}, 표준편차 {s}') for m,s in [(500,4),(510,4),(500,8)]]
+ax.set_ylim(0,.145)
+ax.set(xlabel="충전량(mL)",ylabel="밀도(mL당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 심화 · 정규밀도의 상수는 어디에서 나오는가
+
+$I=\int_{-\infty}^\infty e^{-x^2/2}\,dx$라 두자. 적분을 하나 더 곱해 평면 위의 적분으로 바꾸면 원점에서 같은 거리에 있는 점들이 같은 높이를 갖는다. 극좌표 $x=r\cos\theta$, $y=r\sin\theta$를 쓰면 얇은 부채꼴의 면적 요소는 $r\,dr\,d\theta$이다.
+
+$$
+\begin{aligned}
+I^2&=\int_{\mathbb R^2}e^{-(x^2+y^2)/2}\,dx\,dy\\
+&=\int_0^{2\pi}\int_0^\infty e^{-r^2/2}r\,dr\,d\theta\\
+&=2\pi\left[-e^{-r^2/2}\right]_0^\infty=2\pi.
+\end{aligned}
+$$
+
+$I>0$이므로 $I=\sqrt{2\pi}$이다. 표준정규밀도 $\phi(z)=e^{-z^2/2}/\sqrt{2\pi}$의 전체 넓이가 1이 되는 이유이다. 일반 정규밀도에서는 $z=(x-\mu)/\sigma$로 치환할 때 $dx=\sigma dz$이므로 높이를 다시 $\sigma$로 나눈다.
+
+#### 제4장의 적률생성함수로 평균과 분산 확인하기
+
+$Z\sim N(0,1)$이면 $tz-z^2/2=-(z-t)^2/2+t^2/2$이다. 완전제곱식으로 바꾸면
+
+$$M_Z(t)=e^{t^2/2}\int_{-\infty}^{\infty}\phi(z-t)\,dz=e^{t^2/2}.$$
+
+$X=\mu+\sigma Z$이면 $M_X(t)=e^{\mu t+\sigma^2t^2/2}$이다. 한 번 미분하면 $M'_X(t)=(\mu+\sigma^2t)M_X(t)$이고 다시 미분하여 0을 넣으면 $M''_X(0)=\sigma^2+\mu^2$이다. 따라서 $E[X]=\mu$, $\operatorname{Var}(X)=\sigma^2$이다.
+
+### 1.3 표준화와 분위수
+
+표준정규 누적분포함수를 $\Phi(z)=P(Z\le z)$라 하자. $X\sim N(500,4^2)$에서 494mL보다 적게 채워질 확률은
+
+$$P(X<494)=P\left(Z<\frac{494-500}{4}\right)=\Phi(-1.5)\approx0.06681.$$
+
+494mL가 평균보다 1.5 표준편차 아래라는 뜻이다. 양쪽 규격이 494mL와 506mL라면 규격 안에 들어갈 확률은 대칭성 $\Phi(-z)=1-\Phi(z)$을 이용하여 $2\Phi(1.5)-1\approx0.86639$이다.
+
+```{python}
+#| fig-cap: "왼쪽만 규격을 벗어날 확률과 양쪽을 모두 고려한 이탈 확률을 구별한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+x=np.linspace(482,518,901)
+f=norm.pdf(x,500,4)
+ax.plot(x,f,color=teal)
+ax.fill_between(x,0,f,where=(abs(x-500)>=6),color=orange,alpha=.75)
+ax.set_xticks([486,494,500,506,514])
+ax.set(xlabel="충전량(mL)",ylabel="밀도(mL당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="normal" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">평균 양쪽에 포함할 표준편차 수의 10배 (15는 1.5배)　<output>15</output><input type="range" min="1" max="35" step="1" value="15" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="평균 양쪽에 포함할 표준편차 수의 10배 (15는 1.5배)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),fact=n=>n<2?1:n*fact(n-1);
+function plot(f,a,b,title,shade=()=>false,m=0){
+let xs=Array.from({length:401},(_,i)=>a+(b-a)*i/400),ys=xs.map(f);m=m||Math.max(...ys)*1.06;
+txt(250,18,title);line(49,35,49,201);line(49,201,465,201);txt(24,42,m.toFixed(2));for(let j=0;j<=4;j++)txt(50+j*102,224,+(a+(b-a)*j/4).toFixed(2));
+for(let i=1;i<=400;i++){let x=50+1.02*i,y=201-165*ys[i]/m;if(shade(xs[i]))line(x,201,x,y,'#f6c9a9',1.2);line(x-1.02,201-165*ys[i-1]/m,x,y,g,2)}
+}
+
+let z=v/10,f=x=>Math.exp(-x*x/2)/Math.sqrt(2*Math.PI),s=0;for(let i=0;i<2000;i++)s+=f(z*(i+.5)/2000)*z/1000;
+plot(f,-4,4,'표준정규밀도와 중앙 구간',x=>Math.abs(x)<=z,.45);msg='평균에서 양쪽으로 '+z.toFixed(1)+' 표준편차 이내일 확률은 '+fmt(s)+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+거꾸로 하위 5%를 가르는 충전량 $c$를 찾으려면 $\Phi((c-500)/4)=0.05$를 푼다.
+
+$$c=500+4\Phi^{-1}(0.05)\approx500-4(1.64485)=493.42\text{ mL}.$$
+
+한쪽 꼬리 5%에 쓰는 1.645와 양쪽 꼬리 합계 5%에 쓰는 1.960을 구별하자. 두 번째 경우에는 한쪽에 2.5%씩 남기므로 $\Phi^{-1}(0.975)$를 쓴다.
+
+```{python}
+#| fig-cap: "왼쪽 5%를 남기는 경계와 양쪽에 2.5%씩 남기는 경계는 서로 다르다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+t=np.linspace(-4,4,601)
+ax.plot(t,norm.pdf(t),color=teal)
+ax.axvline(-1.645,color=orange,label='하위 5% 경계')
+ax.axvline(-1.96,color='#475698',ls='--',label='중앙 95% 양 끝')
+ax.axvline(1.96,color='#475698',ls='--')
+ax.set_ylim(0,.55)
+ax.set(xlabel="표준화한 값 z",ylabel="표준정규밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+정규분포에서는 평균에서 1, 2, 3 표준편차 이내의 확률이 각각 약 68.27%, 95.45%, 99.73%이다. 제4장에서 본 체비쇼프 부등식과 달리 이 수치는 정규모형에 의존한다. 표준화만으로 임의의 분포가 정규분포로 바뀌지는 않는다.
+
+### 1.4 이산형 변수를 정규분포로 근사하기 {#approx}
+
+독립인 100번의 방문에서 구매확률이 매번 0.2라고 하자. $K\sim\operatorname{Bin}(100,0.2)$는 평균 20, 분산 16이다. 정규근사에서는 같은 평균과 분산을 갖는 $Y\sim N(20,4^2)$를 사용한다. 그 근거인 중심극한정리는 제11장에서 다룬다.
+
+정수 24의 질량을 중심이 24이고 폭이 1인 막대로 나타내면 왼쪽 끝은 23.5이고 오른쪽 끝은 24.5이다. 24를 포함하려면 막대 오른쪽 끝까지 넓이를 더한다. 이것이 연속성 수정이다.
+
+```{python}
+#| fig-cap: "구매 24회의 막대가 23.5에서 24.5까지를 차지한다. 점선 왼쪽에는 24회가 온전히 들어간다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import binom,norm
+k=np.arange(7,36)
+x=np.linspace(6.5,35.5,600)
+ax.bar(k,binom.pmf(k,100,.2),width=1,color=np.where(k<=24,'#acd3ca','#e0e7e8'),edgecolor='white')
+ax.plot(x,norm.pdf(x,20,4),color=teal)
+ax.axvline(24.5,ls='--',color=orange)
+ax.set_xticks([8,12,16,20,24,28,32])
+ax.set(xlabel="구매 횟수",ylabel="확률질량 또는 폭 1당 밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+| 사건 | 대응하는 정규분포 영역 |
+|---|---|
+| $K\le k$ | $Y\le k+0.5$ |
+| $K<k$ | $Y<k-0.5$ |
+| $K\ge k$ | $Y\ge k-0.5$ |
+| $K=k$ | $k-0.5<Y<k+0.5$ |
+| $a\le K\le b$ | $a-0.5<Y<b+0.5$ |
+
+여기서 $a,b,k$는 정수이다. $P(K\le24)$에 세 가지 계산을 적용한다.
+
+$$
+\begin{aligned}
+\text{이항 정확값}&=\sum_{j=0}^{24}\binom{100}{j}0.2^j0.8^{100-j}\approx0.868647,\\
+\text{수정 전}&=\Phi((24-20)/4)=\Phi(1)\approx0.841345,\\
+\text{수정 후}&=\Phi((24.5-20)/4)=\Phi(1.125)\approx0.869705.
+\end{aligned}
+$$
+
+```{python}
+#| fig-cap: "경계마다 근사 오차가 다르다. 양수는 정규근사가 이항 누적확률보다 큰 경우이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import binom,norm
+k=np.arange(6,36)
+exact=binom.cdf(k,100,.2)
+ax.plot(k,norm.cdf(k,20,4)-exact,'o-',ms=3,label='수정 전',color=orange)
+ax.plot(k,norm.cdf(k+.5,20,4)-exact,'o-',ms=3,label='수정 후',color=teal)
+ax.axhline(0,color='gray',lw=.8)
+ax.set(xlabel="정수 경계 k",ylabel="근삿값에서 정확값을 뺀 차이")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+이 사례에서 24.5를 쓰면 오차가 작아진다. 그러나 연속성 수정은 분포의 비대칭까지 없애 주지는 않는다. $np$와 $n(1-p)$가 모두 충분히 큰지 살피고 극단적인 꼬리확률이나 희박한 성공을 다룰 때에는 정확한 이항확률을 우선 확인한다. 가령 $n=1000,p=0.001$이면 평균이 1이므로 표본 수만 보고 대칭인 종 모양을 기대하기 어렵다.
+
+
+## 2. 지수분포, 감마분포와 카이제곱분포
+
+### 2.1 첫 도착까지의 시간 · 지수분포 {#exp}
+
+동질 포아송 과정에서 단위시간당 평균 도착률을 $\lambda>0$라 하자. 관측을 시작한 시각부터 첫 도착까지의 시간을 $W$라 한다. 시간 $t$가 지나도 첫 도착이 없었다는 사건은 $N(t)=0$과 같다.
+
+$$
+\begin{aligned}
+S_W(t)&=P(W>t)=P(N(t)=0)=e^{-\lambda t},\\
+F_W(t)&=1-e^{-\lambda t},\\
+f_W(t)&=\lambda e^{-\lambda t}\quad(t>0).
+\end{aligned}
+$$
+
+$t<0$에서 누적분포함수는 0이다. 이 분포를 지수분포(exponential distribution)라 한다. $\lambda$는 시간당 도착 건수 단위의 율(rate)이고 $1/\lambda$는 시간 단위의 척도(scale)이다.
+
+```{python}
+#| fig-cap: "발생률이 클수록 첫 전화를 오래 기다릴 확률이 빠르게 감소한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+t=np.linspace(0,4,401)
+[ax.plot(t,np.exp(-r*t),label='분당 '+str(r)+'통') for r in [.5,1,2]]
+ax.set(xlabel="경과 시간(분)",ylabel="아직 첫 전화가 없을 확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 손계산 · 평균 5분이면 5분 내에 올 확률은 얼마인가
+
+시간당 평균 12건이면 분당 $\lambda=12/60=0.2$이다. 동질 포아송 과정이라는 가정 아래에서
+
+$$P(W>5)=e^{-0.2(5)}=e^{-1}\approx0.367879.$$
+
+평균 5분을 지나도록 주문이 없을 가능성이 약 36.8%이다. 5분 안에 올 확률은 약 63.2%이다. 95%의 확률로 한 건 이상을 보려면 $1-e^{-0.2t}\ge0.95$를 풀어 $t\ge-\log(0.05)/0.2\approx14.98$분을 얻는다. 시간당 평균 12건이라는 정보 하나만으로는 이 결론을 얻을 수 없다. 정확히 5분마다 한 건씩 발생하는 규칙적인 과정도 시간당 12건을 만들 수 있다.
+
+#### 평균과 중앙값
+
+부분적분에서 $u=t$, $dv=\lambda e^{-\lambda t}dt$로 두자.
+
+$$E[W]=[-te^{-\lambda t}]_0^\infty+\int_0^\infty e^{-\lambda t}dt=\frac1\lambda.$$
+
+한 번 더 적용하면 $E[W^2]=(2/\lambda)E[W]=2/\lambda^2$이므로 $\operatorname{Var}(W)=1/\lambda^2$이다. 중앙값은 $S_W(m)=1/2$를 풀어 $m=\log2/\lambda$이다. 분당 0.2건이면 중앙값은 약 3.47분이다.
+
+```{python}
+#| fig-cap: "오른쪽으로 긴 꼬리 때문에 중앙값 3.47분보다 평균 5분이 더 크다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+t=np.linspace(0,25,501)
+ax.plot(t,.2*np.exp(-.2*t),color=teal)
+ax.axvline(np.log(2)/.2,ls='--',color=orange,label='중앙값')
+ax.axvline(5,ls=':',color=teal,label='평균')
+ax.fill_between(t,0,.2*np.exp(-.2*t),where=t>=5,color=orange,alpha=.3)
+ax.set(xlabel="첫 주문까지의 시간(분)",ylabel="밀도(분당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 제5장의 기하분포와 만나는 곳
+
+$s,t\ge0$이면
+
+$$P(W>s+t\mid W>s)=\frac{e^{-\lambda(s+t)}}{e^{-\lambda s}}=e^{-\lambda t}.$$
+
+이미 10분 기다린 뒤에도 앞으로 5분 동안 주문이 없을 확률은 $e^{-1}$이다. 시작부터 센 총시간의 조건부 평균은 15분이고 추가 대기시간의 평균은 5분이다. 제5장의 기하분포는 시행 횟수에서, 지수분포는 연속시간에서 무기억성을 갖는다. 발생률이 시간대에 따라 달라지는 상담실에는 이 성질을 바로 적용할 수 없다.
+
+### 2.2 세 번째 도착까지의 시간 · 감마분포 {#gamma}
+
+분당 평균 두 통의 상담실로 돌아가자. $T_r$을 관측 시작부터 $r$번째 전화가 걸려 올 때까지의 시간이라 한다. 첫 1분 안에 세 번째 전화가 오려면 1분 동안 적어도 세 통이 와야 한다.
+
+$$
+\begin{aligned}
+P(T_3\le1)&=P(N(1)\ge3)\\
+&=1-e^{-2}\left(1+2+\frac{2^2}{2!}\right)\\
+&=1-5e^{-2}\approx0.323324.
+\end{aligned}
+$$
+
+```{python}
+#| fig-cap: "분당 두 통인 과정에서 첫째, 둘째, 셋째 전화의 도착시간 밀도이다. 도착 순서가 바뀌면 중심과 모양이 함께 달라진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import gamma
+t=np.linspace(0,5,501)
+[ax.plot(t,gamma.pdf(t,a=j,scale=.5),label=str(j)+'번째 전화') for j in [1,2,3]]
+ax.set(xlabel="관측 시작 후 시간(분)",ylabel="밀도(분당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="arrival" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">기다리는 전화의 순서 r (분당 두 통)　<output>3</output><input type="range" min="1" max="6" step="1" value="3" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="기다리는 전화의 순서 r (분당 두 통)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),fact=n=>n<2?1:n*fact(n-1);
+function plot(f,a,b,title,shade=()=>false,m=0){
+let xs=Array.from({length:401},(_,i)=>a+(b-a)*i/400),ys=xs.map(f);m=m||Math.max(...ys)*1.06;
+txt(250,18,title);line(49,35,49,201);line(49,201,465,201);txt(24,42,m.toFixed(2));for(let j=0;j<=4;j++)txt(50+j*102,224,+(a+(b-a)*j/4).toFixed(2));
+for(let i=1;i<=400;i++){let x=50+1.02*i,y=201-165*ys[i]/m;if(shade(xs[i]))line(x,201,x,y,'#f6c9a9',1.2);line(x-1.02,201-165*ys[i-1]/m,x,y,g,2)}
+}
+
+let k=v,p=0;for(let j=0;j<k;j++)p+=Math.exp(-2)*2**j/fact(j);
+plot(x=>2*Math.exp(-2*x)*(2*x)**(k-1)/fact(k-1),0,8,'도착시간 밀도 · 가로축은 분',x=>x<=1);msg=k+'번째 전화가 1분 안에 올 확률은 '+fmt(1-p)+'이고 평균 대기시간은 '+(k/2)+'분이다. 세로축은 자동 조정된다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+#### 누적분포함수를 미분하여 밀도 얻기
+
+양의 정수 $r$에 대하여 $T_r>t$이면 $t$까지의 도착 수는 $r-1$ 이하이다. 따라서 $t\ge0$에서
+
+$$F_{T_r}(t)=1-e^{-\lambda t}\sum_{j=0}^{r-1}\frac{(\lambda t)^j}{j!}.$$
+
+$u=\lambda t$라 두고 $u$로 미분한다. 두 번째 합에서는 지표를 한 칸 옮긴다. $r=1$이면 두 번째 합은 0으로 본다.
+
+$$
+\begin{aligned}
+\frac{d}{du}\left(1-e^{-u}\sum_{j=0}^{r-1}\frac{u^j}{j!}\right)
+&=e^{-u}\sum_{j=0}^{r-1}\frac{u^j}{j!}
+-e^{-u}\sum_{j=0}^{r-2}\frac{u^j}{j!}\\
+&=e^{-u}\frac{u^{r-1}}{(r-1)!}.
+\end{aligned}
+$$
+
+마지막 항만 남는다. $du/dt=\lambda$를 곱하면
+
+$$f_{T_r}(t)=\frac{\lambda^r}{(r-1)!}t^{r-1}e^{-\lambda t},\qquad t>0.$$
+
+정수 형상의 이 분포를 얼랑분포(Erlang distribution)라고도 한다. 동질 포아송 과정의 도착 간격들은 독립이고 동일한 지수분포를 따르므로 $T_r$은 그 간격 $r$개의 합이다. 따라서 $E[T_r]=r/\lambda$, $\operatorname{Var}(T_r)=r/\lambda^2$이다. 분당 두 통일 때 세 번째 전화까지 평균 1.5분이 걸린다. 세 번째 전화 직전의 한 간격만 묻는다면 평균은 0.5분이다.
+
+```{python}
+#| fig-cap: "시작부터 누적한 도착시간과 연속한 두 전화 사이의 간격을 구별한다. 도입부의 가상 기록이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.barh([1,0],[68,12],color=[teal,'#a8cbc4'])
+ax.barh(0,29,left=12,color=orange)
+ax.barh(0,27,left=41,color=teal)
+ax.set_yticks([0,1],['세 간격','세 번째 도착'])
+ax.set_xticks([0,12,41,68])
+[ax.text(x,0,s,ha='center',va='center',color='black' if x<12 else 'white') for x,s in [(6,'12초'),(26.5,'29초'),(54.5,'27초')]]
+ax.text(34,1,'68초',color='white',ha='center',va='center')
+ax.set(xlabel="경과 시간(초)",ylabel="기록 방식")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 2.3 정수에서 양의 실수로 · 감마함수와 모수 표기
+
+양의 실수 $\alpha$에 대해 감마함수를 다음과 같이 정의한다.
+
+$$\Gamma(\alpha)=\int_0^\infty u^{\alpha-1}e^{-u}\,du.$$
+
+0 근처에서 적분이 유한하려면 $\alpha>0$이어야 한다. 큰 $u$에서는 지수 감소가 거듭제곱의 증가를 앞선다. $\Gamma(1)=1$이고 부분적분에 의해
+
+$$\Gamma(\alpha+1)=[-u^\alpha e^{-u}]_0^\infty+\alpha\Gamma(\alpha)=\alpha\Gamma(\alpha).$$
+
+따라서 $\Gamma(r)=(r-1)!$이다. 또 $u=z^2/2$로 치환하면 $\Gamma(1/2)=\sqrt2\int_0^\infty e^{-z^2/2}dz=\sqrt\pi$이다. 이 값은 다음 항에서 정규분포의 제곱을 다룰 때 등장한다.
+
+이 장에서는 감마분포의 둘째 모수를 율 $\lambda$로 명시한다. $X\sim\operatorname{Gamma}(\alpha,\text{rate}=\lambda)$의 밀도는
+
+$$f(x)=\frac{\lambda^\alpha}{\Gamma(\alpha)}x^{\alpha-1}e^{-\lambda x},\quad x>0,\qquad \alpha,\lambda>0.$$
+
+$u=\lambda x$로 적분변수를 바꾸면 전체 적분은 $\Gamma(\alpha)/\Gamma(\alpha)=1$이다. 정수가 아닌 형상에도 이 식이 성립한다. 형상 2.5를 ‘두 통 반이 도착한 시간’으로 해석할 수는 없다.
+
+```{python}
+#| fig-cap: "율을 1로 고정하였다. 형상이 1보다 작으면 0 근처에서 밀도가 커지고 1보다 크면 내부에 봉우리가 생긴다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import gamma
+x=np.linspace(.02,10,800)
+[ax.plot(x,gamma.pdf(x,a),label='형상 '+str(a)) for a in [.7,1,2.5,5]]
+ax.set(xlabel="x (0.02부터 표시)",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 적률을 구하는 한 가지 요령
+
+밀도에 $x^s$를 곱하면 거듭제곱의 지수가 $\alpha+s-1$로 바뀐다. 적분이 감마함수가 되는 부분을 찾으면 $\alpha+s>0$에서
+
+$$E[X^s]=\frac{\Gamma(\alpha+s)}{\lambda^s\Gamma(\alpha)}.$$
+
+$s=1,2$를 대입하면 $E[X]=\alpha/\lambda$, $E[X^2]=\alpha(\alpha+1)/\lambda^2$이고 분산은 $\alpha/\lambda^2$이다. 같은 방식으로 밀도에 $e^{ux}$를 곱하면 율이 $\lambda-u$로 바뀌어 $M_X(u)=(\lambda/(\lambda-u))^\alpha$를 얻는다. 유한한 범위는 $u<\lambda$이다.
+
+| 모수 표현 | 평균 | 분산 | 세 번째 전화 예 |
+|---|---:|---:|---|
+| 형상 $\alpha$, 율 $\lambda$ | $\alpha/\lambda$ | $\alpha/\lambda^2$ | $\alpha=3,\lambda=2$ |
+| 형상 $\alpha$, 척도 $\theta$ | $\alpha\theta$ | $\alpha\theta^2$ | $\alpha=3,\theta=0.5$ |
+
+$\theta=1/\lambda$이다. SciPy에서는 `gamma(a=3, scale=0.5)`로 지정한다. 율 2를 그대로 척도에 입력하면 평균이 1.5분에서 6분으로 네 배가 된다.
+
+### 2.4 표준정규변수를 제곱하면 · 카이제곱분포 {#chi}
+
+$Z\sim N(0,1)$이고 $Y=Z^2$이라 하자. 제3장에서 공부한 다대일 변환이다. $y>0$에서
+
+$$
+\begin{aligned}
+F_Y(y)&=P(-\sqrt y\le Z\le\sqrt y)=2\Phi(\sqrt y)-1,\\
+f_Y(y)&=\frac{\phi(\sqrt y)}{\sqrt y}
+=\frac{y^{-1/2}e^{-y/2}}{\sqrt{2}\,\Gamma(1/2)}.
+\end{aligned}
+$$
+
+이는 형상 $1/2$, 율 $1/2$인 감마밀도이다. 자유도 1인 카이제곱분포 $\chi_1^2$라 한다. 독립인 표준정규변수 $Z_1,\ldots,Z_\nu$의 제곱합은 적률생성함수를 곱하면
+
+$$M_{\sum Z_i^2}(u)=\prod_{i=1}^\nu(1-2u)^{-1/2}=(1-2u)^{-\nu/2},\qquad u<1/2.$$
+
+따라서 제곱합은 자유도 $\nu$인 카이제곱분포를 따른다. 이는 형상 $\nu/2$, 율 $1/2$인 감마분포이며 평균은 $\nu$, 분산은 $2\nu$이다. 감마분포를 통한 정의는 양의 실수 자유도까지 확장되지만 여기서의 제곱합 설명은 양의 정수 자유도에 적용된다.
+
+```{python}
+#| fig-cap: "제곱합은 음수가 될 수 없다. 자유도가 커질수록 중심은 오른쪽으로 이동하고 상대적인 비대칭은 작아진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import chi2
+x=np.linspace(.1,24,800)
+[ax.plot(x,chi2.pdf(x,d),label='자유도 '+str(d)) for d in [1,2,5,10]]
+ax.set(xlabel="제곱합 (0.1부터 표시)",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+독립인 표준정규변수 5개를 각각 제곱해 더하면 자유도는 5이다. 반면 같은 표본에서 평균을 추정하고 편차를 만들면 편차 합이 0이라는 제약이 하나 생긴다. 정규표본에서 이 제약이 왜 자유도 $n-1$의 카이제곱분포로 이어지는지, 그 결과로 $t$분포와 $F$분포가 어떻게 나오는지는 제10장에서 증명한다.
+
+
+## 3. 와이블분포와 로그정규분포, 수명 자료
+
+### 3.1 고장난 제품 수를 무엇으로 나누어야 할까 {#hazard}
+
+같은 날 설치한 부품 1,000개 중 첫해에 100개가 고장났고 둘째 해에도 100개가 고장났다. 교체품은 집계하지 않고 추적이 끊긴 부품도 없다고 하자. 매년 100개씩 고장났으므로 고장 위험은 같았을까?
+
+첫해에는 1,000개 중 100개로 10%이다. 둘째 해가 시작될 때 작동하던 부품은 900개이므로 둘째 해의 조건부 고장 비율은 $100/900\approx11.11\%$이다. 두 해 모두 최초 제품 중 고장난 비율은 10%지만 위험에 노출된 집단이 달라졌다.
+
+```{python}
+#| fig-cap: "매년 고장 수가 같아도 연초의 작동 부품 수는 다르다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.barh(['첫해','둘째 해'],[900,800],color=teal,label='연말 생존')
+ax.barh([0,1],[100,100],left=[900,800],color=orange,label='해당 연도 고장')
+ax.set_ylim(-.6,2)
+ax.set(xlabel="부품 수")
+ax.set_ylabel("관측 기간",labelpad=10)
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+수명 $T$가 연속형이고 $S(t)>0$이라 하자. 시점 $t$까지 살아남은 제품 중 다음 $\Delta$시간 안에 고장날 확률은
+
+$$P(t<T\le t+\Delta\mid T>t)=\frac{F(t+\Delta)-F(t)}{S(t)}.$$
+
+이를 구간 길이로 나누고 극한을 취하면 순간 고장률 또는 위험함수(hazard function)를 얻는다. 아래 식은 밀도가 연속인 양의 시점에서 사용한다.
+
+$$h(t)=\lim_{\Delta\downarrow0}\frac{P(t<T\le t+\Delta\mid T>t)}{\Delta}
+=\frac{f(t)}{S(t)}=-\frac{d}{dt}\log S(t).$$
+
+$h(t)$의 단위는 시간의 역수이다. 값이 1을 넘어도 된다. 짧은 구간의 조건부 고장확률은 약 $h(t)\Delta$이다. 유한한 구간에서는 정확한 비율 $1-S(t+\Delta)/S(t)$을 쓴다. 예를 들어 고장률이 연간 2로 일정해도 한 해 안에 고장날 확률은 $1-e^{-2}\approx0.8647$이다.
+
+$S(0)=1$일 때 누적위험함수 $H(t)=\int_0^t h(u)\,du$는 $-\log S(t)$이고 $S(t)=e^{-H(t)}$이다. 이 식으로 위험함수에서 수명 분포를 구성할 수 있다.
+
+### 3.2 사용 기간과 위험의 관계 · 와이블분포 {#weibull}
+
+시간의 거듭제곱으로 누적위험을 표현해 보자. 형상 $k>0$과 척도 $\eta>0$에 대하여 $H(t)=(t/\eta)^k$로 두면 $t>0$에서
+
+$$
+\begin{aligned}
+S(t)&=\exp\{-(t/\eta)^k\},\\
+h(t)&=\frac{k}{\eta}(t/\eta)^{k-1},\\
+f(t)&=h(t)S(t)=\frac{k}{\eta}(t/\eta)^{k-1}e^{-(t/\eta)^k}.
+\end{aligned}
+$$
+
+이 분포를 와이블분포(Weibull distribution)라 한다. $\eta$에는 시간 단위가 있고 $k$에는 단위가 없다. $S(\eta)=e^{-1}$이므로 척도는 약 63.2%가 고장날 때까지의 시간이다. 일반적으로 평균수명과 다르다.
+
+| 형상 | 순간 고장률 | 살펴볼 현상 |
+|---|---|---|
+| $0<k<1$ | 감소 | 초기에 취약한 제품이 먼저 빠지는 상황 |
+| $k=1$ | 일정 | 사용 연령과 관계없이 일정한 위험 |
+| $k>1$ | 증가 | 마모와 열화가 진행되는 상황 |
+
+
+```{python}
+#| fig-cap: "척도 1에서 형상만 바꾸면 고장률이 감소하거나 일정하거나 증가한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+t=np.linspace(.05,2.5,350)
+[ax.plot(t,k*t**(k-1),label='형상 '+str(k)) for k in [.5,1,2]]
+ax.set(xlabel="사용 시간 (0.05부터 표시)",ylabel="순간 고장률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "같은 세 모형의 생존함수는 한 척도 단위에서 모두 1/e를 지난다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+t=np.linspace(0,3,501)
+[ax.plot(t,np.exp(-t**k),label='형상 '+str(k)) for k in [.5,1,2]]
+ax.scatter(1,np.exp(-1),color='black',zorder=5)
+ax.set(xlabel="사용 시간",ylabel="생존확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="life" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">형상 k의 10배 (10은 지수분포)　<output>10</output><input type="range" min="5" max="30" step="1" value="10" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="형상 k의 10배 (10은 지수분포)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),fact=n=>n<2?1:n*fact(n-1);
+function plot(f,a,b,title,shade=()=>false,m=0){
+let xs=Array.from({length:401},(_,i)=>a+(b-a)*i/400),ys=xs.map(f);m=m||Math.max(...ys)*1.06;
+txt(250,18,title);line(49,35,49,201);line(49,201,465,201);txt(24,42,m.toFixed(2));for(let j=0;j<=4;j++)txt(50+j*102,224,+(a+(b-a)*j/4).toFixed(2));
+for(let i=1;i<=400;i++){let x=50+1.02*i,y=201-165*ys[i]/m;if(shade(xs[i]))line(x,201,x,y,'#f6c9a9',1.2);line(x-1.02,201-165*ys[i-1]/m,x,y,g,2)}
+}
+
+let k=v/10;plot(x=>Math.exp(-(x**k)),0,3,'척도 1인 와이블 생존함수',()=>false,1);msg='형상 '+k.toFixed(1)+'일 때 1단위까지 생존한 뒤 1단위를 더 생존할 확률은 '+fmt(Math.exp(1-2**k))+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+#### 손계산 · 1년을 사용한 제품과 새 제품
+
+$\eta=1$년으로 고정한다. 새 제품이 1년을 버틸 확률은 $e^{-1}$이다. 이미 1년을 버틴 제품이 한 해 더 버틸 확률은
+
+$$P(T>2\mid T>1)=\frac{S(2)}{S(1)}=e^{1-2^k}.$$
+
+$k=0.5$이면 약 0.6609, $k=1$이면 약 0.3679, $k=2$이면 약 0.0498이다. 첫해 생존율이 정확히 같아도 한 해 더 사용할 가능성은 크게 달라진다. 첫해의 생존 비율 하나만으로는 이 세 모형을 구별할 수 없다.
+
+#### 분위수와 적률의 유도
+
+$1-\exp\{-(t/\eta)^k\}=u$를 풀면 $Q(u)=\eta[-\log(1-u)]^{1/k}$이다. 고장 누적비율이 10%가 되는 수명 $B_{10}$은 $Q(0.1)$이다. 90%가 아직 작동하고 있으므로 $Q(0.9)$와 혼동하지 말자.
+
+$V=(T/\eta)^k$라 놓으면 $P(V>v)=e^{-v}$이므로 율 1인 지수분포이다. $T=\eta V^{1/k}$에 감마 적률식을 적용하면 $s>-k$에서
+
+$$E[T^s]=\eta^s\Gamma(1+s/k).$$
+
+평균은 $\eta\Gamma(1+1/k)$이고 분산은 $\eta^2\{\Gamma(1+2/k)-\Gamma(1+1/k)^2\}$이다. $k=1$일 때 평균 $\eta$와 분산 $\eta^2$가 되어 지수분포와 일치한다.
+
+### 3.3 곱셈으로 만들어진 양수 자료 · 로그정규분포 {#lognormal}
+
+같은 면적에서 생산한 농산물의 판매액은 생산량, 판매 비율, 판매단가를 곱하여 얻을 수 있다. 각 요인이 양수이면 로그를 취해 합으로 바꿀 수 있다. 다만 곱으로 표현된다는 사실만으로 로그정규분포가 보장되지는 않는다. 로그값의 모양과 극단값을 자료로 확인해야 한다.
+
+$X>0$이고 $Y=\log X\sim N(\mu,\sigma^2)$이면 $X$는 로그정규분포(lognormal distribution)를 따른다. $\mu$와 $\sigma$는 로그값의 평균과 표준편차이다. $x>0$에서
+
+$$
+F_X(x)=\Phi\left(\frac{\log x-\mu}{\sigma}\right),\qquad
+f_X(x)=\frac1{x\sigma\sqrt{2\pi}}\exp\left\{-\frac{(\log x-\mu)^2}{2\sigma^2}\right\}.
+$$
+
+밀도 앞의 $1/x$는 $\log x$의 도함수이다. 제3장의 일대일 변환에서 원래 단위로 돌아갈 때 폭이 달라지는 효과이다.
+
+```{python}
+#| fig-cap: "로그평균을 log 10으로 고정하면 중앙값은 같지만 오른쪽 꼬리의 길이가 달라진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import lognorm
+t=np.linspace(.01,50,651)
+[ax.plot(t,lognorm.pdf(t,s,scale=10),label='로그 표준편차 '+str(s)) for s in [.25,.6,1]]
+ax.axvline(10,color='gray',ls=':')
+ax.set(xlabel="판매액(만 원, 50까지 표시)",ylabel="밀도(만 원당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 같은 분포에 세 가지 대표값이 있다
+
+정규변수 $Y$의 적률생성함수에 $s$를 대입하면 $E[X^s]=E[e^{sY}]=\exp(s\mu+s^2\sigma^2/2)$이다. $s=1,2$를 사용하고 중앙값은 $F_X(x)=1/2$로 구한다.
+
+$$
+\begin{aligned}
+E[X]&=e^{\mu+\sigma^2/2},\\
+\operatorname{Var}(X)&=e^{2\mu+\sigma^2}(e^{\sigma^2}-1),\\
+Q(0.5)&=e^\mu.
+\end{aligned}
+$$
+
+최빈값은 로그밀도를 미분하여 구한다. $\frac{d}{dx}\log f_X(x)=-\{1+(\log x-\mu)/\sigma^2\}/x$의 부호가 양에서 음으로 바뀌는 곳은 $e^{\mu-\sigma^2}$이다.
+
+예를 들어 $\mu=\log10$, $\sigma=0.6$이면 최빈값은 약 6.98만 원, 중앙값은 10만 원, 평균은 약 11.97만 원이다. 제4장의 옌센 부등식에 따라 $e^{E[Y]}<E[e^Y]$이다. 평균 판매액을 예측하려면 로그 척도의 변동성도 필요하다.
+
+```{=html}
+<div class="experiment" data-kind="lognorm" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">로그 표준편차의 10배 (6은 0.6)　<output>6</output><input type="range" min="2" max="12" step="1" value="6" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="로그 표준편차의 10배 (6은 0.6)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),fact=n=>n<2?1:n*fact(n-1);
+function plot(f,a,b,title,shade=()=>false,m=0){
+let xs=Array.from({length:401},(_,i)=>a+(b-a)*i/400),ys=xs.map(f);m=m||Math.max(...ys)*1.06;
+txt(250,18,title);line(49,35,49,201);line(49,201,465,201);txt(24,42,m.toFixed(2));for(let j=0;j<=4;j++)txt(50+j*102,224,+(a+(b-a)*j/4).toFixed(2));
+for(let i=1;i<=400;i++){let x=50+1.02*i,y=201-165*ys[i]/m;if(shade(xs[i]))line(x,201,x,y,'#f6c9a9',1.2);line(x-1.02,201-165*ys[i-1]/m,x,y,g,2)}
+}
+
+let s=v/10;plot(x=>x===0?0:Math.exp(-.5*(Math.log(x/10)/s)**2)/(x*s*Math.sqrt(2*Math.PI)),0,40,'중앙값 10인 로그정규밀도',x=>x<=10);msg='로그 표준편차 '+s.toFixed(1)+'에서 평균은 '+fmt(10*Math.exp(s*s/2))+', 최빈값은 '+fmt(10*Math.exp(-s*s))+'이다. 40을 넘는 꼬리는 생략하였다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```{python}
+#| fig-cap: "같은 양수 자료의 원래 값과 로그값을 각각 표준화한 뒤 히스토그램으로 비교하였다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(69)
+y=rng.normal(np.log(10),.6,3000)
+a=np.exp(y)
+z=lambda x:(x-x.mean())/x.std()
+bins=np.linspace(-5,14,96)
+[ax.hist(z(b),bins=bins,density=True,histtype='step',lw=2,label=s) for b,s in [(a,'원래 값'),(y,'로그값')]]
+ax.set_xlim(-3.5,6)
+ax.set(xlabel="각 척도에서 표준화한 값",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 실제 판매액이 0이면 어떻게 할까
+
+제3장처럼 매출이 발생하지 않은 날에는 $\log 0$이 정의되지 않는다. 전체 매출을 $R$, 매출이 발생한 날의 매출을 $X$라 하고 $P(R>0)=0.8$이라 하자. 양수일 때 앞의 로그정규 모형을 사용하면
+
+$$E[R]=0.8E[X]=0.8(10)e^{0.18}\approx9.58\text{만 원}.$$
+
+0을 모두 지우면 판매일의 평균을 구하게 된다. 1을 더한 뒤 로그를 취하면 분석하는 변수 자체가 달라진다. 0이 실제 무판매인지 미응답 코드인지부터 확인해야 한다.
+
+### 3.4 수명 자료에서 관측이 끝난 이유 {#censor}
+
+다섯 부품을 동시에 시험하고 12개월에 조사를 종료하였다. 3개월, 7개월, 10개월에 한 개씩 고장났다. 나머지 두 개는 12개월까지 정상 작동하였다.
+
+```{python}
+#| fig-cap: "주황색 점은 고장 시점이다. 오른쪽 삼각형은 시험 종료 시점에도 제품이 작동 중이라는 뜻이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+t=np.array([3,7,10,12,12])
+j=np.arange(1,6)
+ax.hlines(j,0,t,color=teal,lw=2)
+ax.scatter(t[:3],j[:3],color=orange,s=70,zorder=4)
+ax.scatter(t[3:],j[3:],marker='>',color=teal,s=95,zorder=4)
+ax.axvline(12,color='gray',ls=':')
+ax.set(yticks=j,xlim=(0,13),xticks=[0,3,7,10,12])
+ax.set(xlabel="사용 개월",ylabel="부품 번호")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+마지막 두 수명은 각각 12개월보다 길다. 기록은 $(3,1),(7,1),(10,1),(12,0),(12,0)$으로 남긴다. 첫 값은 관측된 시간이고 두 번째는 고장 관측 여부이다. 이런 자료를 우측 중도절단 자료라 한다.
+
+고장난 부품만 평균하면 $20/3\approx6.67$개월이다. 나머지 두 개를 12개월에 고장난 것으로 놓으면 $44/5=8.8$개월이다. 후자는 다섯 부품에서 12개월까지만 누적한 사용시간의 평균이다. 이 다섯 부품의 최종 실제 평균수명은 반드시 8.8개월보다 길다.
+
+#### 심화 · 중도절단된 부품도 추정에 기여한다
+
+독립인 지수수명과 미리 정한 종료 시각을 가정한다. 고장 시점은 밀도 $f(t)$로, 종료 때 살아 있는 기록은 $S(12)$로 우도에 기여한다. 따라서
+
+$$L(\lambda)=\lambda^3e^{-\lambda(3+7+10+12+12)}=\lambda^3e^{-44\lambda}.$$
+
+로그우도를 미분하면 $3/\lambda-44$이고 이차 도함수는 $-3/\lambda^2<0$이다. 따라서 $\widehat\lambda=3/44$이고 추정 평균수명은 $44/3\approx14.67$개월이다. 이는 지수모형에서 추정한 모집단 평균이다. 고장난 세 개의 관측 평균이나 다섯 개의 미지의 실제 평균과 구별한다. 제13장에서 이 추정 원리를 일반화한다.
+
+```{python}
+#| fig-cap: "총 관측시간 44개월과 고장 3건으로 결정되는 상대우도이다. 최대점은 월당 3/44이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(.001,.3,500)
+m=3/44
+ax.plot(x,(x/m)**3*np.exp(-44*(x-m)),color=teal)
+ax.axvline(m,color=orange,ls='--')
+ax.scatter(m,1,color=orange)
+ax.set(xlabel="월당 고장률",ylabel="최대값을 1로 맞춘 우도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+## 4. 베타분포와 코시분포, 꼬리와 적률의 존재
+
+### 4.1 0과 1 사이의 불확실성 · 베타분포 {#beta}
+
+제5장에서 방문별 구매확률 $p$를 0.2로 고정하고 구매 횟수를 계산하였다. 새 매장에서는 $p$ 자체를 모른다. $p$가 어느 범위에 있을지에 대한 불확실성을 분포로 나타내려면 0과 1 사이에서 여러 모양을 만들 수 있어야 한다.
+
+$\alpha,\beta>0$에서 베타함수와 베타밀도는
+
+$$B(\alpha,\beta)=\int_0^1x^{\alpha-1}(1-x)^{\beta-1}\,dx,\qquad
+f(x)=\frac{x^{\alpha-1}(1-x)^{\beta-1}}{B(\alpha,\beta)},\quad 0<x<1.$$
+
+$\alpha=\beta=1$이면 균일분포이다. 두 모수가 모두 1보다 작으면 양 끝에 밀도가 높고, 둘 다 1보다 크면 내부에 봉우리가 생긴다. 밀도가 양 끝에서 커져도 정확히 0과 1일 확률은 0이다.
+
+```{python}
+#| fig-cap: "베타분포의 모양은 두 모수의 상대적 크기와 절대적 크기 모두에 달려 있다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import beta
+x=np.linspace(.01,.99,501)
+[ax.plot(x,beta.pdf(x,a,b),label=f'Beta({a}, {b})') for a,b in [(1,1),(.5,.5),(2,5),(5,2)]]
+ax.set_ylim(0,4.7)
+ax.set(xlabel="비율 x (0.01부터 0.99까지)",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 베타함수와 감마함수의 연결
+
+$\Gamma(\alpha)\Gamma(\beta)$를 양의 사분면에서 $u^{\alpha-1}v^{\beta-1}e^{-(u+v)}$를 적분한 것으로 보자. 합 $s=u+v$와 첫 항의 비율 $x=u/(u+v)$를 사용하면 $u=sx$, $v=s(1-x)$이다. 야코비안의 절댓값은 $s$이므로
+
+$$\Gamma(\alpha)\Gamma(\beta)=
+\int_0^\infty s^{\alpha+\beta-1}e^{-s}ds
+\int_0^1x^{\alpha-1}(1-x)^{\beta-1}dx
+=\Gamma(\alpha+\beta)B(\alpha,\beta).$$
+
+이 이변량 변환의 원리는 제8장에서 자세히 배운다. 지금은 $B(\alpha,\beta)=\Gamma(\alpha)\Gamma(\beta)/\Gamma(\alpha+\beta)$를 사용해 적률을 구해 보자.
+
+$$
+\begin{aligned}
+E[X]&=\frac{B(\alpha+1,\beta)}{B(\alpha,\beta)}=\frac{\alpha}{\alpha+\beta},\\
+E[X^2]&=\frac{\alpha(\alpha+1)}{(\alpha+\beta)(\alpha+\beta+1)},\\
+\operatorname{Var}(X)&=\frac{\alpha\beta}{(\alpha+\beta)^2(\alpha+\beta+1)}.
+\end{aligned}
+$$
+
+평균을 $m$이라 쓰면 분산은 $m(1-m)/(\alpha+\beta+1)$이다. 평균을 유지한 채 두 모수를 같은 배수로 키우면 불확실성이 줄어든다.
+
+```{python}
+#| fig-cap: "평균이 모두 1/3이어도 모수의 합이 커지면 더 좁은 범위에 확률이 모인다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import beta
+p=np.linspace(0,1,501)
+[ax.plot(p,beta.pdf(p,a,2*a),label=f'Beta({a}, {2*a})') for a in [2,8,32]]
+ax.axvline(1/3,color='gray',ls=':')
+ax.set(xlabel="구매확률",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 4.2 구매 기록을 읽는 두 관점
+
+구매확률 $p$가 주어지면 방문별 구매 여부는 서로 독립이라고 가정한다. 열 번 방문하여 세 번 구매하였다. 빈도주의 관점에서 $p$는 미지의 고정된 모수이다. 표본비율 $3/10=0.3$은 점추정값이다. 같은 조사를 반복할 때 표본비율이 얼마나 달라지는지로 추정의 정밀도를 평가한다.
+
+베이지안 관점에서는 미지의 $p$에 대한 사전 불확실성을 분포로 나타내고 자료를 관측한 뒤 갱신한다. $p$의 사전분포가 $\operatorname{Beta}(\alpha,\beta)$이고 $n$번 중 $k$번 구매하면 제2장의 베이즈 정리를 밀도에 적용하여
+
+$$
+\begin{aligned}
+\pi(p\mid k)&\propto P(K=k\mid p)\,\pi(p)\\
+&\propto p^k(1-p)^{n-k}p^{\alpha-1}(1-p)^{\beta-1}\\
+&=p^{\alpha+k-1}(1-p)^{\beta+n-k-1}.
+\end{aligned}
+$$
+
+$p$에 의존하지 않는 상수는 마지막에 정규화하므로 생략하였다. 사후분포는 $\operatorname{Beta}(\alpha+k,\beta+n-k)$이다. 사전분포와 사후분포가 같은 분포족에 속할 때 이를 켤레사전분포라 한다.
+
+```{python}
+#| fig-cap: "균일 사전밀도와 열 번 중 세 번 구매한 뒤의 사후밀도이다. 음영은 구매확률이 0.5를 넘는 사후확률이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import beta
+p=np.linspace(0,1,501)
+f=beta.pdf(p,4,8)
+ax.plot(p,f,color=teal,label='사후 Beta(4, 8)')
+ax.axhline(1,color='gray',ls='--',label='사전 Beta(1, 1)')
+ax.fill_between(p,0,f,where=p>=.5,color=orange,alpha=.55)
+ax.set(xlabel="구매확률 p",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+균일 사전분포를 택하면 $\operatorname{Beta}(4,8)$을 얻고 사후평균은 $4/12=1/3$이다. 다음 방문의 구매확률을 사후분포로 평균한 값도 $\int_0^1p\,\pi(p\mid k)\,dp=1/3$이다. 한편 $P(p>0.5\mid K=3)=0.11328125$이다. 다음 방문에서 구매할 가능성과 미지의 모수가 0.5를 넘을 가능성은 서로 다른 질문이다.
+
+```{=html}
+<div class="experiment" data-kind="beta" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">열 번 방문 중 구매가 있었던 횟수　<output>3</output><input type="range" min="0" max="10" step="1" value="3" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="열 번 방문 중 구매가 있었던 횟수에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),fact=n=>n<2?1:n*fact(n-1);
+function plot(f,a,b,title,shade=()=>false,m=0){
+let xs=Array.from({length:401},(_,i)=>a+(b-a)*i/400),ys=xs.map(f);m=m||Math.max(...ys)*1.06;
+txt(250,18,title);line(49,35,49,201);line(49,201,465,201);txt(24,42,m.toFixed(2));for(let j=0;j<=4;j++)txt(50+j*102,224,+(a+(b-a)*j/4).toFixed(2));
+for(let i=1;i<=400;i++){let x=50+1.02*i,y=201-165*ys[i]/m;if(shade(xs[i]))line(x,201,x,y,'#f6c9a9',1.2);line(x-1.02,201-165*ys[i-1]/m,x,y,g,2)}
+}
+
+let c=fact(11)/fact(v)/fact(10-v);plot(x=>c*x**v*(1-x)**(10-v),0,1,'균일 사전분포에서 출발한 사후밀도');msg='10회 중 '+v+'회 구매하면 사후분포는 Beta('+(1+v)+', '+(11-v)+')이고 사후평균은 '+fmt((v+1)/12)+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+0회와 10회도 확인해 보자. 균일 사전분포에서 무구매 10회 뒤의 사후평균은 $1/12$이다. 다른 사전분포를 택하면 결과가 달라질 수 있다. 제18장에서 사전분포 선택의 영향을 다룬다.
+
+### 4.3 종 모양만 보고 정규분포라 할 수 있을까 {#tail}
+
+측정오차가 0 근처에 가장 많이 모이고 좌우가 대칭이라고 하자. 정규분포, 라플라스분포, 코시분포는 이 특징을 공유한다. 그런데 평균에서 멀리 떨어진 값에 부여하는 확률은 크게 다르다.
+
+위치 $m$과 척도 $b>0$를 갖는 라플라스분포(Laplace distribution, 이중지수분포)의 밀도는
+
+$$f(x)=\frac{1}{2b}e^{-|x-m|/b},\qquad x\in\mathbb R.$$
+
+절대편차 $|X-m|$는 평균 $b$인 지수분포이다. 대칭성으로 $E[X]=m$이고 $E[(X-m)^2]=2b^2$이다. 따라서 분산은 $2b^2$이다. 정규밀도에서는 편차의 제곱이 지수에 들어가지만 라플라스밀도에서는 절대편차가 들어간다.
+
+위치 $m$과 척도 $s>0$인 코시분포(Cauchy distribution)의 밀도와 분포함수는
+
+$$f(x)=\frac1{\pi s\{1+((x-m)/s)^2\}},\qquad
+F(x)=\frac12+\frac1\pi\arctan\left(\frac{x-m}{s}\right).$$
+
+$F(m)=1/2$이므로 $m$은 중앙값이다. $s$는 표준편차가 아니다. $Q(0.25)=m-s$, $Q(0.75)=m+s$이므로 사분위범위의 절반이다.
+
+```{python}
+#| fig-cap: "위치 0, 각 분포의 척도 모수 1에서 중심을 비교하였다. 분산을 같게 둔 비교는 코시분포에서 불가능하다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm,laplace,cauchy
+x=np.linspace(-5,5,1001)
+[ax.plot(x,d.pdf(x),label=n) for n,d in [('정규',norm),('라플라스',laplace),('코시',cauchy)]]
+ax.set(xlabel="오차",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "꼬리확률을 로그 눈금으로 그리면 중심 근처에서 보기 어려웠던 차이가 나타난다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm,laplace,cauchy
+x=np.linspace(0,6,301)
+[ax.semilogy(x,2*d.sf(x),label=n) for n,d in [('정규',norm),('라플라스',laplace),('코시',cauchy)]]
+ax.set_yticks([1,1e-2,1e-4,1e-6,1e-8],['1','0.01','0.0001','0.000001','0.00000001'])
+ax.minorticks_off()
+ax.set(xlabel="기준 거리 x",ylabel="절대오차가 x를 넘을 확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+거리 3을 넘는 양쪽 꼬리확률을 계산해 보자. 정규분포는 $2\{1-\Phi(3)\}\approx0.00270$, 라플라스분포는 $e^{-3}\approx0.04979$, 코시분포는 $1-2\arctan(3)/\pi\approx0.20483$이다. 여기서 3은 동일한 측정 단위의 거리이다. 세 분포 모두에서 표준편차의 세 배라는 뜻은 아니다.
+
+#### 적률이 존재하는지 꼬리에서 확인하기
+
+표준 코시밀도는 큰 $|x|$에서 $1/(\pi x^2)$에 가까워진다. $r>0$일 때 $E[|X|^r]$의 꼬리를 결정하는 적분은 $\int_1^\infty x^{r-2}dx$와 같은 수렴성을 갖는다. 따라서 $0<r<1$에서만 유한하다. 제4장에서 확인했듯이 대칭이어도 평균은 존재하지 않는다.
+
+| 분포 | 모든 양의 정수차 적률 | 원점 주변 적률생성함수 |
+|---|---|---|
+| 정규 | 유한 | 모든 실수에서 유한 |
+| 라플라스 | 유한 | $\lvert u\rvert<1/b$에서 유한 |
+| 로그정규 | 유한 | 양의 $u$에서 발산 |
+| 코시 | 존재하지 않음 | $u\ne0$에서 발산 |
+
+로그정규분포에서 $E[X^r]$는 모두 유한하지만 $E[e^{uX}]$는 $u>0$에서 무한하다. 각 차수의 적률을 구하는 계산과 적률생성함수의 존재를 보이는 계산은 구별해야 한다.
+
+### 4.4 Python 실습 · 이론값과 관측 경로 비교하기
+
+우선 같은 사건의 확률을 서로 다른 두 분포로 계산한다. `cdf`는 이하일 확률, `sf`는 초과할 확률, `ppf`는 누적확률에 해당하는 분위수를 구한다. 정수값 변수에서 세 통 이상을 묻는 경우 `sf(2)`를 쓴다.
+
+```python
+import numpy as np
+from scipy.stats import gamma, poisson, expon, norm, binom, beta
+p_time = gamma.cdf(1, a=3, scale=1/2)
+p_count = poisson.sf(2, mu=2)
+assert np.isclose(p_time, p_count)
+print(p_time, p_count)
+print(expon.ppf(.95, scale=5))
+print(binom.cdf(24, 100, .2), norm.cdf(24.5, loc=20, scale=4))
+print(beta.sf(.5, 4, 8))
+```
+
+다음에는 지수분포에서 간격을 세 번 뽑아 더한다. 한 행이 한 번의 상담실 관측이다. 첫째와 셋째의 시간은 같은 행에서 읽는다.
+
+```python
+rng = np.random.default_rng(2027)
+gaps = rng.exponential(scale=0.5, size=(100_000, 3))
+t1 = gaps[:, 0]
+t3 = gaps.sum(axis=1)
+print(t1.mean(), t3.mean(), np.mean(t3 <= 1))
+```
+위 코드에서 첫 전화와 세 번째 전화까지의 표본평균은 각각 약 0.5009분, 1.4983분이다. 10만 회 중 32,272회에서 세 번째 전화가 1분 안에 도착하였다. 이론확률 0.323324와 관측 비율 0.32272의 차이는 약 0.00060이다.
+
+
+```{python}
+#| fig-cap: "지수 간격 세 개를 더한 모의 도착시간의 히스토그램과 감마밀도이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import gamma
+rng=np.random.default_rng(2027)
+y=rng.exponential(.5,(100000,3)).sum(axis=1)
+ax.hist(y,bins=110,density=True,color='#b6d7d2',label='모의실험')
+x=np.linspace(0,6,501)
+ax.plot(x,gamma.pdf(x,3,scale=.5),color=orange,lw=2,label='감마밀도')
+ax.set_xlim(0,6)
+ax.set(xlabel="세 번째 전화까지의 시간(분)",ylabel="밀도(분당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 반례 실험 · 표본을 늘리면 평균은 언제나 안정되는가
+
+서로 독립인 표준 코시변수의 평균은 표본 수가 늘어도 표준 코시분포를 따른다. 따라서 관측값을 많이 모아도 그 평균이 0에 집중하지 않는다. 모의실험을 하기 전에 제4장의 기댓값 존재 조건을 확인해 보자.
+
+```{python}
+#| fig-cap: "같은 난수 초기값에서 만든 정규와 코시 자료의 누적평균 한 경로이다. 코시의 수평 기준 0은 중앙값이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(601)
+n=np.arange(1,10001)
+ax.semilogx(n,np.cumsum(rng.normal(size=n.size))/n,color=teal,label='표준정규')
+ax.semilogx(n,np.cumsum(rng.standard_cauchy(n.size))/n,color=orange,label='표준 코시')
+ax.axhline(0,color='gray',ls=':')
+ax.set(xlabel="누적 관측 수 (로그 눈금)",ylabel="누적평균")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+한 경로만으로는 분포의 성질을 증명할 수 없다. 다음 그림에서는 표본 크기를 달리하여 3,000번씩 표본평균을 구하고 가운데 50%의 폭을 비교한다.
+
+```{python}
+#| fig-cap: "표준정규 표본평균과 표준 코시 표본평균의 사분위범위를 비교하였다. 코시 모형의 이론 사분위범위는 2이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(602)
+sizes=[1,5,20,100,500]
+iqr=lambda a: np.quantile(a,.75)-np.quantile(a,.25)
+ax.semilogx(sizes,[iqr(rng.normal(size=(3000,n)).mean(axis=1)) for n in sizes],'o-',color=teal,label='표준정규')
+ax.semilogx(sizes,[iqr(rng.standard_cauchy((3000,n)).mean(axis=1)) for n in sizes],'s-',color=orange,label='표준 코시')
+ax.axhline(2,ls=':',color='gray')
+ax.set_xticks(sizes,labels=[str(n) for n in sizes])
+ax.set_ylim(0,2.7)
+ax.set(xlabel="표본 크기 (로그 눈금)",ylabel="반복 표본평균의 사분위범위")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+코시분포에서는 평균의 존재를 전제로 한 대수의 법칙을 적용할 수 없다. 반면 중앙값은 0으로 잘 정의된다. 자료의 중심을 추정할 때 어떤 통계량을 사용할지 결정하기 전에 추정하려는 모수가 존재하는지 확인해야 한다.
+
+
+## 학생들이 자주 하는 질문
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 연속분포에서 정확히 어떤 시각에 전화가 올 확률이 0인데 왜 도착 시각을 기록할 수 있나요?"}
+초 단위로 12초라고 기록했다면 반올림 방식에 따라 11.5초 이상 12.5초 미만에 들어온 기록일 수 있다. 한 점과 양의 길이를 가진 측정 구간은 다른 사건이다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 정규분포의 두 번째 숫자는 표준편차인가요?"}
+이 장의 $N(500,16)$에서는 16이 분산이고 표준편차는 4이다. SciPy에서 같은 분포를 만들 때에는 loc에 500, scale에 4를 넣는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 평균 도착률을 알면 대기시간은 무조건 지수분포인가요?"}
+같은 평균으로도 정해진 시간마다 오는 주문과 한꺼번에 몰리는 주문이 가능하다. 동질 포아송 과정처럼 도착 규칙을 정해야 첫 대기시간의 분포를 결정할 수 있다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 세 번째 전화까지의 시간에도 무기억성이 있나요?"}
+첫 1분에 이미 두 통이 왔으면 한 통을 더 기다리고, 한 통도 안 왔으면 세 통을 기다린다. 첫 도착 간격이 지수분포여도 세 번째 도착까지의 시간은 과거에 몇 통 왔는지에 영향을 받는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 감마분포의 형상이 1보다 작으면 0에서 확률이 무한한가요?"}
+0에 가까워지면서 밀도 높이가 커진다. 0이라는 한 점의 확률은 0이고 폭이 양수인 구간에서 적분한 확률은 1 이하이다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 와이블분포의 척도가 보증 기간인가요?"}
+척도 시점에는 모형상 약 63.2%가 이미 고장난다. 보증 기간을 정하려면 허용할 고장 비율이나 비용을 따로 정해야 한다. 예를 들어 누적 고장 10%를 기준으로 삼으면 하위 10% 분위수를 쓴다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 로그를 취한 뒤 평균하고 다시 지수함수를 취하면 어떤 값인가요?"}
+양수 표본에서는 기하평균이다. 로그정규 모집단에서 로그평균에 지수함수를 취하면 중앙값이다. 산술평균은 로그분산에도 의존한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 비율 자료이면 언제나 베타분포를 사용해도 되나요?"}
+10명 중 구매자 비율은 0, 0.1, 0.2처럼 유한한 격자 위에 있다. 이때 구매 횟수를 이항모형으로 다루고 미지의 구매확률에 베타분포를 둘 수 있다. 연속 비율 자료라도 정확히 0과 1에 질량이 있으면 그 부분을 별도로 표현해야 한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 코시분포의 중앙값이 0이면 왜 평균을 0이라고 못 하나요?"}
+표준 코시분포에서 양수 부분과 음수 부분의 절대 기여가 각각 무한하다. 두 부분을 대칭으로 잘라 얻은 0은 주값이다. 평균은 정의되지 않지만 누적확률이 절반이 되는 지점은 0이다.
+:::
+
+
+## 핵심 내용 정리
+
+### 관측 대상에서 분포 선택하기
+
+| 관측 대상과 가정 | 분포 | 평균 | 분산 |
+|---|---|---:|---:|
+| [같은 길이에 같은 확률](#uniform) | 균일 $(a,b)$ | $(a+b)/2$ | $(b-a)^2/12$ |
+| [중심 주변의 대칭적인 측정오차 모형](#normal) | 정규 $(\mu,\sigma^2)$ | $\mu$ | $\sigma^2$ |
+| [동질 포아송 과정의 첫 도착](#exp) | 지수, 율 $\lambda$ | $1/\lambda$ | $1/\lambda^2$ |
+| [동일 율의 독립 지수 간격 합과 그 확장](#gamma) | 감마, 형상 $\alpha$, 율 $\lambda$ | $\alpha/\lambda$ | $\alpha/\lambda^2$ |
+| [독립 표준정규변수 제곱합](#chi) | 카이제곱 $(\nu)$ | $\nu$ | $2\nu$ |
+| [시간의 거듭제곱에 비례하는 누적위험](#weibull) | 와이블 $(k,\eta)$ | $\eta G_1$ | $\eta^2(G_2-G_1^2)$ |
+| [로그값이 정규인 양수 자료](#lognormal) | 로그정규 $(\mu,\sigma^2)$ | $m_L$ | $m_L^2(e^{\sigma^2}-1)$ |
+| [0과 1 사이의 연속량](#beta) | 베타 $(\alpha,\beta)$ | $m_B$ | $m_B(1-m_B)/(\alpha+\beta+1)$ |
+| [절대편차가 지수형인 대칭 오차](#tail) | 라플라스 $(m,b)$ | $m$ | $2b^2$ |
+| [꼬리가 매우 두꺼운 대칭 오차](#tail) | 코시 $(m,s)$ | 정의되지 않음 | 정의되지 않음 |
+
+표에서 $G_j=\Gamma(1+j/k)$, $m_L=e^{\mu+\sigma^2/2}$, $m_B=\alpha/(\alpha+\beta)$이다. 표의 관측 대상은 모형을 검토할 출발점이다. 자료 범위가 같아도 생성 과정과 꼬리의 모양에 따라 적절한 분포가 달라진다.
+
+### 제5장과 제6장을 잇는 세 가지 관계
+
+| 제5장 | 같은 현상을 보는 다른 방법 | 제6장 |
+|---|---|---|
+| 고정한 시행에서의 이항 건수 | 평균과 분산을 맞추고 정수 경계를 수정한다 | 정규근사 |
+| 동질 포아송 과정에서 $N(t)=0$ | 첫 사건이 아직 도착하지 않았다 | 지수분포의 $W>t$ |
+| 동질 포아송 과정에서 $N(t)\ge r$ | $r$번째 사건이 이미 도착하였다 | 감마분포의 $T_r\le t$ |
+
+첫 행은 근사이다. 아래 두 행은 같은 관측 경로에서 정확히 일치하는 사건이다.
+
+## 연습문제
+
+각 절의 앞 두 문제는 기초, 다음 두 문제는 응용, 마지막 두 문제는 심화이다. 계산하기 전에 시간 단위와 모수의 뜻을 적고 답을 얻은 뒤 확률이 어느 구간의 넓이인지 확인하자.
+
+### 1절 · 균일분포와 정규분포
+
+
+::: {.callout-note icon=false}
+## 문제 1-1. 무작위 관측
+
+오전 9시 10분부터 9시 30분까지 한 시점을 균등하게 고른다. 9시 15분부터 9시 23분 사이일 확률과 평균 시각은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+전체 길이는 20분, 관심 구간은 8분이므로 확률은 $8/20=0.4$이다. 시작에서 평균 10분 뒤인 9시 20분이 평균 시각이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-2. 균일분포의 단위
+
+대기시간이 0분에서 6분 사이에 균등하다. 분과 초 단위의 분산을 각각 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+분 단위의 분산은 $6^2/12=3$분 제곱이다. 초로 바꾸면 값이 60배이므로 분산은 $60^2(3)=10800$초 제곱이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-3. 규격 미달
+
+$X\sim N(100,25)$이다. $P(X<90)$과 $P(90<X<110)$을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+표준편차는 5이다. 90과 110의 표준화 값은 각각 $-2,2$이다. 따라서 첫 값은 $\Phi(-2)\approx0.02275$이고 둘째는 $2\Phi(2)-1\approx0.95450$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-4. 하위 분위수
+
+평균 70, 표준편차 8인 정규분포에서 하위 10% 경계를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$P(X\le c)=0.1$을 표준화한다. $(c-70)/8=\Phi^{-1}(0.1)\approx-1.28155$이므로 $c\approx59.75$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-5. 정규근사의 양쪽 경계
+
+$K\sim\operatorname{Bin}(100,0.5)$일 때 $P(45\le K\le55)$를 연속성 수정하여 정규근사하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+평균은 50이고 표준편차는 5이다. 두 끝의 막대를 모두 넣으려면 44.5부터 55.5까지 적분한다. 표준화한 경계가 $-1.1,1.1$이므로 $2\Phi(1.1)-1\approx0.72867$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-6. 정규분포의 네 번째 적률
+
+표준정규 적률생성함수를 전개하여 $E[Z^4]$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$e^{t^2/2}=1+t^2/2+t^4/8+\cdots$이다. 적률생성함수에서 $t^4$의 계수는 $E[Z^4]/4!$이므로 $E[Z^4]=24/8=3$이다. 제4장에서 사용한 정규분포 첨도 3을 얻는다.
+:::
+
+
+### 2절 · 도착시간과 제곱합
+
+
+::: {.callout-note icon=false}
+## 문제 2-1. 첫 주문
+
+시간당 6건인 동질 포아송 과정에서 다음 주문까지 평균 몇 분이 걸리며 10분을 초과할 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+분당 율은 0.1이다. 평균은 $1/0.1=10$분이고 생존확률은 $e^{-0.1(10)}=e^{-1}\approx0.36788$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-2. 모수 읽기
+
+형상 4, 율 2인 감마분포의 척도와 평균, 분산을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+척도는 $1/2$이다. 평균은 $4/2=2$이고 분산은 $4/2^2=1$이다. 척도식으로도 $4(0.5)^2=1$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-3. 추가 대기시간
+
+평균 8분인 지수 대기시간에서 이미 12분을 기다렸다. 앞으로 4분 안에 도착할 확률과 시작부터 센 조건부 평균은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+무기억성에 의해 추가 대기 4분 이내의 확률은 $1-e^{-4/8}\approx0.39347$이다. 시작부터 센 조건부 평균은 $12+8=20$분이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-4. 두 번째 전화
+
+분당 평균 3통인 동질 포아송 과정에서 두 번째 전화가 1분 안에 올 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+두 번째 전화가 오지 못하려면 0통 또는 1통이다. 따라서 $P(T_2\le1)=1-e^{-3}(1+3)\approx0.80085$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-5. 카이제곱과 정규분포
+
+자유도 1인 카이제곱변수 $Y$에 대해 $P(Y\le3.8416)$을 정규분포로 계산하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$Y$는 표준정규변수를 제곱한 것과 분포가 같다. $\sqrt{3.8416}=1.96$이므로 $P(-1.96\le Z\le1.96)=2\Phi(1.96)-1\approx0.95$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-6. 감마분포의 합
+
+독립인 두 감마변수의 형상은 각각 1.5와 2.5이고 율은 모두 3이다. 합의 분포를 구하고 독립과 동일한 율이 쓰이는 위치를 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+독립으로 적률생성함수를 곱한다. 두 함수의 밑이 $3/(3-u)$로 같아 지수를 더하면 $(3/(3-u))^4$이다. 원점 주변에서 유한하므로 합은 형상 4, 율 3인 감마분포이다. 율이 다르면 이 지수 합산이 일반적으로 성립하지 않는다.
+:::
+
+
+### 3절 · 수명과 양수 자료
+
+
+::: {.callout-note icon=false}
+## 문제 3-1. 생존집단
+
+$S(2)=0.8$, $S(5)=0.6$이다. 2년 생존한 부품이 5년까지 생존할 확률과 그 사이에 고장날 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+5년 생존한 제품은 모두 2년 시점에도 작동하였다. 따라서 $P(T>5\mid T>2)=0.6/0.8=0.75$이다. 조건부 고장확률은 $1-0.75=0.25$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-2. 와이블 척도
+
+척도 10년인 와이블분포에서 10년 전에 고장날 확률을 구하라. 형상을 알아야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$F(10)=1-\exp\{-(10/10)^k\}=1-e^{-1}\approx0.63212$이다. 양의 형상 $k$의 값에 관계없이 같은 결과이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-3. 초기 보증 기간
+
+형상 2, 척도 5년인 와이블분포에서 누적 고장률 10%에 해당하는 시점을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$0.9=\exp\{-(t/5)^2\}$에서 $t=5\sqrt{-\log0.9}\approx1.623$년이다. 해당 시점에 생존하는 비율은 90%이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-4. 로그평균의 역변환
+
+$\log X\sim N(\log20,0.25)$이다. $X$의 중앙값, 평균과 20을 넘을 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+로그분산이 0.25이다. 중앙값은 $e^{\log20}=20$, 평균은 $20e^{0.125}\approx22.66$이다. 연속분포에서 이 중앙값 위쪽 확률은 0.5이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-5. 두 제품 중 먼저 고장나는 시간
+
+독립인 두 부품의 수명은 각각 율 0.1과 0.2인 지수분포이다. 어느 하나라도 고장나면 시스템이 멈춘다. 시스템 수명의 분포와 평균을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$T=\min(T_1,T_2)$이다. 시점 $t$까지 작동하려면 두 부품 모두 살아 있어야 한다. 독립이므로 $S_T(t)=e^{-0.1t}e^{-0.2t}=e^{-0.3t}$이다. 따라서 율 0.3인 지수분포이며 평균은 $10/3$ 시간 단위이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-6. 와이블 직선화
+
+와이블 생존함수에 로그를 두 번 적용하여 직선의 기울기로 형상을 구할 수 있음을 보여라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$-\log S(t)=(t/\eta)^k$이므로 $\log[-\log S(t)]=k\log t-k\log\eta$이다. 가로축이 $\log t$이면 기울기는 $k$이다. 경험생존율이 0 또는 1인 점에서는 이 변환이 정의되지 않는다. 직선에 가까운 모양은 적합성을 검토할 단서이다.
+:::
+
+
+### 4절 · 비율과 꼬리
+
+
+::: {.callout-note icon=false}
+## 문제 4-1. 베타 평균과 분산
+
+$P\sim\operatorname{Beta}(2,3)$이다. 평균과 분산을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+평균은 $2/5=0.4$이다. 분산은 $0.4(0.6)/(2+3+1)=0.04$이다. 표준편차는 0.2이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-2. 사전분포 갱신
+
+구매확률의 사전분포가 $\operatorname{Beta}(2,3)$이다. 주어진 구매확률 아래에서 8회 독립 방문 중 5회 구매를 관측하였다. 사후분포와 사후평균을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+성공 5회와 실패 3회를 각각 더한다. 사후분포는 $\operatorname{Beta}(7,6)$이고 사후평균은 $7/13\approx0.53846$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-3. 라플라스 오차
+
+위치 0, 척도 2인 라플라스 오차의 절댓값이 4를 초과할 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+절댓값은 평균 2인 지수분포를 따른다. 두 꼬리를 합친 확률은 $e^{-4/2}=e^{-2}\approx0.13534$이다. 이미 두 방향을 포함하므로 다시 2를 곱하지 않는다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-4. 코시 사분위수
+
+위치 5, 척도 2인 코시분포의 1사분위수와 3사분위수를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+누적분포함수를 풀면 $Q(u)=5+2\tan\{\pi(u-1/2)\}$이다. 두 각도가 $-\pi/4,\pi/4$이므로 분위수는 3과 7이다. 평균이 없어도 사분위범위 4를 정의할 수 있다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-5. 사후평균의 가중치
+
+$n>0$일 때 베타 사전분포와 이항자료에서 사후평균을 사전평균과 표본비율의 가중평균으로 나타내라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$(\alpha+k)/(\alpha+\beta+n)$의 분자를 두 항으로 분리한다. $\frac{\alpha+\beta}{\alpha+\beta+n}\frac{\alpha}{\alpha+\beta}+\frac n{\alpha+\beta+n}\frac kn$이 된다. 두 가중치의 합은 1이고 사전모수를 고정하면 $n$이 커질수록 표본비율의 가중치가 커진다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-6. 코시 꼬리의 적률
+
+표준 코시변수에서 $E[\lvert X\rvert^{1/2}]$와 $E[\lvert X\rvert^{3/2}]$의 존재 여부를 판단하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+0 근처에서는 두 적분 모두 유한하다. 무한대 근처의 적분함수는 각각 $x^{-3/2}$, $x^{-1/2}$에 비례한다. 전자는 적분이 수렴하고 후자는 발산한다. 첫 절대적률보다 낮은 차수의 적률이 존재할 수 있다.
+:::
+
+
+## 종합문제
+
+
+::: {.callout-note icon=false}
+## 종합문제 1. 상담실의 두 시계
+
+분당 두 통인 동질 포아송 과정에서 세 번째 전화가 오기까지 평균 몇 초가 걸리는가? 이미 1분 동안 두 통이 왔을 때 세 번째 전화가 1분 30초 안에 올 조건부확률을 구하라. 첫 1분의 건수를 모를 때와 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$E[T_3]=3/2$분이므로 90초이다. 이미 두 통이 왔으면 다음 30초에 적어도 한 통이 오면 된다. 독립 증분에 의해 확률은 $1-e^{-1}\approx0.63212$이다. 사전 정보가 없으면 1.5분간 평균 3통인 포아송 건수가 3 이상이어야 한다. $1-e^{-3}(1+3+9/2)\approx0.57681$이다. 평균 도착시간까지 실제로 도착할 확률이 반드시 절반은 아니다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 2. 임가의 연간 판매액
+
+가상 조사에서 임가의 30%는 해당 작목의 판매액이 0이다. 판매 임가의 판매액 $X$는 만 원 단위로 $\log X\sim N(\log500,0.36)$이다. 전체 평균, 전체 판매액이 500만 원 이하일 확률, 전체 중앙값을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+판매 임가의 평균은 $500e^{0.18}$이다. 전체 평균은 $350e^{0.18}\approx419.03$만 원이다. 전체 누적확률은 500에서 $0.3+0.7(0.5)=0.65$이다. 전체 중앙값 $m$은 $0.3+0.7\Phi((\log m-\log500)/0.6)=0.5$를 만족한다. 따라서 $m=500\exp\{0.6\Phi^{-1}(2/7)\}$로 약 356.04만 원이다. 판매 임가만의 중앙값 500보다 작다. 무판매와 무응답은 따로 기록해야 한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 3. 구매확률과 첫 구매 대기
+
+균일 사전분포에서 열 번 중 세 번 구매를 관측하였다. 같은 미지의 구매확률 $p$ 아래에서 앞으로 두 방문은 조건부독립이다. 두 번 모두 구매하지 않을 사후예측확률을 구하고 사후평균을 대입한 결과와 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+사후분포는 $\operatorname{Beta}(4,8)$이다. 첫 구매까지 두 번을 초과할 확률은 $E[(1-p)^2\mid K=3]=B(4,10)/B(4,8)=8(9)/(12\cdot13)=6/13\approx0.46154$이다. 사후평균을 먼저 넣으면 $(1-1/3)^2=4/9\approx0.44444$이다. 차이 $2/117$은 $p$의 사후분산이다. 같은 미지의 구매확률을 공유하므로 조건을 없앤 뒤의 두 결과는 독립이 아니다.
+:::
+
+
+## 다음 장으로 · 면적을 알면 매출을 더 정확히 예측할 수 있을까
+
+기초수학에서 다루었던 네 매장을 다시 찾아가자. 면적은 100㎡ 단위이고 매출은 천만 원 단위이다.
+
+| 매장 | 가 | 나 | 다 | 라 |
+|---|---:|---:|---:|---:|
+| 면적 $X$ | 1 | 2 | 2 | 3 |
+| 매출 $Y$ | 2.2 | 3.3 | 3.3 | 5.2 |
+
+네 매장 중 한 곳을 균등하게 뽑는다. 면적을 모른 채 매출을 하나의 수로 예측한다면 제4장의 제곱손실 기준으로 평균 3.5가 최선이다. 그런데 면적이 200㎡라고 알려 주면 후보는 나와 다로 좁혀진다. 두 매장 모두 매출은 3.3이다.
+
+이 네 곳의 기록에서는 면적을 알면 매출을 정확히 맞힐 수 있다. 새로운 매장에서도 그러하다는 보장은 없다. 같은 면적을 가진 매장 사이에 매출 차이가 있다면 얼마나 남을까? 면적과 매출을 따로 나열한 두 분포만으로는 매장별 짝을 알 수 없다. 제7장 ‘결합분포와 조건부기댓값’에서는 두 변수를 함께 관찰하여 얻는 정보의 가치를 계산한다.
+
