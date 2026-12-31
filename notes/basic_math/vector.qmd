@@ -1,14 +1,26 @@
 ---
 title: "수학의 기초 | 4. 벡터"
+subtitle: "자료의 거리와 각도에서 회귀분석의 정사영까지"
 author: "권세혁"
 number-sections: false
 toc: true
 toc-depth: 3
 lang: ko
+from: markdown-smart
 jupyter: python3
 execute:
   echo: false
 ---
+
+“교수님, 회귀직선을 그렸는데 잔차와 직선이 직각을 이루지 않습니다. 어디서 잘못 그린 걸까요?”
+
+제2장에서 구한 회귀직선은 $\hat y=0.5+1.5x$이다. A 매장의 관측점 $(1,2.2)$에서 예측점 $(1,2.0)$으로 선을 그으면 세로선이 된다. 기울기 1.5인 회귀직선과 직각을 이루지 않는다. 그런데 풀이에는 ‘잔차는 설명변수와 직교한다’고 적혀 있다.
+
+이 질문에 답하려면 종이에 그린 점 하나가 무엇을 나타내는지부터 확인해야 한다. 한 점이 한 매장일 수도 있고, 네 매장의 매출을 한꺼번에 나타낼 수도 있다.
+
+::: {.callout-note title="읽는 순서"}
+처음에는 [자료표의 행과 열](#rows), [중심화](#center), [각도와 상관계수](#corr), [두 그림 속의 직각](#fit)을 순서대로 읽자. 자료 분석이 목적이라면 [거리의 단위](#unit)와 [군집화](#cluster)를 함께 살펴본다. 회귀분석을 복습하는 독자는 [변수 추가](#extra)에서 시작해 [종합문제](#review4)를 풀어 보자.
+:::
 
 ::: {.callout-tip icon=false}
 ## 이 장에서 배우는 것
@@ -17,21 +29,21 @@ execute:
 - 내적과 길이로 가중평균, 표준편차, 상관계수를 계산한다.
 - 측정 단위를 바꾸었을 때 가장 가까운 매장과 군집이 달라지는 이유를 설명한다.
 - 제2장에서 편미분으로 구한 회귀직선을 정사영으로 구하고, 잔차가 설명변수와 직교하는 이유를 밝힌다.
+- 새 변수가 기존 변수로 설명되지 않는 방향을 제공하는지, 그 방향이 잔차와 관련되는지 구분한다.
 :::
 
-유통업체 본사가 신규 매장의 비교 대상을 찾고 있다. 어느 매장이 가장 비슷한가? 영업면적과 매출을 함께 비교할 수도 있고, 한 해 동안 매출이 오르내린 모양을 비교할 수도 있다. 첫 질문에서는 두 매장 사이의 거리가, 두 번째 질문에서는 중심화한 매출 벡터 사이의 각도가 중요하다.
-
-| 절 | 기본 수업에서 다룰 질문 | 실습 |
+| 절 | 답할 질문 | 실습 |
 |:----|:------------------------------------------------|----:|
-| 1절 | 여러 개의 수에서 평균과 표준편차를 어떻게 얻는가? | 5문항 |
-| 2절 | 가장 가까운 매장은 측정 단위를 바꾸어도 같은가? | 6문항 |
-| 3절 | 회귀분석에서 왜 직각이 나타나는가? | 5문항 |
+| 1절 | 평균을 빼면 무엇이 남는가? | 6문항 |
+| 2절 | 두 매장이 비슷하다는 말에는 어떤 기준이 필요한가? | 6문항 |
+| 3절 | 회귀분석의 직각은 어디에 있는가? | 6문항 |
+| 4절 | 설명변수를 하나 더 넣으면 무엇을 얻는가? | 6문항 |
 
-각 절은 60분 수업을 기준으로 한다. 외적, 체비쇼프 부등식, 분산투자, 그람–슈미트의 수치 예제와 Python 실습은 복습 자료로도 사용할 수 있다. 매장 자료는 설명을 위해 구성한 가상 자료이다.
+매장 자료는 설명을 위해 구성하였다. 1절의 네 매장을 3절과 4절에서 다시 사용한다. 2절의 거리 비교에는 별도의 자료를 쓴다.
 
 ## 1절 자료를 벡터로 표현하는 방법
 
-### 1.1 한 매장의 특성과 한 변수의 관측값
+### 1.1 한 매장의 특성과 한 변수의 관측값 {#rows}
 
 제1장과 제2장에서 사용한 네 매장의 자료를 다시 펼쳐 보자. $x$는 영업면적을 100㎡ 단위로, $y$는 월매출을 천만 원 단위로 나타낸 값이다.
 
@@ -86,14 +98,15 @@ $$\left(\begin{array}{r} 1 \\ -2 \\ 0 \end{array}\right), \quad \left[\begin{arr
 본문 안에서 가로로 쓸 때는 쉼표로 구분하여 $(1, -2, 0)$처럼 쓰거나, 전치 기호를 붙여 $(1, -2, 0)^T$로 쓴다.
 :::
 
-벡터를 구성하는 각 숫자를 원소(element, entry)라 하고, 원소의 개수를 벡터의 크기 또는 차원(dimension)이라 한다. 원소가 $n$개인 벡터를 $n$-벡터라 부른다. 원소 하나하나는 보통의 숫자, 즉 스칼라(scalar)이다. 원소 $a_i$가 모두 실수($a_i \in \mathbb{R}$)인 $n$-벡터 전체의 집합을 $\mathbb{R}^n$으로 쓰며, $\mathbf{a} \in \mathbb{R}^n$은 "$\mathbf{a}$는 실수 원소 $n$개로 이루어진 벡터"라는 뜻이다. 1-벡터는 숫자 하나와 같은 것으로 본다.
+벡터를 구성하는 각 숫자를 원소(element, entry)라 하고, 원소의 개수를 벡터의 크기 또는 차원(dimension)이라 한다. 원소가 $n$개인 벡터를 $n$-벡터라 부른다. 원소 하나하나는 보통의 숫자, 즉 스칼라(scalar)이다. 원소 $a_i$가 모두 실수($a_i \in \mathbb{R}$)인 $n$-벡터 전체의 집합을 $\mathbb{R}^n$으로 쓰며, $\mathbf{a} \in \mathbb{R}^n$은 “$\mathbf{a}$는 실수 원소 $n$개로 이루어진 벡터”라는 뜻이다. 1-벡터는 숫자 하나와 같은 것으로 본다.
 
-- 벡터는 굵은 소문자 $\mathbf{a}, \mathbf{x}$로 쓰고, 혼동이 없으면 그냥 $a, x$로 쓰기도 한다. 크기를 밝힐 때는 $\mathbf{a}_n$처럼 쓴다.
+- 벡터는 굵은 소문자 $\mathbf{a}, \mathbf{x}$로 쓰고, 혼동이 없으면 그냥 $a, x$로 쓰기도 한다. 성분이 $n$개인 실수 벡터는 $\mathbf a\in\mathbb R^n$으로 표시한다.
 - $\mathbf{a}$의 $i$번째 원소는 $a_i$로 쓴다.
 - $\mathbf{a}^T$는 열벡터를 가로로 눕힌 행벡터이다(전치, transpose).
 - 두 벡터 $\mathbf{a}, \mathbf{b}$가 같다는 것은 (1) 크기가 같고 (2) 대응하는 모든 원소가 같다($a_i = b_i$)는 뜻이다.
 
 #### 특수한 벡터
+
 
 :::: {.columns}
 ::: {.column width="26%"}
@@ -123,13 +136,13 @@ $$\mathbf{1} = \left[\begin{array}{r} 1 \\ 1 \\ 1 \end{array}\right]$$
 :::
 ::::
 
-길이가 1인 벡터를 단위벡터라 하며 표준기저벡터는 그중 한 예이다. 이 세 종류의 벡터는 계산의 '도구'로 자주 쓰인다. 표준기저벡터와의 내적 $\mathbf{e}_i^T\mathbf{x} = x_i$는 $i$번째 원소를 골라내고, 일벡터와의 내적 $\mathbf{1}^T\mathbf{x} = x_1 + \cdots + x_n$은 원소를 모두 더한다. 따라서 표본평균은 $\bar{x} = \frac{1}{n}\mathbf{1}^T\mathbf{x}$로 간단히 쓸 수 있다. 회귀분석의 설계행렬 첫 열에 들어가는 1들도 일벡터이며, 절편 $\beta_0$를 추정하는 역할을 한다.
+길이가 1인 벡터를 단위벡터라 하며 표준기저벡터는 그중 한 예이다. 이 세 종류의 벡터는 계산의 ‘도구’로 자주 쓰인다. 표준기저벡터와의 내적 $\mathbf{e}_i^T\mathbf{x} = x_i$는 $i$번째 원소를 골라내고, 일벡터와의 내적 $\mathbf{1}^T\mathbf{x} = x_1 + \cdots + x_n$은 원소를 모두 더한다. 따라서 표본평균은 $\bar{x} = \frac{1}{n}\mathbf{1}^T\mathbf{x}$로 간단히 쓸 수 있다. 회귀분석의 설계행렬 첫 열에 들어가는 1들도 일벡터이며, 절편 $\beta_0$를 추정하는 역할을 한다.
 
 이 장에서는 벡터를 가로로 나열해도 별도 설명이 없으면 열벡터로 간주한다. 성분의 개수와 기하학적 길이는 구별한다. 예를 들어 $(3,4)$는 두 성분으로 이루어지고 길이는 5이다. 자료를 같은 순서로 기록하는 것도 중요하다. 매출 열만 정렬하고 면적 열을 그대로 두면 각 열의 평균은 변하지 않아도 상관계수와 회귀식은 바뀔 수 있다.
 
 #### 희소성 (Sparsity)
 
-원소 대부분이 0인 벡터를 희소(sparse) 벡터라 한다. $n$-벡터 $\mathbf{a}$에서 0이 아닌 원소의 개수를 $nnz(\mathbf{a})$로 쓴다. 단위벡터는 0이 아닌 원소가 하나뿐이고, 영벡터는 하나도 없으므로 둘 다 희소하다. 온라인 쇼핑몰의 '고객 × 상품' 구매 기록, 문서의 단어 빈도 벡터처럼 실제 대용량 자료는 대부분 희소하며, 0을 저장하지 않는 희소행렬 형식으로 다룬다.
+원소 대부분이 0인 벡터를 희소(sparse) 벡터라 한다. $n$-벡터 $\mathbf{a}$에서 0이 아닌 원소의 개수를 $nnz(\mathbf{a})$로 쓴다. 단위벡터는 0이 아닌 원소가 하나뿐이고, 영벡터는 하나도 없으므로 둘 다 희소하다. 온라인 쇼핑몰의 ‘고객 × 상품’ 구매 기록, 문서의 단어 빈도 벡터처럼 실제 대용량 자료는 대부분 희소하며, 0을 저장하지 않는 희소행렬 형식으로 다룬다.
 
 #### 색상과 이미지
 
@@ -143,7 +156,7 @@ $$\mathbf{1} = \left[\begin{array}{r} 1 \\ 1 \\ 1 \end{array}\right]$$
 
 $$\left[\begin{array}{r} 1 \\ -2 \\ 0 \end{array}\right] + \left[\begin{array}{r} 1 \\ 2 \\ 3 \end{array}\right] = \left[\begin{array}{r} 2 \\ 0 \\ 3 \end{array}\right], \qquad \left[\begin{array}{r} 1 \\ -2 \\ 0 \end{array}\right] - \left[\begin{array}{r} 1 \\ 2 \\ 3 \end{array}\right] = \left[\begin{array}{r} 0 \\ -4 \\ -3 \end{array}\right]$$
 
-그림으로 보면 덧셈은 화살표를 꼬리에 머리를 이어 붙이는 것이고, 뺄셈 $\mathbf{a} - \mathbf{b}$는 $\mathbf{b}$의 끝에서 $\mathbf{a}$의 끝으로 향하는 화살표이다. 뺄셈 벡터의 길이가 곧 두 점 사이의 거리라는 점은 뒤의 '벡터 간 거리'에서 다시 쓰인다.
+그림으로 보면 덧셈은 화살표를 꼬리에 머리를 이어 붙이는 것이고, 뺄셈 $\mathbf{a} - \mathbf{b}$는 $\mathbf{b}$의 끝에서 $\mathbf{a}$의 끝으로 향하는 화살표이다. 뺄셈 벡터의 길이가 곧 두 점 사이의 거리라는 점은 뒤의 ‘벡터 간 거리’에서 다시 쓰인다.
 
 ```{python}
 #| fig-cap: "덧셈은 두 이동을 잇는 과정이다. 뺄셈은 한 점에서 다른 점까지의 이동을 나타낸다."
@@ -304,7 +317,7 @@ $n$-벡터 $\mathbf{a}$를 하나 정해 두고 $f(\mathbf{x}) = \mathbf{a}^T\ma
 
 $$f(\mathbf{x}) = f(x_1\mathbf{e}_1 + \cdots + x_n\mathbf{e}_n) = x_1 f(\mathbf{e}_1) + \cdots + x_n f(\mathbf{e}_n) = \mathbf{a}^T\mathbf{x}, \qquad \mathbf{a} = (f(\mathbf{e}_1), \ldots, f(\mathbf{e}_n))$$
 
-이다. 선형함수는 각 변수에 '가중치'를 곱해 더하는 함수이고, 그 가중치가 $\mathbf{a}$이다.
+이다. 선형함수는 각 변수에 ‘가중치’를 곱해 더하는 함수이고, 그 가중치가 $\mathbf{a}$이다.
 
 #### 아핀 함수
 
@@ -348,11 +361,11 @@ $p$개 예측변수 $\mathbf{x} = (x_1, \ldots, x_p)$, 회귀계수 $\mathbf{b} 
 
 $$\hat{y} = \tilde{\mathbf{x}}^T\tilde{\mathbf{b}}$$
 
-$N$개 관측치의 확장 벡터 $\tilde{\mathbf{x}}_1^T, \ldots, \tilde{\mathbf{x}}_N^T$를 행으로 쌓은 $N \times (p+1)$ 설계행렬 $X$와 반응 벡터 $\mathbf{y}$에 대하여 설계행렬의 열들이 선형독립이면 OLS 추정치는 $\hat{\tilde{\mathbf{b}}} = (X^T X)^{-1} X^T \mathbf{y}$이다. 이 식의 의미는 다음 장(행렬)과 이 장의 '정사영'에서 설명한다.
+$N$개 관측치의 확장 벡터 $\tilde{\mathbf{x}}_1^T, \ldots, \tilde{\mathbf{x}}_N^T$를 행으로 쌓은 $N \times (p+1)$ 설계행렬 $X$와 반응 벡터 $\mathbf{y}$에 대하여 설계행렬의 열들이 선형독립이면 OLS 추정치는 $\hat{\tilde{\mathbf{b}}} = (X^T X)^{-1} X^T \mathbf{y}$이다. 이 식의 의미는 다음 장(행렬)과 이 장의 ‘정사영’에서 설명한다.
 
-### 1.5 중심화와 벡터의 길이로 구하는 표준편차
+### 1.5 중심화와 벡터의 길이로 구하는 표준편차 {#center}
 
-벡터의 '크기'를 하나의 숫자로 나타낸 것이 노름이다. 가장 흔한 것은 원점에서 그 점까지의 직선거리인 유클리드 노름이다.
+벡터의 ‘크기’를 하나의 숫자로 나타낸 것이 노름이다. 가장 흔한 것은 원점에서 그 점까지의 직선거리인 유클리드 노름이다.
 
 ::: {.callout-note}
 **유클리드 노름 (Euclidean Norm)**
@@ -370,7 +383,7 @@ $$\left\|\left[\begin{array}{r} 0 \\ -1 \\ 1 \end{array}\right]\right\| = \sqrt{
 
 노름을 계산할 때는 각 원소를 제곱해 더한 뒤 제곱근을 취한다. 제곱을 하므로 음수 원소도 크기에 양수로 기여하고, 큰 원소일수록 더 크게 기여한다. 예를 들어 $(1, 1, 1, 1)$과 $(2, 0, 0, 0)$은 원소의 절댓값 합은 4와 2로 다르지만 노름은 둘 다 2이다.
 
-노름의 성질 — 어떤 함수가 '크기'라 불리려면 다음을 만족해야 한다.
+노름의 성질 — 어떤 함수가 ‘크기’라 불리려면 다음을 만족해야 한다.
 
 | 성질 | 수식 | 의미 |
 |------|------|------|
@@ -382,13 +395,13 @@ $$\left\|\left[\begin{array}{r} 0 \\ -1 \\ 1 \end{array}\right]\right\| = \sqrt{
 
 $$rms(\mathbf{x}) = \frac{\|\mathbf{x}\|}{\sqrt{n}} = \sqrt{\frac{1}{n}\sum_{i=1}^n x_i^2}$$
 
-RMS는 원소의 '전형적인 크기'를 나타낸다. 모든 원소가 $c$이면 $rms = |c|$이다. 예측오차 벡터의 RMS가 바로 머신러닝에서 쓰는 RMSE이다.
+RMS는 원소의 ‘전형적인 크기’를 나타낸다. 모든 원소가 $c$이면 $rms = |c|$이다. 예측오차 벡터의 RMS가 바로 머신러닝에서 쓰는 RMSE이다.
 
 #### 두 벡터 합의 노름
 
 $$\|\mathbf{x} + \mathbf{y}\|^2 = (\mathbf{x} + \mathbf{y})^T(\mathbf{x} + \mathbf{y}) = \|\mathbf{x}\|^2 + 2\mathbf{x}^T\mathbf{y} + \|\mathbf{y}\|^2$$
 
-$(a + b)^2 = a^2 + 2ab + b^2$와 같은 모양이며, 가운데 항이 내적이다. 뒤에서 이 식이 '분산의 합 공식'으로 다시 등장한다.
+$(a + b)^2 = a^2 + 2ab + b^2$와 같은 모양이며, 가운데 항이 내적이다. 뒤에서 이 식이 ‘분산의 합 공식’으로 다시 등장한다.
 
 예를 들어 $\mathbf{x} = (1, 2)$, $\mathbf{y} = (3, 1)$이면 $\mathbf{x} + \mathbf{y} = (4, 3)$이므로 $\|\mathbf{x} + \mathbf{y}\|^2 = 25$이다. 공식으로는 $\|\mathbf{x}\|^2 + 2\mathbf{x}^T\mathbf{y} + \|\mathbf{y}\|^2 = 5 + 2 \times 5 + 10 = 25$로 같다. 내적이 0인 두 벡터(예: $(3, 0)$과 $(0, 4)$)라면 가운데 항이 사라져 $\|\mathbf{x} + \mathbf{y}\|^2 = 9 + 16 = 25$, 즉 피타고라스 정리 $3^2 + 4^2 = 5^2$이 된다.
 
@@ -399,7 +412,7 @@ $n$-벡터 $\mathbf{x}$의 평균은 $avg(\mathbf{x}) = \bar{x} = \frac{1}{n}\ma
 
 $$\tilde{\mathbf{x}} = \mathbf{x} - avg(\mathbf{x})\,\mathbf{1}_n = (x_1 - \bar{x},\; x_2 - \bar{x},\; \ldots,\; x_n - \bar{x})$$
 
-각 원소에서 평균을 뺀 벡터로, 원소가 '평균보다 얼마나 크고 작은가'를 나타낸다. 항상 $avg(\tilde{\mathbf{x}}) = 0$, 즉 $\mathbf{1}^T\tilde{\mathbf{x}} = 0$이다.
+각 원소에서 평균을 뺀 벡터로, 원소가 ‘평균보다 얼마나 크고 작은가’를 나타낸다. 항상 $avg(\tilde{\mathbf{x}}) = 0$, 즉 $\mathbf{1}^T\tilde{\mathbf{x}} = 0$이다.
 :::
 
 매장 월매출의 평균은 3.5이다. 각각의 매출에서 3.5를 빼면 $\tilde{\mathbf y}=(-1.3,-0.2,-0.2,1.7)^T$이다. 편차를 모두 더하면 0이 되므로 단순한 합으로는 차이가 큰지 알기 어렵다. 각 편차를 제곱하여 더하면 길이의 제곱이 된다.
@@ -412,6 +425,52 @@ $$\|\tilde{\mathbf y}\|^2=1.69+0.04+0.04+2.89=4.66.$$
 | 독립·동일분포 표본에서 통상 쓰는 표본표준편차 | $\sqrt{4.66/3}$ | 약 1,246만 원 |
 
 표본평균을 구한 뒤 네 편차 중 세 개를 알면 마지막 하나는 합이 0이라는 조건으로 정해진다. 이 때문에 중심화한 자료에는 자유도 3이 남는다. $n-1$로 나눈 표본분산은 모분산의 불편추정량이다. 제곱근을 취한 표본표준편차까지 불편하다는 뜻은 아니다. 아래에서 $std$는 기술통계량으로 분모 $n$을 사용한다.
+
+#### 직접 확인하기 · 기준점을 어디에 놓을까?
+
+매출에서 같은 값 $c$를 빼면 두 매장의 차이는 그대로이다. 그런데 네 편차의 제곱합은 달라진다. 기준값을 3.3, 3.5, 3.7 순으로 옮겨 보자. 막대의 높이는 각 매장의 매출에서 기준값을 뺀 결과이다.
+
+```{=html}
+<div class="experiment" data-kind="center" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">기준 매출 c (천만 원)　<output>3.3</output><input type="range" min="2" max="5" step="0.1" value="3.3" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="기준 매출 c (천만 원)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+let y=[2.2,3.3,3.3,5.2],Y=a=>136-22*a;line(35,136,465,136);
+y.forEach((a,i)=>{let x=90+i*106,z=a-v,c=z>=0?g:r;line(x,136,x,Y(z),c,17);txt(x,Y(z)+(z>=0?-10:22),z.toFixed(1),c);txt(x,235,'ABCD'[i])});
+msg='편차합 '+(14-4*v).toFixed(1)+' · 제곱합 '+y.reduce((a,t)=>a+(t-v)**2,0).toFixed(2)+' · 두 끝 매장의 차이 3.0';
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+$\mathbf y-c\mathbf1=(\mathbf y-3.5\mathbf1)+(3.5-c)\mathbf1$이다. 첫 벡터의 성분 합은 0이다. 따라서 제곱을 전개하면 교차항이 사라져
+
+$$\|\mathbf y-c\mathbf1\|^2=4.66+4(3.5-c)^2.$$
+
+3.3과 3.7에서 각각 4.82이고 3.5에서 4.66이다. 제1장에서 완전제곱식으로, 제2장에서 미분으로 구한 평균을 여기서는 두 직교하는 방향으로 나누어 얻었다.
+
+::: {.callout-note collapse="true" title="학생의 질문 · 영벡터와 일벡터, 단위벡터는 어떻게 다른가?"}
+네 성분이 모두 0이면 길이가 0이다. 네 성분이 모두 1이면 길이는 2이다. 두 번째 벡터를 2로 나누면 길이 1인 단위벡터가 된다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 평균을 빼면 정보가 사라지는가?"}
+편차만 남겨 두면 원래 수준을 복원할 수 없다. 평균을 함께 저장하면 각 편차에 평균을 더해 원자료를 정확히 되찾는다.
+:::
+
 
 ```{python}
 #| fig-cap: "평균을 빼면 기준선이 0으로 이동한다. 매장 사이의 차이는 그대로이다."
@@ -540,13 +599,25 @@ $rms(\mathbf{x})^2 = \frac{1}{8}(4 + 16 + 16 + 16 + 25 + 25 + 49 + 81) = \frac{2
 $(1,2.5)(0.5,1.5)^T=4.25$이므로 4,250만 원이다. ㎡ 단위에서는 $(1,250)(0.5,0.015)^T=4.25$이다.
 :::
 
+
+::: {.callout-note icon=false}
+## 문제 1-6. 짝이 바뀐 자료
+
+면적 순서는 그대로 두고 A와 D의 매출만 맞바꾸었다. 매출 평균과 표준편차, 면적과 매출의 중심화 내적은 어떻게 달라지는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+매출값의 순서만 바뀌었으므로 평균과 표준편차는 같다. 면적 편차가 $(-1,0,0,1)$이므로 내적은 D의 매출에서 A의 매출을 뺀 값이다. 3에서 −3으로 바뀐다. 두 열을 정렬할 때에는 매장 식별자를 기준으로 행 전체를 함께 옮겨야 한다.
+:::
+
+
 ## 2절 거리와 각도로 읽는 자료의 유사성
 
 ### 2.1 유클리드 거리와 맨해튼 거리
 
 #### 노름의 종류
 
-'크기'를 재는 방법은 하나가 아니다. 대표적인 세 가지는 다음과 같다.
+‘크기’를 재는 방법은 하나가 아니다. 대표적인 세 가지는 다음과 같다.
 
 | 노름 | 정의 | 특징 |
 |------|------|------|
@@ -576,7 +647,7 @@ $\mathbf{a} - \mathbf{b} = (-1, 1, 0)$이므로 $dist(\mathbf{a}, \mathbf{b}) = 
 
 $$\|\mathbf{a} - \mathbf{c}\| \leq \|\mathbf{a} - \mathbf{b}\| + \|\mathbf{b} - \mathbf{c}\|$$
 
-$\mathbf{a}$에서 $\mathbf{c}$로 곧장 가는 거리는 $\mathbf{b}$를 거쳐 가는 거리보다 길 수 없다. 노름의 삼각 부등식 $\|\mathbf{x} + \mathbf{y}\| \leq \|\mathbf{x}\| + \|\mathbf{y}\|$에 $\mathbf{x} = \mathbf{a} - \mathbf{b}$, $\mathbf{y} = \mathbf{b} - \mathbf{c}$를 넣은 것이다. 양변을 제곱한 $\|\mathbf{x} + \mathbf{y}\|^2 \leq (\|\mathbf{x}\| + \|\mathbf{y}\|)^2$도 같은 내용이며, 앞의 '두 벡터 합의 노름' 공식과 Cauchy-Schwarz 부등식 $\mathbf{x}^T\mathbf{y} \leq \|\mathbf{x}\|\|\mathbf{y}\|$로 증명된다.
+$\mathbf{a}$에서 $\mathbf{c}$로 곧장 가는 거리는 $\mathbf{b}$를 거쳐 가는 거리보다 길 수 없다. 노름의 삼각 부등식 $\|\mathbf{x} + \mathbf{y}\| \leq \|\mathbf{x}\| + \|\mathbf{y}\|$에 $\mathbf{x} = \mathbf{a} - \mathbf{b}$, $\mathbf{y} = \mathbf{b} - \mathbf{c}$를 넣은 것이다. 양변을 제곱한 $\|\mathbf{x} + \mathbf{y}\|^2 \leq (\|\mathbf{x}\| + \|\mathbf{y}\|)^2$도 같은 내용이며, 앞의 ‘두 벡터 합의 노름’ 공식과 Cauchy-Schwarz 부등식 $\mathbf{x}^T\mathbf{y} \leq \|\mathbf{x}\|\|\mathbf{y}\|$로 증명된다.
 
 #### 맨해튼 거리 (Manhattan Distance)
 
@@ -616,7 +687,7 @@ fig.tight_layout()
 plt.show()
 ```
 
-### 2.2 측정 단위가 바꾸는 최근접 이웃
+### 2.2 측정 단위가 바꾸는 최근접 이웃 {#unit}
 
 한 체인점의 점장에게 비교 대상이 될 매장 한 곳을 추천하려 한다. A, B, C의 영업면적과 재구매율을 다음과 같이 관측하였다. 이 예시는 1절과 다른 매장 자료이다.
 
@@ -656,6 +727,43 @@ for ax in (a,b):
 fig.tight_layout()
 plt.show()
 ```
+
+#### 직접 확인하기 · 어느 지점에서 추천이 바뀌는가?
+
+면적 차이에 곱하는 수를 $s$라고 하자. ㎡ 단위이면 1, 100㎡ 단위이면 0.01이다. 두 거리의 제곱은 $25s^2+100$과 $400s^2+1$이다.
+
+```{=html}
+<div class="experiment" data-kind="distance" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">면적 차이의 배율 s　<output>1</output><input type="range" min="0.01" max="1" step="0.01" value="1" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="면적 차이의 배율 s에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+let b=Math.hypot(5*v,10),c=Math.hypot(20*v,1);
+[b,c].forEach((a,i)=>{let y=80+84*i;txt(44,y+5,i?'A–C':'A–B');line(79,y,79+16*a,y,i?r:g,23);txt(109+16*a,y+5,a.toFixed(2))});txt(250,28,'A와의 거리');
+msg='가까운 매장 '+(b<c?'B':'C')+' · 면적 차이의 제곱에 붙는 가중치 '+(v*v).toFixed(4);
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+같은 거리가 되는 곳은 $375s^2=99$, 즉 $s\approx0.514$이다. 0.51과 0.52에서 추천을 비교해 보자. 자료에 있던 수를 바꾸지 않아도 ‘가깝다’는 판단은 달라진다.
+
+::: {.callout-note collapse="true" title="학생의 질문 · 표준화하면 모든 변수가 똑같이 중요한가?"}
+표준화는 각 열의 산포를 맞춘다. 비슷한 내용을 담은 열을 두 번 넣으면 그 특성은 거리 제곱에 두 번 반영된다. 변수의 중복성과 분석 목적을 따로 검토해야 한다.
+:::
+
 
 ### 2.3 표준화 전후의 매장 군집 비교
 
@@ -711,7 +819,7 @@ plt.show()
 
 표준화는 단위의 영향을 줄이지만 두 특성의 경영상 중요성이 같다는 근거를 제공하지는 않는다. 분산이 0인 변수는 표준화할 수 없으며, 예측 목적이라면 훈련자료에서 구한 평균과 표준편차를 새 자료에도 적용한다.
 
-### 2.4 평균벡터와 K-평균 군집화
+### 2.4 평균벡터와 K-평균 군집화 {#cluster}
 
 $N$개 개체 $\mathbf{x}_1, \ldots, \mathbf{x}_N$을 $k$개 군집으로 나눌 때, 개체 $i$가 속한 군집 번호를 $c_i \in \{1, \ldots, k\}$, 군집 $j$에 속한 개체들의 집합을 $G_j = \{i \mid c_i = j\}$라 하자. 각 군집은 하나의 대표벡터 $\mathbf{z}_j$로 요약된다. 좋은 군집화라면 각 개체는 자기 군집의 대표벡터에 가장 가까워야 한다.
 
@@ -727,7 +835,7 @@ $J^{clust}$가 작을수록 개체들이 대표벡터 주위에 촘촘히 모여
 
 #### 최적 군집화는 왜 어려운가
 
-$N$개 개체를 $k$개 군집으로 나누는 방법의 수는 대략 $k^N / k!$로, $N = 100$, $k = 3$만 되어도 약 $10^{47}$ 가지나 된다. 모든 경우를 따져 보는 것은 불가능하므로, 최적은 보장하지 못해도 빠르게 좋은 해를 찾는 k-평균 알고리즘을 쓴다.
+$N$개 개체를 $k$개 군집으로 나누는 방법의 수는 대략 $k^N / k!$로, $N = 100$, $k = 3$만 되어도 약 $10^{47}$ 가지나 된다. 전수 비교에는 계산량이 너무 많으므로, 최적은 보장하지 못해도 빠르게 좋은 해를 찾는 k-평균 알고리즘을 쓴다.
 
 #### K-평균 알고리즘
 
@@ -797,7 +905,7 @@ plt.show()
 | 수렴 조건 | 할당이 더 이상 바뀌지 않으면(또는 $J^{clust}$ 감소가 아주 작으면) 멈춘다 |
 | 초기값 의존성 | 국소 최적해에 빠질 수 있으므로 초기값을 바꿔 여러 번 실행하고 $J^{clust}$가 가장 작은 결과를 고른다(k-means++ 초기화가 표준) |
 | $k$ 결정 | $k$별 $J^{clust}$를 그려 감소가 꺾이는 지점을 고르는 엘보(Elbow) 방법, 실루엣 계수 등을 쓴다 |
-| 대표벡터 해석 | 대표벡터(평균)의 변수값을 보고 군집에 이름을 붙인다(예: '고소득·저빈도 고객') |
+| 대표벡터 해석 | 대표벡터(평균)의 변수값을 보고 군집에 이름을 붙인다(예: ‘고소득·저빈도 고객’) |
 | 변수 척도 | 측정 단위와 분석 목적을 고려하여 표준화 여부를 결정한다 |
 
 #### 응용 · 영수증 손글씨 숫자 군집화
@@ -886,7 +994,7 @@ $\mathbf{A} = (1, 2, 3)$, $\mathbf{B} = (4, 5, 6)$일 때
 
 - 코사인 유사도는 방향만 본다. 벡터에 양수를 곱해도 값이 변하지 않는다($\cos(\mathbf{a}, 2\mathbf{b}) = \cos(\mathbf{a}, \mathbf{b})$).
 - 유클리드 거리는 방향과 크기를 모두 본다.
-- 그래서 문서 검색, 추천 시스템, 임베딩 비교처럼 '크기(문서 길이, 활동량)'를 무시하고 '취향·구성'을 비교할 때는 코사인 유사도를, 키·몸무게처럼 크기 자체가 의미 있을 때는 거리를 쓴다.
+- 그래서 문서 검색, 추천 시스템, 임베딩 비교처럼 ‘크기(문서 길이, 활동량)’를 무시하고 ‘취향·구성’을 비교할 때는 코사인 유사도를, 키·몸무게처럼 크기 자체가 의미 있을 때는 거리를 쓴다.
 
 #### 각도의 종류
 
@@ -930,7 +1038,7 @@ fig.tight_layout()
 plt.show()
 ```
 
-### 2.6 중심화한 벡터의 각도와 피어슨 상관계수
+### 2.6 중심화한 벡터의 각도와 피어슨 상관계수 {#corr}
 
 ::: {.callout-note}
 **상관계수 (Correlation Coefficient)**
@@ -953,7 +1061,7 @@ $$\rho = \frac{\tilde{\mathbf{a}}^T\tilde{\mathbf{b}}}{\|\tilde{\mathbf{a}}\|\,\
 | 무상관 | $\rho = 0$: 중심화 벡터가 직교, $cov(\mathbf{a}, \mathbf{b}) = 0$ |
 
 ::: {.callout-warning title="무상관 ≠ 독립"}
-$\rho = 0$은 직선 관계가 없다는 뜻일 뿐, 두 변수가 무관하다는 뜻이 아니다. 예를 들어 $\mathbf{a} = (-2, -1, 0, 1, 2)$, $\mathbf{b} = \mathbf{a}^2 = (4, 1, 0, 1, 4)$이면 $\mathbf{b}$는 $\mathbf{a}$로 완전히 결정되지만 $\rho = 0$이다. 독립이면 무상관이지만, 무상관이라고 독립인 것은 아니다.
+$\rho = 0$은 직선 관계가 없다는 뜻일 뿐, 두 변수가 무관하다는 뜻이 아니다. 예를 들어 $\mathbf{a} = (-2, -1, 0, 1, 2)$, $\mathbf{b} = \mathbf{a}^2 = (4, 1, 0, 1, 4)$이면 $\mathbf{b}$는 $\mathbf{a}$로 완전히 결정되지만 $\rho = 0$이다. 두 변수의 분산이 유한하고 양수일 때 독립이면 무상관이지만, 무상관이라고 독립인 것은 아니다.
 :::
 
 네 매장의 중심화한 면적과 매출은 $\tilde{\mathbf x}=(-1,0,0,1)^T$, $\tilde{\mathbf y}=(-1.3,-0.2,-0.2,1.7)^T$이다. 내적은 $1.3+1.7=3$이다. 이 두 벡터의 길이는 각각 $\sqrt2$와 $\sqrt{4.66}$이므로
@@ -962,9 +1070,46 @@ $$r=\frac{3}{\sqrt{2}\sqrt{4.66}}\approx0.983.$$
 
 네 매장에 대한 표본상관계수는 $r$로 쓴다. 표본공분산과 표본표준편차에 같은 분모 $n-1$을 사용하면 분자와 분모에서 약분되어 같은 값이 된다. 어느 한 열이 상수이면 중심화한 길이가 0이어서 상관계수는 정의되지 않는다. 네 매장에서 얻은 높은 상관만으로 매장 확장의 인과효과를 판단할 수는 없다.
 
+#### 직접 확인하기 · 상관계수의 부호는 어디로 갔는가?
+
+두 열에서 각각 평균을 빼고 길이로 나누자. 아래 두 선분은 이렇게 만든 두 벡터가 놓이는 평면을 그린 것이다. 초록색 선분은 오른쪽을 향한다. 주황색 선분을 회전시켜 30도와 150도를 비교한다.
+
+```{=html}
+<div class="experiment" data-kind="angle" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">중심화한 두 벡터 사이의 각도(도)　<output>30</output><input type="range" min="0" max="180" step="1" value="30" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="중심화한 두 벡터 사이의 각도(도)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+const t=v*Math.PI/180,x=238+163*Math.cos(t),y=206-163*Math.sin(t);
+line(45,206,445,206);line(238,206,401,206,g,5);line(238,206,x,y,r,4);dot(x,y,r);dot(401,206,g);line(x,y,x,206,gray,2);txt(240,234,'두 중심화 벡터의 길이를 각각 1로 맞춘 경우');
+msg='상관계수 '+Math.cos(t).toFixed(3)+' · 결정계수 '+(Math.cos(t)**2).toFixed(3)+' · 절편 포함 단순회귀';
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+두 각의 코사인은 각각 $\sqrt3/2$와 $-\sqrt3/2$이다. 부호가 달라도 제곱하면 모두 0.75이다. 설명된 변동의 비율만 보고 증가 관계인지 감소 관계인지 판단할 수 없는 이유이다.
+
+::: {.callout-note collapse="true" title="학생의 질문 · 왜 원래 매출 벡터로 각도를 재면 안 되는가?"}
+$(1,2,3)$과 $(101,102,103)$은 차이가 언제나 100이지만 원점에서 보면 방향이 다르다. 평균을 빼면 둘 다 $(-1,0,1)$이 된다. 수준을 포함한 유사도와 평균 주변의 동행 정도는 서로 다른 질문이다.
+:::
+
+
 #### 두 벡터 합의 분산
 
-'두 벡터 합의 노름' 공식을 중심화 벡터에 적용하고 $n$으로 나누면 분산의 합 공식이 된다.
+‘두 벡터 합의 노름’ 공식을 중심화 벡터에 적용하고 $n$으로 나누면 분산의 합 공식이 된다.
 
 $$var(\mathbf{a} + \mathbf{b}) = var(\mathbf{a}) + 2\rho\, std(\mathbf{a})\, std(\mathbf{b}) + var(\mathbf{b})$$
 
@@ -986,7 +1131,7 @@ $$var(\mathbf{a} + \mathbf{b}) = var(\mathbf{a}) + 2\rho\, std(\mathbf{a})\, std
 | $\rho = 0$ | $std(\mathbf{c}) = \sigma/\sqrt{2} \approx 0.71\sigma$ |
 | $\rho = -1$ | $std(\mathbf{c}) = 0$ — 위험이 완전히 상쇄 (완전 헤징) |
 
-각 자산의 기대수익률과 투자 비중을 고정하면 상관계수가 낮아질수록 포트폴리오의 분산이 작아진다. "달걀을 한 바구니에 담지 말라"는 격언의 수학적 근거이며, 상관이 낮은(또는 음의 상관인) 자산을 섞을수록 효과가 크다. 
+각 자산의 기대수익률과 투자 비중을 고정하면 상관계수가 낮아질수록 포트폴리오의 분산이 작아진다. “달걀을 한 바구니에 담지 말라”는 격언의 수학적 근거이며, 상관이 낮은(또는 음의 상관인) 자산을 섞을수록 효과가 크다. 
 
 ### 2.7 실습문제와 풀이
 
@@ -1061,7 +1206,7 @@ $std(\mathbf{c}) = \sigma\sqrt{(1 + \rho)/2}$이므로
 
 ::: {.callout-note icon=false}
 ## 문제 2-5. [Python 실습] k-means를 직접 구현하기
-세 군집에서 80개씩 뽑은 240개의 2차원 자료에 대해, 라이브러리 없이 NumPy만으로 k-평균 알고리즘($k = 3$)을 구현하라. 반복마다 목적함수 $J^{clust}$를 출력하고, 최종 대표벡터와 군집 크기를 확인한다.
+세 군집에서 80개씩 뽑은 240개의 2차원 자료에 대해, 전용 군집화 함수 없이 NumPy만으로 k-평균 알고리즘($k = 3$)을 구현하라. 반복마다 목적함수 $J^{clust}$를 출력하고, 최종 대표벡터와 군집 크기를 확인한다.
 :::
 
 ::: {.callout-tip .solution collapse="true"}
@@ -1162,7 +1307,7 @@ plt.show()
 
 ### 3.2 선형독립과 기저
 
-여러 벡터가 있을 때, 그중 어떤 벡터가 나머지 벡터들의 선형결합으로 만들어진다면 그 벡터는 '새로운 정보'를 주지 않는다. 이런 중복이 있는지를 따지는 개념이 선형종속·선형독립이다. 회귀분석에서 설명변수들 사이에 이런 중복이 있으면 계수를 추정할 수 없는데, 이것이 다중공선성 문제이다.
+여러 벡터가 있을 때, 그중 어떤 벡터가 나머지 벡터들의 선형결합으로 만들어진다면 그 벡터는 ‘새로운 정보’를 주지 않는다. 이런 중복이 있는지를 따지는 개념이 선형종속·선형독립이다. 회귀분석에서 설명변수들 사이에 이런 중복이 있으면 계수를 추정할 수 없는데, 이것이 다중공선성 문제이다.
 
 #### 선형종속 (Linear Dependence)
 
@@ -1189,7 +1334,7 @@ $-2\mathbf{x}_1 + \mathbf{x}_2 - \mathbf{x}_3 = (0 + 1 - 1,\; 2 - 2 - 0,\; -2 + 
 :::
 
 ::: {.callout-tip title="회귀분석의 예: 가변수 함정"}
-판매경로가 온라인과 오프라인 둘뿐일 때 두 경로의 지시변수를 둘 다 넣고 절편도 포함하면, 온라인 열 + 오프라인 열 = 일벡터(절편 열)가 되어 선형종속이다. 그래서 범주가 $k$개이면 가변수는 $k-1$개만 넣는다.
+판매경로가 온라인과 오프라인 둘뿐일 때 두 경로의 지시변수를 둘 다 넣고 절편도 포함하면, 온라인 열 + 오프라인 열 = 일벡터(절편 열)가 되어 선형종속이다. 절편을 포함하고 기준 범주 방식을 쓴다면 $k$개 범주에 지시변수 $k-1$개를 넣는다.
 :::
 
 기하학적 의미 — 2차원에서 두 벡터가 선형종속이라는 것은 두 벡터가 같은 직선 위에 있다(한쪽이 다른 쪽의 배수)는 뜻이다. 3차원에서 세 벡터가 선형종속이면 세 벡터가 한 평면 위에 놓여 있어서, 그 평면 밖으로 나가는 방향을 만들 수 없다. 위 예제의 $\mathbf{x}_3$은 $\mathbf{x}_1$, $\mathbf{x}_2$가 만드는 평면 안에 있으므로 새로운 방향을 보태지 못한다.
@@ -1225,7 +1370,7 @@ $\mathbf{x}_1, \ldots, \mathbf{x}_k$가 선형독립이면, 이들의 선형결�
 ::: {.callout-note}
 **기저 (Basis)**
 
-벡터 공간의 기저는 그 공간의 모든 벡터를 선형결합으로 만들어낼 수 있는, 선형독립인 벡터들의 집합이다. 모자라지도(모든 벡터를 만들 수 있음) 남지도(중복 없음) 않는 '좌표축'의 모음이라 생각하면 된다.
+벡터 공간의 기저는 그 공간의 모든 벡터를 선형결합으로 만들어낼 수 있는, 선형독립인 벡터들의 집합이다. 모자라지도(모든 벡터를 만들 수 있음) 남지도(중복 없음) 않는 ‘좌표축’의 모음이라 생각하면 된다.
 
 2차원 평면에서 $(1, 0)$과 $(0, 1)$은 기저이지만, 기저는 유일하지 않다. 서로 평행하지 않은 두 벡터라면 무엇이든 기저가 된다.
 :::
@@ -1242,7 +1387,7 @@ $n$개의 선형독립인 $n$-벡터 $\mathbf{x}_1, \ldots, \mathbf{x}_n$은 $\m
 
 $$a_1\mathbf{x}_1 + \cdots + a_n\mathbf{x}_n + a_{n+1}\mathbf{y} = \mathbf{0}$$
 
-이 성립한다. 만약 $a_{n+1} = 0$이면 $a_1\mathbf{x}_1 + \cdots + a_n\mathbf{x}_n = \mathbf{0}$이 되고, $\mathbf{x}_i$들이 선형독립이므로 $a_1 = \cdots = a_n = 0$이 되어 '모두 0은 아니다'에 모순이다. 그러므로 $a_{n+1} \neq 0$이고, 양변을 $a_{n+1}$로 나누면
+이 성립한다. 만약 $a_{n+1} = 0$이면 $a_1\mathbf{x}_1 + \cdots + a_n\mathbf{x}_n = \mathbf{0}$이 되고, $\mathbf{x}_i$들이 선형독립이므로 $a_1 = \cdots = a_n = 0$이 되어 ‘모두 0은 아니다’에 모순이다. 그러므로 $a_{n+1} \neq 0$이고, 양변을 $a_{n+1}$로 나누면
 
 $$\mathbf{y} = -\frac{a_1}{a_{n+1}}\mathbf{x}_1 - \cdots - \frac{a_n}{a_{n+1}}\mathbf{x}_n$$
 
@@ -1330,9 +1475,9 @@ $$\mathbf{c} = \mathbf{a} \times \mathbf{b} = (3 \cdot 7 - 4 \cdot 6,\;\; 4 \cdo
 $\mathbf{c}^T\mathbf{a} = -6 + 18 - 12 = 0$, $\mathbf{c}^T\mathbf{b} = -15 + 36 - 21 = 0$이므로 $\mathbf{c}$는 두 벡터에 모두 수직이다. 평행사변형의 넓이는 $\|\mathbf{c}\| = \sqrt{9 + 36 + 9} = \sqrt{54} \approx 7.35$이다.
 :::
 
-### 3.4 정사영과 최단거리
+### 3.4 정사영과 최단거리 {#proj}
 
-벡터 $\mathbf{y}$에 손전등을 비추어 벡터 $\mathbf{x}$ 방향의 직선 위에 생기는 그림자를 생각하자. 이 그림자가 $\mathbf{y}$의 $\mathbf{x}$ 방향 정사영이다. 정사영은 "$\mathbf{x}$의 스칼라 배 가운데 $\mathbf{y}$에 가장 가까운 것"이기도 하다.
+벡터 $\mathbf{y}$에 손전등을 비추어 벡터 $\mathbf{x}$ 방향의 직선 위에 생기는 그림자를 생각하자. 이 그림자가 $\mathbf{y}$의 $\mathbf{x}$ 방향 정사영이다. 정사영은 “$\mathbf{x}$의 스칼라 배 가운데 $\mathbf{y}$에 가장 가까운 것”이기도 하다.
 
 ::: {.callout-note}
 **정사영 공식**
@@ -1384,7 +1529,44 @@ fig.tight_layout()
 plt.show()
 ```
 
-### 3.5 중심화한 단순회귀의 적합값과 잔차
+#### 직접 확인하기 · 가장 가까운 점의 조건
+
+점 $(1,3)$을 고정하고 후보점 $(2b,b)$를 움직여 보자. 관측점과 후보점을 연결한 주황색 선분이 가장 짧을 때 내적을 읽는다.
+
+```{=html}
+<div class="experiment" data-kind="project" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">방향벡터에 곱하는 계수 b　<output>0.5</output><input type="range" min="0" max="2" step="0.05" value="0.5" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="방향벡터에 곱하는 계수 b에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+const X=x=>135+53*x,Y=y=>211-53*y;
+line(X(-.3),Y(-.15),X(4.35),Y(2.175));line(X(0),Y(0),X(1),Y(3),g,3);line(X(0),Y(0),X(2*v),Y(v),dark,4);line(X(1),Y(3),X(2*v),Y(v),r,3);dot(X(2*v),Y(v),r);txt(X(1),Y(3)-12,'관측점 (1, 3)');txt(250,236,'주황색 선분의 길이가 가장 짧은 위치를 찾자.');
+msg='거리 제곱 '+((1-2*v)**2+(3-v)**2).toFixed(4)+' · 잔차와 방향벡터의 내적 '+(5-5*v).toFixed(2);
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+$b=1$에서 잔차는 $(-1,2)$이다. 방향벡터 $(2,1)$과의 내적은 $-2+2=0$이다. $b=0.5$와 $b=1.5$에서는 거리 제곱이 모두 6.25이고 내적의 부호는 반대이다.
+
+::: {.callout-note collapse="true" title="학생의 질문 · 정사영할 방향벡터를 두 배로 늘리면 그림자도 두 배가 되는가?"}
+방향벡터를 두 배로 하면 계수의 분자는 두 배, 분모는 네 배가 된다. 계수는 반으로 줄고 정사영 벡터는 같다. 방향을 정하는 벡터는 영벡터가 아니어야 한다.
+:::
+
+
+### 3.5 중심화한 단순회귀의 적합값과 잔차 {#fit}
 
 단순회귀에서 절편이 있는 경우에는 두 방향을 고려해야 한다. 먼저 일벡터 방향으로 매출을 정사영한다. 그 계수는 $\mathbf1^T\mathbf y/\mathbf1^T\mathbf1=\bar y$이다. 따라서 평균을 빼는 연산은 일벡터 방향의 성분을 제거하는 과정이다. 면적에서도 같은 성분을 제거하면 $\mathbf1^T\tilde{\mathbf x}=0$이 된다.
 
@@ -1442,7 +1624,27 @@ plt.show()
 
 전체 제곱합 $4.66=4.50+0.16$이므로 결정계수는 $R^2=4.50/4.66\approx0.966$이다. 이는 2.6에서 구한 상관계수를 반올림하기 전에 제곱한 값과 같다. 정사영의 길이를 원래 편차벡터 길이로 나눈 값이 각도의 코사인 절댓값이기 때문이다. 절편을 포함한 단순회귀에서 성립하는 관계이다.
 
-### 3.6 그람–슈미트 직교화와 QR 분해의 준비
+#### 처음 질문으로 · 세로선과 직각은 왜 모순되지 않는가?
+
+| 확인할 것 | 산점도 | 관측값을 모은 공간 |
+|---|---|---|
+| 한 점 | 한 매장의 면적과 매출 | 네 매장의 매출 전체 |
+| 바뀌는 것 | 면적을 고정하고 매출을 비교한다. | 절편과 기울기에 따라 네 예측값이 함께 움직인다. |
+| 오차 | 한 매장의 세로 차이 $e_i$ | 네 차이를 모은 $\mathbf e$ |
+| 최소화하는 양 | 네 세로 차이의 제곱합 | 관측벡터와 적합벡터 사이의 거리 제곱 |
+
+잔차의 끝에서 적합값을 조금 바꾸어 보자. 임의의 후보 예측벡터는 $\hat{\mathbf y}+u\mathbf1+v\tilde{\mathbf x}$로 쓸 수 있다. 세 방향 $\mathbf e$, $\mathbf1$, $\tilde{\mathbf x}$는 쌍마다 직교하므로
+
+$$\|\mathbf y-(\hat{\mathbf y}+u\mathbf1+v\tilde{\mathbf x})\|^2=0.16+4u^2+2v^2.$$
+
+어느 쪽으로 움직여도 제곱합이 줄지 않는다. 여기서 $u$는 평균 면적에서의 예측값 변화, $v$는 기울기의 변화이다. 산점도 위에서 회귀직선에 수직으로 거리를 재면 면적까지 움직이게 되어 다른 최적화 문제를 푼다.
+
+::: {.callout-note collapse="true" title="학생의 질문 · 잔차와 설명변수가 직교하면 오차의 독립성이 증명되는가?"}
+직교는 관측한 자료에 최소제곱법을 적용해 얻은 등식이다. 모형의 오차가 서로 독립이라는 가정은 관측 순서와 표본설계 등을 살펴 따로 판단해야 한다.
+:::
+
+
+### 3.6 그람–슈미트 직교화와 QR 분해의 준비 {#qr}
 
 방금 계산한 중심화도 직교화의 한 예이다. 첫 번째 열을 일벡터로 두고 두 번째 열인 면적에서 첫 방향으로의 정사영을 빼면 중심화한 면적이 남는다. 두 벡터의 길이를 각각 1로 맞추면
 
@@ -1648,6 +1850,362 @@ $\|\tilde{\mathbf{q}}_2\| = \sqrt{\tfrac{1}{4} + \tfrac{1}{4} + 1} = \sqrt{\tfra
 두 계수는 $14/2=7$과 $(5.2-2.2)/\sqrt2=3/\sqrt2$이다. $7\mathbf q_1+(3/\sqrt2)\mathbf q_2=(2,3.5,3.5,5)^T$이다. 이 계수는 직교정규기저에 대한 좌표이며 원래 회귀계수와는 다른 값이다.
 :::
 
-::: {.callout-tip title="다음 장으로 · 행렬"}
-네 매장의 설명변수를 한 열씩 늘리면 관측값에 가장 가까운 점을 찾는 공간도 달라진다. 다음 장에서는 이 열들을 설계행렬로 모으고, 새 변수가 기존 열의 선형결합일 때 회귀계수가 왜 유일하지 않은지 살펴본다.
+
+::: {.callout-note icon=false}
+## 문제 3-6. 평균점과 기울기
+
+평균점에서의 예측값을 0.1 높이고 기울기를 0.2 낮추었다. 새 잔차제곱합과 절편을 구하라.
 :::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$0.16+4(0.1)^2+2(-0.2)^2=0.28$이다. 기울기가 1.3이고 면적 2에서 예측값이 3.6이므로 새 절편은 $3.6-2(1.3)=1.0$이다.
+:::
+
+
+## 4절 새 변수가 더해지는 방향과 예측
+
+### 4.1 열이 하나 늘면 정보도 하나 늘까? {#extra}
+
+본사에서 추가로 세 열을 보내왔다. 모두 원래 자료와 같은 순서이다. 마지막 두 열은 이진 특성을 비교하기 위한 가상 자료이다.
+
+| 매장 | 면적 $x$ | 잔차 $e$ | ㎡ 면적 $100x$ | 행사 참여 $z$ | 주차 가능 $w$ |
+|---|---:|---:|---:|---:|---:|
+| A | 1 | 0.2 | 100 | 0 | 1 |
+| B | 2 | −0.2 | 200 | 1 | 0 |
+| C | 2 | −0.2 | 200 | 0 | 0 |
+| D | 3 | 0.2 | 300 | 0 | 1 |
+
+먼저 종이에 다음 세 가지 예상을 적어 보자. ㎡ 열은 예측을 바꿀 수 있는가? B와 C를 구별하면 더 잘 맞는가? 주차 가능한 매장과 불가능한 매장을 구분하면 어떤가?
+
+첫 열은 $100\mathbf x$이다. 새 계수를 $c$라고 하면 $a\mathbf1+b\mathbf x+c(100\mathbf x)=a\mathbf1+(b+100c)\mathbf x$이다. 예측 가능한 벡터의 집합은 그대로이다. 예를 들어 $(b,c)=(1.5,0)$과 $(0.5,0.01)$은 같은 기울기를 준다. 적합값은 하나로 정해져도 계수는 여러 쌍이 가능하다.
+
+### 4.2 기존 변수로 설명되는 부분을 먼저 빼기 {#partial}
+
+행사에 참여한 곳은 B 한 곳이다. $\mathbf z=(0,1,0,0)^T$의 평균은 0.25이다. 면적 편차와의 내적은 0이므로 평균만 빼면 기존 두 방향에 직교하는 성분이 남는다.
+
+$$\mathbf z_\perp=(-0.25,0.75,-0.25,-0.25)^T.$$
+
+기존 잔차 $\mathbf e$에서 이 방향의 성분을 구하자. 내적은 $-0.2$이고 길이의 제곱은 $0.75$이다. 새 변수의 회귀계수는 $-0.2/0.75=-4/15$이다.
+
+$$\mathrm{SSE}_{\text{새 모형}}=0.16-\frac{(-0.2)^2}{0.75}=\frac{8}{75}\approx0.1067.$$
+
+새 잔차는 $(2/15,0,-4/15,2/15)^T$이다. B의 잔차가 0인 까닭은 B만을 구별하는 열이 들어갔기 때문이다. 행사에 참여한 곳이 한 곳이므로 이 계수를 행사의 일반적인 효과로 해석하기는 어렵다.
+
+::: {.callout-note collapse="true" title="심화 · 여러 변수가 이미 들어 있다면"}
+기존 설명변수가 만드는 공간을 $S$라 하고 각 벡터의 그 공간 위 정사영을 $P_S$로 표시한다. $\mathbf e=\mathbf y-P_S\mathbf y$, $\mathbf z_\perp=\mathbf z-P_S\mathbf z$이다. 새 열을 넣어 생기는 추가 방향은 $\mathbf z_\perp$ 하나이다. 그 길이가 양수이면
+
+$$\hat c=\frac{\mathbf z_\perp^T\mathbf e}{\mathbf z_\perp^T\mathbf z_\perp},\qquad
+\Delta\mathrm{SSE}=\frac{(\mathbf z_\perp^T\mathbf e)^2}{\|\mathbf z_\perp\|^2}.$$
+
+여기서 $\Delta\mathrm{SSE}$는 기존 제곱합에서 새 제곱합을 뺀 감소량이다. 새 변수와 반응변수 양쪽에서 기존 변수의 선형 성분을 제거해 새 계수를 구하는 결과를 프리슈–워–러벨 정리라고 한다. 길이가 0이면 이 식을 사용할 수 없다.
+:::
+
+
+```{python}
+#| fig-cap: "기존 잔차에서 행사 참여로 설명되는 부분을 빼면 B의 잔차는 사라지지만 C의 잔차는 더 커진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.arange(4)
+ax.axhline(0,color='gray',lw=.8)
+ax.bar(x-.16,[.2,-.2,-.2,.2],.32,color=teal,label='면적만 사용')
+ax.bar(x+.16,[2/15,0,-4/15,2/15],.32,color=orange,label='행사 추가')
+ax.set_xticks(x,list('ABCD'))
+ax.set_ylim(-.32,.34)
+ax.legend(ncol=2)
+ax.set(xlabel="매장",ylabel="잔차(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 4.3 새 방향이 있어도 설명력이 늘지 않는 경우
+
+B와 C의 차이를 나타내는 대비벡터 $\mathbf d=(0,1,-1,0)^T$를 만들자. 이 벡터는 일벡터와 면적벡터 모두에 직교한다. 새 방향은 분명히 있다. 하지만 두 매장의 잔차가 같아서 $\mathbf d^T\mathbf e=-0.2-(-0.2)=0$이다.
+
+아래에서 $c$를 바꾸면 B의 예측값은 $c$만큼 늘고 C의 예측값은 같은 만큼 줄어든다. B의 잔차를 0으로 만들면 C에서는 어떤 일이 생기는가?
+
+```{=html}
+<div class="experiment" data-kind="add" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">대비벡터의 계수 c　<output>-0.2</output><input type="range" min="-0.5" max="0.5" step="0.05" value="-0.2" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="대비벡터의 계수 c에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+line(30,118,470,118);
+let res=[.2,-.2,-.2,.2].map((a,i)=>a-v*[0,1,-1,0][i]);
+res.forEach((z,i)=>{let x=85+110*i;line(x,118,x,118-120*z,z>0?g:r,20);txt(x,118-120*z+(z>=0?-9:18),z.toFixed(2));txt(x,238,'ABCD'[i])});
+msg='잔차제곱합 '+res.reduce((a,t)=>a+t*t,0).toFixed(3)+' · 새 방향과 잔차의 내적 '+(-2*v).toFixed(2);
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+$c=-0.2$이면 B의 잔차는 0, C의 잔차는 −0.4이다. 제곱합은 0.24가 된다. 모든 $c$에 대해 $\|\mathbf e-c\mathbf d\|^2=0.16+2c^2$이므로 최적 계수는 0이다.
+
+마지막으로 주차 가능 여부 $\mathbf w=(1,0,0,1)^T$를 살펴보자. 중심화하면 $(0.5,-0.5,-0.5,0.5)^T$로, 기존 잔차의 2.5배이다. 따라서 $\hat y=0.3+1.5x+0.4w$는 네 관측값을 정확히 맞춘다.
+
+| 면적 모형에 하나씩 추가한 열 | 새 방향이 있는가? | 잔차제곱합 | 해석 |
+|---|---|---:|---|
+| ㎡ 면적 | 없음 | 0.1600 | 계수를 분리할 수 없다. |
+| B와 C의 대비 | 있음 | 0.1600 | 새 방향이 잔차와 직교한다. |
+| 행사 참여 | 있음 | 0.1067 | 잔차의 일부를 설명한다. |
+| 주차 가능 | 있음 | 0 | 이 자료의 잔차와 일치하는 방향이다. |
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 주차장이 매출을 400만 원 올렸다는 뜻인가?"}
+이 자료에서 주차 가능한 곳은 가장 작은 매장과 가장 큰 매장뿐이다. $w=(x-2)^2$도 네 행에서 정확히 성립한다. 면적과 매출의 곡선 관계인지 주차 효과인지 이 네 곳만으로 분리할 수 없다.
+:::
+
+
+### 4.4 다중공선성 · 거의 같은 두 방향 {#collinear}
+
+정확히 같은 방향과 거의 같은 방향은 어떻게 다른가? 길이 1인 두 설명변수 $\mathbf u,\mathbf v$가 직교하고 새 열이 $\mathbf z=\mathbf u+\delta\mathbf v$라고 하자. $\delta\ne0$이면 $\mathbf u$와 $\mathbf z$는 독립인 두 방향을 만든다. 그럼에도
+
+$$\mathbf v=\frac{1}{\delta}\mathbf z-\frac{1}{\delta}\mathbf u$$
+
+이다. $\delta=0.01$이면 두 계수는 100과 −100이다. 반응벡터가 $0.01\mathbf v$만큼 변하면 두 계수는 각각 1과 −1만큼 변한다. $\delta=0.001$이면 같은 변화에 계수는 10과 −10만큼 움직인다. 관측된 범위에서 예측값은 비슷해도 개별 계수를 해석하기 어려운 이유이다.
+
+```{python}
+#| fig-cap: "두 열이 가까워질수록 같은 크기의 반응 변화에 대한 계수 변화가 커진다. 두 축은 로그 척도이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+d=np.geomspace(.001,1,150)
+ax.loglog(d,.01/d,color=teal)
+for k in (ax.xaxis,ax.yaxis): k.set_major_formatter(lambda v,_: rf'$10^{{{round(np.log10(v))}}}$'); k.set_minor_formatter(lambda v,_: '')
+ax.scatter([.001,.01,.1,1],[10,1,.1,.01],color=orange)
+ax.set(xlabel="기존 방향과 직교하는 성분의 길이 δ",ylabel="계수 변화의 절댓값")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 표준화하면 다중공선성이 사라지는가?"}
+한 열이 다른 열의 양의 상수배이면 두 열을 표준화한 결과가 완전히 같다. 단위를 맞추는 일과 새로운 방향을 확보하는 일은 다르다.
+:::
+
+
+### 4.5 한 매장의 정정이 회귀직선을 움직이는 정도 {#leverage}
+
+제2장 종합문제에서 B의 월매출을 400만 원 높이면 기울기는 그대로였다. 이번에는 어느 매장의 수치를 정정하느냐에 따라 그 매장 자신의 예측값이 얼마나 변하는지 구해 보자.
+
+절편을 포함한 단순회귀에서 $y_i$만 $d$만큼 변하면 평균이 $d/n$만큼, 기울기가 $(x_i-\bar x)d/\sum_j(x_j-\bar x)^2$만큼 변한다. 이를 $\hat y_i=\bar y+\hat\beta_1(x_i-\bar x)$에 대입하면
+
+$$\Delta\hat y_i=h_i d,\qquad h_i=\frac1n+\frac{(x_i-\bar x)^2}{\sum_j(x_j-\bar x)^2}.$$
+
+$h_i$를 레버리지라고 한다. 이 식에는 매출이 들어가지 않는다. 면적의 배치만으로 계산할 수 있다.
+
+| 정정 대상 | 레버리지 | 매출 400만 원 증가 시 해당 매장의 적합값 변화 | 기울기 변화 |
+|---|---:|---:|---:|
+| A | 0.75 | 300만 원 | −0.2 |
+| B | 0.25 | 100만 원 | 0 |
+| C | 0.25 | 100만 원 | 0 |
+| D | 0.75 | 300만 원 | 0.2 |
+
+네 레버리지의 합은 2이다. 3절의 두 직교정규벡터를 이용하면 $h_i=q_{1i}^2+q_{2i}^2$이다. 두 벡터의 길이가 각각 1이므로 합이 2가 된다.
+
+```{python}
+#| fig-cap: "같은 400만 원을 더해도 B를 정정한 직선은 평행 이동하고 D를 정정한 직선은 기울기가 커진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(1,3,100)
+ax.plot(x,.5+1.5*x,color='gray',ls='--',label='기존')
+ax.plot(x,.6+1.5*x,color=teal,label='B 정정')
+ax.plot(x,.2+1.7*x,color=orange,label='D 정정')
+ax.scatter([1,2,3],[2.2,3.3,5.2],color='black',s=20)
+ax.set(xlabel="영업면적(100㎡)",ylabel="적합 월매출(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 레버리지가 큰 매장은 제외해야 하는가?"}
+면적이 평균에서 멀다는 이유만으로 관측 오류라 판단할 수 없다. 입력값과 조사 대상을 확인하고 그 매장을 포함하거나 제외했을 때 결과가 얼마나 달라지는지 비교한다.
+:::
+
+
+### 4.6 한 매장씩 가리고 예측해 보기 {#validation}
+
+네 곳에 적합한 직선의 잔차 크기는 모두 0.2이다. 이제 A를 가리면 남은 점은 $(2,3.3)$ 두 개와 $(3,5.2)$ 하나이다. 이 점들을 지나는 직선의 기울기는 1.9이고 면적 1에서 예측값은 1.4이다. A의 실제값은 2.2이므로 오차는 0.8이다. 같은 절차를 네 번 반복한다.
+
+| 가린 매장 | 실제 매출 | 나머지 세 곳으로 구한 예측 | 예측오차 |
+|---|---:|---:|---:|
+| A | 2.2 | 1.4 | 0.8 |
+| B | 3.3 | 3.5667 | −0.2667 |
+| C | 3.3 | 3.5667 | −0.2667 |
+| D | 5.2 | 4.4 | 0.8 |
+
+전체 자료에 적합한 평균제곱근오차는 $\sqrt{0.16/4}=0.2$이다. 한 곳씩 제외한 교차검증의 평균제곱근오차는 $\sqrt{[2(0.8)^2+2(4/15)^2]/4}\approx0.5963$이다. 양 끝 매장을 빼면 남은 면적 범위 밖에서 예측해야 한다. 이 자료는 네 곳뿐이므로 검증 결과도 크게 흔들릴 수 있다.
+
+```python
+import numpy as np
+x = np.array([1., 2., 2., 3.])
+y = np.array([2.2, 3.3, 3.3, 5.2])
+pred = np.empty(len(y))
+for i in range(len(y)):
+    keep = np.arange(len(y)) != i
+    b, a = np.polyfit(x[keep], y[keep], 1)
+    pred[i] = a + b*x[i]
+print(pred.round(4))
+print(np.sqrt(np.mean((y-pred)**2)).round(4))
+```
+
+식에 주차 변수를 넣으면 훈련 잔차는 0이다. 그러나 A를 가리면 B와 C는 같은 행이며 D만 다른 행이다. 서로 다른 두 행으로 세 계수를 하나로 정할 수 없다. 계산 프로그램이 한 해를 출력하더라도 A의 예측값은 선택한 해에 따라 달라질 수 있다. 모형 비교에서 먼저 확인할 것은 각 검증 단계에서 예측이 유일하게 정해지는가이다.
+
+### 4.7 실습문제와 풀이
+
+::: {.callout-note icon=false}
+## 문제 4-1. 단위가 다른 열
+
+면적 $x$와 $100x$를 함께 썼다. $x$의 계수가 2.5라면 전체 기울기 1.5를 주는 나머지 계수는?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$2.5+100c=1.5$이므로 $c=-0.01$이다. 같은 결과를 내는 계수 쌍이 무수히 많다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-2. 새 방향의 길이
+
+행사 참여 열에서 기존 모형이 설명하는 부분을 빼고 길이의 제곱을 계산하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+평균 0.25를 빼면 $(-1,3,-1,-1)^T/4$이다. 면적 편차와 직교하므로 추가로 뺄 부분이 없다. 길이의 제곱은 $12/16=0.75$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-3. 적합도 개선
+
+행사 참여 열은 기존 잔차제곱합의 몇 퍼센트를 더 설명하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+감소량은 $0.04/0.75=0.05333\ldots$이다. 이를 기존 잔차제곱합 0.16으로 나누면 1/3이다. 전체 변동의 1/3과 구분한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-4. 민감도
+
+$\delta=0.02$에서 반응이 $0.04\mathbf v$만큼 변하면 두 계수는 어떻게 달라지는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$0.04\mathbf v=2\mathbf z-2\mathbf u$이다. 새 열의 계수는 2 늘고 기존 열의 계수는 2 줄어든다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-5. 잔차 변화
+
+D의 실제 매출이 400만 원 늘어 모형을 다시 적합했다. D의 잔차는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+실제값은 0.4, 적합값은 0.3 증가한다. 기존 잔차 0.2에 0.1을 더해 0.3, 즉 300만 원이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-6. 외삽
+
+D를 제외하고 면적 3에서 예측하라. 전체 모형의 예측과 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+A와 B를 잇는 기울기는 1.1이다. 면적 3에서 $3.3+1.1=4.4$이다. 전체 모형의 예측 5.0보다 600만 원 낮다.
+:::
+
+
+## 종합문제 · 분석 결과를 검토하는 세 가지 질문 {#review4}
+
+### 1. 표준화한 두 열의 거리가 0이면 원자료가 같은가?
+
+한 매장의 매출이 $(2,3,5)$이고 다른 매장은 $(9,11,15)$이다. 각 매장의 시계열을 따로 표준화했더니 두 점 사이 거리가 0이었다. 두 매장의 월별 매출이 같다는 보고를 검토하라.
+
+::: {.callout-tip .solution collapse="true" title="풀이 · 표준화 과정에서 사라진 정보"}
+둘째 열은 첫째 열을 두 배 한 뒤 5를 더한 값이다. 중심화하면 5가 사라지고 표준편차로 나누면 배율 2도 사라진다. 월별 상대적 변화의 모양은 같지만 수준과 산포는 다르다. 필요 재고를 비교하려면 원래 규모를 복원해야 한다.
+:::
+
+### 2. 직각은 어느 그림에 표시할까?
+
+A의 잔차를 산점도에서 $(0,0.2)$로, 회귀직선의 방향을 $(1,1.5)$로 나타내고 내적을 구하라. 이어서 네 매장 전체의 잔차와 면적벡터의 내적을 구하라.
+
+::: {.callout-tip .solution collapse="true" title="풀이 · 공간과 성분을 먼저 적는다"}
+첫 내적은 $0.3$이다. 둘째는 $0.2-0.4-0.4+0.6=0$이다. 첫 그림의 두 좌표는 면적과 매출이다. 둘째 계산의 네 좌표는 A, B, C, D이다. 최소제곱법의 직교 조건은 둘째 공간에서 성립한다.
+:::
+
+### 3. 완벽하게 맞는 두 식 중 어느 것을 채택할까?
+
+면적 2인 주차 가능 매장 E를 신설하려 한다. 주차 여부를 사용한 식과 이를 $(x-2)^2$으로 대체한 식의 예측을 비교하고, 두 설명을 구별할 자료 수집 방법을 제안하라.
+
+::: {.callout-tip .solution collapse="true" title="풀이 · 새 매장이 두 모형을 구별한다"}
+첫 식은 $0.3+1.5(2)+0.4=3.7$, 둘째 식은 $0.3+1.5(2)+0=3.3$이다. 기존 네 곳에 대한 잔차가 모두 0이어도 새 매장의 예측 차이는 400만 원이다. 같은 면적에서 주차 가능 여부가 다른 여러 매장을 추가하고 상권과 영업시간도 기록한다. 새 자료에서 예측 성능을 비교하고 인과효과를 논하려면 입지 선택 과정도 검토해야 한다.
+:::
+
+## 질문별 찾아보기 {#guide4}
+
+| 질문 | 판단 기준 |
+|---|---|
+| [벡터의 한 성분은 무엇인가?](#rows) | 한 행 안의 변수인지 한 열 안의 매장인지 확인한다. |
+| [왜 평균을 빼는가?](#center) | 일벡터 방향의 성분을 제거한다. |
+| [단위를 바꾸면 왜 이웃이 바뀌는가?](#unit) | 한 열에 곱한 배율의 제곱이 제곱거리의 가중치가 된다. |
+| [K-평균에서 왜 평균을 쓰는가?](#cluster) | 각 군집 안의 제곱거리 합을 최소화한다. |
+| [상관계수가 정의되지 않는 때는?](#corr) | 한 변수라도 중심화한 길이가 0인 경우이다. |
+| [가장 가까운 점은 어떻게 찾는가?](#proj) | 후보 방향과 잔차의 내적을 0으로 둔다. |
+| [회귀분석의 직각은 어디에 있는가?](#fit) | 관측 수만큼의 좌표를 갖는 공간에서 확인한다. |
+| [QR 분해에서 Q는 무엇인가?](#qr) | 같은 열공간을 나타내는 직교정규기저를 열로 모은다. |
+| [변수 추가의 가치는?](#partial) | 기존 공간 밖의 성분과 현재 잔차의 내적을 살핀다. |
+| [계수가 불안정한 이유는?](#collinear) | 설명변수의 방향이 거의 겹치는지 확인한다. |
+| [한 행의 수치 정정은 얼마나 반영되는가?](#leverage) | 자기 적합값 변화는 레버리지와 정정량의 곱이다. |
+| [예측력을 어떻게 확인하는가?](#validation) | 적합에 쓰지 않은 자료에서 오차를 구한다. |
+
+## 제5장으로 · 벡터를 열로 모으면
+
+네 매장의 일벡터와 면적벡터를 나란히 놓으면 네 행 두 열의 설계행렬 $X=[\mathbf1\;\mathbf x]$가 된다. 두 직교 조건 $\mathbf1^T\mathbf e=0$, $\mathbf x^T\mathbf e=0$을 한 줄로 쓰면 $X^T\mathbf e=\mathbf0$이다. 설명변수가 100개가 되어도 같은 모양으로 쓸 수 있다. 제5장에서는 이 식에서 출발하여 계수가 하나로 정해지는 조건과 계산 방법을 살펴본다.
