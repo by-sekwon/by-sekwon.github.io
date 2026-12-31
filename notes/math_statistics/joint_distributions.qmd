@@ -1,0 +1,1893 @@
+---
+title: "수리통계 제2부 | 3. 결합분포와 조건부기댓값"
+subtitle: "면적을 알면 매출 예측의 불확실성이 얼마나 줄어들까?"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+jupyter: python3
+execute:
+  echo: false
+---
+
+## 들어가는 이야기
+
+제2부 2장에서 네 매장의 자료를 다음과 같이 정리하였다. 면적 $X$의 단위는 100㎡, 매출 $Y$의 단위는 천만 원이다.
+
+| 매장 | 가 | 나 | 다 | 라 |
+|---|---:|---:|---:|---:|
+| 면적 $X$ | 1 | 2 | 2 | 3 |
+| 매출 $Y$ | 2.2 | 3.3 | 3.3 | 5.2 |
+
+담당자가 매장 이름을 지우고 면적과 매출을 각각 다른 종이에 옮겼다. 두 종이에서 평균 면적 2와 평균 매출 3.5는 여전히 계산할 수 있다. 그런데 어느 면적과 어느 매출이 한 쌍이었는지 잊어버렸다.
+
+> “두 종이에 숫자가 모두 남아 있는데 무엇을 잃어버렸을까?”
+
+면적이 가장 큰 매장에 매출 5.2를 연결할 수도 있고 2.2를 연결할 수도 있다. 첫 번째 짝에서는 면적이 넓을수록 매출이 커지고, 두 번째 짝에서는 반대로 보일 수 있다. 이번 장에서 공부할 첫 번째 대상은 두 숫자가 함께 나타나는 방식이다.
+
+```{python}
+#| fig-cap: "두 장부에서 면적 목록과 매출 목록은 같다. 점의 크기는 그 좌표에 해당하는 매장 수에 비례한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.array([1,2,3])
+ax.plot(x,[2.2,3.3,5.2],color=teal,label='원래 장부')
+ax.plot(x,[5.2,3.3,2.2],'--',color=orange,label='양 끝 매출 교환')
+ax.scatter(x,[2.2,3.3,5.2],s=[75,150,75],color=teal,zorder=4)
+ax.scatter([1,3],[5.2,2.2],s=75,color=orange)
+ax.set_xticks(x)
+ax.set_ylim(1.8,6.5)
+ax.set(xlabel="면적(100㎡)",ylabel="매출(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+이제 원래 장부를 되찾았다. 네 곳 중 한 곳을 균등하게 뽑았는데 면적이 200㎡라고 알려 주었다. 매출 예측은 3.5에서 3.3으로 바뀐다. 이때 우리는 예측값만 바꾼 것일까? 예측에 남아 있는 불확실성도 함께 달라졌을까?
+
+## 이 장에서 답하고 싶은 질문
+
+- [두 변수의 분포를 각각 알면 결합분포도 알 수 있는가?](#joint)
+- [확률이 0인 사건인 $X=x$를 어떻게 조건으로 사용할 수 있는가?](#slice)
+- [면적을 알면 매출 예측의 평균제곱오차가 얼마나 줄어드는가?](#total)
+- [상관계수가 0인데도 매출을 정확히 예측할 수 있는가?](#corr)
+- [조건부기댓값이 왜 최적 예측값이며 언제 직선이 되는가?](#best)
+- [두 변수가 각각 정규분포이면 함께 보아도 이변량 정규분포인가?](#bvn)
+
+## 이 장에서 배우는 것
+
+결합분포에서 주변분포와 조건부분포를 구하고 독립을 판별한다. 조건부기댓값을 관측한 정보에 따라 달라지는 확률변수로 이해한다. 전체의 평균과 분산을 집단별 정보로 복원하고, 공분산과 상관계수가 측정하는 관계의 범위를 설명한다. 제곱손실 아래에서 최적 예측함수와 최적 직선의 차이를 구하며 이변량 정규분포에서 두 예측이 일치하는 이유를 증명한다.
+
+## 선수지식과 복습
+
+제1부 2장의 조건부확률 $P(B\mid A)=P(A\cap B)/P(A)$는 $P(A)>0$일 때 사용한다. 제1부 3장에서 연속형 변수의 확률을 넓이로 구했고 제1부 4장에서는 임의의 상수 $a$에 대해 다음 식을 얻었다.
+
+$$E[(Y-a)^2]=\operatorname{Var}(Y)+\{E[Y]-a\}^2.$$
+
+이 장에서는 $a$ 대신 면적에 따라 달라지는 $g(X)$를 넣는다. 제2부 2장의 표준정규밀도 $\phi$와 누적분포함수 $\Phi$는 4절에서 사용한다. 기초수학 제4장의 직교와 제5장의 최소제곱법을 기억하면 마지막 증명을 기하학적으로도 읽을 수 있다.
+
+## 이 장을 읽는 순서
+
+1절에서는 같은 표를 가로와 세로로 읽는다. 2절에서는 한 행 안에서 평균과 분산을 구한다. 3절에서는 여러 행을 합쳐 전체 변동을 복원한다. 4절에서는 면적을 이용하는 여러 예측 규칙을 같은 기준으로 평가한다. 처음 읽을 때에는 매장 자료를 따라가고 다시 읽을 때에는 삼각형 위의 연속분포로 같은 계산을 반복해 보자.
+
+## 1. 결합분포, 주변분포, 조건부분포와 독립
+
+### 1.1 한 번 뽑아서 두 값을 기록한다 {#joint}
+
+네 매장 중 한 곳을 같은 확률로 뽑는다. 가 매장을 뽑으면 $(X,Y)=(1,2.2)$이고 나 또는 다 매장을 뽑으면 $(2,3.3)$이다. 면적과 매출을 따로 두 번 추출하면 원래의 짝이 보존되지 않는다.
+
+이산형 확률변수의 결합확률질량함수(joint probability mass function)는
+
+$$p_{X,Y}(x,y)=P(X=x,Y=y)$$
+
+이다. 쉼표는 두 조건을 동시에 만족한다는 뜻이다. 각 값은 음이 아니며 $\sum_x\sum_y p_{X,Y}(x,y)=1$이다. 네 매장의 결합확률을 표로 적어 보자.
+
+| 면적과 매출 | $Y=2.2$ | $Y=3.3$ | $Y=5.2$ | 행 합계 |
+|---|---:|---:|---:|---:|
+| $X=1$ | 1/4 | 0 | 0 | 1/4 |
+| $X=2$ | 0 | 1/2 | 0 | 1/2 |
+| $X=3$ | 0 | 0 | 1/4 | 1/4 |
+| 열 합계 | 1/4 | 1/2 | 1/4 | 1 |
+
+중앙의 확률 1/2은 같은 좌표에 매장이 두 곳 있다는 뜻이다. 점 하나로만 표현한 산점도에서는 이 중복이 잘 보이지 않는다.
+
+```{python}
+#| fig-cap: "결합확률표의 각 칸은 한 쌍의 확률이다. 백분율로 표시하였다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+p=np.diag([.25,.5,.25])
+ax.imshow(p,cmap='BuGn',vmin=0,vmax=.6)
+ax.set_xticks(range(3),[2.2,3.3,5.2])
+ax.set_yticks(range(3),[1,2,3])
+[ax.text(j,i,f'{p[i,j]:.0%}',ha='center',va='center',color='white' if p[i,j]>.3 else '#142f3f') for i in range(3) for j in range(3)]
+ax.set(xlabel="매출(천만 원)",ylabel="면적(100㎡)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+면적만 묻는다면 매출이 얼마이든 같은 행의 확률을 모두 더한다. 매출만 묻는다면 같은 열의 확률을 더한다. 표의 가장자리에 놓인 이 분포를 주변분포(marginal distribution)라 한다.
+
+$$p_X(x)=\sum_y p_{X,Y}(x,y),\qquad p_Y(y)=\sum_x p_{X,Y}(x,y).$$
+
+예를 들어 $P(X\le2,Y\le3.3)$은 표의 왼쪽 위 네 칸의 합 $1/4+0+0+1/2=3/4$이다.
+
+#### 두 변수의 누적분포함수
+
+이산형과 연속형에 공통으로 $F_{X,Y}(x,y)=P(X\le x,Y\le y)$라 정의한다. 오른쪽 위 모서리가 $(x,y)$인 왼쪽 아래 영역의 확률이다. 제1부 1장의 포함배제 원리를 적용하면 $a<b$, $c<d$에 대하여
+
+$$
+\begin{aligned}
+P(a<X\le b,\ c<Y\le d)
+={}&F_{X,Y}(b,d)-F_{X,Y}(a,d)\\
+&-F_{X,Y}(b,c)+F_{X,Y}(a,c).
+\end{aligned}
+$$
+
+왼쪽 띠와 아래쪽 띠를 빼면 왼쪽 아래 모서리를 두 번 빼게 되므로 마지막에 한 번 더한다. 또 $y$를 무한히 키우면 매출 제한이 사라져 $F_X(x)=\lim_{y\to\infty}F_{X,Y}(x,y)$가 된다.
+
+```{python}
+#| fig-cap: "큰 사각형에서 왼쪽과 아래쪽을 제외한 주황색 영역이 관심 사건이다. 점선은 두 번 빠지는 부분의 경계이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from matplotlib.patches import Rectangle
+ax.add_patch(Rectangle((0,0),5,4,facecolor='#d1e5e2'))
+ax.add_patch(Rectangle((0,0),2,1.5,facecolor='#7fb8b1'))
+ax.add_patch(Rectangle((2,1.5),3,2.5,facecolor=orange,alpha=.78))
+ax.axvline(2,ls='--',color=teal)
+ax.axhline(1.5,ls='--',color=teal)
+ax.set(xlim=(0,5.5),ylim=(0,4.5))
+ax.set_xticks([2,5],['a','b'])
+ax.set_yticks([1.5,4],['c','d'])
+ax.text(3.5,2.7,'관심 사건',ha='center',color='white')
+ax.text(1,.7,'한 번 복원',ha='center')
+ax.set(xlabel="x",ylabel="y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 1.2 주변분포가 같은 세 장부
+
+아래에서 면적의 순서는 항상 $(1,2,2,3)$이다. 매출 네 개의 순서만 바꾼다.
+
+| 장부 | 면적 1 | 면적 2 | 면적 2 | 면적 3 |
+|---|---:|---:|---:|---:|
+| 1. 원래 짝 | 2.2 | 3.3 | 3.3 | 5.2 |
+| 2. 가운데 두 매장이 양 끝 매출 | 3.3 | 2.2 | 5.2 | 3.3 |
+| 3. 양 끝 교환 | 5.2 | 3.3 | 3.3 | 2.2 |
+
+세 장부의 $P(Y=5.2)$는 모두 $1/4$이다. 그런데 $P(Y=5.2\mid X=3)$은 차례대로 1, 0, 0이다. 같은 주변분포를 갖는 서로 다른 결합분포가 존재한다.
+
+```{=html}
+<div class="experiment" data-kind="pairs" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">장부 번호 (1 원래 짝, 2 가운데 재배치, 3 양 끝 교환)　<output>1</output><input type="range" min="1" max="3" step="1" value="1" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="장부 번호 (1 원래 짝, 2 가운데 재배치, 3 양 끝 교환)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),A=x=>60+180*(x-1),B=y=>210-38*(y-1.5);
+function axes(){line(40,210,465,210);for(let i=1;i<=3;i++)txt(A(i),233,100*i+'㎡');for(let y=2;y<=6;y++)txt(24,B(y)+4,y)}
+
+let ys=[[2.2,3.3,3.3,5.2],[3.3,2.2,5.2,3.3],[5.2,3.3,3.3,2.2]][v-1],x=[1,2,2,3],cov=(ys[3]-ys[0])/4;axes();ys.forEach((y,i)=>dot(A(x[i])+[0,-6,6,0][i],B(y),g));line(A(1),B(3.5-2*cov),A(3),B(3.5+2*cov),r,2);msg='공분산은 '+fmt(cov)+'이다. 선은 최적 직선이다. 가운데 두 점은 식별을 위해 좌우로 조금 벌렸다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+$p_X(x)>0$일 때 한 행의 각 칸을 그 행의 합으로 나누면 조건부확률질량함수(conditional probability mass function)를 얻는다.
+
+$$p_{Y\mid X}(y\mid x)=\frac{p_{X,Y}(x,y)}{p_X(x)}.$$
+
+장부 2에서 $X=2$인 행에는 2.2와 5.2가 각각 전체의 $1/4$씩 들어 있다. 행 합계 $1/2$로 나누면 조건부확률은 각각 $1/2$이다. 제1부 2장에서 불량 판정 제품만 모아 실제 불량 비율을 계산하던 방식과 같다.
+
+```{python}
+#| fig-cap: "장부 2에서 전체 매장의 매출분포와 200㎡ 매장만의 매출분포를 비교한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.arange(3)
+ax.bar(x-.18,[.25,.5,.25],.36,color=teal,label='전체')
+ax.bar(x+.18,[.5,0,.5],.36,color=orange,label='면적 200㎡')
+ax.set_xticks(x,[2.2,3.3,5.2])
+ax.set_ylim(0,.72)
+ax.set(xlabel="매출(천만 원)",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 독립이란 무엇인가
+
+두 변수에 관한 모든 사건 $\{X\in A\}$와 $\{Y\in B\}$가 서로 독립이면 $X,Y$는 독립이다. 여기서 $A,B$는 실수의 보렐집합이다. 이산형에서는 모든 쌍에 대해 다음 등식이 성립하는 것과 같다.
+
+$$p_{X,Y}(x,y)=p_X(x)p_Y(y).$$
+
+위 식을 $p_X(x)>0$으로 나누면 $p_{Y\mid X}(y\mid x)=p_Y(y)$이다. 즉 면적 정보를 받은 뒤에도 매출분포 전체가 그대로이다. 원래 장부에서 $P(X=1,Y=5.2)=0$인 데 비해 주변확률의 곱은 $1/16$이다. 한 칸의 불일치만 찾아도 독립을 부정할 수 있다. 한 칸의 일치만으로 독립을 입증할 수는 없다.
+
+### 1.3 연속형의 결합밀도 · 적분하기 전에 영역을 그린다 {#triangle}
+
+관찰 시간 한 단위를 0부터 1까지로 표시하자. 서로 독립인 두 균일한 시점을 뽑아 빠른 시각을 $X$, 늦은 시각을 $Y$라 한다. 예를 들어 0.8과 0.3을 뽑으면 $(X,Y)=(0.3,0.8)$이다. 순서를 바꾸어 뽑아도 같은 쌍이 기록된다.
+
+정렬하기 전에는 단위 정사각형에서 밀도가 1이다. 대각선 양쪽의 대칭인 두 작은 영역이 정렬 후 하나로 합쳐진다. 대각선 자체의 확률은 0이다. 따라서
+
+$$f_{X,Y}(x,y)=\begin{cases}2&0<x<y<1,\\0&\text{그 밖의 경우}.\end{cases}$$
+
+결합밀도(joint density)는 음이 아니며 전체 평면에서 적분하면 1이다. 이 예에서는 삼각형의 넓이 $1/2$에 높이 2를 곱해 확인할 수 있다. 임의의 영역 $D$에 대한 확률은 $\iint_D f_{X,Y}(x,y)\,dx\,dy$이다.
+
+```{python}
+#| fig-cap: "두 시각을 정렬하면 대각선 아래의 점도 위쪽 삼각형으로 옮겨진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(71)
+a=np.sort(rng.random((1200,2)),axis=1)
+ax.scatter(a[:,0],a[:,1],s=4,alpha=.32,color=teal)
+ax.plot([0,1],[0,1],'--',color=orange)
+ax.set(xlim=(0,1),ylim=(0,1),aspect='equal')
+ax.set(xlabel="빠른 시각 x",ylabel="늦은 시각 y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 세로로 자를 때와 가로로 자를 때
+
+$x$를 고정하면 $y$는 $x$부터 1까지 움직인다. 반대로 $y$를 고정하면 $x$는 0부터 $y$까지 움직인다.
+
+$$
+\begin{aligned}
+f_X(x)&=\int_x^1 2\,dy=2(1-x),\qquad 0<x<1,\\
+f_Y(y)&=\int_0^y 2\,dx=2y,\qquad 0<y<1.
+\end{aligned}
+$$
+
+각 밀도는 표시한 범위 밖에서 0이다. 주변밀도는 단면의 높이를 그 단면 전체에 걸쳐 적분한 결과이다. 빠른 시각은 0 쪽에, 늦은 시각은 1 쪽에 몰린다.
+
+```{python}
+#| fig-cap: "x가 0.3이면 세로 길이는 0.7이다. y가 0.6이면 가로 길이는 0.6이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.fill([0,0,1],[0,1,1],color='#d1e7e4')
+ax.plot([.3,.3],[.3,1],color=orange,lw=4)
+ax.plot([0,.6],[.6,.6],color=teal,lw=4)
+ax.set(xlim=(0,1),ylim=(0,1),aspect='equal')
+ax.set_xticks([0,.3,.6,1])
+ax.set_yticks([0,.3,.6,1])
+ax.set(xlabel="빠른 시각 x",ylabel="늦은 시각 y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "정렬 전의 두 시각은 모두 균일하다. 정렬 후에는 빠른 시각과 늦은 시각의 주변밀도가 달라진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+u=np.linspace(0,1,201)
+ax.plot(u,2*(1-u),color=teal,label='빠른 시각')
+ax.plot(u,2*u,color=orange,label='늦은 시각')
+ax.axhline(1,color='gray',ls=':',label='정렬 전')
+ax.set_ylim(0,2.65)
+ax.set(xlabel="시각",ylabel="주변밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 손계산 · 두 시각의 차이가 절반보다 클 확률
+
+$Y-X>1/2$이면 $y>x+1/2$이고 $y<1$이므로 $x<1/2$이다. 따라서
+
+$$P(Y-X>1/2)=\int_0^{1/2}\int_{x+1/2}^1 2\,dy\,dx
+=\int_0^{1/2}(1-2x)\,dx=\frac14.$$
+
+```{python}
+#| fig-cap: "주황색 삼각형의 넓이 1/8에 밀도 2를 곱하면 확률은 1/4이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.fill([0,0,1],[0,1,1],color='#cee4e0')
+ax.fill([0,0,.5],[.5,1,1],color=orange)
+ax.set(xlim=(0,1),ylim=(0,1),aspect='equal')
+ax.set(xlabel="빠른 시각 x",ylabel="늦은 시각 y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 반례 · 밀도식이 상수이면 독립인가
+
+연속형에서 독립의 조건은 $f_{X,Y}(x,y)=f_X(x)f_Y(y)$가 거의 모든 점에서 성립하는 것이다. 삼각형 안의 높이는 일정하지만 허용되는 $y$ 범위가 $x$에 달려 있다. $P(X>0.8,Y<0.2)=0$인 반면 $P(X>0.8)P(Y<0.2)=0.04^2>0$이다. 밀도 함수의 식과 함께 그 식이 적용되는 영역을 확인해야 한다.
+
+### 1.4 확률 0인 값을 어떻게 조건으로 쓰는가 {#slice}
+
+빠른 시각이 0.3으로 주어졌을 때 늦은 시각이 0.8을 넘을 확률을 구하려 한다. $P(X=0.3)=0$이므로 사건의 확률을 직접 나누면 $0/0$이다. 먼저 $0.3<X<0.3+h$인 가느다란 띠를 잡자. $0<h<0.5$이면
+
+$$
+\begin{aligned}
+P(Y>0.8\mid 0.3<X<0.3+h)
+&=\frac{\int_{0.3}^{0.3+h}\int_{0.8}^1 2\,dy\,dx}
+{\int_{0.3}^{0.3+h}2(1-x)\,dx}\\
+&=\frac{0.4h}{1.4h-h^2}\ \longrightarrow\ \frac27.
+\end{aligned}
+$$
+
+분자와 분모는 모두 0으로 가지만 비율에는 유한한 극한이 남는다. 이 계산은 매끄러운 밀도에서 조건을 좁혀 가는 직관을 제공한다.
+
+결합밀도가 있고 $0<f_X(x)<\infty$인 곳에서는 다음 비율을 조건부밀도의 한 버전으로 사용한다.
+
+$$f_{Y\mid X}(y\mid x)=\frac{f_{X,Y}(x,y)}{f_X(x)}.$$
+
+분모는 분자를 $y$에 대해 적분한 값이다. 따라서 단면을 이 값으로 나누면 넓이가 1인 밀도가 된다. 조건부분포는 일반적으로 $X$의 분포에 대해 거의 모든 곳에서만 유일하다. 위 예에서는 내부의 각 $x$에 대해 자연스럽게 연속인 조건부확률을 택한다.
+
+$$f_{Y\mid X}(y\mid x)=\frac{1}{1-x},\qquad x<y<1.$$
+
+즉 $Y\mid X=x$는 $(x,1)$에서 균일하다. $x=0.3$에서는 남은 길이 0.7 가운데 0.8보다 큰 부분이 0.2이므로 답은 $0.2/0.7=2/7$이다.
+
+```{=html}
+<div class="experiment" data-kind="slice" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">빠른 시각 x의 10배 (3은 0.3)　<output>3</output><input type="range" min="1" max="9" step="1" value="3" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="빠른 시각 x의 10배 (3은 0.3)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),A=x=>60+180*(x-1),B=y=>210-38*(y-1.5);
+function axes(){line(40,210,465,210);for(let i=1;i<=3;i++)txt(A(i),233,100*i+'㎡');for(let y=2;y<=6;y++)txt(24,B(y)+4,y)}
+
+let a=v/10;line(70,200,430,200);line(70,200,70,20);line(70,20,430,20);line(70,200,430,20,g,2);let x=70+360*a;line(x,200-180*a,x,20,r,5);dot(x,110-90*a,dark);txt(x,222,'x = '+a);txt(40,24,1);txt(40,202,0);msg='Y의 조건부 범위는 '+a+'부터 1 사이이다. 검은 점은 조건부평균 '+fmt((1+a)/2)+'이고 조건부밀도 높이는 '+fmt(1/(1-a))+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```{python}
+#| fig-cap: "빠른 시각이 늦어질수록 조건부밀도의 구간은 짧아지고 높이는 커진다. 각 직사각형의 넓이는 1이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+[ax.plot([0,x,x,1],[0,0,1/(1-x),1/(1-x)],label=f'x = {x}') for x in [.2,.5,.8]]
+ax.set_xlim(0,1)
+ax.set_ylim(0,5.6)
+ax.set(xlabel="늦은 시각 y",ylabel="조건부밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+거꾸로 늦은 시각이 $y$라고 알면 $X\mid Y=y$는 $(0,y)$에서 균일하다. 같은 결합밀도를 어느 방향으로 자르는지에 따라 질문과 답이 달라진다.
+
+
+## 2. 조건부기댓값과 조건부분산
+
+### 2.1 한 행의 평균과 평균을 정하는 함수 {#conditional}
+
+원래 네 매장의 장부에서는 면적을 알면 매출이 정해졌다. 이제 면적별 매출에 차이가 있는 여덟 매장의 가상 장부를 만든다. 각 면적 집단의 평균과 구성비는 원래 장부와 같게 유지하였다. 이하 이 예에서 확률은 여덟 곳 중 한 곳을 균등하게 고를 때의 확률이다.
+
+| 매장 | 가 | 나 | 다 | 라 | 마 | 바 | 사 | 아 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 면적 $X$ | 1 | 1 | 2 | 2 | 2 | 2 | 3 | 3 |
+| 매출 $Y$ | 2.0 | 2.4 | 2.9 | 2.9 | 3.7 | 3.7 | 4.6 | 5.8 |
+
+면적이 200㎡인 매장은 네 곳이다. 매출이 2.9인 곳이 둘, 3.7인 곳이 둘이다. 해당 집단에서 매출의 조건부기댓값은
+
+$$E[Y\mid X=2]=2.9\left(\frac24\right)+3.7\left(\frac24\right)=3.3.$$
+
+네 곳 가운데 실제 매출이 3.3인 곳은 하나도 없다. 제1부 4장에서 매일 다른 값을 관측해도 평균이 좋은 상수 예측값일 수 있음을 확인했다. 여기서는 그 원리를 한 집단 안에서 적용한다.
+
+```{python}
+#| fig-cap: "면적별 매출과 평균이다. 같은 좌표의 관측값은 겹치지 않도록 가로 방향으로 조금 벌렸다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.array([1,1,2,2,2,2,3,3])
+y=[2,2.4,2.9,2.9,3.7,3.7,4.6,5.8]
+ax.scatter(x+np.array([0,0,-.04,.04,-.04,.04,0,0]),y,s=55,color=teal,label='관측 매출')
+ax.scatter([1,2,3],[2.2,3.3,5.2],marker='D',s=55,color=orange,label='면적별 평균')
+ax.set_xticks([1,2,3])
+ax.set_xlim(.7,3.3)
+ax.set(xlabel="면적(100㎡)",ylabel="매출(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+$E[|Y|]<\infty$라 하자. 조건부기댓값을 함수 $m$으로 쓰면
+
+$$m(x)=E[Y\mid X=x]=
+\begin{cases}
+\sum_y y\,p_{Y\mid X}(y\mid x)&\text{이산형},\\
+\int_{-\infty}^{\infty} y\,f_{Y\mid X}(y\mid x)\,dy&\text{조건부밀도가 있는 경우}.
+\end{cases}$$
+
+면적별 계산에서 자주 혼동하는 세 기호를 구별하자.
+
+| 기호 | 무엇을 뜻하는가 | 여덟 매장에서의 값 |
+|---|---|---|
+| $E[Y]$ | 매장을 뽑기 전 전체 평균 | 3.5 |
+| $E[Y\mid X=2]$ | 면적 200㎡가 주어진 뒤의 평균 | 3.3 |
+| $E[Y\mid X]=m(X)$ | 뽑힌 매장의 면적에 따라 정해지는 예측값 | 2.2, 3.3, 5.2 중 하나 |
+
+$E[Y\mid X]$는 매장을 뽑기 전에는 확률변수이다. 그 분포는 $P(m(X)=2.2)=1/4$, $P(m(X)=3.3)=1/2$, $P(m(X)=5.2)=1/4$이다. 면적을 관찰하면 이 가운데 하나가 결정된다.
+
+```{python}
+#| fig-cap: "면적만 알려 주는 순간 여덟 매장의 매출은 집단별 평균 세 개로 요약된다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+b=ax.bar([2.2,3.3,5.2],[.25,.5,.25],width=.45,color=teal)
+ax.bar_label(b)
+ax.set_xticks([2.2,3.3,5.2])
+ax.set_ylim(0,.62)
+ax.set(xlabel="면적에 근거한 예측값(천만 원)",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 2.2 정보를 얻고도 남는 불확실성 {#condvar}
+
+$E[Y^2]<\infty$라 하자. 면적 $x$에서 평균 주위로 얼마나 흩어지는지를 조건부분산으로 측정한다.
+
+$$
+\begin{aligned}
+v(x)&=\operatorname{Var}(Y\mid X=x)\\
+&=E[(Y-m(x))^2\mid X=x]\\
+&=E[Y^2\mid X=x]-m(x)^2.
+\end{aligned}
+$$
+
+마지막 식은 조건 안에서 $m(x)$가 상수이므로 제1부 4장의 분산 공식으로 얻는다. 200㎡ 집단에서는
+
+$$v(2)=\frac{(2.9-3.3)^2+(2.9-3.3)^2+(3.7-3.3)^2+(3.7-3.3)^2}{4}=0.16.$$
+
+분모 4는 그 집단 안에서 각각의 매장이 선택될 확률이 $1/4$이기 때문이다. 표본으로부터 모집단분산을 불편추정하는 문제와 구별한다.
+
+| 면적 $x$ | 비중 $P(X=x)$ | $m(x)$ | $v(x)$ | 조건부 표준편차(만 원) |
+|---:|---:|---:|---:|---:|
+| 1 | 1/4 | 2.2 | 0.04 | 200 |
+| 2 | 1/2 | 3.3 | 0.16 | 400 |
+| 3 | 1/4 | 5.2 | 0.36 | 600 |
+
+예를 들어 0.4천만 원은 400만 원이다. 조건부 표준편차는 매출과 같은 단위로 읽지만 분산과 평균제곱오차는 (천만 원)$^2$ 단위이다. 이 장부에서는 넓은 매장일수록 같은 면적 안의 매출 차이가 크다. 조건부분산이 $x$에 따라 달라지는 현상을 이분산성이라 한다.
+
+```{python}
+#| fig-cap: "점은 조건부평균이고 수직선은 그 위아래 한 조건부 표준편차이다. 평균의 신뢰구간을 뜻하지 않는다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.errorbar([1,2,3],[2.2,3.3,5.2],yerr=[.2,.4,.6],fmt='o',color=teal,ecolor=orange,lw=2,capsize=8)
+ax.set_xticks([1,2,3])
+ax.set_xlim(.6,3.4)
+ax.set_ylim(1.6,6.2)
+ax.set(xlabel="면적(100㎡)",ylabel="매출(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 2.3 연속형에서 한 단면의 평균과 분산
+
+1절의 두 시각 예에서 $Y\mid X=x$는 $(x,1)$에 균등하다. 제2부 2장의 균일분포 공식을 쓰기 전에 직접 적분해 보자.
+
+$$
+\begin{aligned}
+m(x)&=\int_x^1\frac{y}{1-x}\,dy
+=\frac{1-x^2}{2(1-x)}=\frac{1+x}{2},\\
+E[Y^2\mid X=x]&=\frac{1-x^3}{3(1-x)}
+=\frac{1+x+x^2}{3},\\
+v(x)&=\frac{1+x+x^2}{3}-\left(\frac{1+x}{2}\right)^2
+=\frac{(1-x)^2}{12}.
+\end{aligned}
+$$
+
+빠른 시각이 0.3이면 늦은 시각의 조건부평균은 0.65이다. 관측 구간이 한 시간이라면 첫 시각이 18분일 때 두 번째 시각을 39분으로 예측하는 셈이다. 남은 구간의 길이는 42분이고 조건부 표준편차는 $42/\sqrt{12}\approx12.12$분이다.
+
+```{python}
+#| fig-cap: "매 세로 단면의 중점을 이은 주황색 선이 조건부평균 함수이다. 회색 선분은 가능한 늦은 시각의 범위이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(0,1,201)
+ax.fill_between(x,x,1,color='#e3f1ef')
+u=np.arange(.1,1,.1)
+ax.vlines(u,u,1,color='#8da7a2')
+ax.plot(x,(1+x)/2,color=orange,lw=2.5)
+ax.scatter(.3,.65,color=teal,zorder=4)
+ax.set(xlim=(0,1),ylim=(0,1.05))
+ax.set(xlabel="빠른 시각 x",ylabel="늦은 시각 y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "첫 시각이 늦어질수록 두 번째 시각이 움직일 수 있는 구간이 짧아진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(0,1,301)
+ax.plot(x,(1-x)**2/12,color=teal)
+ax.scatter([.3,.8],[(1-.3)**2/12,(1-.8)**2/12],color=orange)
+ax.set(xlabel="빠른 시각 x",ylabel="조건부분산")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+$x=1$은 원래 밀도가 양수인 범위 밖이다. 그림에서 선이 1까지 이어지는 것은 왼쪽에서 접근한 극한을 나타낸다.
+
+### 2.4 한 집단 안에서 가장 좋은 예측
+
+면적이 200㎡로 알려졌다. 매출 예측액을 $a$라고 놓으면 조건부 평균제곱오차는
+
+$$
+L_2(a)=\tfrac12(2.9-a)^2+\tfrac12(3.7-a)^2
+=0.16+(3.3-a)^2.
+$$
+
+전체 평균 3.5를 그대로 쓰면 오차는 0.20이다. 집단 평균 3.3으로 바꾸면 0.16이 된다. 면적을 알아서 줄인 0.04와 면적 정보만으로는 줄일 수 없는 0.16을 구별하자.
+
+```{=html}
+<div class="experiment" data-kind="predict" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">200㎡ 매장의 예측액(백만 원, 33은 3.3천만 원)　<output>33</output><input type="range" min="23" max="43" step="1" value="33" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="200㎡ 매장의 예측액(백만 원, 33은 3.3천만 원)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),A=x=>60+180*(x-1),B=y=>210-38*(y-1.5);
+function axes(){line(40,210,465,210);for(let i=1;i<=3;i++)txt(A(i),233,100*i+'㎡');for(let y=2;y<=6;y++)txt(24,B(y)+4,y)}
+
+let a=v/10;line(40,200,460,200);let X=u=>250+180*(u-3.3),Y=u=>195-95*(.16+(u-3.3)**2);for(let i=0;i<100;i++){let u=2.3+i/50;line(X(u),Y(u),X(u+.02),Y(u+.02),g,2)}line(X(a),200,X(a),Y(a),r,2);dot(X(a),Y(a),r);[2.3,2.9,3.3,3.7,4.3].forEach(u=>txt(X(u),222,u));txt(250,32,'200㎡ 매장의 예측액과 평균제곱오차');msg='예측액 '+a+'천만 원에서 조건부 평균제곱오차는 '+fmt(.16+(a-3.3)**2)+'이다. 최솟값은 0.16이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+모든 $x$에 같은 계산을 적용하면
+
+$$E[(Y-a)^2\mid X=x]=v(x)+\{m(x)-a\}^2.$$
+
+조건부기댓값은 제곱손실에서 최적이다. 제1부 4장의 절대손실을 사용하면 조건부 중앙값이 최적이다. 200㎡ 집단에서는 2.9부터 3.7까지 어느 수를 택해도 평균절대오차가 0.4이다.
+
+## 3. 반복기댓값과 전분산법칙, 공분산과 상관
+
+### 3.1 집단 평균을 다시 평균할 때 {#tower}
+
+여덟 매장을 세 집단으로 나누었다. 집단 평균을 단순히 평균하면 $(2.2+3.3+5.2)/3\approx3.5667$이다. 장부의 실제 평균 3.5와 다르다. 200㎡ 집단의 매장이 다른 집단의 두 배이기 때문이다.
+
+$$E[m(X)]=\frac14(2.2)+\frac12(3.3)+\frac14(5.2)=3.5=E[Y].$$
+
+집단부터 같은 확률로 하나 뽑은 뒤 그 안에서 매장을 고르는 실험이라면 3.5667이 맞는다. 평균이 달라질 때에는 표본을 선택하는 규칙이 달라졌는지 먼저 살펴야 한다.
+
+#### 정리 · 반복기댓값 법칙
+
+$E[|Y|]<\infty$이면 $E[E[Y\mid X]]=E[Y]$이다. 이산형에서는 확률이 양수인 $x$에 대해 다음과 같이 계산한다.
+
+$$
+\begin{aligned}
+E[E[Y\mid X]]
+&=\sum_x\left(\sum_y y\frac{p_{X,Y}(x,y)}{p_X(x)}\right)p_X(x)\\
+&=\sum_y y\sum_x p_{X,Y}(x,y)
+=\sum_y yp_Y(y)=E[Y].
+\end{aligned}
+$$
+
+조건부평균을 만들 때 나눈 집단 비중을 바깥의 평균에서 다시 곱한다. 결합밀도가 있는 경우에도 같은 논리로
+
+$$\int m(x)f_X(x)\,dx=\iint y f_{X,Y}(x,y)\,dy\,dx=\int y f_Y(y)\,dy.$$
+
+앞에서 가정한 절대적분 가능성이 합이나 적분의 순서를 바꾸는 근거이다. $Y$ 대신 사건 $B$의 지시변수를 넣으면 $P(B)=E[P(B\mid X)]$가 된다. 제1부 2장의 전확률법칙이 반복기댓값의 특수한 경우이다.
+
+```{python}
+#| fig-cap: "면적별 평균을 복원할 때 실제로 더해지는 양은 각 평균과 매장 비중의 곱이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+z=np.array([2.2,3.3,5.2])*[.25,.5,.25]
+b=ax.bar([1,2,3],z,color=[teal,orange,teal])
+ax.bar_label(b,fmt='%.2f')
+ax.set_xticks([1,2,3])
+ax.set_ylim(0,2)
+ax.set(xlabel="면적(100㎡)",ylabel="전체 평균에 대한 기여(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+#### 연속형 검산
+
+삼각형에서 $E[X]=\int_0^1 2x(1-x)\,dx=1/3$이다. 따라서 $E[Y]=E[(1+X)/2]=2/3$이다. 주변밀도로 계산한 $\int_0^1 y(2y)\,dy=2/3$과 일치한다.
+
+### 3.2 전분산법칙 · 면적을 알고 나면 오차가 얼마나 줄어드는가 {#total}
+
+$Y-\mu_Y$를 두 부분으로 나누어 보자.
+
+$$Y-\mu_Y=\underbrace{Y-m(X)}_{\text{집단 안의 편차}}+\underbrace{m(X)-\mu_Y}_{\text{집단 평균과 전체 평균의 차이}}.$$
+
+300㎡ 매장에서 매출이 5.8이라면 $5.8-3.5=(5.8-5.2)+(5.2-3.5)=0.6+1.7$이다. 제곱하면 교차항도 생긴다. 이 항은 개별 매장에서는 사라지지 않지만 같은 면적 안에서 평균하면 0이다.
+
+```{python}
+#| fig-cap: "매출 5.8과 전체 평균 3.5의 차이를 집단 평균 5.2에서 나누었다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.barh([0],[1.7],left=[3.5],color=teal)
+ax.barh([0],[.6],left=[5.2],color=orange)
+ax.text(4.35,0,'집단 간 1.7',color='white',ha='center',va='center')
+ax.text(5.5,0,'집단 내 0.6',color='white',ha='center',va='center')
+ax.set(xticks=[3.5,5.2,5.8],yticks=[],xlim=(3.3,6),ylim=(-.85,.85))
+ax.set(xlabel="매출(천만 원)",ylabel="편차의 구분")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 증명 · 조건을 걸면 교차항이 사라진다
+
+$X$가 주어지면 $m(X)-\mu_Y$는 이미 정해진 수이다. 조건부기댓값 밖으로 꺼내면
+
+$$
+\begin{aligned}
+&E[(Y-m(X))(m(X)-\mu_Y)\mid X]\\
+&\quad=(m(X)-\mu_Y)\{E[Y\mid X]-m(X)\}=0.
+\end{aligned}
+$$
+
+다시 평균해도 0이다. 나머지 두 제곱항에 반복기댓값을 사용하면 전분산법칙(law of total variance)을 얻는다.
+
+$$\operatorname{Var}(Y)=
+\underbrace{E[\operatorname{Var}(Y\mid X)]}_{\text{집단 내 분산의 평균}}
++\underbrace{\operatorname{Var}(E[Y\mid X])}_{\text{집단 평균의 분산}}.$$
+
+여덟 매장의 수를 대입해 보자.
+
+$$
+\begin{aligned}
+E[v(X)]&=\tfrac14(0.04)+\tfrac12(0.16)+\tfrac14(0.36)=0.180,\\
+\operatorname{Var}(m(X))&=\tfrac14(2.2-3.5)^2+\tfrac12(3.3-3.5)^2\\
+&\quad+\tfrac14(5.2-3.5)^2=1.165,\\
+\operatorname{Var}(Y)&=0.180+1.165=1.345.
+\end{aligned}
+$$
+
+```{python}
+#| fig-cap: "전체 분산에서 면적별 평균 차이가 차지하는 부분과 같은 면적 안에 남는 부분이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.barh([1,0],[.18,.18],color=orange,label='남는 오차')
+ax.barh(1,1.165,left=.18,color=teal,label='면적을 알면 줄어드는 오차')
+ax.set_yticks([0,1],['면적 사용','정보 없음'])
+ax.set_ylim(-.6,2.1)
+ax.set_xticks([0,.18,.5,1,1.345])
+ax.set(xlabel="평균제곱오차 단위 (천만 원의 제곱)",ylabel="예측에 쓴 정보")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+면적을 모르면 최적의 상수는 3.5이고 평균제곱오차는 1.345이다. 면적을 알고 해당 집단 평균을 사용하면 오차는 0.180이다. 감소율은
+
+$$1-\frac{0.180}{1.345}=\frac{1.165}{1.345}\approx0.8662.$$
+
+즉 이 장부 안에서 면적 정보를 사용하면 평균제곱오차가 약 86.62% 줄어든다. 원래 매출 단위로 읽고 싶다면 제곱근을 취한다. 평균제곱오차의 제곱근(RMSE)는 약 1,160만 원에서 424만 원으로 감소한다. 제곱근을 취한 뒤의 감소율은 약 63.42%이다. 두 감소율은 서로 다른 척도에 관한 답이다.
+
+아래에서는 각 집단의 평균을 그대로 두고 평균에서 각 매출까지의 거리에 같은 배율을 곱한다. 배율이 0이면 제2부 2장의 네 매장과 같은 결합분포가 된다. 배율 1은 여덟 매장의 원래 자료이다.
+
+```{=html}
+<div class="experiment" data-kind="noise" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">집단 안 편차에 곱할 배율의 10배 (10은 원자료)　<output>10</output><input type="range" min="0" max="15" step="1" value="10" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="집단 안 편차에 곱할 배율의 10배 (10은 원자료)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),A=x=>60+180*(x-1),B=y=>210-38*(y-1.5);
+function axes(){line(40,210,465,210);for(let i=1;i<=3;i++)txt(A(i),233,100*i+'㎡');for(let y=2;y<=6;y++)txt(24,B(y)+4,y)}
+
+let c=v/10,w=.18*c*c,t=1.165+w;axes();[2.2,3.3,5.2].forEach((y,i)=>{let d=.2*(i+1)*c;line(A(i+1),B(y-d),A(i+1),B(y+d),gray,3);dot(A(i+1),B(y-d),g);dot(A(i+1),B(y+d),g);dot(A(i+1),B(y),r)});msg='집단 간 분산은 1.165로 고정된다. 집단 내 분산의 평균은 '+fmt(w)+', 면적을 알 때 오차 감소율은 '+fmt(1.165/t)+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+#### 주의 · 어떤 집단에서나 분산이 작아지는가
+
+전분산법칙은 조건부분산을 평균한 값이 전체 분산보다 크지 않다고 말한다. 예를 들어 90%는 매출이 10이고 나머지 10%는 0과 20이 같은 확률로 나오는 집단이라 하자. 두 집단의 평균은 모두 10이다. 전체 분산은 $0.9(0)+0.1(100)=10$이지만 두 번째 집단 안의 분산은 100이다. 어느 집단에 속했는지 안 결과 예측의 불확실성이 더 큰 집단임을 확인할 수도 있다.
+
+#### 응용 · 제2부 1장의 과산포를 한 줄로 설명하기
+
+한 분의 전화 수 $K$가 시간대별 평균 $\Lambda$를 조건으로 포아송분포를 따른다고 하자. $\Lambda$가 1과 5를 같은 확률로 갖는다. $E[K\mid\Lambda]=\operatorname{Var}(K\mid\Lambda)=\Lambda$이므로
+
+$$E[K]=3,\qquad \operatorname{Var}(K)=E[\Lambda]+\operatorname{Var}(\Lambda)=3+4=7.$$
+
+제2부 1장에서 이차 원적률로 구했던 결과이다. 전체 분산이 평균을 넘는 4는 서로 다른 시간대를 섞어서 생긴 변동이다.
+
+### 3.3 공분산과 상관계수 {#corr}
+
+면적이 평균보다 큰 매장에서 매출도 평균보다 크면 편차의 곱이 양수이다. 두 편차의 방향이 반대이면 음수이다. 이 곱을 확률로 가중평균한 값이 공분산이다.
+
+$$\operatorname{Cov}(X,Y)=E[(X-\mu_X)(Y-\mu_Y)]=E[XY]-E[X]E[Y].$$
+
+결합분포에서 함수의 기댓값은 이산형이면 $\sum_x\sum_y g(x,y)p_{X,Y}(x,y)$, 밀도가 있으면 $\iint g(x,y)f_{X,Y}(x,y)\,dx\,dy$로 구한다. $g(x,y)=xy$를 넣으면 위 식의 $E[XY]$이다.
+
+여덟 매장의 $E[X]=2$, $\operatorname{Var}(X)=0.5$이다. $X=2$인 행에서는 면적 편차가 0이다. 양 끝 집단의 기여를 정리하면
+
+$$\operatorname{Cov}(X,Y)=\tfrac14(-1)(2.2-3.5)+\tfrac14(1)(5.2-3.5)=0.75.$$
+
+이 계산에서 각 집단의 매출을 집단 평균으로 대체해도 되는 이유는 $E[XY\mid X]=XE[Y\mid X]$이기 때문이다. 따라서 $\operatorname{Cov}(X,Y)=\operatorname{Cov}(X,m(X))$이다.
+
+```{python}
+#| fig-cap: "200㎡ 집단의 매출은 서로 달라도 면적 편차가 0이므로 공분산에 직접 기여하는 곱은 모두 0이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.array([1,1,2,2,2,2,3,3])
+y=np.array([2,2.4,2.9,2.9,3.7,3.7,4.6,5.8])
+b=ax.bar(list('가나다라마바사아'),(x-2)*(y-3.5),color=teal)
+ax.bar_label(b,fmt='%.1f')
+ax.set_ylim(0,2.8)
+ax.set(xlabel="매장",ylabel="두 편차의 곱")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+두 분산이 유한하고 양수이면 피어슨 상관계수는
+
+$$\rho=\frac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y}
+=\frac{0.75}{\sqrt{0.5(1.345)}}\approx0.9146.$$
+
+면적을 ㎡로 표시하면 공분산은 100배가 되지만 $\sigma_X$도 100배가 된다. 따라서 상관계수는 그대로이다. 한 변수의 부호를 뒤집으면 상관계수의 부호도 바뀐다.
+
+#### 증명 · 상관계수의 절댓값이 1을 넘지 않는 이유
+
+두 변수를 각각 표준화하여 $U,V$라 하자. $E[UV]=\rho$이다. $E[(U-V)^2]=2-2\rho\ge0$이고 $E[(U+V)^2]=2+2\rho\ge0$이므로 $-1\le\rho\le1$이다. $\rho=1$이면 $U=V$가 확률 1로 성립하며 $\rho=-1$이면 $U=-V$이다. 따라서 등호는 두 변수가 기울기 0이 아닌 직선 위에 놓이는 경우이다.
+
+#### 반례 · 상관계수가 0인데 예측오차가 0이다
+
+$X$가 $-1,0,1$을 같은 확률로 갖고 $Y=X^2$이라 하자. $E[X]=E[X^3]=0$이므로 공분산과 상관계수 모두 0이다. 그러나 $X$를 알면 $Y$를 정확히 계산할 수 있다. $P(Y=0\mid X=0)=1$이지만 $P(Y=0)=1/3$이므로 독립이 아니다.
+
+```{python}
+#| fig-cap: "수평인 최적 직선은 세 점의 굽은 관계를 표현하지 못한다. 조건부평균은 세 점을 모두 지난다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+u=np.linspace(-1,1,101)
+ax.plot(u,u*u,color=teal,label='제곱 관계')
+ax.axhline(2/3,ls='--',color=orange,label='최적 직선')
+ax.scatter([-1,0,1],[1,0,1],color=teal,s=75)
+ax.set_xticks([-1,0,1])
+ax.set_ylim(-.08,1.45)
+ax.set(xlabel="x",ylabel="y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 3.4 독립, 평균독립, 무상관의 차이
+
+유한한 이차 적률 아래에서 $X$와 $Y$가 독립이면 조건부평균은 상수 $E[Y]$이다. $E[Y\mid X]=E[Y]$가 확률 1로 성립할 때 $Y$가 $X$에 대해 평균독립이라고 한다. 이때 $E[XY]=E[X]E[Y]$이므로 공분산은 0이다.
+
+$$\text{독립}\ \Longrightarrow\ E[Y\mid X]=E[Y]\ \Longrightarrow\ \operatorname{Cov}(X,Y)=0.$$
+
+오른쪽에서 왼쪽으로 가는 두 화살표는 일반적으로 성립하지 않는다. 제곱 관계가 무상관에서 평균독립으로 갈 수 없는 예이다. 이번에는 $X$가 1, 2를 같은 확률로 갖고 $Y$가 $X=x$일 때 $-x,x$를 절반씩 갖는 경우를 생각하자. 조건부평균은 항상 0이지만 조건부분산은 $x^2$이다. $|Y|$만 보아도 $X$를 알 수 있다.
+
+```{python}
+#| fig-cap: "두 집단의 조건부평균은 0으로 같지만 조건부 분산은 1과 4이다. 정보가 평균보다 산포에 들어 있는 예이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.scatter([1,1,2,2],[-1,1,-2,2],s=85,color=teal)
+ax.axhline(0,color=orange,ls='--')
+ax.vlines([1,2],[-1,-2],[1,2],color=teal,alpha=.4)
+ax.set(xticks=[1,2],xlim=(.5,2.5),ylim=(-2.5,2.5))
+ax.set(xlabel="집단 x",ylabel="y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+평균독립은 방향이 있다. 위 예에서 $E[Y\mid X]=0$이지만 $E[X\mid Y]=|Y|$이다. 제곱손실에서 $Y$의 평균을 예측하는 데 쓸모가 적어도 극단적인 값이 나올 가능성을 예측하는 데에는 결정적인 정보가 될 수 있다.
+
+
+## 4. 이변량 정규분포와 최적 예측, 회귀함수
+
+### 4.1 조건부기댓값은 왜 최적 예측함수인가 {#best}
+
+$X$를 관찰한 뒤 $Y$를 예측하는 규칙을 $g(X)$라 하자. $Y$와 $g(X)$는 유한한 이차 적률을 갖는다고 가정한다. 예측 규칙의 성능을 평균제곱오차 $\operatorname{MSE}(g)=E[(Y-g(X))^2]$로 평가한다.
+
+2절에서 한 집단 안의 오차를 조건부분산과 추가 오차로 나누었다. 이제 $X$의 분포에 따라 평균하면
+
+$$
+\begin{aligned}
+E[(Y-g(X))^2]
+&=E\left[E[(Y-g(X))^2\mid X]\right]\\
+&=E[v(X)]+E[(m(X)-g(X))^2].
+\end{aligned}
+$$
+
+첫째 항은 $X$만 사용하면 어떤 규칙으로도 줄일 수 없다. 둘째 항은 음이 아니며 $g(X)=m(X)$가 확률 1로 성립할 때만 0이다. 따라서 제곱손실 아래의 최적 예측함수는
+
+$$m(x)=E[Y\mid X=x]$$
+
+이다. 이 함수를 $X$에 대한 $Y$의 회귀함수(regression function)라 한다. 함수의 모양을 직선으로 가정한 적은 없다.
+
+#### 기초수학과의 연결 · 잔차가 직교하는 대상
+
+$\varepsilon=Y-m(X)$라 하면 $E[\varepsilon\mid X]=0$이다. 이차 적률이 유한한 임의의 $h(X)$에 대해
+
+$$E[\varepsilon h(X)]=E[h(X)E[\varepsilon\mid X]]=0.$$
+
+확률변수의 내적을 $\langle U,V\rangle=E[UV]$로 놓으면 최적 예측의 잔차는 $X$로 만든 모든 제곱적분 가능 함수와 직교한다. 제곱오차 분해는 직교하는 두 성분에 피타고라스 정리를 적용한 결과이다. 특히 $h(X)=1$과 $h(X)=X$를 대입하면 평균 잔차와 잔차에 면적을 곱한 값의 평균이 각각 0이다.
+
+이 성질만으로 잔차가 $X$와 독립이라는 결론은 나오지 않는다. 여덟 매장에서 잔차의 절댓값은 면적에 따라 0.2, 0.4, 0.6으로 달라진다.
+
+### 4.2 직선만 허용하면 · 최적 선형예측 {#line}
+
+업무상 예측 공식을 $a+bX$ 형태로 보고해야 한다고 하자. $\sigma_X^2>0$으로 놓고 $X,Y$에서 각각의 평균을 빼면
+
+$$
+\begin{aligned}
+E[(Y-a-bX)^2]
+={}&(\mu_Y-a-b\mu_X)^2\\
+&+\sigma_Y^2-2b\operatorname{Cov}(X,Y)+b^2\sigma_X^2.
+\end{aligned}
+$$
+
+$b$를 먼저 고정하면 첫 항을 0으로 만드는 $a=\mu_Y-b\mu_X$가 최적이다. 남은 식을 $b$에 관해 미분하면 $-2\operatorname{Cov}(X,Y)+2b\sigma_X^2$이다. 따라서
+
+$$b_*=\frac{\operatorname{Cov}(X,Y)}{\operatorname{Var}(X)},\qquad
+a_*=\mu_Y-b_*\mu_X.$$
+
+이 직선은 항상 $(\mu_X,\mu_Y)$를 지나며, 두 분산이 양수일 때 최소 평균제곱오차는
+
+$$\sigma_Y^2-\frac{\operatorname{Cov}(X,Y)^2}{\sigma_X^2}
+=\sigma_Y^2(1-\rho^2)$$
+
+이다. 여기까지는 정규분포를 가정하지 않았다.
+
+#### 손계산 · 네 매장과 여덟 매장의 직선이 같다
+
+여덟 매장의 기울기는 $0.75/0.5=1.5$이고 절편은 $3.5-1.5(2)=0.5$이다. 기초수학 제5장에서 네 매장으로 계산한 최소제곱직선과 같다. 두 장부에서 면적별 매출 평균과 면적별 비중이 같기 때문이다.
+
+| 면적 $x$ | 면적별 평균 $m(x)$ | 직선 $\ell(x)=0.5+1.5x$ | $m(x)-\ell(x)$ |
+|---:|---:|---:|---:|
+| 1 | 2.2 | 2.0 | 0.2 |
+| 2 | 3.3 | 3.5 | −0.2 |
+| 3 | 5.2 | 5.0 | 0.2 |
+
+직선으로 제한하면서 생긴 추가 오차는 $E[(m(X)-\ell(X))^2]=0.04$이다. 제2부 2장의 네 매장에서는 집단 내 변동이 0이므로 직선의 평균제곱오차는 0.04이고 잔차제곱합은 $4(0.04)=0.16$이다. 여덟 매장에서는 여기에 집단 내 분산의 평균 0.18이 더해져 평균제곱오차가 0.22이다.
+
+```{python}
+#| fig-cap: "면적별 평균 세 점은 한 직선 위에 있지 않다. 짧은 수직선은 면적별 평균과 최적 직선의 차이이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.array([1,2,3])
+m=np.array([2.2,3.3,5.2])
+l=.5+1.5*x
+ax.plot(x,l,color=teal,label='최적 직선')
+ax.vlines(x,l,m,color=orange,lw=3)
+ax.scatter(x,m,color=orange,s=70,label='조건부평균')
+ax.set_xticks(x)
+ax.set_xlim(.8,3.2)
+ax.set(xlabel="면적(100㎡)",ylabel="매출(천만 원)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "세 규칙을 같은 여덟 매장에 적용하여 얻은 평균제곱오차이다. 작은 쪽이 더 정확하다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+b=ax.barh(['면적별 평균','최적 직선','전체 평균'],[.18,.22,1.345],color=[teal,orange,'#8fa5ad'])
+ax.bar_label(b,fmt='%.3f',padding=4)
+ax.set_xlim(0,1.55)
+ax.set(xlabel="평균제곱오차",ylabel="예측 규칙")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 심화 · 상관계수의 제곱과 상관비
+
+$\operatorname{Var}(Y)>0$에서 조건부평균이 설명하는 변동의 비율을 상관비의 제곱이라 한다.
+
+$$\eta^2_{Y\mid X}=\frac{\operatorname{Var}(E[Y\mid X])}{\operatorname{Var}(Y)}.$$
+
+직선은 가능한 예측함수의 일부이므로 $0\le\rho^2\le\eta^2_{Y\mid X}\le1$이다. 두 값의 차이는
+
+$$\eta^2_{Y\mid X}-\rho^2
+=\frac{E[(m(X)-\ell(X))^2]}{\operatorname{Var}(Y)}.$$
+
+여덟 매장에서는 $\rho^2=1.125/1.345\approx0.8364$이고 $\eta^2_{Y\mid X}=1.165/1.345\approx0.8662$이다. 약 2.97%포인트의 차이는 직선으로 설명하지 못한 면적별 평균의 차이이다. 두 값이 같을 필요충분조건은 조건부평균이 확률 1로 최적 직선과 일치하는 것이다. 이것이 이변량 정규성을 뜻하지는 않는다.
+
+#### 표본 안에서 잘 맞은 규칙이 새 매장에서도 잘 맞을까
+
+면적이 모두 다른 매장만 모으면 면적별 관측 평균은 각 매장의 매출 자체이다. 이 자료에서 오차는 자동으로 0이 된다. 그러나 처음 보는 면적의 매출을 어떻게 예측할지 정해져 있지 않다. 모집단의 조건부평균, 장부에서 구한 집단 평균, 새 자료에서의 예측 성능을 구별해야 한다. 이 장의 86.62%는 가상 장부에서 매장 하나를 균등하게 고르는 실험의 결과이다.
+
+### 4.3 이변량 정규분포의 조건부분포 {#bvn}
+
+서로 독립인 표준정규변수 $U,V$를 준비한다. $\sigma_X,\sigma_Y>0$이고 $-1<\rho<1$이라 하자.
+
+$$X=\mu_X+\sigma_X U,\qquad
+Y=\mu_Y+\sigma_Y\big(\rho U+\sqrt{1-\rho^2}\,V\big).$$
+
+이렇게 구성된 쌍은 비퇴화 이변량 정규분포(bivariate normal distribution)를 따른다. 두 변수에 공통으로 들어간 $U$가 관련성을 만들고 $V$가 $X$를 안 뒤에도 남는 변동을 만든다. 독립인 정규변수의 선형결합이 정규분포를 따른다는 사실은 적률생성함수의 곱으로 확인할 수 있다.
+
+$Y$의 분산은 $\sigma_Y^2\{\rho^2+(1-\rho^2)\}=\sigma_Y^2$이다. 공분산은 $\sigma_X\sigma_Y\rho$이므로 실제 상관계수는 $\rho$이다.
+
+```{python}
+#| fig-cap: "같은 난수 쌍에 공통 성분을 넣을 때 상관계수가 양수이면 점들이 오른쪽 위 방향으로 모인다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(77)
+u,v=rng.normal(size=(2,800))
+ax.scatter(u,.8*u+.6*v,s=8,alpha=.28,color=teal)
+ax.plot([-3,3],[-2.4,2.4],color=orange,lw=2)
+ax.set(xlim=(-3.6,3.6),ylim=(-3.6,3.6),aspect='equal')
+ax.set(xlabel="표준화한 X",ylabel="표준화한 Y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "두 주변분포가 그대로여도 음의 상관에서는 조건부평균 직선이 오른쪽 아래로 기울어진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(77)
+u,v=rng.normal(size=(2,800))
+ax.scatter(u,-.8*u+.6*v,s=8,alpha=.28,color=teal)
+ax.plot([-3,3],[2.4,-2.4],color=orange,lw=2)
+ax.set(xlim=(-3.6,3.6),ylim=(-3.6,3.6),aspect='equal')
+ax.set(xlabel="표준화한 X",ylabel="표준화한 Y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 첫 번째 유도 · 이미 알려진 성분을 분리한다
+
+$X=x$를 알면 $U=(x-\mu_X)/\sigma_X$가 정해진다. $V$는 $X$와 독립이므로 그 분포는 여전히 표준정규이다. 따라서
+
+$$
+\begin{aligned}
+E[Y\mid X=x]&=\mu_Y+\rho\frac{\sigma_Y}{\sigma_X}(x-\mu_X),\\
+\operatorname{Var}(Y\mid X=x)&=\sigma_Y^2(1-\rho^2).
+\end{aligned}
+$$
+
+조건부평균은 4.2절의 최적 직선이고 조건부분산은 $x$에 관계없이 일정하다. 잔차는 $\sigma_Y\sqrt{1-\rho^2}\,V$이므로 $X$와 독립이다. 일반 분포에서 직교만으로 얻을 수 없었던 결론이다.
+
+두 변수를 표준화하고 $X=1$로 고정해 보자. $\rho$를 0.8에서 $-0.8$로 바꾸면 조건부평균은 0.8에서 $-0.8$로 옮겨가지만 조건부분산은 0.36으로 같다.
+
+```{=html}
+<div class="experiment" data-kind="rho" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">상관계수의 100배 (80은 0.8)　<output>80</output><input type="range" min="-95" max="95" step="5" value="80" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="상관계수의 100배 (80은 0.8)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4),A=x=>60+180*(x-1),B=y=>210-38*(y-1.5);
+function axes(){line(40,210,465,210);for(let i=1;i<=3;i++)txt(A(i),233,100*i+'㎡');for(let y=2;y<=6;y++)txt(24,B(y)+4,y)}
+
+let p=v/100,d=Math.sqrt(1-p*p),f=y=>Math.exp(-.5*((y-p)/d)**2)/(d*Math.sqrt(2*Math.PI));line(45,201,455,201);for(let j=0;j<400;j++){let y=j/50-4;line(50+j,201-130*f(y),51+j,201-130*f(y+.02),g,2)}for(let i=-4;i<=4;i+=2)txt(250+50*i,224,i);line(250+50*p,201,250+50*p,201-130*f(p),r,2);txt(250,22,'X = 1일 때 표준화된 Y의 조건부밀도');msg='조건부평균은 '+fmt(p)+', 조건부분산은 '+fmt(1-p*p)+'이다. 빨간 선은 조건부평균의 위치이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+#### 두 번째 유도 · 결합밀도를 나누고 완전제곱식을 만든다
+
+$u=(x-\mu_X)/\sigma_X$, $w=(y-\mu_Y)/\sigma_Y$라 쓰자. 두 변수의 결합밀도는
+
+$$
+f_{X,Y}(x,y)=\frac{1}{2\pi\sigma_X\sigma_Y\sqrt{1-\rho^2}}
+\exp\left\{-\frac{u^2-2\rho uw+w^2}{2(1-\rho^2)}\right\}.
+$$
+
+이 식은 앞의 독립 표준정규 쌍에서 $U=u$, $V=(w-\rho u)/\sqrt{1-\rho^2}$로 역변환하여 얻는다. 밀도 앞의 야코비안은 제2부 4장에서 다룬다. 지금은 지수부의 분자를 다음과 같이 나눈다.
+
+$$u^2-2\rho uw+w^2=(1-\rho^2)u^2+(w-\rho u)^2.$$
+
+첫째 항은 $f_X(x)$를 만드는 지수항이다. 주변밀도 $f_X(x)=\phi(u)/\sigma_X$로 나누면
+
+$$f_{Y\mid X}(y\mid x)=\frac1{\sigma_Y\sqrt{1-\rho^2}}\,
+\phi\left(\frac{w-\rho u}{\sqrt{1-\rho^2}}\right).$$
+
+따라서 첫 번째 방법에서 구한 평균과 분산을 갖는 정규밀도가 남는다.
+
+```{python}
+#| fig-cap: "상관계수 0.8인 표준 이변량 정규분포의 등밀도선이다. 같은 색 선 위의 결합밀도는 같다. 수직선과 회귀직선의 교점이 조건부평균이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+u=np.linspace(-3,3,181)
+x,y=np.meshgrid(u,u)
+z=np.exp(-(x*x-1.6*x*y+y*y)/.72)/(2*np.pi*.6)
+ax.contour(x,y,z,levels=[.005,.02,.06,.12,.2],cmap='viridis')
+ax.plot(u,.8*u,color=orange)
+ax.axvline(1,color='gray',ls='--')
+ax.scatter(1,.8,color=orange,zorder=5)
+ax.set_aspect('equal')
+ax.set(xlabel="표준화한 X",ylabel="표준화한 Y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "X가 달라지면 조건부평균이 이동한다. 세 밀도의 표준편차는 모두 0.6이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+y=np.linspace(-3,3,501)
+[ax.plot(y,norm.pdf(y,.8*x,.6),label=f'X = {x}') for x in [-1,0,1]]
+ax.set_ylim(0,.87)
+ax.set(xlabel="표준화한 Y",ylabel="조건부밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+#### 손계산 · 면적이 평균보다 한 표준편차 큰 매장
+
+별도의 가상 모집단에서 면적과 매출이 이변량 정규분포로 근사된다고 하자. 면적 평균은 200㎡, 표준편차는 40㎡이다. 매출 평균은 3,500만 원, 표준편차는 1,000만 원이고 상관계수는 0.8이다. 이 예에서는 면적을 ㎡, 매출을 만 원으로 표시한다.
+
+면적이 240㎡이면 표준화한 면적은 1이다. 조건부 매출 평균은 $3500+0.8(1000)(1)=4300$만 원, 조건부 표준편차는 $1000\sqrt{1-0.8^2}=600$만 원이다. 이 매장의 매출이 4,900만 원을 넘을 조건부확률은
+
+$$P(Y>4900\mid X=240)=1-\Phi\left(\frac{4900-4300}{600}\right)\approx0.1587.$$
+
+모수를 안다는 가정 아래 조건부 매출분포의 중앙 95% 구간은 $4300\pm1.96(600)$, 즉 약 3,124만 원에서 5,476만 원이다. 개별 매출이 놓이는 범위이며 평균 추정량의 신뢰구간과 다르다.
+
+```{python}
+#| fig-cap: "면적을 모를 때의 매출분포와 240㎡ 조건에서의 매출분포를 비교한다. 주황색 음영은 조건부 매출이 4,900만 원을 넘는 영역이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+y=np.linspace(0,7500,751)
+f=norm.pdf(y,4300,600)
+ax.plot(y,norm.pdf(y,3500,1000),color=teal,label='주변분포')
+ax.plot(y,f,color=orange,label='240㎡ 조건')
+ax.fill_between(y,0,f,where=y>=4900,color=orange,alpha=.4)
+ax.set_xticks([0,2000,3500,4300,4900,6500])
+ax.set_ylim(0,.00095)
+ax.set(xlabel="매출(만 원)",ylabel="밀도(만 원당)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 4.4 정규성의 범위와 Python 검산
+
+이변량 정규분포에서는 $\rho=0$을 밀도식에 넣으면 $f_{X,Y}=f_Xf_Y$이므로 독립이다. 이 결론에는 결합분포의 정규성이 필요하다.
+
+#### 반례 · 주변분포가 모두 표준정규이고 상관도 0인데 독립이 아니다
+
+$U$는 표준정규변수이고 $D$는 $U$와 독립이며 $-1,1$을 같은 확률로 갖는다. $X=U$, $Y=DU$라 두자. $U$와 $-U$의 분포가 같으므로 $X,Y$는 각각 표준정규분포이다. $E[XY]=E[D]E[U^2]=0$이므로 상관계수는 0이다. 그러나 $|X|=|Y|$가 항상 성립한다.
+
+예를 들어 $A=\{|X|\le1\}$, $B=\{|Y|\le1\}$라 하면 두 사건은 같으며 $P(A\cap B)=P(A)\approx0.6827$이다. 두 확률의 곱은 약 0.4661이다. 따라서 독립이 아니다. 점들이 두 직선 위에만 놓이므로 이 결합분포는 평면 위의 보통 결합밀도도 갖지 않는다.
+
+```{python}
+#| fig-cap: "주변분포가 모두 정규인 두 변수의 산점도이다. 원점을 지나는 두 직선에만 점이 놓인다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(73)
+u=rng.normal(size=900)
+d=rng.choice([-1,1],size=900)
+ax.scatter(u,d*u,s=9,c=np.where(d==1,teal,orange),alpha=.38)
+ax.set(xlim=(-3.6,3.6),ylim=(-3.6,3.6),aspect='equal')
+ax.set(xlabel="X",ylabel="Y")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+이 예에서 $E[Y\mid X=x]=0$이고 $\operatorname{Var}(Y\mid X=x)=x^2$이다. 평균만 보면 수평 직선이지만 분산을 보면 $X$가 주는 정보가 분명해진다.
+
+#### 실습 1 · 같은 장부에 세 예측 규칙 적용하기
+
+```python
+import numpy as np
+x = np.array([1, 1, 2, 2, 2, 2, 3, 3], dtype=float)
+y = np.array([2, 2.4, 2.9, 2.9, 3.7, 3.7, 4.6, 5.8])
+m = np.array([y[x == t].mean() for t in x])
+design = np.column_stack([np.ones(x.size), x])
+coef = np.linalg.lstsq(design, y, rcond=None)[0]
+fitted = design @ coef
+mse = lambda pred: np.mean((y-pred)**2)
+print(coef, mse(y.mean()), mse(fitted), mse(m))
+print(np.corrcoef(x, y)[0, 1]**2, m.var()/y.var())
+assert np.isclose(y.var(), mse(m)+m.var())
+assert np.isclose(mse(fitted), mse(m)+np.mean((m-fitted)**2))
+```
+
+절편과 기울기는 0.5와 1.5이다. 세 오차는 전체 평균, 직선, 집단 평균 순서로 1.345, 0.220, 0.180이다. 첫 검산은 전분산법칙을, 둘째 검산은 직선으로 제한한 데 따른 추가 손실을 확인한다.
+
+#### 실습 2 · 조건부평균과 잔차를 함께 확인하기
+
+```python
+import numpy as np
+rng = np.random.default_rng(2027)
+u, v = rng.normal(size=(2, 100_000))
+x = 200 + 40*u
+y = 3500 + 1000*(0.8*u + 0.6*v)
+pred = 3500 + 20*(x-200)
+err = y-pred
+near = (239 <= x) & (x < 241)
+print(near.sum(), y[near].mean(), y[near].std())
+print(err.mean(), err.std(), np.corrcoef(x, err)[0, 1])
+```
+
+정확히 240㎡인 행을 찾는 대신 239㎡ 이상 241㎡ 미만인 행을 고른다. 이 구간에서 계산한 평균은 한 점에서의 이론값 4,300만 원을 근사한다. 구간을 좁히면 면적 차이는 줄지만 사용할 수 있는 표본 수도 줄어든다.
+
+```{python}
+#| fig-cap: "면적 240㎡ 부근의 폭을 바꿨을 때 남는 표본 수이다. 같은 모의자료 10만 행을 사용하였다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(2027)
+u,v=rng.normal(size=(2,100000))
+x=200+40*u
+w=np.array([.5,1,2,5,10,20])
+z=[np.sum(abs(x-240)<a/2) for a in w]
+b=ax.bar([str(a) for a in w],z,color=teal)
+ax.bar_label(b)
+ax.set_ylim(0,max(z)*1.2)
+ax.set(xlabel="240㎡를 중심으로 한 구간의 전체 폭(㎡)",ylabel="선택한 매장 수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+이 코드에서 조건을 만족한 매장은 1,244곳이다. 매출의 표본평균은 약 4,298.31만 원, 분모를 관측 수로 둔 표준편차는 약 603.79만 원이다. 전체 모의자료에서 잔차와 면적의 상관계수는 약 $-0.0012$이다. 이 수치만으로 독립을 증명한 것은 아니다. 이 예에서 독립성의 근거는 모형을 만들 때 사용한 서로 독립인 $U,V$이다.
+
+## 학생들이 자주 하는 질문
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 주변분포를 곱해서 결합분포를 만들면 안 되나요?"}
+곱하면 그 주변분포를 갖는 독립 모형 하나를 만들 수 있다. 원래 자료에서 어떤 값끼리 함께 관측되었는지는 두 목록만으로 복원할 수 없다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 조건부밀도가 1을 넘어도 되나요?"}
+빠른 시각이 0.8이면 늦은 시각은 폭이 0.2인 구간에서 균일하다. 밀도는 5이고 넓이는 $5(0.2)=1$이다. 확률을 확인할 때에는 높이와 폭을 함께 본다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 면적이 정확히 240㎡인 관측값이 없는데 어떻게 조건부평균을 구하나요?"}
+결합밀도를 아는 모형에서는 밀도의 비로 조건부분포를 계산한다. 자료만 있을 때에는 가까운 면적의 관측값을 모으거나 회귀함수의 형태를 가정해 추정한다. 두 경우에는 필요한 정보가 다르다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 조건부기댓값을 왜 확률변수라고 부르나요?"}
+면적을 고정한 뒤의 평균은 수 하나이다. 어느 매장이 선택될지 모르는 단계에서는 매장에 따라 면적과 해당 평균이 함께 달라진다. $m(X)$는 각 매장을 하나의 평균에 대응시키는 함수이다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 정보가 늘어나면 예측이 항상 좋아지나요?"}
+기존 정보에 새 정보를 더해도 이전 규칙을 계속 선택할 수 있으므로 모집단에서 가능한 최소 평균제곱오차는 커지지 않는다. 표본으로 학습한 규칙의 새 자료 오차는 추정의 불안정성 때문에 커질 수 있다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 상관계수가 0.9이면 매출의 90%를 설명하나요?"}
+절편을 둔 최적 직선에서 전체 분산 중 설명되는 비율은 $0.9^2=0.81$이다. 개별 매출의 81%를 맞혔다는 의미도 아니다. 분모가 전체 평균 주위의 제곱편차라는 점을 확인하자.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 면적과 매출의 상관계수는 대칭인데 두 회귀직선은 왜 다른가요?"}
+매출을 예측할 때 기울기의 분모는 면적의 분산이고 면적을 예측할 때에는 매출의 분산이다. 두 기울기의 곱은 $\rho^2$이다. 완전한 직선 관계에서만 두 기울기가 서로 역수가 된다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 매장 면적을 늘리면 직선 기울기만큼 매출이 증가하나요?"}
+면적이 다른 매장 사이의 평균 차이는 동일 매장을 증축했을 때의 변화와 다를 수 있다. 입지, 유동인구, 업종이 면적과 매출에 함께 영향을 줄 수 있다. 이 장의 계산은 주어진 면적에서의 예측에 관한 것이다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 조건부평균이 직선이면 이변량 정규분포인가요?"}
+$X$가 0과 1을 절반씩 갖고 독립인 표준정규 오차 $V$에 대해 $Y=2+3X+V$라 하자. 조건부평균은 직선이고 조건부분산도 1이다. 그러나 $X$가 이산형이므로 비퇴화 이변량 정규분포일 수 없다.
+:::
+
+
+## 핵심 내용 정리
+
+| 질문 | 계산의 출발점 | 다시 읽을 사례 |
+|---|---|---|
+| 두 값은 어떻게 짝지어지는가 | $p_{X,Y}(x,y)$ 또는 $f_{X,Y}(x,y)$ | [두 장의 종이](#joint) |
+| 한 변수만 남기려면 | 다른 변수의 가능한 범위에서 합하거나 적분한다 | [빠른 시각과 늦은 시각](#triangle) |
+| 관측한 정보에 따라 분포가 어떻게 바뀌는가 | 결합밀도를 주어진 변수의 주변밀도로 나눈다 | [가느다란 띠](#slice) |
+| 정보가 주어졌을 때의 평균과 분산은 | $m(x)$와 $v(x)$ | [여덟 매장](#conditional) |
+| 집단의 평균으로 전체 평균을 복원하려면 | $E[Y]=E[m(X)]$ | [가중평균](#tower) |
+| 전체 변동은 어떻게 나뉘는가 | $\operatorname{Var}(Y)=E[v(X)]+\operatorname{Var}(m(X))$ | [전분산법칙](#total) |
+| 직선 관계는 얼마나 강한가 | $\rho=\operatorname{Cov}(X,Y)/(\sigma_X\sigma_Y)$ | [무상관 반례](#corr) |
+| 어떤 예측함수가 제곱오차를 최소화하는가 | $m(X)=E[Y\mid X]$ | [잔차와 직교](#best) |
+| 최적 직선의 오차는 얼마인가 | $\sigma_Y^2(1-\rho^2)$ | [두 회귀 규칙](#line) |
+| 무상관에서 독립을 결론 지어도 되는가 | 이변량 정규성 등 추가 조건을 점검한다 | [두 직선 위의 정규변수](#bvn) |
+
+한 변수의 분포만 보면 “매출이 얼마나 다른가?”에 답할 수 있다. 두 변수를 짝지어 관찰하면 “그 차이 중 면적을 알아서 줄일 수 있는 부분은 얼마인가?”까지 답할 수 있다.
+
+## 연습문제
+
+각 절의 앞 두 문제는 기초, 다음 두 문제는 응용, 마지막 두 문제는 심화이다. 계산하기 전에 조건으로 주어진 정보가 무엇인지 표시하고, 연속형에서는 적분 영역을 먼저 그려 보자.
+
+### 1절 · 결합분포에서 조건부분포로
+
+문제 1-1부터 1-3까지 다음 결합확률표를 사용한다.
+
+| $X$와 $Y$ | $Y=0$ | $Y=1$ |
+|---|---:|---:|
+| $X=0$ | 0.30 | 0.10 |
+| $X=1$ | 0.20 | 0.40 |
+
+
+::: {.callout-note icon=false}
+## 문제 1-1. 주변확률
+
+$P(X=1)$과 $P(Y=1)$을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+아랫행을 더하면 $0.20+0.40=0.60$이다. 오른쪽 열을 더하면 $0.10+0.40=0.50$이다. 확률의 합이 1인 표에서 행과 열은 서로 다른 분할을 나타낸다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-2. 조건의 방향
+
+$P(Y=1\mid X=1)$과 $P(X=1\mid Y=1)$을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+공통 분자는 0.40이다. 첫째 분모는 행 합계 0.60이므로 $2/3$이다. 둘째 분모는 열 합계 0.50이므로 0.8이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-3. 독립을 가정했을 때
+
+두 주변분포를 보존하면서 독립인 결합확률표를 다시 만들고 주어진 표와 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$X$의 주변확률은 0.4와 0.6이고 $Y$의 주변확률은 0.5와 0.5이다. 곱하면 첫 행은 0.20과 0.20, 둘째 행은 0.30과 0.30이 된다. 원래 표의 오른쪽 아래는 0.40이므로 독립 모형과 다르다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-4. 삼각형의 넓이
+
+본문의 두 시각 모형에서 두 시각이 모두 0.6보다 작을 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+정렬된 쌍에서 $Y<0.6$이면 $X<0.6$도 성립한다. 삼각형의 넓이는 $0.6^2/2$이고 밀도는 2이므로 확률은 0.36이다. 원래 독립인 두 시각의 확률을 곱해도 $0.6^2$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-5. 다른 삼각형
+
+$0<y<x<1$에서 $f(x,y)=cx$이고 나머지에서 0이다. $c$와 $f_X(x)$, $f_{Y\mid X}(y\mid x)$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$y$를 0부터 $x$까지 먼저 적분하면 $cx^2$이다. $\int_0^1cx^2dx=c/3=1$이므로 $c=3$이다. $0<x<1$에서 $f_X(x)=3x^2$이며 $0<y<x$에서 조건부밀도는 $3x/(3x^2)=1/x$이다. 각각 범위 밖에서는 0이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-6. 결합분포함수 직접 구하기
+
+본문 두 시각 모형에서 $0<x,y<1$일 때 $F_{X,Y}(x,y)$를 $x<y$와 $x\ge y$로 나누어 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$x<y$이면 $F=\int_0^x\int_u^y2\,dv\,du=2xy-x^2$이다. $x\ge y$이면 늦은 시각이 $y$ 이하인 것만으로 충분하므로 $F=y^2$이다. $x=y$에서 두 식은 일치한다.
+:::
+
+
+### 2절 · 조건부평균과 조건부분산
+
+
+::: {.callout-note icon=false}
+## 문제 2-1. 같은 면적 안에서
+
+여덟 매장 중 300㎡ 매장의 조건부평균과 조건부 표준편차를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+4.6과 5.8의 확률이 각각 절반이다. 평균은 5.2이며 두 편차는 $-0.6$과 $0.6$이다. 분산은 0.36이고 표준편차는 0.6천만 원, 즉 600만 원이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-2. 지시변수의 평균
+
+문제 1-1의 표에서 $E[Y\mid X=0]$과 $\operatorname{Var}(Y\mid X=0)$을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$Y$는 0 또는 1이다. 첫 행에서 성공확률은 $0.10/0.40=0.25$이다. 조건부평균은 0.25이고 분산은 $0.25(0.75)=0.1875$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-3. 뒤에서 앞으로
+
+두 시각 모형에서 $Y=0.8$일 때 $E[X\mid Y=0.8]$과 $P(X>0.6\mid Y=0.8)$을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$X$가 0과 0.8 사이에서 균일하다. 중점은 0.4이고 길이 0.2인 구간의 확률은 $0.2/0.8=0.25$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-4. 예측액이 빗나갔을 때
+
+여덟 매장에서 면적 100㎡가 주어졌는데 매출을 2.5로 예측하였다. 조건부 평균제곱오차를 두 방법으로 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+실제 두 값으로 계산하면 $\{(2.0-2.5)^2+(2.4-2.5)^2\}/2=0.13$이다. 분해식은 $0.04+(2.2-2.5)^2=0.13$이다. 최적 예측 대비 추가 손실은 0.09이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-5. 제곱의 조건부기댓값
+
+본문의 두 시각 모형에서 $E[(Y-X)^2\mid X=x]$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$X=x$를 고정하면 $Y-X$는 0부터 $1-x$까지 균일하다. 따라서 $\int_0^{1-x}t^2/(1-x)\,dt=(1-x)^2/3$이다. 조건부분산 $(1-x)^2/12$에 조건부평균 제곱 $(1-x)^2/4$을 더해도 같다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-6. 조건에서 꺼낼 수 있는 항
+
+이산형 $X,Y$가 유한한 값만 가질 때 $E[h(X)Y\mid X]=h(X)E[Y\mid X]$임을 보여라. $h(Y)$도 같은 방법으로 꺼낼 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$X=x$이면 $\sum_y h(x)y p_{Y\mid X}(y\mid x)=h(x)\sum_y y p_{Y\mid X}(y\mid x)$이다. $h(Y)$는 일반적으로 아직 변한다. 예를 들어 $Y$가 $X$와 독립인 공정한 0, 1 변수이고 $h(Y)=Y$이면 왼쪽은 $1/2$이지만 $Y E[Y\mid X]=Y/2$는 0 또는 $1/2$이다.
+:::
+
+
+### 3절 · 전체 변동을 복원하는 연습
+
+
+::: {.callout-note icon=false}
+## 문제 3-1. 두 집단의 평균
+
+두 집단의 비중이 0.8과 0.2이고 조건부평균은 10과 30이다. 전체 평균을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+집단을 뽑을 확률을 가중치로 사용한다. $0.8(10)+0.2(30)=14$이다. 두 평균의 단순평균 20은 집단 비중이 절반씩일 때의 값이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-2. 집단 내 분산의 평균
+
+앞 문제의 조건부분산이 각각 4와 9이다. 집단 평균을 예측에 사용하면 남는 평균제곱오차는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+조건부분산의 평균은 $0.8(4)+0.2(9)=5$이다. 표준편차를 먼저 평균하거나 두 분산을 단순평균해서는 이 값을 얻을 수 없다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-3. 집단 간 분산
+
+앞 두 문제의 조건에서 전체 분산과 집단 평균에 의한 설명 비율을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+집단 평균의 분산은 $0.8(10-14)^2+0.2(30-14)^2=64$이다. 집단 내 분산 평균 5를 더하면 전체 분산은 69이다. 설명 비율은 $64/69\approx0.9275$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-4. 공분산의 단위
+
+$\operatorname{Cov}(X,Y)=6$이고 $\sigma_X=2$, $\sigma_Y=5$이다. $U=100X$, $V=20-2Y$일 때 공분산과 상관계수를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+상수 이동은 공분산에 영향을 주지 않는다. $\operatorname{Cov}(U,V)=100(-2)6=-1200$이다. 표준편차는 200과 10이므로 상관계수는 $-1200/2000=-0.6$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-5. 두 시각의 전분산
+
+본문 두 시각의 $E[v(X)]$와 $\operatorname{Var}(m(X))$를 구하여 $Y$의 분산과 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$E[v(X)]=\int_0^1(1-x)^2\,2(1-x)/12\,dx=1/24$이다. $E[X]=1/3$, $E[X^2]=1/6$이므로 $\operatorname{Var}(X)=1/18$이다. $m(X)=(1+X)/2$의 분산은 $1/72$이다. 합은 $1/18$로, $f_Y(y)=2y$에서 직접 얻는 $1/2-(2/3)^2$과 같다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-6. 정렬한 시각의 상관
+
+앞 문제를 이용하여 빠른 시각과 늦은 시각의 상관계수를 구하라. 정렬 전 두 시점이 독립이었다는 사실과 모순되는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$\operatorname{Cov}(X,Y)=\operatorname{Cov}(X,(1+X)/2)=1/36$이다. 두 분산이 모두 $1/18$이므로 상관계수는 $1/2$이다. 정렬한 두 값은 원래 두 관측값을 함께 사용하여 만든 최솟값과 최댓값이다. 원래의 독립이 이 두 함수의 독립을 뜻하지는 않는다.
+:::
+
+
+### 4절 · 회귀함수와 최적 예측
+
+
+::: {.callout-note icon=false}
+## 문제 4-1. 최적 직선
+
+$E[X]=10$, $E[Y]=30$, $\operatorname{Var}(X)=4$, $\operatorname{Cov}(X,Y)=6$이다. 최적 직선과 $X=12$일 때 직선의 예측값을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+기울기는 $6/4=1.5$, 절편은 $30-1.5(10)=15$이다. $\ell(x)=15+1.5x$에 12를 대입하면 33이다. 이 정보만으로 조건부평균도 33이라고 확정할 수는 없다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-2. 직선이 줄여 주는 오차
+
+$Y$의 표준편차가 10이고 상관계수가 $-0.6$이다. 최적 직선의 평균제곱오차와 그 제곱근을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$100\{1-(-0.6)^2\}=64$이다. 제곱근은 8이다. 상관의 부호는 기울기 방향을 바꾸지만 이 오차식에는 제곱으로 들어간다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-3. 이변량 표준정규
+
+두 주변분포가 표준정규인 이변량 정규모형에서 $\rho=-0.5$이다. $X=2$이면 $Y$의 조건부분포는 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+조건부평균은 $-0.5(2)=-1$, 조건부분산은 $1-0.25=0.75$이다. 따라서 $N(-1,0.75)$이다. 표준편차는 $\sqrt{0.75}$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-4. 조건부 꼬리확률
+
+본문 240㎡의 정규모형에서 매출이 3,700만 원보다 작을 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+조건부평균은 4,300만 원이고 조건부 표준편차는 600만 원이다. $(3700-4300)/600=-1$이므로 $\Phi(-1)\approx0.1587$이다. 주변분포의 표준편차 1,000을 사용하면 다른 질문에 답하게 된다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-5. 상관비와 상관계수
+
+$X$가 $-1,0,1$을 같은 확률로 갖고 $Y=X^2$이다. 최적 직선과 조건부평균의 평균제곱오차를 구하고 두 설명 비율을 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+공분산이 0이므로 최적 직선은 상수 $2/3$이다. 그 오차는 $\operatorname{Var}(Y)=2/3-4/9=2/9$이다. 반면 $m(X)=X^2$는 오차가 0이다. 따라서 $\rho^2=0$, $\eta^2_{Y\mid X}=1$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-6. 추가 정보의 가치
+
+$m_1=E[Y\mid X]$, $m_2=E[Y\mid X,Z]$이고 $E[Y^2]<\infty$이다. $Z$를 추가하면 최소 평균제곱오차가 얼마나 감소하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$Y-m_1=(Y-m_2)+(m_2-m_1)$로 분해한다. $X,Z$를 조건으로 두면 첫 항의 조건부평균이 0이고 둘째 항은 확정되므로 교차항의 기댓값이 0이다. 따라서 $E[(Y-m_1)^2]-E[(Y-m_2)^2]=E[(m_2-m_1)^2]\ge0$이다. 두 조건부평균이 확률 1로 같으면 감소량도 0이다.
+:::
+
+
+## 종합문제
+
+
+::: {.callout-note icon=false}
+## 종합문제 1. 임가의 재배면적과 판매액
+
+가상 임가 모집단에서 소규모가 60%, 대규모가 40%이다. 연간 판매액의 조건부평균은 각각 500만 원과 1,500만 원이고 조건부 표준편차는 200만 원과 400만 원이다. 전체 평균과 분산, 규모별 평균을 쓸 때의 오차 감소율을 계산하라. 규모를 0과 1로 표시하면 직선도 같은 예측을 할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+단위를 만 원으로 두면 전체 평균은 $0.6(500)+0.4(1500)=900$이다. 집단 내 분산의 평균은 $0.6(200^2)+0.4(400^2)=88000$이다. 집단 간 분산은 $0.6(500-900)^2+0.4(1500-900)^2=240000$이다. 전체 분산은 328000이고 감소율은 $240000/328000\approx73.17\%$이다. 소규모 0, 대규모 1이면 $500+1000X$가 두 평균을 모두 지난다. 두 집단의 평균 차이를 재배면적 확대의 인과효과로 단정할 수는 없다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 2. 두 시간대의 상담 전화
+
+관측할 시간대를 같은 확률로 하나 정한다. 분당 평균은 1통 또는 5통이며 시간대를 고정하면 연속한 두 분의 전화 수 $A,B$는 독립인 포아송변수이다. 시간대를 모를 때 두 건수의 공분산과 상관계수, 첫 1분에 0통이었을 때 다음 1분의 조건부평균을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+공통 발생률을 $\Lambda$라 하자. 각각의 평균은 3이고 분산은 $3+4=7$이다. 조건부독립에 의해 $E[AB\mid\Lambda]=\Lambda^2$이므로 $E[AB]=(1+25)/2=13$이다. 공분산은 $13-9=4$, 상관계수는 $4/7$이다. 0통을 관측하면 낮은 율일 사후확률은 $e^{-1}/(e^{-1}+e^{-5})$이다. 다음 분의 조건부평균은 $(1+5e^{-4})/(1+e^{-4})\approx1.072$통이다. 같은 시간대를 공유하면 조건을 없앤 뒤 두 건수가 관련될 수 있다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 3. 두 장부의 직선 비교
+
+네 매장과 여덟 매장에서 최적 직선은 같았다. 각각 잔차제곱합, 전체제곱합, 직선의 결정계수를 구하라. 새 매장에 적용할 때 추가로 확인할 사항을 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+네 매장은 잔차제곱합 $4(0.04)=0.16$, 전체제곱합 $4(1.165)=4.66$이므로 $R^2=1-0.16/4.66\approx0.9657$이다. 여덟 매장은 각각 $8(0.22)=1.76$, $8(1.345)=10.76$이므로 $R^2=1-1.76/10.76\approx0.8364$이다. 직선은 같아도 집단 안의 변동이 커지면 설명 비율이 낮아진다. 새 자료에서 면적 범위, 입지 구성, 집단별 산포와 별도 검증 자료의 예측오차를 확인한다.
+:::
+
+
+## 다음 장으로 · 지역별 매출을 더하면 분산도 더해질까
+
+지금까지 한 매장의 면적과 매출을 함께 기록하였다. 이제 본사가 세 지역의 매출을 한꺼번에 관리한다고 하자. 지역별 하루 매출을 $Y_1,Y_2,Y_3$으로 쓰면 전체 매출은 $Y_1+Y_2+Y_3$이다.
+
+각 지역의 분산이 모두 4라고 하자. 세 지역이 독립이면 전체 매출의 분산은 12이다. 그런데 같은 날의 행사나 날씨 때문에 세 쌍의 공분산이 모두 1이라면 어떻게 될까?
+
+$$\operatorname{Var}(Y_1+Y_2+Y_3)=4+4+4+2(1+1+1)=18.$$
+
+세 지역이면 세 쌍을 기록하면 된다. 지역이 100개가 되면 서로 다른 쌍은 4,950개가 된다. 이 많은 관계를 빠짐없이 기록하고, 지역마다 다른 가중치까지 반영하려면 어떤 표기가 편리할까? 제2부 4장 ‘확률벡터와 다변량분포’에서 기초수학의 벡터와 행렬을 다시 만난다.
+
