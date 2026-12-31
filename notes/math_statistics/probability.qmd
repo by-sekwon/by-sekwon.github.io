@@ -1,0 +1,1208 @@
+---
+title: "수리통계 제1부 | 1. 확률의 기초"
+subtitle: "중단된 경기의 상금은 어떻게 나누면 공정할까?"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+jupyter: python3
+execute:
+  echo: false
+---
+
+## 들어가는 이야기
+
+상금 16만 원을 걸고 A와 B가 먼저 네 판을 이기는 경기를 한다. A가 한 판, B가 두 판을 이겼을 때 정전으로 경기가 취소되었다. 두 선수는 앞으로도 매 판 이길 가능성이 같고, 앞선 승패가 다음 판에 영향을 주지 않는다고 믿는다. 무승부는 없다.
+
+A가 말한다. “실력이 같은데 8만 원씩 나누면 되지 않을까?” B가 대답한다. “내가 두 배나 많이 이겼으니 상금도 두 배 받아야지.”
+
+심판이라면 어떤 제안을 하겠는가? 종이에 A의 몫을 먼저 적어 두자. 이 장에서는 ‘계속 경기했더라면 각자 받을 상금의 평균’을 공정한 몫으로 정한다. 이 기준에 따르면 이미 끝난 세 판은 앞으로 몇 승이 더 필요한지를 알려 준다. 계산할 대상은 남은 경기이다.
+
+## 이 장에서 답하고 싶은 질문
+
+- [주사위 두 개의 합은 11가지인데 왜 합이 7일 확률은 1/11이 아닐까?](#dice)
+- [확률이 0인 결과도 관측될 수 있을까?](#zero)
+- [경기가 끝난 뒤의 가상 승패를 세어도 될까?](#game)
+- [23명 중 생일이 같은 사람이 있을 가능성은 절반을 넘을까?](#birthday)
+
+## 이 장에서 배우는 것
+
+실험에 맞는 표본공간을 정하고 사건을 집합으로 표현한다. 등가능성을 확인한 뒤 경우의 수를 세고, 확률의 공리로 계산식을 유도한다. 마지막으로 모형의 가정을 바꾸어 답이 얼마나 달라지는지 설명한다.
+
+## 선수지식과 복습
+
+기초수학 제1장에서 배운 함수의 정의역을 떠올려 보자. 확률이라는 함수의 입력은 사건이고 출력은 0과 1 사이의 수이다. 제3장의 적분은 마지막 절에서 넓이를 계산할 때 사용한다. $\sum$는 여러 수를 더하고 $\prod$는 곱하라는 기호이다. 예를 들어 $\prod_{j=1}^3(j+1)=2\times3\times4=24$이다.
+
+## 이 장을 읽는 순서
+
+처음 읽을 때에는 1절의 주사위, 2절의 동전, 3절의 상금, 4절의 생일 문제를 차례로 풀어 본다. 두 번째 읽을 때에는 각 풀이에서 어떤 가정이 분모를 결정했는지 표시한다. 증명을 공부할 때에는 2절의 서로소 분해를 4절에서 다시 찾아보자.
+
+## 1. 표본공간과 사건
+
+### 1.1 무엇을 기록할 것인가 {#dice}
+
+빨간 주사위와 파란 주사위를 한 번씩 던진다. 두 눈의 합이 7이면 이긴다. 표본공간(sample space) $\Omega$는 실험에서 구별해 기록할 수 있는 모든 결과의 집합이다. 그 원소 $\omega$를 표본점이라 한다. 빨간 눈을 먼저 쓰면
+
+$$
+\Omega=\{(i,j):i,j\in\{1,2,\ldots,6\}\}.
+$$
+
+사건(event)은 발생 여부를 판정할 수 있도록 정한 표본점의 집합이다. 관측 결과가 $\omega\in A$이면 사건 $A$가 발생하였다. 두 주사위가 공정하고 서로 독립이면 36개 순서쌍에 각각 $1/36$을 배정할 수 있다.
+
+
+```{python}
+#| fig-cap: "주황색 여섯 칸이 합이 7인 사건이다. 점 하나가 결과 하나이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+i,j=np.mgrid[1:7,1:7]
+ax.scatter(i,j,c=np.where(i+j==7,orange,teal).ravel(),s=110)
+ax.set_aspect('equal')
+ax.set(xlabel="빨간 눈",ylabel="파란 눈")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+합만 기록하면 $\Omega_S=\{2,3,\ldots,12\}$도 훌륭한 표본공간이다. 다만 합이 2인 기록은 $(1,1)$ 하나에서 오고 7인 기록은 $(1,6)$부터 $(6,1)$까지 여섯 곳에서 온다. 기록을 합치면 확률도 합쳐야 한다.
+
+
+```{python}
+#| fig-cap: "합을 기록하면 가운데에 더 많은 확률이 모인다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.arange(2,13)
+ax.bar(x,(6-abs(x-7))/36,color=np.where(x==7,orange,teal))
+ax.set_xticks(x)
+ax.set(xlabel="합",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+합을 2에서 12까지 바꾸어 보자. 5와 9의 확률이 같은 이유를 각 눈 $i$를 $7-i$로 바꾸어 설명해 보라.
+
+```{=html}
+<div class="experiment" data-kind="dice" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">두 눈의 합　<output>7</output><input type="range" min="2" max="12" step="1" value="7" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="두 눈의 합에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+let n=0;
+for(let i=1;i<=6;i++)for(let j=1;j<=6;j++){let yes=i+j===v;n+=+yes;txt(128+j*35,i*34,i+','+j,yes?r:gray)}
+msg='합이 '+v+'인 순서쌍은 '+n+'개이다. 확률은 '+n+'/36이다.';
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+### 1.2 ‘또는’에 두 사건이 모두 일어난 경우도 들어가는가
+
+학생 100명 중 온라인 강의를 들은 학생이 60명, 대면 강의를 들은 학생이 45명, 둘 다 들은 학생이 25명이다. 한 명을 균등하게 뽑는다. 온라인 수강을 $A$, 대면 수강을 $B$라 하자.
+
+| 표현 | 사건 | 인원 |
+|---|---|---:|
+| 둘 다 | $A\cap B$ | 25 |
+| 온라인만 | $A\setminus B=A\cap B^c$ | 35 |
+| 대면만 | $B\setminus A$ | 20 |
+| 적어도 하나 | $A\cup B$ | 80 |
+| 어느 쪽도 수강하지 않음 | $(A\cup B)^c$ | 20 |
+
+
+```{python}
+#| fig-cap: "한 학생이 한 구역에만 들어가도록 나누면 합계가 100이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.barh(['온라인만','두 방식 모두','대면만','미수강'],[35,25,20,20],color=[teal,orange,teal,'#85939e'])
+ax.set(xlabel="학생 수",ylabel="수강 형태")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+‘둘 다 듣지는 않았다’는 $(A\cap B)^c$이므로 75명이다. ‘둘 다 듣지 않았다’는 일상어로 모호하다. 설문 문항에서는 ‘어느 강의도 듣지 않았다’처럼 구분해야 한다. 드모르간 법칙은 이 차이를 분명히 한다.
+
+$$
+(A\cup B)^c=A^c\cap B^c,\qquad (A\cap B)^c=A^c\cup B^c.
+$$
+
+첫 등식의 왼쪽에 속하려면 $A$에도 $B$에도 속하지 않아야 한다. 이것이 오른쪽의 조건이다. 두 번째 등식도 ‘둘 모두에 속한다’가 거짓인 경우를 나누면 얻는다.
+
+### 1.3 서로 배반인 사건과 분할
+
+$A\cap B=\varnothing$이면 두 사건은 서로 배반이다. 비어 있지 않은 사건들이 쌍마다 배반이고 합집합이 $\Omega$이면 분할(partition)이다. 위 그림의 네 범주가 그 예이다. 미수강자를 제외하면 세 범주는 여전히 서로 배반이지만 전체 학생의 분할은 아니다.
+
+
+```{python}
+#| fig-cap: "응답을 기다리다 세 번째 시도에서 조사를 마감하면 마지막 범주가 필요하다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.bar(['1회','2회','3회','끝까지 무응답'],[.5,.25,.125,.125],color=[teal]*3+[orange])
+ax.set(xlabel="최초 응답 시점",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+매번 독립적으로 절반이 응답한다고 가정한 그림이다. 횟수 제한 없이 최초 응답 시점을 기록하면 가능한 유한 시점은 $1,2,\ldots$로 가산무한이다. 끝내 응답하지 않는 결과도 포함하면 $\infty$를 추가한다. 반면 응답까지 걸린 시간을 실수로 기록하면 가능한 시간은 비가산이다.
+
+## 2. 확률의 해석과 공리
+
+### 2.1 확률을 어디에서 얻는가
+
+공정한 동전의 앞면 확률을 $1/2$로 놓는 근거는 대칭성이다. 이처럼 유한한 $N$개의 결과가 등가능할 때 $P(A)=\#A/N$으로 계산하는 방식을 고전적 확률이라 한다. 온라인 방문자의 구매 여부도 결과가 두 가지이다. 여기에는 대칭성을 주장할 근거가 없다.
+
+같은 조건에서 방문자 200명 중 36명이 구매했다면 관측된 상대빈도는 $36/200=0.18$이다. 이를 다음 방문자의 구매확률로 사용할 때에는 방문자 구성과 판매 조건이 유지된다는 판단이 들어간다. 장기 상대빈도로 확률을 해석할 때에도 유한 표본의 비율은 실험마다 달라진다.
+
+
+```{python}
+#| fig-cap: "공정한 동전을 던진 세 실험의 누적 상대빈도이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(32)
+x=np.arange(1,501)
+ax.plot(x,np.cumsum(rng.integers(2,size=(500,3)),axis=0)/x[:,None],alpha=.8)
+ax.axhline(.5,color='black',ls='--')
+ax.set(xlabel="시행 횟수",ylabel="앞면 비율")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+한 실험에서 관측을 늘려 보자. 상대빈도가 0.5에 가까워진 뒤에도 다시 멀어질 수 있다. 제11장의 대수의 법칙이 설명하는 현상이다.
+
+```{=html}
+<div class="experiment" data-kind="coin" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">누적 시행 횟수　<output>50</output><input type="range" min="5" max="500" step="1" value="50" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="누적 시행 횟수에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+let a=31415,h=0;
+line(30,120,470,120);txt(250,240,'왼쪽부터 누적 시행 횟수');
+for(let i=1;i<=v;i++){a=a*16807%2147483647;h+=+(a<1073741824);if(i>1)line(30+440*(i-1)/v,y,30+440*i/v,220-200*h/i,g,1.6);var y=220-200*h/i}
+msg='앞면 '+h+'회, 상대빈도 '+(h/v).toFixed(4)+'이다. 기준선은 0.5이다.';
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+한편 특정 신제품이 성공할 가능성에 대해 현재 정보에 근거한 믿음의 정도를 확률로 나타낼 수도 있다. 이러한 판단을 새 자료로 어떻게 갱신하는지는 제2장과 제18장에서 다룬다.
+
+### 2.2 확률을 부여할 사건의 범위
+
+동전을 두 번 던져 앞면 H와 뒷면 T를 기록한다. 관리자가 두 결과가 같았는지만 알려 주었다. $D=\{HH,TT\}$라 하면 이 정보로 판정할 수 있는 사건은 $\varnothing,D,D^c,\Omega$ 네 개이다. 첫째가 앞면인지는 판정할 수 없다.
+
+이처럼 다룰 사건을 모은 집합족 $\mathcal F$가 다음 세 조건을 만족하면 시그마 대수($\sigma$-algebra)라 한다.
+
+1. $\Omega\in\mathcal F$이다.
+2. $A\in\mathcal F$이면 $A^c\in\mathcal F$이다.
+3. $A_1,A_2,\ldots\in\mathcal F$이면 $\bigcup_{i=1}^{\infty}A_i\in\mathcal F$이다.
+
+첫 두 조건에서 $\varnothing$도 포함된다. 드모르간 법칙을 적용하면 가산 교집합도 포함된다. 따라서 ‘언젠가 발생한다’와 ‘매번 발생한다’라는 질문을 모두 다룰 수 있다. 유한 표본공간에서는 흔히 모든 부분집합을 택한다. 실수 위에서는 열린구간을 모두 포함하는 가장 작은 시그마 대수인 보렐 시그마 대수를 흔히 사용한다.
+
+### 2.3 세 공리로부터 무엇을 얻는가
+
+확률공간은 $(\Omega,\mathcal F,P)$이다. 콜모고로프의 공리는 확률함수 $P$가 따라야 할 규칙이다.
+
+- 음이 아닌 값이다. 모든 사건에 대해 $P(A)\ge0$이다.
+- 전체의 확률은 $P(\Omega)=1$이다.
+- 쌍마다 서로 배반인 사건에는 가산가법성이 성립한다.
+
+$$
+P\left(\bigcup_{i=1}^{\infty}A_i\right)=\sum_{i=1}^{\infty}P(A_i).
+$$
+
+$\Omega,\varnothing,\varnothing,\ldots$에 적용하면 왼쪽은 1이다. 오른쪽 첫 항이 이미 1이므로 $P(\varnothing)=0$이다. 이제 유한 개의 배반사건 뒤에 공집합을 붙이면 유한가법성도 얻는다.
+
+$A\subseteq B$이면 $B$를 $A$와 $B\setminus A$로 나눌 수 있다. 따라서 $P(B)-P(A)=P(B\setminus A)\ge0$이다. 이를 단조성이라 한다. $B=\Omega$를 대입하면 $P(A)\le1$과 $P(A^c)=1-P(A)$가 함께 나온다.
+
+
+```{python}
+#| fig-cap: "첫 앞면이 k번째에 나올 확률과 k번 모두 뒷면일 확률은 각각 2의 음의 k제곱이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+k=np.arange(1,9)
+ax.bar(k,2.**(-k),color=teal,label='k번째에 첫 앞면')
+ax.plot(k,1-2.**(-k),'o-',color=orange,label='k번째까지 한 번 이상 앞면')
+ax.set(xlabel="시행 횟수 k",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+독립인 공정한 동전에서 첫 앞면이 $k$번째에 나올 확률은 $2^{-k}$이다. 첫 앞면이 나온 시점은 서로 배반이므로 앞면이 언젠가 나올 확률은 $\sum_{k=1}^\infty 2^{-k}=1$이다. 가산가법성이 필요한 대목이다.
+
+### 2.4 한 점의 확률이 0이라면 {#zero}
+
+$[0,1]$에서 균등하게 수 하나를 뽑는다. 길이가 $h$인 구간에 들어갈 확률은 $h$이다. $0.4$가 나올 사건은 아무리 작은 $h>0$에 대해서도 $[0.4,0.4+h]$에 포함된다. $h<0.6$으로 잡으면 단조성에 의해 $0\le P(\{0.4\})\le h$이다. 따라서 한 점의 확률은 0이다.
+
+
+```{python}
+#| fig-cap: "측정 구간의 폭을 줄이면 그 안에 들어갈 확률도 같은 비율로 줄어든다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+[ax.plot([.4-h/2,.4+h/2],[str(h)]*2,lw=9,color=teal) for h in [.4,.2,.1,.02]]
+ax.set_xlim(0,1)
+ax.set(xlabel="관측값",ylabel="구간 폭")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+실제로 소수 첫째 자리로 반올림한 기록이 0.4이면 원래 값은 대략 $[0.35,0.45)$ 안에 있다. 이 기록의 확률은 0.1이다. 정확한 값과 측정 기록의 차이이다. 구간 전체는 비가산 개의 점으로 이루어져 있으므로 각 점의 확률을 가산급수처럼 더할 수 없다.
+
+
+## 3. 경우의 수와 파스칼의 삼각형
+
+### 3.1 세기 전에 두 가지를 묻는다
+
+학생 5명 중 발표자와 기록자를 뽑는다. 한 사람이 두 역할을 맡을 수 없다면 발표자 5가지 각각에 기록자 4가지가 대응하므로 $5\times4=20$가지이다. 이것이 곱의 법칙이다. 역할 구분 없이 대표 두 명만 뽑으면 같은 두 사람이 두 번씩 세어져 $20/2=10$가지이다.
+
+
+```{python}
+#| fig-cap: "한 쌍을 뽑는 방법에서 대각선을 빼고 다시 한쪽 삼각형만 남기는 과정이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+i,j=np.mgrid[1:6,1:6]
+ax.scatter(i,j,c=np.where(i==j,'#dedede',np.where(i<j,teal,orange)).ravel(),s=180,marker='s')
+ax.set_aspect('equal')
+ax.set(xlabel="첫 사람",ylabel="둘째 사람")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+회색은 같은 사람을 두 번 뽑은 경우이다. 초록색 한 점마다 순서를 뒤집은 주황색 한 점이 대응한다.
+
+| $n$종류에서 $r$개 선택 | 순서 구분 | 순서 무관 |
+|---|---:|---:|
+| 중복 불허 | $n!/(n-r)!$ | $\binom nr$ |
+| 중복 허용 | $n^r$ | $\binom{n+r-1}{r}$ |
+
+$n\ge1$이며 중복을 허용하지 않을 때 $0\le r\le n$이다. $n!=n(n-1)\cdots1$이고 $0!=1$이다. 아무것도 뽑지 않은 목록도 빈 목록 한 가지로 센다.
+
+순열은 차례로 $n,n-1,\ldots,n-r+1$가지를 곱한 값이다. 같은 $r$명을 배열하는 방법이 $r!$가지이므로 조합은
+
+$$
+\binom nr=\frac{n(n-1)\cdots(n-r+1)}{r!}=\frac{n!}{r!(n-r)!}
+$$
+
+이다. 중복조합은 세 종류의 과일 네 개를 사는 예로 이해하자. 사과 2개, 배 0개, 감 2개를 $\bullet\bullet\mid\mid\bullet\bullet$로 표시한다. 과일 네 개와 경계 두 개를 놓는 여섯 자리에서 과일 자리 네 개를 고르면 된다. 일반적으로 경계는 $n-1$개이므로 표의 마지막 식을 얻는다.
+
+### 3.2 한 사람에게만 주목하면 생기는 공식
+
+여섯 명 중 두 명을 뽑는 위원회에 민지가 들어갈까? 들어가면 나머지 다섯 명 중 한 명을 더 고른다. 들어가지 않으면 다섯 명 중 두 명을 고른다. 두 경우는 겹치지 않으므로 $5+10=15$이다. 일반화하면 파스칼의 항등식이다.
+
+$$
+\binom nr=\binom{n-1}{r-1}+\binom{n-1}r\quad(1\le r<n).
+$$
+
+```{python}
+#| fig-cap: "파스칼의 삼각형에서 네 번째 시행의 다섯 수를 읽어 보자. 맨 위는 0행이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from math import comb
+[ax.text(k-n/2,n,str(comb(n,k)),ha='center',va='center',color=orange if n==4 else teal,fontsize=13) for n in range(7) for k in range(n+1)]
+ax.set(xlim=(-3.5,3.5),ylim=(6.5,-.5),xticks=[])
+ax.set(xlabel="가운데를 기준으로 한 위치",ylabel="시행 횟수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+$n$명 각자에 대해 뽑거나 뽑지 않는 두 선택이 있다. 따라서 모든 부분집합의 수는 $2^n$이다. 이를 뽑힌 사람 수로 분류하면 $\sum_{r=0}^n\binom nr=2^n$이다. 같은 대상을 두 방식으로 세어 얻은 증명이다.
+
+### 3.3 상금 16만 원을 나누어 보자 {#game}
+
+A에게는 3승, B에게는 2승이 더 필요하다. 앞으로 네 판을 치르면 A가 적어도 세 번 이기거나 B가 적어도 두 번 이긴다. 그러므로 네 판이면 충분하다.
+
+먼저 실제로 끝나는 시점의 기록을 세어 보자. 문자는 매 판의 승자이다.
+
+| 종료 시점 | A 우승 | B 우승 | 기록 하나의 확률 |
+|---|---|---|---:|
+| 두 판 뒤 | 없음 | BB | $1/4$ |
+| 세 판 뒤 | AAA | ABB, BAB | $1/8$ |
+| 네 판 뒤 | BAAA, ABAA, AABA | AABB, ABAB, BAAB | $1/16$ |
+
+A의 기록이 10개 중 4개라고 해서 우승 확률이 0.4일까? BB는 AABA보다 네 배나 일어나기 쉽다. 기록 하나하나에 제 확률을 붙이면 $P(\text{A 우승})=1/8+3/16=5/16$이다.
+
+
+```{python}
+#| fig-cap: "종료 기록의 길이가 다르면 기록 하나에 붙는 확률이 달라진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=['BB','AAA','ABB','BAB','BAAA','ABAA','AABA','AABB','ABAB','BAAB']
+ax.bar(x,[.25]+[.125]*3+[.0625]*6,color=[orange if a.endswith('A') else teal for a in x])
+ax.tick_params(axis='x',labelrotation=35)
+ax.set(xlabel="종료 기록",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+더 간단한 방법은 경기 전에 네 판의 승자를 봉투 네 개에 미리 넣었다고 상상하는 것이다. BB로 끝나면 두 봉투가 남는다. 그 내용은 AA, AB, BA, BB 중 하나이다. 어느 것이든 B가 우승한다. 확률 $1/4$인 기록을 확률 $1/16$인 기록 네 개로 더 잘게 나눈 셈이다.
+
+네 봉투 중 A가 이기는 위치가 세 곳 또는 네 곳이면 A가 우승한다. 따라서
+
+$$
+P(\text{A 우승})=\frac{\binom43+\binom44}{2^4}
+=\frac{4+1}{16}=\frac5{16}.
+$$
+
+```{python}
+#| fig-cap: "네 판에서 A의 승수별 기록 수이다. 주황색 두 막대가 A의 우승에 해당한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.bar(range(5),[1,4,6,4,1],color=[teal]*3+[orange]*2)
+ax.set_xticks(range(5))
+ax.set(xlabel="A의 가상 승수",ylabel="기록 수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+A는 $16\times5/16=5$만 원, B는 $16-5=11$만 원을 받는다. 처음 적은 금액과 비교해 보자. 현재 점수 비율로 나누면 A는 약 5만 3천 원을 받는다. 두 답이 비슷하다는 사실만으로 계산 원리가 같은 것은 아니다. 가령 1대 0에서 중단되면 점수 비례 방식은 B에게 한 푼도 주지 않는다.
+
+### 3.4 실력이 다르면 어떻게 달라지는가
+
+매 판 A가 이길 확률을 $p$로 바꾸고 각 판은 독립이라고 하자. 세 번 이기는 특정 기록의 확률은 $p^3(1-p)$이고 이런 기록은 네 개이다. 네 번 이기는 기록은 하나이다.
+
+$$
+g(p)=4p^3(1-p)+p^4=4p^3-3p^4.
+$$
+
+슬라이더를 60에 놓아 보자. 매 판 이길 가능성이 60%인 A도 전체 우승 확률은 47.52%이다. 현재의 한 판 차이를 만회하기가 그만큼 어렵다.
+
+```{=html}
+<div class="experiment" data-kind="game" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">A의 한 판 승률(%)　<output>50</output><input type="range" min="0" max="100" step="1" value="50" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="A의 한 판 승률(%)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+let p=v/100,t=0;
+[1,4,6,4,1].forEach((a,i)=>{let b=a*p**i*(1-p)**(4-i);if(i>=3)t+=b;line(70+i*90,205,70+i*90,205-175*b,i>=3?r:g,44);txt(70+i*90,225,i+'승');txt(70+i*90,196-175*b,b.toFixed(3))})
+msg='A의 우승 확률은 '+t.toFixed(4)+'이다. 상금 16만 원 중 '+(160000*t).toFixed(0)+'원이 A의 몫이다.';
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```{python}
+#| fig-cap: "한 판 승률과 우승 확률이 어떻게 다른지 보여 준다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+p=np.linspace(0,1,201)
+ax.plot(p,4*p**3-3*p**4,color=teal,label='A의 우승')
+ax.plot(p,p,'--',color='gray',label='한 판 승률')
+ax.scatter([.5,.6],[5/16,.4752],color=orange)
+ax.set(xlabel="한 판 승률 p",ylabel="우승 확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+기초수학 제2장을 복습해 보자. $g'(p)=12p^2(1-p)$이므로 $0<p<1$에서 증가한다. $g(0)=0$, $g(1)=1$이므로 우승 확률을 절반으로 만드는 승률은 하나뿐이다. 계산하면 약 0.6143이다.
+
+## 4. 복잡한 사건의 확률 계산
+
+### 4.1 한 번 더 센 부분을 찾아라
+
+$A\cup B$를 $A$와 $B\setminus A$로 분할한다. 또 $B$는 $B\setminus A$와 $A\cap B$의 합집합이다. 두 식에서 공통 항을 없애면
+
+$$
+\begin{aligned}
+P(A\cup B)&=P(A)+P(B\setminus A)\\
+&=P(A)+P(B)-P(A\cap B).
+\end{aligned}
+$$
+
+1절의 수강 사례로 돌아가면 $0.60+0.45-0.25=0.80$이다. 교집합을 빼는 이유는 그 학생들을 한 번만 남기기 위해서이다.
+
+
+```{python}
+#| fig-cap: "교집합 25명을 두 번 포함한 합계에서 한 번을 덜어 낸다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.bar(['온라인','대면 추가','중복 제거','최종'],[60,45,-25,80],bottom=[0,60,105,0],color=[teal,teal,orange,teal])
+ax.axhline(100,ls=':',color='gray')
+ax.set(xlabel="계산 단계",ylabel="인원")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+세 사건에서는 각 사건의 확률을 더하고 쌍별 교집합의 확률을 빼면 세 사건 모두에 속하는 결과는 $3-3=0$번 남는다. 마지막에 한 번 더해야 한다.
+
+$$
+\begin{aligned}
+P(A\cup B\cup C)={}&P(A)+P(B)+P(C)\\
+&-P(A\cap B)-P(B\cap C)-P(C\cap A)\\
+&+P(A\cap B\cap C).
+\end{aligned}
+$$
+
+교집합을 모를 때에도 $P(\bigcup_i A_i)\le\sum_i P(A_i)$라는 상한을 쓸 수 있다. 각 사건에서 앞서 등장한 부분을 덜어 내어 서로 배반으로 만들면 합집합은 그대로이고 개별 확률은 커지지 않기 때문이다. 이 부등식은 제16장에서 여러 가설을 동시에 검정할 때 다시 쓰인다.
+
+### 4.2 내 생일과 같을까, 누군가의 생일과 같을까 {#birthday}
+
+강의실에 나를 포함해 23명이 있다. 윤년을 제외하고 각자의 생일이 독립적으로 365일에 균등하게 분포한다고 가정한다.
+
+나머지 22명 중 내 생일과 같은 사람이 적어도 한 명 있을 확률은 $1-(364/365)^{22}\approx0.0586$이다. 그렇다면 강의실 어딘가에 생일이 같은 두 사람이 있을 확률은 얼마일까?
+
+첫 사람의 생일은 어느 날이나 된다. 두 번째는 그날을 피하고 세 번째는 앞의 두 날을 피해야 한다. 따라서 $1\le n\le365$에서
+
+$$
+\begin{aligned}
+P(\text{모두 다름})&=\frac{365\times364\times\cdots\times(365-n+1)}{365^n}\\
+&=\prod_{j=0}^{n-1}\left(1-\frac{j}{365}\right),\\
+P(\text{일치하는 쌍이 있음})&=1-P(\text{모두 다름}).
+\end{aligned}
+$$
+
+22명은 약 0.4757, 23명은 약 0.5073이다. 366명부터는 서로 다른 날짜가 부족해 확률이 1이다.
+
+```{=html}
+<div class="experiment" data-kind="birth" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">강의실 인원　<output>23</output><input type="range" min="1" max="60" step="1" value="23" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="강의실 인원에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+let q=1;line(30,120,470,120);txt(54,110,'50%');
+for(let i=1;i<=60;i++){q*=1-(i-1)/365;line(30+7*i,220,30+7*i,20+200*q,i===v?r:g,5);if(i===v)msg=v+'명 중 생일이 같은 쌍이 있을 확률은 '+(100*(1-q)).toFixed(2)+'%이다.';if(i%10===0)txt(30+i*7,240,i+'명')}
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```{python}
+#| fig-cap: "한 사람을 기준으로 할 때와 모든 쌍을 비교할 때의 차이이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+n=np.arange(1,61)
+ax.plot(n,1-np.cumprod(1-(n-1)/365),color=teal,label='어느 두 사람이라도')
+ax.plot(n,1-(364/365)**(n-1),color=orange,label='내 생일과 일치')
+ax.axvline(23,ls=':',color='gray')
+ax.set(xlabel="인원",ylabel="일치 확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+23명이 만드는 쌍은 $\binom{23}2=253$개이다. $253/365\approx0.6932$는 일치하는 쌍의 평균 개수이다. 세 사람의 생일이 같으면 일치하는 쌍은 세 개이지만 ‘일치하는 쌍이 있다’는 한 번만 센다. 평균 개수와 발생 확률은 이렇게 다르다.
+
+#### 심화 탐구 · 왜 하필 23명인가
+
+기초수학의 일차근사 $\log(1-x)\approx-x$를 이용하면
+
+$$
+\log P(\text{모두 다름})\approx-\sum_{j=0}^{n-1}\frac j{365}
+=-\frac{n(n-1)}{730}.
+$$
+
+따라서 $n(n-1)\approx730\log 2\approx506$일 때 일치 확률은 약 절반이다. 실제로 $23\times22=506$이다. 이 근사는 $j/365$가 작을 때 유용하며 경계값은 정확한 식으로 확인해야 한다.
+
+### 4.3 기하확률에서 균등하다는 말의 뜻
+
+반지름 $R$인 원판에서 같은 넓이에 같은 확률이 배정되도록 점을 고른다. 중심에서 거리가 $r$ 이하일 확률은 넓이의 비 $\pi r^2/(\pi R^2)=(r/R)^2$이다. 반지름의 절반을 차지하는 안쪽 원에는 전체 확률의 4분의 1만 들어간다.
+
+```{=html}
+<div class="experiment" data-kind="dart" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">안쪽 반지름의 비율(%)　<output>50</output><input type="range" min="0" max="100" step="1" value="50" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="안쪽 반지름의 비율(%)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let s='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>s+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>s+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>s+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+
+s+='<circle cx="250" cy="124" r="108" fill="'+gray+'"/><circle cx="250" cy="124" r="'+108*v/100+'" fill="'+g+'"/>';
+line(250,124,250+108*v/100,124,r,3);msg='반지름 비율이 '+v+'%일 때 안쪽 원에 맞을 확률은 '+(v*v/100).toFixed(2)+'%이다.';
+
+get('svg').innerHTML=s;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```{python}
+#| fig-cap: "두 모형에서 같은 수의 점을 찍었다. 왼쪽에서 중심이 더 붐비는 이유를 생각해 보자."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(21)
+u=rng.random(1500)
+t=rng.uniform(0,2*np.pi,len(u))
+[ax.scatter(d+r*np.cos(t),r*np.sin(t),s=2,color=c,alpha=.55) for d,r,c in [(-1.2,u,orange),(1.2,np.sqrt(u),teal)]]
+ax.set_aspect('equal')
+ax.set_xticks([-1.2,1.2],['거리 균등','넓이 균등'])
+ax.set(xlabel="가로 위치",ylabel="세로 위치")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+반지름 1인 원에서 각도를 균등하게 뽑고 독립적으로 거리 $U$도 0과 1 사이에서 균등하게 뽑으면 절반이 안쪽 원에 들어간다. 넓이를 균등하게 하려면 거리를 $\sqrt U$로 두어야 한다. 실제로 $P(\sqrt U\le r)=P(U\le r^2)=r^2$이다.
+
+#### 응용 · 두 사람의 약속
+
+두 사람이 오후 1시에서 2시 사이에 서로 독립적으로 균등한 시각에 도착한다. 먼저 온 사람이 15분을 기다린다. 도착 시각을 1시 이후의 분 $x,y$로 표시하면 만날 조건은 $\lvert x-y\rvert\le15$이다.
+
+```{python}
+#| fig-cap: "띠 안은 만나는 경우이고 바깥의 두 삼각형은 만나지 못하는 경우이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.arange(61)
+ax.fill_between(x,np.maximum(x-15,0),np.minimum(x+15,60),color=teal,alpha=.55)
+ax.plot(x,x,'--',color=teal)
+ax.set(xlim=(0,60),ylim=(0,60))
+ax.set_aspect('equal')
+ax.set(xlabel="첫 사람 도착 시각(분)",ylabel="둘째 사람 도착 시각(분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+바깥 삼각형 하나의 넓이는 $\int_0^{45}(45-x)\,dx=45^2/2$이다. 두 개를 빼면 만날 확률은 $1-45^2/60^2=7/16$이다. 두 사람이 같은 버스를 타고 오는 경우에는 도착 시각이 함께 움직이므로 같은 넓이 계산을 그대로 적용하기 어렵다.
+
+### 4.4 Python 실습 · 이론값을 모르는 척하고 확인하기
+
+생일을 0부터 364까지의 정수로 기록한다. 한 행이 한 강의실이다. 행마다 정렬하면 같은 날짜는 반드시 이웃한다. 따라서 이웃한 값의 차이가 0인 곳이 하나라도 있는지 검사하면 된다.
+
+```python
+import numpy as np
+rng = np.random.default_rng(2026)
+birth = rng.integers(0, 365, size=(10000, 23))
+gap = np.diff(np.sort(birth, axis=1), axis=1)
+hit = (gap == 0).any(axis=1)
+theory = 1 - np.prod(1 - np.arange(23)/365)
+print(hit.mean(), theory)
+```
+
+```{python}
+#| fig-cap: "강의실을 반복 생성해 얻은 비율과 정확한 확률을 비교한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+rng=np.random.default_rng(2026)
+b=rng.integers(0,365,(10000,23))
+hit=(np.diff(np.sort(b,axis=1),axis=1)==0).any(axis=1)
+n=np.arange(1,10001)
+ax.semilogx(n,np.cumsum(hit)/n,color=teal,label='모의실험')
+ax.axhline(1-np.prod(1-np.arange(23)/365),color=orange,ls='--',label='이론값')
+ax.set(xlabel="모의 강의실 수",ylabel="일치 사건의 누적 비율")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+모의실험이 확인하는 것은 우리가 정한 모형의 계산이다. 실제 출생일에 계절성이 있는지는 출생 자료를 조사해야 한다. 이론과 자료 사이에서 가정을 점검하는 일이 통계학의 출발점이다.
+
+
+위 코드에서는 10,000개 강의실 중 5,141개에서 생일이 일치하였다. 이론값 0.5073과의 차이는 약 0.0068이다. 독립인 모의실험 $m$회에서 비율이 흔들리는 전형적인 크기인 표준오차는 $\sqrt{p(1-p)/m}$이다. 여기서는 약 0.005이므로 관측한 차이는 표준오차의 약 1.36배이다. 이 식의 유도는 제9장에서 다룬다.
+
+## 학생들이 자주 하는 질문
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 결과가 두 가지이면 확률은 반반인가요?"}
+비가 오거나 오지 않는다는 분류만으로는 강수확률을 알 수 없다. 두 사건의 확률 합이 1이라는 사실만 알 수 있다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 같은 색 주사위 두 개도 구별해야 하나요?"}
+던지기 전에 왼손과 오른손으로 구별해 계산할 수 있다. 이후 순서를 지우면 서로 다른 눈은 두 경우가 합쳐지고 같은 눈은 한 경우만 남는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 서로 배반이면 독립인가요?"}
+양의 확률을 가진 두 사건이 서로 배반이면 하나가 일어나는 순간 다른 하나는 불가능해진다. 독립이라면 교집합의 확률이 두 확률의 곱이어야 하므로 이 경우 독립일 수 없다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 앞면이 열 번 계속되면 뒷면이 나올 차례인가요?"}
+공정하고 독립인 동전에서 다음 뒷면의 확률은 여전히 절반이다. 첫 열 번을 정해 놓으면 뒤에 H를 붙인 기록과 T를 붙인 기록은 등가능하다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 시그마 대수가 왜 필요한가요?"}
+매일 불량이 발생하는 사건을 관찰할 수 있다면 ‘언젠가 불량이 발생한다’도 사건으로 다루고 싶다. 가산 합집합에 대한 닫힘이 이 요구를 보장한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 아무도 뽑지 않는 경우를 왜 한 가지로 세나요?"}
+세 사람의 모든 부분집합을 나열하면 빈 집합도 하나 있다. 이를 빼면 부분집합이 일곱 개가 되어 각 사람의 선택 여부를 곱한 여덟 개와 맞지 않는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 게임을 다섯 판까지 늘려 세면 답이 바뀌나요?"}
+네 판까지 결정된 승자를 그대로 유지하면 각 기록이 둘로 갈라져 분자와 분모가 함께 두 배가 된다. 다섯 판의 다수결로 승자를 다시 정하면 경기 규칙이 바뀐다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 생일이 같은 쌍을 모두 독립으로 놓아도 되나요?"}
+세 학생에서 첫째와 둘째, 둘째와 셋째의 생일이 같으면 첫째와 셋째도 자동으로 같다. 따라서 모든 쌍의 일치 여부가 함께 독립이라는 가정은 성립하지 않는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 확률 1과 논리적 필연은 어떻게 다른가요?"}
+균등하게 뽑은 실수가 0.4와 다를 확률은 1이다. 그래도 표본공간에는 0.4가 있다. 반면 실수가 자기 자신과 같다는 명제에는 예외가 없다.
+:::
+
+
+## 핵심 내용 정리
+
+| 문제에서 보이는 표현 | 먼저 할 일 | 되짚어 볼 사례 |
+|---|---|---|
+| 가능한 결과가 몇 가지인가 | 각 결과의 확률이 같은지 점검한다 | [두 주사위](#dice) |
+| 정확히 한 값인가 | 측정 단위와 구간을 구별한다 | [반올림](#zero) |
+| 중간에 종료하는가 | 기록 길이에 따른 가중치를 확인한다 | [상금 분배](#game) |
+| 적어도 하나인가 | 하나도 없는 경우를 먼저 센다 | [생일 문제](#birthday) |
+
+## 연습문제
+
+각 절의 앞 두 문제는 기초, 다음 두 문제는 응용, 마지막 두 문제는 심화이다. 계산 전에 표본점 한 개가 무엇인지 한 문장으로 적어 보자.
+
+### 1절 · 사건을 표현하는 연습
+
+
+::: {.callout-note icon=false}
+## 문제 1-1. 동전 두 개
+
+동전을 두 번 던져 앞면이 정확히 한 번인 사건을 써라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$\Omega=\{HH,HT,TH,TT\}$이다. 첫째 또는 둘째에서만 앞면이어야 하므로 $\{HT,TH\}$이다. 여기까지는 공정성 가정이 필요 없다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-2. 짝수와 소수
+
+주사위 한 개에서 짝수 사건과 소수 사건의 교집합과 합집합을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+짝수는 $\{2,4,6\}$, 소수는 $\{2,3,5\}$이다. 공통 원소는 2 하나이고 합집합은 $\{2,3,4,5,6\}$이다. 1은 소수가 아니다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-3. 정확히 한 강의
+
+본문 수강자 중 한 방식으로만 수강한 학생의 비율을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+온라인만 35명과 대면만 20명은 겹치지 않는다. 전체 100명 기준으로 $(35+20)/100=0.55$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-4. 분할의 오류
+
+정수 나이를 20세 이하, 20세 이상 40세 미만, 40세 이상으로 나누었다. 수정하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+20세가 두 집단에 속한다. 첫 범주를 20세 미만으로 바꾸면 모든 정수 나이가 정확히 한 범주에 들어간다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-5. 관측 정보
+
+두 주사위의 합만 알 때 두 눈이 같은지 항상 판별할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+합이 6일 때 $(3,3)$과 $(1,5)$가 같은 기록으로 남는다. 두 눈이 같은 사건은 이 두 결과를 구분하므로 합만으로는 항상 판별할 수 없다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-6. 세 사건
+
+세 사건 중 정확히 두 개가 발생하는 사건을 써라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+빠지는 사건에 따라 $(A^c\cap B\cap C)\cup(A\cap B^c\cap C)\cup(A\cap B\cap C^c)$이다. 각 항에서 빠지는 사건이 달라 세 항은 서로 배반이다.
+:::
+
+
+### 2절 · 공리에서 출발하는 연습
+
+
+::: {.callout-note icon=false}
+## 문제 2-1. 빠진 확률
+
+세 표본점의 확률이 $0.2,x,0.45$이다. $x$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+한 점씩의 사건이 전체를 분할한다. 따라서 $0.2+x+0.45=1$이고 $x=0.35$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-2. 부분집합
+
+$A\subseteq B$, $P(A)=0.3$, $P(B)=0.8$이다. $B$만 일어날 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$B=A\cup(B\setminus A)$이고 두 항은 배반이다. 따라서 $0.8-0.3=0.5$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-3. 가산 분포
+
+양의 정수 $k$에 $c/3^k$를 배정한다. 상수 $c$를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+첫 항이 $1/3$, 공비가 $1/3$인 급수의 합은 $1/2$이다. $c/2=1$이므로 $c=2$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-4. 기록의 정밀도
+
+0과 1 사이 균등한 값을 소수 둘째 자리로 반올림해 0.40을 얻을 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+구간은 $[0.395,0.405)$이다. 길이는 0.01이다. 경계 두 점의 확률은 0이므로 반올림 규칙이 경계에서 달라도 답은 같다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-5. 균등 추출
+
+모든 양의 정수에 같은 확률을 줄 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+공통 확률이 0이면 가산가법성에 의해 전체도 0이다. 양수 $c$이면 $n>1/c$인 처음 $n$개만으로 확률이 1을 넘는다. 두 경우 모두 불가능하다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-6. 증가하는 사건열
+
+$A_1\subseteq A_2\subseteq\cdots$이면 $P(\bigcup_n A_n)=\lim_n P(A_n)$임을 보여라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$A_0=\varnothing$으로 놓고 $D_n=A_n\setminus A_{n-1}$라 하자. 새로 들어온 부분들은 서로 배반이고 합집합은 원래와 같다. 가산가법성으로 $\sum_n P(D_n)$을 얻는다. 그 $m$번째 부분합이 바로 $P(A_m)$이다.
+:::
+
+
+### 3절 · 등가능성을 점검하는 연습
+
+
+::: {.callout-note icon=false}
+## 문제 3-1. 임원 선출
+
+8명 중 회장과 부회장을 한 명씩 겸직 없이 뽑는 방법은 몇 가지인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+회장 후보 8명 각각에 부회장 후보 7명이 있다. 같은 두 사람도 직책이 바뀌면 다르므로 $8\times7=56$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-2. 위원 선출
+
+8명 중 동등한 위원 두 명을 고르는 방법은 몇 가지인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+직책을 지우면 두 순서가 한 조가 된다. $56/2!=28$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-3. 비밀번호
+
+첫 자리 0이 허용되는 네 자리 숫자열에서 같은 숫자가 반복되는 경우는 몇 가지인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+전체 $10^4$에서 모두 다른 $10\times9\times8\times7=5040$을 뺀다. 답은 4960이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-4. 중복조합
+
+세 종류의 빵을 합계 다섯 개 산다. 종류별로 0개도 가능할 때 조합 수를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+빵 다섯 개와 경계 두 개의 일곱 자리 중 두 경계의 위치를 고른다. $\binom72=21$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-5. 복원 없는 추출
+
+정상품 6개와 불량품 4개에서 3개를 균등 비복원 추출한다. 불량품이 정확히 하나일 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+전체 조합은 $\binom{10}3=120$이다. 불량 한 개와 정상 두 개를 고르는 조합은 $\binom41\binom62=60$이므로 확률은 $1/2$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-6. 조합 항등식
+
+$\sum_{k=0}^n k\binom nk=n2^{n-1}$을 $n\ge1$에서 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+위원회와 그 안의 위원장 한 명을 함께 정한다. 위원 수가 $k$이면 왼쪽의 각 항을 얻는다. 위원장을 먼저 뽑으면 $n$가지이고 나머지 사람은 각자 참여 여부를 선택하므로 $2^{n-1}$가지이다.
+:::
+
+
+### 4절 · 여사건과 넓이를 활용하는 연습
+
+
+::: {.callout-note icon=false}
+## 문제 4-1. 적어도 한 번
+
+공정한 주사위를 독립적으로 세 번 던져 6이 한 번 이상 나올 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+모두 6이 아닐 확률은 $(5/6)^3=125/216$이다. 여사건의 확률은 $91/216$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-2. 중복 수강
+
+두 과목 수강률이 0.7과 0.5이고 하나 이상 수강한 비율은 0.9이다. 두 과목 모두 수강한 비율은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+각 비율을 더하면 중복 수강자를 두 번 센다. $0.7+0.5-0.9=0.3$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-3. 세 사람의 생일
+
+본문의 가정에서 세 사람 중 생일이 일치하는 쌍이 있을 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+둘째가 첫째를 피할 확률은 $364/365$이고, 앞선 두 날짜가 다르면 셋째는 363일을 선택할 수 있다. 답은 $1-364\times363/365^2$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-4. 원판의 바깥 띠
+
+넓이 균등 모형에서 중심까지 거리가 반지름의 80%를 초과할 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+안쪽 원의 넓이 비가 $0.8^2=0.64$이므로 바깥 띠의 확률은 0.36이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-5. 가능한 범위
+
+$P(A)=0.8$, $P(B)=0.6$일 때 교집합 확률의 범위를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+합집합의 확률이 1 이하이므로 교집합은 $0.8+0.6-1=0.4$ 이상이다. 작은 사건의 확률을 넘을 수 없어 0.6 이하이다. 두 사건이 전체를 덮거나 $B\subseteq A$이면 각 끝값을 얻는다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-6. 기다리는 시간
+
+본문의 약속에서 만날 확률이 절반이 되려면 몇 분을 기다려야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+기다리는 시간을 $w$분이라 하면 빗나가는 두 삼각형의 넓이 합은 $(60-w)^2$이다. $(60-w)^2/3600=1/2$이고 $0\le w\le60$이므로 $w=60(1-1/\sqrt2)\approx17.57$분이다.
+:::
+
+
+## 종합문제
+
+
+::: {.callout-note icon=false}
+## 종합문제 1. 심판의 두 번째 계산법
+
+본문 경기에서 다음 한 판만 먼저 진행한 뒤 두 상황을 따로 계산하여 A의 몫을 검산하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+A가 이기면 2대 2이다. 대칭성으로 A의 몫은 8만 원이다. B가 이기면 1대 3이다. A는 세 판을 연속으로 이겨야 하므로 몫은 $16/8=2$만 원이다. 두 상황이 같은 확률이므로 $(8+2)/2=5$만 원이다. 네 판의 기록을 첫 판 승자에 따라 분할한 계산이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 2. 임가 표본조사
+
+밤만 재배하는 임가 5호, 고사리만 재배하는 임가 3호, 둘 다 재배하는 임가 2호에서 2호를 단순임의 비복원 추출한다. 표본에서 두 작목을 모두 볼 확률과 두 작목을 함께 재배하는 임가가 포함될 확률을 각각 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+전체는 $\binom{10}2=45$쌍이다. 한 작목만 보이는 경우는 밤만 두 집 또는 고사리만 두 집으로 $10+3=13$쌍이다. 첫 확률은 $32/45$이다. 복합 재배 임가가 없는 경우는 $\binom82=28$쌍이므로 둘째 확률은 $17/45$이다. 차이인 15쌍은 서로 다른 단일 작목 임가를 한 집씩 뽑은 $5\times3$쌍이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 3. 생일이 균등하지 않다면
+
+생일이 세 날짜에만 가능하고 확률이 각각 $1/2,1/3,1/6$이다. 독립인 두 사람의 생일 일치 확률을 균등한 경우와 비교하라. 이를 $d$개 날짜로 일반화하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+같은 날짜에 태어나는 세 사건은 배반이다. 확률은 $1/4+1/9+1/36=7/18$로 균등한 경우의 $1/3$보다 크다. 일반적으로 날짜별 확률을 $p_i$라 하면 일치 확률은 $\sum_i p_i^2$이다. $\sum_i(p_i-1/d)^2=\sum_i p_i^2-1/d\ge0$이므로 균등할 때 최소이다. 이는 두 사람에 대한 증명이다.
+:::
+
+
+## 다음 장으로 · 정보가 들어오면 무엇이 달라지는가
+
+처음의 경기로 돌아가자. 정전 직전에 한 판을 더 마쳤다는 소식이 들어왔다. 승자는 아직 모른다. A의 몫은 여전히 5만 원이다. 잠시 뒤 심판이 “그 판은 A가 이겼습니다”라고 알려 주었다. 이제 A의 몫은 8만 원이다.
+
+처음의 16개 기록 중 첫 글자가 A인 기록은 8개이고, 그중 A가 우승하는 기록은 4개이다. 분모가 16에서 8로 바뀌었다. 그런데 기록마다 확률이 다르면 분모와 분자에 무엇을 넣어야 할까? 제2장 ‘조건부확률과 베이즈 정리’에서 이 질문에 답한다.
