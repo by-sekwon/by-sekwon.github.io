@@ -152,6 +152,18 @@ class f:
     sf = staticmethod(lambda x, a, b: beta.cdf(b / (b + a * np.asarray(x, float)), b / 2, a / 2))
 
 
+def _binom_pmf(k, n, p):
+    """이항 확률질량. p가 배열이거나 0, 1이어도 계산한다."""
+    k, p = np.asarray(k), np.asarray(p, float)
+    c = np.exp(_binom_logc(k, n))
+    return c * p**k * (1 - p)**(n - k)
+
+
+_binom_logc = np.vectorize(lambda k, n: math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1))
+_binom_pmf_scalar = binom.pmf
+binom.pmf = lambda k, n, p: _binom_pmf_scalar(k, n, p) if np.ndim(p) == 0 and 0 < p < 1 else _binom_pmf(k, n, p)
+
+
 def expm(a):
     """행렬지수 (scipy.linalg.expm 대용): 축척 후 테일러 전개, 반복 제곱."""
     a = np.asarray(a, float)
