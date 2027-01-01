@@ -38,6 +38,27 @@ class gamma:
 class chi2:
     pdf = staticmethod(lambda x, df: gamma.pdf(x, df / 2, scale=2))
 
+    @staticmethod
+    def cdf(x, df):
+        a, u = df / 2, x / 2
+        if u <= 0:
+            return 0.
+        term = total = math.exp(a * math.log(u) - u - math.lgamma(a + 1))
+        n = 0
+        while term > 1e-17 * total:
+            n += 1
+            term *= u / (a + n)
+            total += term
+        return total
+
+    @staticmethod
+    def ppf(q, df):
+        lo, hi = 0., df + 40 * math.sqrt(2 * df)
+        for _ in range(100):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if chi2.cdf(mid, df) < q else (lo, mid)
+        return (lo + hi) / 2
+
 
 class lognorm:
     pdf = staticmethod(lambda x, s, scale=1: norm.pdf(np.log(np.asarray(x) / scale) / s) / (s * np.asarray(x)))
