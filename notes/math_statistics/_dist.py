@@ -34,30 +34,54 @@ class binom:
     pmf = staticmethod(lambda k, n, p: np.exp(math.lgamma(n + 1) - _lg(np.asarray(k) + 1) - _lg(n - np.asarray(k) + 1)
                                               + np.asarray(k) * math.log(p) + (n - np.asarray(k)) * math.log(1 - p)))
     cdf = staticmethod(lambda k, n, p: np.cumsum(binom.pmf(np.arange(n + 1), n, p))[k])
+    sf = staticmethod(lambda k, n, p: binom.pmf(np.arange(k + 1, n + 1), n, p).sum())
 
 
 class gamma:
     @staticmethod
     def pdf(x, a, scale=1):
         x = np.asarray(x, float) / scale
-        return x ** (a - 1) * np.exp(-x) / (math.gamma(a) * scale)
+        if a < 30:
+            with np.errstate(divide='ignore', invalid='ignore'):
+                return np.where(x < 0, 0., np.abs(x) ** (a - 1) * np.exp(-x) / (math.gamma(a) * scale))
+        y = np.where(x > 0, x, 1.)
+        return np.where(x > 0, np.exp((a - 1) * np.log(y) - y - math.lgamma(a)) / scale, 0.)
+
+    @staticmethod
+    def _tails(x, a):
+        """(왼쪽, 오른쪽) 확률. 불완전감마함수의 급수와 연분수를 구간에 따라 나누어 쓴다."""
+        if x <= 0:
+            return 0., 1.
+        front = math.exp(a * math.log(x) - x - math.lgamma(a))
+        if x < a + 1:
+            term = total = 1 / a
+            k = a
+            while term > 1e-17 * total:
+                k += 1
+                term *= x / k
+                total += term
+            return front * total, 1 - front * total
+        b = x + 1 - a
+        c, d = 1e300, 1 / b
+        h = d
+        for i in range(1, 100000):
+            e = -i * (i - a)
+            b += 2
+            d = 1 / (e * d + b)
+            c = b + e / c
+            h *= c * d
+            if abs(c * d - 1) < 1e-15:
+                break
+        return 1 - front * h, front * h
+
+    cdf = staticmethod(lambda x, a, scale=1: _v(lambda u, k: gamma._tails(u, k)[0])(np.asarray(x) / scale, a))
+    sf = staticmethod(lambda x, a, scale=1: _v(lambda u, k: gamma._tails(u, k)[1])(np.asarray(x) / scale, a))
 
 
 class chi2:
     pdf = staticmethod(lambda x, df: gamma.pdf(x, df / 2, scale=2))
 
-    @staticmethod
-    def cdf(x, df):
-        a, u = df / 2, x / 2
-        if u <= 0:
-            return 0.
-        term = total = math.exp(a * math.log(u) - u - math.lgamma(a + 1))
-        n = 0
-        while term > 1e-17 * total:
-            n += 1
-            term *= u / (a + n)
-            total += term
-        return total
+    cdf = staticmethod(lambda x, df: gamma.cdf(x, df / 2, scale=2))
 
     @staticmethod
     def ppf(q, df):
