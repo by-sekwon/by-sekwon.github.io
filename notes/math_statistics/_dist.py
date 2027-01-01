@@ -6,10 +6,18 @@ _v = lambda f: np.vectorize(f, otypes=[float])
 _lg, _erf, _erfc = _v(math.lgamma), _v(math.erf), _v(math.erfc)
 
 
+
+def _bisect(cdf, q, lo, hi):
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if cdf(mid) < q else (lo, mid)
+    return (lo + hi) / 2
+
 class norm:
     pdf = staticmethod(lambda x, loc=0, scale=1: np.exp(-((np.asarray(x) - loc) / scale) ** 2 / 2) / (scale * math.sqrt(2 * math.pi)))
     cdf = staticmethod(lambda x, loc=0, scale=1: (1 + _erf((np.asarray(x) - loc) / scale / math.sqrt(2))) / 2)
     sf = staticmethod(lambda x: _erfc(np.asarray(x) / math.sqrt(2)) / 2)
+    ppf = staticmethod(lambda q: _bisect(norm.cdf, q, -40., 40.))
 
 
 class laplace:
@@ -94,3 +102,27 @@ class beta:
 
 class hypergeom:
     pmf = staticmethod(lambda k, N, K, n: _v(lambda j: math.comb(K, int(j)) * math.comb(N - K, n - int(j)) / math.comb(N, n))(k))
+
+
+class t:
+    pdf = staticmethod(lambda x, df: math.exp(math.lgamma((df + 1) / 2) - math.lgamma(df / 2)) / math.sqrt(df * math.pi)
+                       * (1 + np.asarray(x, float) ** 2 / df) ** (-(df + 1) / 2))
+
+    @staticmethod
+    def sf(x, df):
+        x = np.asarray(x, float)
+        tail = beta.cdf(df / (df + x ** 2), df / 2, .5) / 2
+        return np.where(x >= 0, tail, 1 - tail)
+
+    cdf = staticmethod(lambda x, df: t.sf(-np.asarray(x, float), df))
+    ppf = staticmethod(lambda q, df: _v(lambda k: _bisect(lambda x: float(t.cdf(x, k)), q, -1e4, 1e4))(df))
+
+
+class f:
+    @staticmethod
+    def pdf(x, a, b):
+        x = np.asarray(x, float)
+        c = math.exp(math.lgamma((a + b) / 2) - math.lgamma(a / 2) - math.lgamma(b / 2)) * (a / b) ** (a / 2)
+        return c * x ** (a / 2 - 1) * (1 + a * x / b) ** (-(a + b) / 2)
+
+    sf = staticmethod(lambda x, a, b: beta.cdf(b / (b + a * np.asarray(x, float)), b / 2, a / 2))
