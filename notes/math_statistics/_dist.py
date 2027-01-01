@@ -17,7 +17,7 @@ class norm:
     pdf = staticmethod(lambda x, loc=0, scale=1: np.exp(-((np.asarray(x) - loc) / scale) ** 2 / 2) / (scale * math.sqrt(2 * math.pi)))
     cdf = staticmethod(lambda x, loc=0, scale=1: (1 + _erf((np.asarray(x) - loc) / scale / math.sqrt(2))) / 2)
     sf = staticmethod(lambda x: _erfc(np.asarray(x) / math.sqrt(2)) / 2)
-    ppf = staticmethod(lambda q: _bisect(norm.cdf, q, -40., 40.))
+    ppf = staticmethod(lambda q: _bisect(norm.cdf, q, -40., 40.) if np.ndim(q) == 0 else np.array([norm.ppf(u) for u in q]))
 
 
 class laplace:
@@ -85,6 +85,8 @@ class chi2:
 
     @staticmethod
     def ppf(q, df):
+        if np.ndim(q):
+            return np.array([chi2.ppf(u, df) for u in q])
         lo, hi = 0., df + 40 * math.sqrt(2 * df)
         for _ in range(100):
             mid = (lo + hi) / 2
@@ -167,6 +169,29 @@ binom.pmf = lambda k, n, p: _binom_pmf_scalar(k, n, p) if np.ndim(p) == 0 and 0 
 class poisson:
     pmf = staticmethod(lambda k, m: np.exp(-np.asarray(m, float)) * np.asarray(m, float)**np.asarray(k)
                        / np.exp(np.vectorize(math.lgamma)(np.asarray(k) + 1.)))
+
+
+def _beta_ppf(q, a, b):
+    """베타분포 분위수. 모수가 0이면 SciPy처럼 nan."""
+    if a <= 0 or b <= 0:
+        return float('nan')
+    return _bisect(lambda x: float(beta.cdf(x, a, b)), q, 0., 1.)
+
+
+beta.ppf = _v(_beta_ppf)
+
+
+def _binom_ppf(q, n, p):
+    """이항분포 분위수: 누적확률이 q 이상이 되는 가장 작은 값."""
+    return int(np.argmax(np.cumsum(binom.pmf(np.arange(n + 1), n, p)) >= q - 1e-13))
+
+
+def _binom_ppf_array(q, n, p):
+    u, i = np.unique(np.asarray(p, float), return_inverse=True)
+    return np.array([float(_binom_ppf(q, n, v)) for v in u])[i].reshape(np.shape(p))
+
+
+binom.ppf = _binom_ppf_array
 
 
 def expm(a):

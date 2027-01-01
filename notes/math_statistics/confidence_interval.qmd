@@ -1,0 +1,1726 @@
+---
+title: "수리통계 제4부 | 3. 구간추정과 신뢰구간"
+subtitle: "95%는 무엇을 반복했을 때의 비율인가?"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+jupyter: python3
+execute:
+  echo: false
+---
+
+## 들어가는 이야기
+
+광고를 집행한 두 온라인몰이 주간 실적을 보고하였다. A몰은 방문자 10명 중 3명, B몰은 100명 중 30명이 구매하였다. 두 곳 모두 전환율은 30%이다. 다음 주 광고 예산을 정하는 팀장이 물었다.
+
+“구매확률이 20%보다 높아야 광고비를 회수할 수 있다. 두 곳에 같은 판단을 내려도 될까?”
+
+제4부 2장에서 두 표본의 우도곡선은 같은 위치에서 최대가 되지만 폭이 다르다는 사실을 확인하였다. 이번에는 추정의 불확실성을 구매확률과 같은 단위로 표시해 보자. 각 몰에서 고객별 구매 여부가 독립이고 구매확률이 같다고 가정한다. 아래는 이 장 3절에서 유도할 윌슨 방법으로 구한 결과이다. 이 장의 경영 자료는 모두 설명을 위해 구성한 가상 자료이다.
+
+| 온라인몰 | 구매자 / 방문자 | 표본구매율 | 명목 95% 윌슨 신뢰구간 |
+|---|---:|---:|---:|
+| A | 3 / 10 | 30% | 10.78% ~ 60.32% |
+| B | 30 / 100 | 30% | 21.89% ~ 39.58% |
+
+
+```{python}
+#| fig-cap: "같은 구매율을 얻었지만 손익분기점 20%가 A의 구간에는 들어가고 B의 구간에는 들어가지 않는다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.array([10.7791,21.8949])
+b=np.array([60.3222,39.5849])
+ax.hlines([1,0],a,b,color=teal,lw=4)
+ax.scatter([30,30],[1,0],color='black',zorder=4,label='표본구매율')
+ax.axvline(20,color=orange,ls='--',label='손익분기점')
+ax.set_yticks([1,0],['A','B'])
+ax.set_xlim(0,70)
+ax.set_ylim(-.4,1.75)
+ax.set(xlabel="구매확률 (%)",ylabel="온라인몰")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+팀장은 보고서에 “B몰의 실제 구매확률이 21.89%와 39.58% 사이에 있을 확률은 95%이다”라고 적었다. 분석 담당자는 ‘95%’를 어디에 붙여야 하는지 다시 생각해 보자고 하였다.
+
+무엇이 잘못되었을까? 더구나 같은 방법에 95%라는 이름을 붙여도 실제로 참값을 포함하는 비율은 95%에 못 미칠 수 있다. 이 장의 마지막 실습에서 A몰의 가능한 구매 건수 11개를 빠짐없이 조사하여 그 차이를 계산한다.
+
+## 이 장에서 답하고 싶은 질문
+
+- [95% 신뢰구간에서 반복하는 대상은 무엇인가?](#coverage)
+- [신뢰수준을 높이면 구간은 왜 길어지는가?](#length)
+- [모분산을 모를 때 왜 t분포를 사용하는가?](#student)
+- [구매자가 한 명도 없을 때도 구매확률의 상한을 구할 수 있는가?](#binomial)
+- [두 집단의 구간이 겹치면 차이가 없다고 할 수 있는가?](#diff)
+- [부트스트랩을 많이 반복하면 실제 포함률도 95%가 되는가?](#simulation)
+
+## 이 장에서 배우는 것
+
+::: {.callout-note title="학습 목표"}
+
+신뢰구간을 만드는 절차와 관측 후 얻은 한 구간을 구별한다. 주축량의 부등식을 풀어 정규모집단의 평균과 분산에 대한 정확한 구간을 유도한다. 구매율, 두 집단의 차이, 허용오차에 맞는 표본크기를 계산한다. 끝으로 이항분포의 전수열거와 반복실험을 이용하여 실제 포함확률과 구간 길이를 평가한다.
+:::
+
+## 선수지식과 복습
+
+| 앞 장의 내용 | 이 장에서의 쓰임 |
+|---|---|
+| 제1부 3장 분포함수와 분위수 | 좌우 꼬리에 얼마씩 확률을 남길지 정한다. |
+| 제3부 1장 표본분포 | 표본마다 추정값과 추정 표준오차가 달라지는 이유를 설명한다. |
+| 제3부 2장 정규표본 | 정규·t·카이제곱분포를 이용하여 유한표본 구간을 구한다. |
+| 제3부 3장 극한정리 | 큰 표본에서 정규근사가 가능한 조건을 확인한다. |
+| 제3부 4장 시뮬레이션 | 재표집과 표본추출을 구별하여 포함률을 계산한다. |
+| 제4부 1·2장 점추정과 충분성 | 같은 추정값이라도 표본크기와 종료 규칙에 따라 해석이 달라지는 이유를 찾는다. |
+
+## 이 장을 읽는 순서
+
+첫 시간에는 1절에서 구간을 반복해 그리고 2절에서 직접 부등식을 푼다. 둘째 시간에는 3절의 광고·품질관리 사례를 이용해 구간을 선택하고 표본크기를 계획한다. 셋째 시간에는 4절의 Python 실습에서 각 방법이 약속한 수준을 얼마나 지키는지 검증한다. 이 장에서 $q_p$는 언제나 왼쪽 누적확률이 $p$인 분위수이다.
+
+## 1. 신뢰수준·포함확률·구간 길이
+
+### 1.1 움직이는 것은 두 끝점이다 {#coverage}
+
+한 물류센터가 주문 처리시간의 평균 $\mu$를 추정한다. 계산 원리를 보기 위해 처리시간은 독립인 정규표본이고 모표준편차는 5분으로 알려져 있다고 하자. 매번 25건을 뽑으면 표본평균의 표준오차는 $5/\sqrt{25}=1$분이다. 따라서
+
+$$
+P_\mu\left(-1.960\le\frac{\bar X-\mu}{1}\le1.960\right)\simeq0.95.
+$$
+
+이 부등식에서 $\mu$를 가운데에 두면
+
+$$
+P_\mu(\bar X-1.960\le\mu\le\bar X+1.960)\simeq0.95.
+$$
+
+표본을 뽑기 전에는 $\bar X$가 달라질 수 있다. 따라서 양 끝점도 확률변수이다. 표본을 뽑아 평균이 31.2분으로 관측되면 두 끝점은 29.24분과 33.16분으로 정해진다. 참평균은 조사 전후에 같은 값이다.
+
+
+```{python}
+#| fig-cap: "참평균을 30분으로 설정한 모의조사 100회이다. 녹색 93개는 참값을 포함하고 주황색 7개는 놓쳤다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+m=np.random.default_rng(2027).normal(30,1,100)
+z=norm.ppf(.975)
+ax.hlines(np.arange(1,101),m-z,m+z,color=np.where(abs(m-30)<=z,teal,orange),lw=1.25)
+ax.axvline(30,color='black',ls=':')
+ax.invert_yaxis()
+ax.set(xlabel="평균 처리시간 (분)",ylabel="조사 번호")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+이 그림에서는 93개가 참값을 포함했다. 각 조사에서 실제 포함확률이 정확히 0.95이고 조사들이 독립이면 포함한 구간의 수는 $\operatorname{Bin}(100,0.95)$를 따른다. 평균은 95개이고 표준편차는 $\sqrt{4.75}\simeq2.18$개이다. 100회마다 정확히 95개씩 들어갈 이유는 없다.
+
+
+```{python}
+#| fig-cap: "독립인 구간 100개 중 참값을 포함한 개수의 분포이다. 주황색 막대가 앞 실험의 결과이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import binom
+k=np.arange(80,101)
+ax.bar(k,binom.pmf(k,100,.95),color=np.where(k==93,orange,teal))
+ax.set_xticks(np.arange(80,101,2))
+ax.set(xlabel="포함한 구간 수",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 1.2 명목 신뢰수준과 실제 포함확률 {#nominal}
+
+표본 $\mathbf X$로부터 구간 $C(\mathbf X)=[L(\mathbf X),U(\mathbf X)]$를 만드는 규칙을 정하자. 참모수가 $\theta$일 때의 포함확률(coverage probability)은
+
+$$
+c(\theta)=P_\theta\{L(\mathbf X)\le\theta\le U(\mathbf X)\}
+$$
+
+이다. 설계할 때 목표로 정한 $1-\alpha$가 명목 신뢰수준이다. 모수공간 전체에서 보장되는 수준은 $\inf_{\theta\in\Theta}c(\theta)$로 평가할 수 있다.
+
+| 구간의 성격 | 확인할 내용 |
+|---|---|
+| 모든 모수값에서 같은 포함확률 | $c(\theta)=1-\alpha$가 모든 $\theta$에서 성립한다. |
+| 최소한의 수준을 보장하는 구간 | 모든 $\theta$에서 $c(\theta)\ge1-\alpha$이다. 이산분포에서 흔하다. |
+| 근사 구간 | 목표 수준과 실제 포함확률이 다를 수 있다. 모수값과 표본크기를 함께 살핀다. |
+
+이 장에서 ‘정확한 구간’은 유한표본 분포를 이용하여 목표 수준을 보장하는 구간을 가리킨다. 이산형에서는 목표를 초과하는 경우도 포함한다. 모의실험에서 관측한 포함 비율은 포함확률의 추정값이다.
+
+::: {.callout-note}
+## 보고서에는 어떻게 쓰는가?
+
+“평균 주문 처리시간의 추정값은 31.2분이며 95% 신뢰구간은 29.24분에서 33.16분이다.” 방법을 설명할 때에는 “같은 조건으로 표본을 뽑아 매번 이 절차로 구간을 만들면 장기적으로 그중 95%가 참평균을 포함한다”라고 적는다. 관측을 마친 구간에 대해 모수의 사후확률을 말하려면 별도의 확률모형과 사전분포가 필요하다.
+:::
+
+### 1.3 신뢰수준을 높이기 위해 지불하는 비용 {#length}
+
+표준정규분포의 $p$분위수를 $z_p$라 하자. 모표준편차를 아는 정규모집단에서 양쪽 꼬리에 $\alpha/2$씩 남기는 구간의 반길이 $E$와 전체 길이 $W$는 다음과 같다.
+
+$$
+E=z_{1-\alpha/2}\frac{\sigma}{\sqrt n},\qquad W=2E.
+$$
+
+앞 사례에서 표준오차가 1분일 때의 결과이다.
+
+| 신뢰수준 | 꼬리 한쪽의 확률 | 임계값 | 구간 전체 길이 |
+|---|---:|---:|---:|
+| 90% | 0.050 | 1.645 | 3.290분 |
+| 95% | 0.025 | 1.960 | 3.920분 |
+| 99% | 0.005 | 2.576 | 5.152분 |
+
+
+```{python}
+#| fig-cap: "표본평균은 31.2분으로 고정하였다. 신뢰수준을 높이면 양쪽 끝이 멀어진다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+a=norm.ppf([.95,.975,.995])
+ax.hlines([2,1,0],31.2-a,31.2+a,color=teal,lw=5)
+ax.scatter([31.2]*3,[2,1,0],color=orange,zorder=3)
+ax.set_yticks([2,1,0],['90%','95%','99%'])
+ax.set_ylim(-.5,2.5)
+ax.set(xlabel="평균 처리시간 (분)",ylabel="신뢰수준")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="sample" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">표본크기 n (모표준편차 5분, 신뢰수준 95%)　<output>25</output><input type="range" min="5" max="200" step="5" value="25" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="표본크기 n (모표준편차 5분, 신뢰수준 95%)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+const z=1.959963984540054, wilson=k=>{let c=(k+z*z/2)/(10+z*z),h=z*Math.sqrt(k*(1-k/10)+z*z/4)/(10+z*z);return [Math.max(0,c-h),Math.min(1,c+h)]};
+function interval(lo,hi,m,a,b,name){let X=x=>55+390*(x-a)/(b-a);txt(250,28,name);line(55,161,445,161);for(let i=0;i<=4;i++){let x=a+(b-a)*i/4;txt(X(x),184,+x.toFixed(2))}line(X(lo),110,X(hi),110,g,6);for(let x of [lo,hi])line(X(x),97,X(x),123,g,2);dot(X(m),110,r);txt(250,73,'[ '+fmt(lo)+' , '+fmt(hi)+' ]')}
+
+let e=z*5/Math.sqrt(v);interval(31.2-e,31.2+e,31.2,26,36,'평균 처리시간의 신뢰구간 (분)');msg='전체 길이는 '+fmt(2*e)+'분이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+표본크기를 네 배로 늘리면 구간 길이는 절반이 된다. 모표준편차 대신 표본표준편차가 들어가면 같은 크기의 표본에서도 길이가 달라진다. 이 경우 장기적 정밀도를 비교할 때 기대 길이 $E_\theta[U(\mathbf X)-L(\mathbf X)]$도 살핀다. 짧은 구간이 참값을 자주 놓친다면 길이만으로 우수하다고 판단하기 어렵다.
+
+
+```{python}
+#| fig-cap: "신뢰수준별 구간 길이이다. 작은 표본에서 조사 건수를 늘리는 효과가 특히 크다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+n=np.arange(5,201)
+[ax.plot(n,10*norm.ppf((1+c)/2)/np.sqrt(n),label=f'{100*c:.0f}%') for c in [.90,.95,.99]]
+ax.set(xlabel="조사 건수",ylabel="전체 길이 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 1.4 평균에 대한 구간과 다음 한 건의 예측구간 {#prediction}
+
+물류센터의 평균 처리시간을 보고하는 일과 다음 고객에게 도착 예정시간을 안내하는 일은 다르다. 같은 정규모집단에서 미래의 한 건 $X_{\mathrm{new}}$가 표본과 독립이면
+
+$$
+X_{\mathrm{new}}-\bar X\sim N\left(0,\sigma^2(1+1/n)\right).
+$$
+
+따라서 모표준편차를 알 때 다음 한 건의 양측 95% 예측구간은 $\bar X\pm z_{0.975}\sigma\sqrt{1+1/n}$이다. $\bar x=31.2$, $\sigma=5$, $n=25$이면 약 21.21분에서 41.19분이다.
+
+
+```{python}
+#| fig-cap: "평균의 신뢰구간과 미래 한 건의 예측구간을 같은 눈금으로 표시하였다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+e=norm.ppf(.975)*np.array([1,np.sqrt(26)])
+ax.hlines([1,0],31.2-e,31.2+e,color=[teal,orange],lw=5)
+ax.scatter([31.2]*2,[1,0],color='black',zorder=3)
+ax.set_yticks([1,0],['모평균','미래 한 건'])
+ax.set_ylim(-.5,1.5)
+ax.set(xlabel="처리시간 (분)",ylabel="대상")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+자료를 많이 모으면 평균에 대한 불확실성은 줄어든다. 미래 주문 한 건에 고유한 변동은 남는다. 평균의 신뢰구간 안에 전체 주문의 95%가 들어간다는 해석은 두 대상을 혼동한 것이다.
+
+## 2. 주축량과 모평균·모분산의 정확한 구간
+
+### 2.1 미지의 모수가 들어 있는데 분포는 안다 {#pivot}
+
+표본과 모수로 만든 함수 $Q(\mathbf X,\theta)$의 분포가 미지의 모수에 의존하지 않으면 이를 주축량(pivotal quantity)이라 한다. 통계량에는 미지의 모수를 넣을 수 없지만 주축량에는 넣을 수 있다.
+
+예를 들어 매장 상담 대기시간이 평균 $\mu$인 독립 지수표본이면 $\sum X_i$의 분포는 $\mu$에 따라 달라진다. 그러나 $2\sum X_i/\mu$는 자유도 $2n$인 카이제곱분포를 따른다. $X_i/\mu$가 평균 1인 지수분포이기 때문이다.
+
+
+```{python}
+#| fig-cap: "평균 대기시간을 바꾸면 열 명의 총대기시간 분포가 이동한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import gamma
+x=np.linspace(0,300,701)
+[ax.plot(x,gamma.pdf(x,10,scale=m),label=f'평균 {m}분') for m in [5,10,15]]
+ax.set(xlabel="총대기시간 (분)",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "각 총대기시간에 2를 곱하고 해당 모평균으로 나누면 세 밀도가 일치한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import gamma
+x=np.linspace(0,50,401)
+[ax.plot(x,gamma.pdf(x*m/2,10,scale=m)*m/2,ls=s,label=f'평균 {m}분') for m,s in [(5,'-'),(10,'--'),(15,':')]]
+ax.set(xlabel="주축량 값",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+주축량으로 구간을 만드는 절차는 세 단계이다.
+
+1. 분포를 알고 있는 주축량을 찾는다.
+2. $P_\theta(a\le Q(\mathbf X,\theta)\le b)=1-\alpha$가 되도록 $a,b$를 정한다.
+3. 같은 사건을 미지의 모수에 관한 부등식으로 다시 쓴다. 마지막에 관측값을 대입한다.
+
+주축량의 분포가 비대칭이면 양쪽에 같은 확률을 남기는 구간이 가장 짧은 구간이라는 보장은 없다.
+
+### 2.2 모표준편차를 모르는 정규모집단 {#student}
+
+한 공장에서 규격 500g인 제품 17개를 독립적으로 뽑았다. 표본평균이 502g이고 표본표준편차가 5g이다. 제품 무게가 정규분포를 따른다고 가정한다.
+
+제3부 2장에서 $Z=\sqrt n(\bar X-\mu)/\sigma$와 $W=(n-1)S^2/\sigma^2$는 독립이고 각각 표준정규분포와 카이제곱분포를 따른다는 결과를 얻었다. 따라서
+
+$$
+T=\frac{Z}{\sqrt{W/(n-1)}}=\frac{\bar X-\mu}{S/\sqrt n}\sim t_{n-1}.
+$$
+
+$t_{p,\nu}$를 자유도 $\nu$인 t분포의 $p$분위수로 쓰자. $c=t_{1-\alpha/2,n-1}$이고 $S>0$일 때
+
+$$
+-c\le\frac{\bar X-\mu}{S/\sqrt n}\le c
+\quad\Longleftrightarrow\quad
+\bar X-c\frac S{\sqrt n}\le\mu\le\bar X+c\frac S{\sqrt n}.
+$$
+
+따라서 모평균의 95% 신뢰구간은
+
+$$
+502\pm2.1199\frac5{\sqrt{17}}=502\pm2.571
+$$
+
+이며 약 499.43g에서 504.57g이다. 목표 평균 500g은 구간 안에 있다. 이것만으로 개별 제품이 규격을 충족하는 비율이나 공정 평균이 정확히 500g이라는 결론을 얻을 수 없다.
+
+
+```{python}
+#| fig-cap: "자유도 16인 t분포의 가운데 95%와 양쪽 꼬리이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import t
+x=np.linspace(-5,5,1201)
+y=t.pdf(x,16)
+ax.plot(x,y,color=teal)
+ax.fill_between(x,0,y,where=abs(x)>=t.ppf(.975,16),color=orange)
+ax.set(xlabel="주축량 t",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "모표준편차와 표본표준편차의 숫자가 모두 5라고 해도 분모를 다시 추정하는 절차에서는 t 임계값을 사용한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm,t
+n=np.arange(3,51)
+ax.plot(n,t.ppf(.975,n-1)*5/np.sqrt(n),color=orange,label='관측 s = 5')
+ax.plot(n,norm.ppf(.975)*5/np.sqrt(n),color=teal,label='알려진 σ = 5')
+ax.set(xlabel="표본크기",ylabel="95% 구간 반길이 (g)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="se" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">제품 17개의 표본표준편차 (g), 표본평균 502g　<output>5</output><input type="range" min="1" max="12" step="1" value="5" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="제품 17개의 표본표준편차 (g), 표본평균 502g에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+const z=1.959963984540054, wilson=k=>{let c=(k+z*z/2)/(10+z*z),h=z*Math.sqrt(k*(1-k/10)+z*z/4)/(10+z*z);return [Math.max(0,c-h),Math.min(1,c+h)]};
+function interval(lo,hi,m,a,b,name){let X=x=>55+390*(x-a)/(b-a);txt(250,28,name);line(55,161,445,161);for(let i=0;i<=4;i++){let x=a+(b-a)*i/4;txt(X(x),184,+x.toFixed(2))}line(X(lo),110,X(hi),110,g,6);for(let x of [lo,hi])line(X(x),97,X(x),123,g,2);dot(X(m),110,r);txt(250,73,'[ '+fmt(lo)+' , '+fmt(hi)+' ]')}
+
+let e=2.1199052992210112*v/Math.sqrt(17);interval(502-e,502+e,502,494,510,'모평균의 t구간 (g)');msg='구간의 반길이는 '+fmt(e)+'g이다. 목표 500g'+(e>=2?'이 포함된다.':'은 구간 밖에 있다.');
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+### 2.3 모분산과 모표준편차의 구간 {#variance}
+
+품질관리 담당자는 평균과 함께 무게의 산포를 보고한다. $q_p=\chi^2_{p,n-1}$을 왼쪽 누적확률이 $p$인 카이제곱 분위수라 하자. $D=(n-1)S^2$이면
+
+$$
+P\left(q_{\alpha/2}\le\frac{D}{\sigma^2}\le q_{1-\alpha/2}\right)=1-\alpha.
+$$
+
+모든 양이 양수이므로 왼쪽 부등식은 $\sigma^2\le D/q_{\alpha/2}$를, 오른쪽 부등식은 $\sigma^2\ge D/q_{1-\alpha/2}$를 준다. 분모가 큰 쪽이 구간의 하한이다.
+
+$$
+\left[\frac{(n-1)S^2}{\chi^2_{1-\alpha/2,n-1}},\
+\frac{(n-1)S^2}{\chi^2_{\alpha/2,n-1}}\right].
+$$
+
+제품 무게 사례에서 $D=16(25)=400$이다. 자유도 16의 두 분위수는 약 6.908과 28.845이다. 모분산의 구간은 $[13.87,57.91]\,\mathrm{g}^2$이며 양 끝의 제곱근을 취한 모표준편차의 구간은 $[3.72,7.61]\,\mathrm g$이다.
+
+
+```{python}
+#| fig-cap: "자유도 16인 카이제곱분포이다. 두 꼬리의 확률은 같지만 양쪽 경계까지의 거리는 다르다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import chi2
+x=np.linspace(.001,45,1000)
+y=chi2.pdf(x,16)
+a,b=chi2.ppf([.025,.975],16)
+ax.plot(x,y,color=teal)
+ax.fill_between(x,0,y,where=(x<a)|(x>b),color=orange)
+ax.set_xticks([0,a,16,b,40],['0','6.908','16','28.845','40'])
+ax.set(xlabel="카이제곱 값",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "감소함수 400/q를 통과하면서 두 분위수의 순서가 바뀐다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import chi2
+x=np.linspace(5,35,401)
+q=chi2.ppf([.025,.975],16)
+ax.plot(x,400/x,color=teal)
+ax.scatter(q,400/q,color=orange)
+[ax.vlines(v,0,400/v,color=orange,ls=':') for v in q]
+ax.set(xlabel="카이제곱 분위수 q",ylabel="모분산 경계 (g$^2$)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 2.4 매장의 평균 대기시간과 단측 상한 {#exponential}
+
+제4부 1장의 상담 대기시간 자료를 다시 살펴보자. 열 명이 기다린 시간은 1, 2, 3, 4, 5, 6, 8, 11, 17, 43분이며 합은 100분이다. 평균이 $\mu$인 독립 지수분포라면 $2\sum X_i/\mu\sim\chi^2_{20}$이다. 여기서는 미지의 평균이 분모에 한 번만 들어가므로 제곱근을 취할 이유가 없다.
+
+$$
+\left[\frac{200}{\chi^2_{0.975,20}},\frac{200}{\chi^2_{0.025,20}}\right]
+=[5.85,\ 20.85]\ {\text{분}}.
+$$
+
+서비스 관리자가 평균 대기시간의 상한만 알고 싶다면 어떻게 할까? $P(2\sum X_i/\mu\ge\chi^2_{0.05,20})=0.95$이므로 단측 95% 상한은 $200/\chi^2_{0.05,20}\simeq18.43$분이다. 양측 95% 구간의 위쪽 끝은 단측 97.5% 상한이다. 단측과 양측의 선택은 분석 목적에 맞추어 자료를 보기 전에 정한다.
+
+
+```{python}
+#| fig-cap: "같은 자료에서 양측 95% 구간과 단측 95% 상한을 비교한다. 평균 대기시간의 모수공간은 양수이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import chi2
+a,b,u=200/chi2.ppf([.975,.025,.05],20)
+ax.hlines([1,0],[a,0],[b,u],color=[teal,orange],lw=4)
+ax.scatter([a,b,u],[1,1,0],color=[teal,teal,orange])
+ax.scatter([0],[0],facecolor='white',edgecolor=orange,zorder=3)
+ax.set_yticks([1,0],['양측','상한만'])
+ax.set_ylim(-.4,1.4)
+ax.set(xlabel="모평균 (분)",ylabel="구간 종류")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```python
+import numpy as np
+from scipy.stats import t, chi2
+q = np.array([.975,.025])
+print(502 + np.array([-1,1])*t.ppf(.975,16)*5/np.sqrt(17))
+var_ci = 400/chi2.ppf(q,16)
+print(var_ci, np.sqrt(var_ci))
+print(200/chi2.ppf(q,20), 200/chi2.ppf(.05,20))
+```
+
+같은 카이제곱분포라도 제품 사례에서는 자유도 16으로 모분산을, 대기시간 사례에서는 자유도 20으로 모평균을 추정하였다. 어느 확률변수를 변환했는지 확인해야 한다.
+
+
+## 3. 모비율과 두 집단의 차이, 표본크기
+
+### 3.1 구매자가 0명이면 오차도 0인가? {#binomial}
+
+$K\sim\operatorname{Bin}(n,p)$, $\hat p=K/n$으로 놓자. 제3부 3장의 정규근사에서 미지의 표준오차를 표본비율로 추정하면 다음의 왈드(Wald) 구간을 얻는다. 이 절에서 $z=z_{1-\alpha/2}$이다.
+
+$$
+\hat p\pm z\sqrt{\frac{\hat p(1-\hat p)}n}.
+$$
+
+열 명 중 한 명이 구매하면 95% 구간의 하한은 약 $-0.086$이다. 한 명도 구매하지 않으면 양 끝이 모두 0이다. 참구매확률이 0.1이어도 열 명 모두 구매하지 않을 확률은 $0.9^{10}=0.3487$이다. 자주 생기는 결과에서 구간이 한 점으로 줄어든다.
+
+윌슨(Wilson) 방법에서는 각 후보 $p$가 참이라고 가정했을 때의 표준오차로 판단한다. $0<p<1$에서
+
+$$
+\left|\frac{\hat p-p}{\sqrt{p(1-p)/n}}\right|\le z
+\quad\Longleftrightarrow\quad
+(n+z^2)p^2-(2n\hat p+z^2)p+n\hat p^2\le0.
+$$
+
+위로 열린 이차식이 0 이하인 구간은 두 근 사이이다. 근의 공식으로 구하고 끝점까지 연속적으로 확장하면
+
+$$
+\frac{\hat p+z^2/(2n)}{1+z^2/n}
+\ \pm\
+\frac{z}{1+z^2/n}
+\sqrt{\frac{\hat p(1-\hat p)}n+\frac{z^2}{4n^2}}.
+$$
+
+중심은 $(K+z^2/2)/(n+z^2)$이다. $K=0$이면 구간은 $[0,z^2/(n+z^2)]$이다. $n=10$에서 상한은 약 0.2775이다.
+
+
+```{python}
+#| fig-cap: "열 명 중 세 명이 구매했을 때 이차식이 0 이하인 가로축 구간이 윌슨 구간이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+z=norm.ppf(.975)
+p=np.linspace(0,1,1001)
+y=10*(.3-p)**2-z*z*p*(1-p)
+ax.plot(p,y,color=teal)
+ax.axhline(0,color='gray')
+ax.fill_between(p,0,y,where=y<=0,color=orange,alpha=.5)
+ax.set(xlabel="구매확률 후보",ylabel="이차식 값")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "열 명을 관측해 얻을 수 있는 구매 건수별 구간이다. 왈드 구간은 경계에서 길이가 0이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+z=norm.ppf(.975)
+k=np.arange(11)
+p=k/10
+h=z*np.sqrt(p*(1-p)/10)
+c=(k+z*z/2)/(10+z*z)
+w=z*np.sqrt(10*p*(1-p)+z*z/4)/(10+z*z)
+ax.hlines(k+.14,p-h,p+h,color=orange,lw=2,label='왈드')
+ax.scatter([0,1],[.14,10.14],color=orange,s=12)
+ax.hlines(k-.14,c-w,c+w,color=teal,lw=2,label='윌슨')
+ax.set_yticks(k)
+ax.axvline(0,color='gray',ls=':')
+ax.axvline(1,color='gray',ls=':')
+ax.set(xlabel="구매확률",ylabel="구매 건수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="variance" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">방문자 열 명 중 구매자 수　<output>3</output><input type="range" min="0" max="10" step="1" value="3" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="방문자 열 명 중 구매자 수에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+const z=1.959963984540054, wilson=k=>{let c=(k+z*z/2)/(10+z*z),h=z*Math.sqrt(k*(1-k/10)+z*z/4)/(10+z*z);return [Math.max(0,c-h),Math.min(1,c+h)]};
+function interval(lo,hi,m,a,b,name){let X=x=>55+390*(x-a)/(b-a);txt(250,28,name);line(55,161,445,161);for(let i=0;i<=4;i++){let x=a+(b-a)*i/4;txt(X(x),184,+x.toFixed(2))}line(X(lo),110,X(hi),110,g,6);for(let x of [lo,hi])line(X(x),97,X(x),123,g,2);dot(X(m),110,r);txt(250,73,'[ '+fmt(lo)+' , '+fmt(hi)+' ]')}
+
+let [a,b]=wilson(v);interval(a,b,v/10,0,1,'윌슨 구간과 표본구매율');msg='하한은 '+fmt(a)+', 상한은 '+fmt(b)+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+이항분포 자체를 이용하는 클로퍼–피어슨(Clopper–Pearson) 구간도 있다. $0<k<n$이면 하한 $L$은 $P_L(K\ge k)=\alpha/2$, 상한 $U$는 $P_U(K\le k)=\alpha/2$를 만족한다. $B_q(a,b)$를 베타분포의 $q$분위수라 쓰면
+
+$$
+L=B_{\alpha/2}(k,n-k+1),\qquad
+U=B_{1-\alpha/2}(k+1,n-k).
+$$
+
+$k=0$이면 하한은 0, $k=n$이면 상한은 1로 둔다. $k=0$의 양측 95% 상한은 $1-0.025^{1/n}$이고 단측 95% 상한은 $1-0.05^{1/n}$이다. 이산적인 건수에서는 각 꼬리의 오류확률을 정확히 0.025로 맞추기 어려워 실제 포함확률이 목표보다 큰 경우가 많다.
+
+| 열 명 중 세 명 구매 | 95% 하한 | 95% 상한 |
+|---|---:|---:|
+| 왈드 | 0.0160 | 0.5840 |
+| 윌슨 | 0.1078 | 0.6032 |
+| 클로퍼–피어슨 | 0.0667 | 0.6525 |
+
+작은 표본이나 드문 구매 상황에서는 왈드 구간의 경계 문제를 먼저 살핀다. 일상적인 비율 보고에는 윌슨 구간을 고려할 수 있다. 이항모형에서 최소 포함수준의 보장이 중요하면 정확구간과 그 길이를 함께 검토한다.
+
+### 3.2 두 평균의 차이와 대응표본 {#diff}
+
+물류팀이 두 배송업체의 처리시간을 비교한다. 독립인 두 표본에서 A는 25건, 평균 34분, 표준편차 6분이다. B는 36건, 평균 30분, 표준편차 8분이다. 관심 모수를 $\Delta=\mu_A-\mu_B$로 정하면 양의 차이는 A가 더 오래 걸린다는 뜻이다.
+
+독립성으로 $\operatorname{Var}(\bar X_A-\bar X_B)=\sigma_A^2/n_A+\sigma_B^2/n_B$이다. 두 모분산을 같다고 가정하지 않는 웰치(Welch) 구간은 $a=s_A^2/n_A$, $b=s_B^2/n_B$일 때
+
+$$
+(\bar x_A-\bar x_B)\pm t_{1-\alpha/2,\nu}\sqrt{a+b},\qquad
+\nu=\frac{(a+b)^2}{a^2/(n_A-1)+b^2/(n_B-1)}.
+$$
+
+분모에 들어가는 두 분산 추정량의 합을 하나의 척도화된 카이제곱변수로 근사하면서 평균과 분산을 맞춘 자유도이다. 이 사례에서 $\nu\simeq58.60$이고 추정 표준오차는 1.794분이다. 95% 근사구간은 $4\pm3.590$, 즉 $[0.41,7.59]$분이다.
+
+
+```{python}
+#| fig-cap: "개별 평균의 95% t구간은 일부 겹친다. 차이에 대한 판단에는 다음 그림의 차이 구간을 사용한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import t
+m=np.array([34,30])
+e=t.ppf(.975,[24,35])*np.array([6/5,8/6])
+ax.hlines([1,0],m-e,m+e,color=teal,lw=4)
+ax.scatter(m,[1,0],color=orange,zorder=4)
+ax.set_yticks([1,0],['A','B'])
+ax.set_ylim(-.5,1.5)
+ax.set(xlabel="평균 처리시간 (분)",ylabel="업체")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "두 평균 차이의 웰치 구간에는 0이 들어 있지 않다. 업무상 중요한 차이를 2분으로 정했다면 그 기준은 구간 안에 있다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.hlines(0,.410065,7.589935,color=teal,lw=5)
+ax.scatter([4],[0],color='black',zorder=4)
+ax.axvline(0,color='gray',ls='--',label='차이 없음')
+ax.axvline(2,color=orange,ls=':',label='업무상 기준')
+ax.set_xlim(-1,9)
+ax.set_ylim(-.5,.8)
+ax.set_yticks([])
+ax.set(xlabel="평균 차이 A - B (분)",ylabel="비교")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+두 정규모집단에서 공통분산을 가정할 근거가 있다면 $S_p^2=[(n_A-1)S_A^2+(n_B-1)S_B^2]/(n_A+n_B-2)$를 사용한다. 이 경우 표준오차는 $S_p\sqrt{1/n_A+1/n_B}$이고 자유도 $n_A+n_B-2$의 t구간이 정확하다.
+
+같은 매장 16곳에서 시스템 도입 전후의 처리시간을 재었다면 매장이 한 쌍을 이룬다. 매장별 차이 $D_i=$ 도입 전 $-$ 도입 후를 구한다. 차이들이 독립 정규표본이면 $\bar D\pm t_{1-\alpha/2,n-1}S_D/\sqrt n$이 정확한 구간이다. $\bar d=3$분, $s_D=4$분이면 95% 구간은 $[0.87,5.13]$분이다.
+
+
+```{python}
+#| fig-cap: "같은 매장의 전후 처리시간이 함께 움직일수록 차이의 표준오차는 줄어든다. 두 시점의 모표준편차는 각각 5분, 매장은 16곳이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+r=np.linspace(-1,1,401)
+ax.plot(r,np.sqrt((50-50*r)/16),color=teal)
+ax.axvline(0,color='gray',ls=':')
+ax.set(xlabel="전후 상관계수",ylabel="평균 차이의 표준오차 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 3.3 두 구매율의 차이 {#ab}
+
+온라인몰이 고객을 두 화면에 무작위로 배정하였다. 서로 다른 고객이 한 번씩만 참여하였다. 새 화면은 500명 중 120명, 기존 화면은 500명 중 90명이 구매하였다. 관심 모수는 $p_{\mathrm{새}}-p_{\mathrm{기존}}$이다.
+
+독립인 두 집단에서 구매 및 미구매 건수가 충분히 크면 다음의 대규모 표본 근사구간을 사용할 수 있다.
+
+$$
+(\hat p_1-\hat p_2)\pm z_{1-\alpha/2}
+\sqrt{\frac{\hat p_1(1-\hat p_1)}{n_1}+
+\frac{\hat p_2(1-\hat p_2)}{n_2}}.
+$$
+
+관측한 차이는 $0.24-0.18=0.06$이다. 추정 표준오차는 약 0.02569이고 구간은 $[0.00965,0.11035]$이다. 새 화면의 구매율은 기존 화면보다 6%포인트 높았으며 차이의 95% 근사구간은 약 0.96~11.04%포인트이다. 기존 화면 대비 상대 증가율은 $0.06/0.18=33.3\%$이다. 상대 증가율에 같은 구간을 붙이면 단위가 맞지 않는다.
+
+
+```{python}
+#| fig-cap: "화면 교체 비용을 회수하려면 3%포인트 개선이 필요하다고 하자. 차이 구간은 0보다 위에 있지만 3%포인트를 가로지른다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.hlines(0,.96476,11.03524,color=teal,lw=5)
+ax.scatter([6],[0],color='black',zorder=3)
+ax.axvline(0,color='gray',ls='--',label='차이 없음')
+ax.axvline(3,color=orange,ls=':',label='비용 회수 기준')
+ax.set_xlim(-1,13)
+ax.set_ylim(-.4,.7)
+ax.set_yticks([])
+ax.set(xlabel="구매율 차이 (%포인트)",ylabel="화면 비교")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+두 모비율이 같다는 제약을 두지 않고 각각의 분산을 추정하였다. 작은 표본이나 극단적인 구매율에서는 이 근사의 오차가 커질 수 있다. 동일한 고객에게 두 화면을 모두 보여 주었다면 두 응답의 관련성을 반영하는 대응자료 분석이 필요하다.
+
+### 3.4 필요한 조사 규모는 얼마인가? {#size}
+
+허용오차 $E$는 계획한 구간의 반길이이다. 모표준편차 $\sigma$를 알고 있을 때 평균의 정규구간과 모비율의 정규근사 구간에 대한 표본크기 식은 각각 다음과 같다.
+
+$$
+n_\mu=\left\lceil\frac{z_{1-\alpha/2}^2\sigma^2}{E^2}\right\rceil,\qquad
+n_p=\left\lceil\frac{z_{1-\alpha/2}^2p_0(1-p_0)}{E^2}\right\rceil.
+$$
+
+여기서 $p_0$는 계획에 사용하는 예상 비율이다. 정보가 부족하면 $p_0(1-p_0)$를 최대화하는 0.5를 사용한다. 95% 신뢰수준에서 구매율의 허용오차를 3%포인트로 정하면 $E=0.03$이다.
+
+| 예상 구매율 | 올림하기 전 | 필요한 유효 응답 |
+|---|---:|---:|
+| 0.30 | 896.34 | 897명 |
+| 0.50 | 1,067.07 | 1,068명 |
+
+
+```{python}
+#| fig-cap: "허용오차를 줄이면 조사 규모가 제곱에 반비례하여 증가한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+e=np.linspace(1,8,400)
+[ax.plot(e,np.ceil(norm.ppf(.975)**2*p*(1-p)/(e/100)**2),label=f'계획 비율 {p}') for p in [.3,.5]]
+ax.scatter([3],[1068],color=orange)
+ax.set(xlabel="허용오차 (%포인트)",ylabel="필요한 유효 응답 수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="order" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">허용오차 (%포인트), 95% 신뢰수준과 계획 비율 0.5　<output>3</output><input type="range" min="1" max="10" step="1" value="3" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="허용오차 (%포인트), 95% 신뢰수준과 계획 비율 0.5에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+const z=1.959963984540054, wilson=k=>{let c=(k+z*z/2)/(10+z*z),h=z*Math.sqrt(k*(1-k/10)+z*z/4)/(10+z*z);return [Math.max(0,c-h),Math.min(1,c+h)]};
+function interval(lo,hi,m,a,b,name){let X=x=>55+390*(x-a)/(b-a);txt(250,28,name);line(55,161,445,161);for(let i=0;i<=4;i++){let x=a+(b-a)*i/4;txt(X(x),184,+x.toFixed(2))}line(X(lo),110,X(hi),110,g,6);for(let x of [lo,hi])line(X(x),97,X(x),123,g,2);dot(X(m),110,r);txt(250,73,'[ '+fmt(lo)+' , '+fmt(hi)+' ]')}
+
+let f=x=>.25*(100*z/x)**2;plot(1,10,10000,f,v,'허용오차와 올림 전 계획 인원');msg='올림한 유효 응답 수는 '+Math.ceil(f(v))+'명이다. 올림 전 값은 '+fmt(f(v))+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+유효 응답률을 60%로 예상하면 1,068명을 얻기 위한 접촉 인원은 $\lceil1068/0.6\rceil=1780$명이다. 이는 기대 응답 수를 맞추는 계획이다. 실제 응답 수와 무응답 편향은 별도로 관리한다.
+
+고객 명부 $N$명에서 단순임의비복원추출하면 제3부 1장의 유한모집단수정을 반영한다. 올림 전 무한모집단 계획값을 $n_0$라 하면 $n=\lceil Nn_0/(N-1+n_0)\rceil$이다. 층화·집락·가중치가 있는 조사에서는 실제 설계에 따라 분산을 계산한다. 위 비율 계획식 자체가 윌슨 구간이나 정확구간의 길이와 포함률을 모두 보장하지는 않는다.
+
+## 4. 부트스트랩 구간과 포함률 시뮬레이션
+
+### 4.1 한 번 얻은 자료에서 다시 뽑는다 {#bootstrap}
+
+상담 고객 열 명의 대기시간으로 돌아가자. 지수모형을 가정하지 않고 독립인 고객 열 명을 경험분포에서 복원추출한다. 재표본마다 평균을 구하여 $\bar X_1^*,\ldots,\bar X_B^*$를 얻는다. 그 조건부 분포의 $p$분위수를 $q_p^*$라 하자.
+
+- 백분위수 구간은 $[q_{\alpha/2}^*,q_{1-\alpha/2}^*]$이다.
+- 기본 부트스트랩 구간은 $[2\bar x-q_{1-\alpha/2}^*,2\bar x-q_{\alpha/2}^*]$이다.
+
+기본 구간은 $\bar X-\mu$의 분포를 $\bar X^*-\bar x$의 조건부 분포로 근사한다. $q_{\alpha/2}^*-\bar x\le\bar x-\mu\le q_{1-\alpha/2}^*-\bar x$를 $\mu$에 관해 풀면 양쪽 분위수의 순서가 달라지는 이유가 보인다.
+
+```python
+import numpy as np
+x = np.array([1,2,3,4,5,6,8,11,17,43])
+rng = np.random.default_rng(2027)
+m = rng.choice(x,size=(100000,len(x)),replace=True).mean(axis=1)
+q = np.quantile(m,[.025,.975],method='inverted_cdf')
+print(q, 2*x.mean()-q[::-1])
+```
+
+
+```{python}
+#| fig-cap: "10만 번 재표집한 평균의 분포이다. 두 세로선은 경험분포의 2.5백분위수와 97.5백분위수이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.array([1,2,3,4,5,6,8,11,17,43])
+m=np.random.default_rng(2027).choice(a,(100000,10)).mean(1)
+ax.hist(m,bins=np.arange(0,36,.5),weights=np.full(len(m),2/len(m)),color=teal,alpha=.65)
+[ax.axvline(t,color=orange,ls='--') for t in np.quantile(m,[.025,.975])]
+ax.set(xlabel="재표본 평균 (분)",ylabel="상대도수 밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "같은 표본에서 얻은 세 구간이다. 지수모형의 정확구간은 모형이 맞을 때 기준이 된다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=[5.853,4.2,1.7]
+b=[20.853,18.3,15.8]
+ax.hlines([2,1,0],a,b,color=[teal,orange,'#496784'],lw=4)
+ax.axvline(10,color='black',ls=':',label='표본평균')
+ax.set_yticks([2,1,0],['지수모형','백분위수','기본'])
+ax.set_ylim(-.5,2.8)
+ax.set(xlabel="평균 대기시간 (분)",ylabel="방법")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+백분위수 구간은 $[4.2,18.3]$분이고 기본 구간은 $[1.7,15.8]$분이다. 열 명 중 43분을 기다린 고객 한 명의 영향이 크다. 재표본에서 이 고객이 빠질 확률은 $0.9^{10}\simeq0.349$이다. 반대로 이 고객을 여러 번 뽑을 수도 있다. $B$를 늘리면 조건부 분위수의 계산은 안정되지만 실제로 관측한 고객은 여전히 열 명이다.
+
+### 4.2 가능한 열한 표본 결과로 포함확률을 계산한다 {#enumerate}
+
+A몰의 참구매확률을 0.30이라고 가정하고 방문자를 열 명으로 고정한다. 구매자 수는 $0,\ldots,10$ 중 하나이다. 구간 계산법을 정하면 각 $k$에 대해 $L(k),U(k)$가 정해지므로
+
+$$
+c(p)=\sum_{k=0}^{10}\mathbf1_{\{L(k)\le p\le U(k)\}}
+\binom{10}k p^k(1-p)^{10-k}
+$$
+
+이다. 열한 경우를 같은 비중으로 세면 안 된다. 각각의 이항확률을 더해야 한다.
+
+
+```{python}
+#| fig-cap: "윌슨 구간이 0.30을 포함하는 결과는 구매자 수가 1명에서 5명일 때이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm
+z=norm.ppf(.975)
+k=np.arange(11)
+p=k/10
+c=(k+z*z/2)/(10+z*z)
+h=z*np.sqrt(10*p*(1-p)+z*z/4)/(10+z*z)
+ax.hlines(k,c-h,c+h,color=np.where(abs(c-.3)<=h,teal,orange),lw=3)
+ax.axvline(.3,color='black',ls=':')
+ax.set_yticks(k)
+ax.set(xlabel="구매확률",ylabel="구매자 수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "녹색 막대의 확률만 더하면 0.92440이다. 막대 다섯 개가 전체 열한 개 중 차지하는 개수의 비율과 다르다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import binom
+k=np.arange(11)
+ax.bar(k,binom.pmf(k,10,.3),color=np.where((k>=1)&(k<=5),teal,orange))
+ax.set_xticks(k)
+ax.set(xlabel="구매자 수",ylabel="이항확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+비모수적 부트스트랩도 이 예에서는 직접 계산할 수 있다. 구매자가 $k$명이면 경험분포에서 한 명을 다시 뽑을 때 구매일 확률은 $k/n$이다. 따라서 $K^*\mid K=k\sim\operatorname{Bin}(n,k/n)$이다. 이 분포의 분위수를 $n$으로 나누면 재표집 횟수를 무한히 늘렸을 때 목표로 하는 백분위수 구간을 얻는다.
+
+| 명목 95% 방법 | 참값 0.30을 포함하는 $k$ | 실제 포함확률 |
+|---|---|---:|
+| 왈드 | 2~6 | 0.84010 |
+| 윌슨 | 1~5 | 0.92440 |
+| 클로퍼–피어슨 | 0~6 | 0.98941 |
+| 부트스트랩 백분위수 | 1~6 | 0.96116 |
+
+이 표는 $p=0.30$을 정해 놓고 계산한 값이다. A몰에서 3명이 구매한 사실만으로 참구매확률이 0.30임을 안다는 뜻은 아니다. 다음 실험에서 참구매확률을 바꾸어 보자.
+
+
+```{=html}
+<div class="experiment" data-kind="box" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">가정한 참구매확률 (%), 방문자 10명　<output>30</output><input type="range" min="1" max="99" step="1" value="30" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="가정한 참구매확률 (%), 방문자 10명에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+const z=1.959963984540054, wilson=k=>{let c=(k+z*z/2)/(10+z*z),h=z*Math.sqrt(k*(1-k/10)+z*z/4)/(10+z*z);return [Math.max(0,c-h),Math.min(1,c+h)]};
+function interval(lo,hi,m,a,b,name){let X=x=>55+390*(x-a)/(b-a);txt(250,28,name);line(55,161,445,161);for(let i=0;i<=4;i++){let x=a+(b-a)*i/4;txt(X(x),184,+x.toFixed(2))}line(X(lo),110,X(hi),110,g,6);for(let x of [lo,hi])line(X(x),97,X(x),123,g,2);dot(X(m),110,r);txt(250,73,'[ '+fmt(lo)+' , '+fmt(hi)+' ]')}
+
+let p=v/100,q=0;txt(250,22,'참값을 포함하는 구간은 녹색');for(let k=0;k<=10;k++){let [a,b]=wilson(k),y=40+16*k,yes=a<=p&&p<=b;line(60+380*a,y,60+380*b,y,yes?g:r,4);txt(33,y+5,k);if(yes)q+=[1,10,45,120,210,252,210,120,45,10,1][k]*p**k*(1-p)**(10-k)}line(60+380*p,32,60+380*p,209,dark,2);txt(250,233,'가로축은 구매확률, 세로축은 구매 건수');msg='윌슨 구간의 실제 포함확률은 '+fmt(q)+'이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+### 4.3 Python 실습 · 포함확률과 기대 길이를 함께 본다 {#simulation}
+
+```python
+import numpy as np
+from scipy.stats import norm, beta, binom
+
+def intervals(n, alpha=.05):
+    k = np.arange(n+1)
+    p = k/n
+    z = norm.ppf(1-alpha/2)
+    h = z*np.sqrt(p*(1-p)/n)
+    c = (k+z*z/2)/(n+z*z)
+    w = z*np.sqrt(n*p*(1-p)+z*z/4)/(n+z*z)
+    lo, hi = np.zeros(n+1), np.ones(n+1)
+    lo[1:] = beta.ppf(alpha/2,k[1:],n-k[1:]+1)
+    hi[:-1] = beta.ppf(1-alpha/2,k[:-1]+1,n-k[:-1])
+    return {
+        'Wald': (np.maximum(0,p-h),np.minimum(1,p+h)),
+        'Wilson': (np.maximum(0,c-w),np.minimum(1,c+w)),
+        'CP': (lo,hi),
+        'Bootstrap': (binom.ppf(alpha/2,n,p)/n,
+                      binom.ppf(1-alpha/2,n,p)/n)
+    }
+
+def evaluate(n,p):
+    mass = binom.pmf(np.arange(n+1),n,p)
+    for name,(lo,hi) in intervals(n).items():
+        covered = (lo<=p)&(p<=hi)
+        print(name, mass@covered, mass@(hi-lo))
+
+evaluate(10,.30)
+evaluate(100,.30)
+```
+
+왈드 구간은 길이를 계산할 때 $[0,1]$과 겹치는 부분만 사용하였다. 불가능한 영역을 잘라 내도 $0\le p\le1$인 참값이 포함되는지는 바뀌지 않는다. 아래 두 그림은 가능한 자료를 모두 합산한 결과이다.
+
+
+```{python}
+#| fig-cap: "열 명을 조사할 때 참구매확률에 따른 포함확률이다. 이산자료에서는 포함되는 구매 건수가 바뀌는 지점에서 곡선이 뛴다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm,binom,beta
+n=10
+z=norm.ppf(.975)
+k=np.arange(n+1)
+a=k/n
+h=z*np.sqrt(a*(1-a)/n)
+c=(k+z*z/2)/(n+z*z)
+w=z*np.sqrt(n*a*(1-a)+z*z/4)/(n+z*z)
+p=np.linspace(.001,.999,999)[:,None]
+m=binom.pmf(k,n,p)
+pairs=[(a-h,a+h,'왈드'),(c-w,c+w,'윌슨'),(np.nan_to_num(beta.ppf(.025,k,n-k+1)),np.nan_to_num(beta.ppf(.975,k+1,n-k),nan=1),'정확')]
+[ax.plot(p[:,0],(m*((l<=p)&(p<=u))).sum(1),label=s,lw=1.35) for l,u,s in pairs]
+ax.axhline(.95,color='black',ls=':')
+ax.set_ylim(0,1.05)
+ax.set(xlabel="참구매확률",ylabel="실제 포함확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "평균 길이가 짧은 이유가 경계에서 구간이 무너졌기 때문인지 포함확률 그림과 함께 확인하자."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import norm,binom,beta
+n=10
+z=norm.ppf(.975)
+k=np.arange(n+1)
+a=k/n
+h=z*np.sqrt(a*(1-a)/n)
+w=z*np.sqrt(n*a*(1-a)+z*z/4)/(n+z*z)
+p=np.linspace(.001,.999,999)
+m=binom.pmf(k,n,p[:,None])
+widths=[np.minimum(1,a+h)-np.maximum(0,a-h),2*w,np.nan_to_num(beta.ppf(.975,k+1,n-k),nan=1)-np.nan_to_num(beta.ppf(.025,k,n-k+1))]
+[ax.plot(p,m@d,label=s) for d,s in zip(widths,['왈드','윌슨','정확'])]
+ax.set_ylim(0,.8)
+ax.set(xlabel="참구매확률",ylabel="기대 구간 길이")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+$p=0.30$일 때 표본크기를 100으로 늘리면 왈드의 포함확률은 약 0.95018, 윌슨은 0.93719, 정확구간은 0.96255이다. 이 한 점에서 왈드가 목표에 가장 가깝다. 다른 $p$에서도 그런지, 특히 구매가 드문 경우에 어떻게 되는지를 함께 살펴야 한다.
+
+### 4.4 반복실험을 설계하고 보고서를 고친다 {#report}
+
+실제 포함률을 모의실험으로 구하려면 바깥쪽에서 새로운 고객 표본을 뽑고 매번 구간을 다시 만든다. 안쪽에서는 관측한 표본을 고정한 채 부트스트랩 분위수를 계산한다. 이 두 반복을 혼동하면 처음 자료에서 얻은 구간 하나만 계속 확인하게 된다.
+
+```python
+import numpy as np
+rng = np.random.default_rng(2027)
+R, B, n, p = 10000, 999, 10, .30
+k = rng.binomial(n,p,size=R)
+ok = np.empty(R,dtype=bool)
+for start in range(0,R,200):
+    obs = k[start:start+200,None]/n
+    star = rng.binomial(n,obs,size=(len(obs),B))/n
+    L,U = np.quantile(star,[.025,.975],axis=1,method='inverted_cdf')
+    ok[start:start+len(obs)] = (L<=p)&(p<=U)
+rate = ok.mean()
+print(rate, np.sqrt(rate*(1-rate)/R))
+```
+
+$R$은 원조사를 반복한 횟수, $B$는 원조사 한 번마다 재표집한 횟수이다. 위 코드는 한 번에 200개 표본씩 계산하여 메모리 사용량을 줄였다. $B$가 유한하면 분위수 자체도 변동하므로 4.2절의 0.96116과 정확히 일치할 필요가 없다. $R$만 늘리면 유한한 $B$를 사용한 절차의 포함확률을 더 정밀하게 추정한다.
+
+이 실험에서 포함률은 0.9638, 몬테카를로 표준오차는 약 0.00187이었다. 전수열거 결과인 0.96116과의 차이는 약 0.26%포인트이다. 아래에서는 각 표본에서 재표집을 생략하고 이항분포의 분위수를 직접 구해 바깥 반복의 변동만 살펴본다.
+
+```{python}
+#| fig-cap: "백분위수 구간의 경계를 이항분포로 직접 계산하고 바깥쪽 조사만 반복하였다. 점선은 정확히 합산한 포함확률이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import binom
+k=np.random.default_rng(2027).binomial(10,.3,10000)
+ok=(binom.ppf(.025,10,k/10)<=3)&(binom.ppf(.975,10,k/10)>=3)
+r=np.arange(1,len(k)+1)
+ax.semilogx(r[49:],(ok.cumsum()/r)[49:],color=teal)
+ax.axhline(.9611603967,color=orange,ls='--',label='전수열거')
+ax.axhline(.95,color='gray',ls=':',label='명목 수준')
+ax.set(xlabel="원조사 반복 횟수 (로그 눈금)",ylabel="누적 포함률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+이제 도입의 보고서를 고쳐 쓰자.
+
+::: {.callout-note}
+## 광고 예산 검토를 위한 보고문
+
+두 온라인몰의 관측 구매율은 모두 30%이다. 방문자를 독립적으로 관측하고 몰별 구매확률이 일정하다고 가정하였다. 95% 윌슨 신뢰구간은 A몰이 10.78~60.32%, B몰이 21.89~39.58%이다. A몰의 구간에는 손익분기점 20%가 포함되며 B몰의 구간은 전부 20%보다 높다. B몰의 추정이 더 정밀하다. 두 몰의 실제 구매확률 차이를 판단하려면 그 차이에 대한 구간을 별도로 구해야 한다.
+:::
+
+제4부 2장에서 세 번째 구매가 일어나는 순간 조사를 끝낸 경우를 생각해 보자. 이때 방문자 수는 확률변수이다. 처음부터 열 명을 고정한 이항구간의 포함확률 계산을 그대로 옮길 수 없다. 종료 규칙까지 재현하여 구간을 평가해야 한다.
+
+
+## 학생들이 자주 하는 질문
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 95% 신뢰구간을 100번 구하면 꼭 95개가 참값을 포함하나요?"}
+각각의 포함확률이 정확히 0.95라면 95는 포함 개수의 기댓값이다. 100번의 결과는 매 실험에서 달라진다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 이미 계산한 구간에 참값이 들어갈 확률을 왜 95%라고 하지 않나요?"}
+빈도주의 모형에서 참값은 고정되어 있고 관측 후에는 구간도 정해진다. 포함 여부를 우리가 모르더라도 95%는 구간을 만드는 절차에 붙는 수치이다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 평균의 신뢰구간이 좁으면 고객별 대기시간도 비슷한가요?"}
+고객 사이의 차이가 커도 표본이 충분히 크면 평균을 정밀하게 추정할 수 있다. 고객별 차이는 표준편차나 분위수를 살펴야 한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 99% 구간이 언제나 더 좋은가요?"}
+같은 자료와 같은 양측 방식에서는 99% 구간이 보통 더 넓다. 놓치는 위험과 의사결정에 필요한 정밀도를 함께 고려한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 표본이 30개를 넘으면 t분포를 쓰지 않아도 되나요?"}
+정규모집단에서 모분산을 모르면 표본크기에 관계없이 t구간이 정확하다. 비정규모집단에서의 근사 정확도는 분포의 비대칭성이나 극단값에 따라서도 달라진다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 신뢰구간 가운데에는 항상 점추정값이 있나요?"}
+윌슨 구간의 중심은 표본비율을 0.5 쪽으로 조정한 값이다. 모분산의 카이제곱 구간 역시 표본분산을 중심으로 대칭일 필요가 없다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 두 집단의 95% 구간이 겹치면 차이가 없나요?"}
+두 평균의 차이에는 차이 자체의 표준오차가 있다. 3절의 배송업체 사례처럼 개별 구간이 겹쳐도 차이의 구간에서 0이 제외될 수 있다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 방문자가 한 명도 구매하지 않았는데 윌슨 상한은 왜 양수인가요?"}
+양의 구매확률에서도 표본의 구매 건수가 0일 수 있다. 관측한 0과 양립할 수 있는 모수 후보가 0 하나로 한정되지 않는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 부트스트랩을 100만 번 반복하면 작은 원표본의 문제가 사라지나요?"}
+주어진 경험분포의 분위수를 더 정밀하게 계산한다. 원표본에서 구매자가 없으면 재표본도 항상 구매자가 없으므로 반복만으로는 이 한계를 해결할 수 없다.
+:::
+
+
+## 핵심 내용 정리
+
+| 다시 찾을 개념 | 확인할 사항 |
+|---|---|
+| [신뢰수준](#coverage) | 어떤 표본추출과 계산 절차를 반복하는가? |
+| [포함확률](#nominal) | 명목 수준과 실제 포함확률이 일치하는가? |
+| [정밀도](#length) | 허용오차가 반길이인지 전체 길이인지 확인한다. |
+| [예측구간](#prediction) | 미래 한 건의 변동을 추가한다. |
+| [주축량](#pivot) | 그 분포가 미지의 모수에 의존하지 않는지 확인한다. |
+| [평균과 분산](#variance) | 정규표본의 평균에는 모분산 미지일 때 t분포를, 분산에는 카이제곱분포를 쓴다. |
+| [구매율](#binomial) | 경계의 구매 건수와 표본크기에서 구간의 성질을 확인한다. |
+| [두 평균의 차이](#diff) | 독립표본인지 대응표본인지 먼저 구별한다. |
+| [조사 규모](#size) | 허용오차, 예상 산포, 응답률, 표본설계를 함께 고려한다. |
+| [부트스트랩](#bootstrap) | 원조사의 반복과 재표집의 반복을 구별한다. |
+
+## 연습문제
+
+각 절의 1·2번은 기본 개념, 3·4번은 적용, 5·6번은 유도와 해석을 다룬다. 별도 언급이 없으면 서로 독립인 표본을 가정한다.
+
+### 1절 · 신뢰수준과 구간 길이
+
+
+::: {.callout-note icon=false}
+## 문제 1-1. 평균 배송비
+
+평균 배송비의 95% 신뢰구간을 2,800원에서 3,200원으로 보고하였다. 구간의 길이와 반길이를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+두 끝점의 차이는 400원이고 반길이는 200원이다. 대칭형 평균 구간이라면 중심은 3,000원이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-2. 보고서 문장
+
+“고객 95%의 결제금액은 평균 결제금액의 95% 신뢰구간 안에 있다”라는 문장을 평가하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+추정 대상은 모집단의 평균이다. 개별 고객 결제금액의 가운데 95%를 기술하려면 결제금액 분포의 2.5백분위수와 97.5백분위수를 살펴야 한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-3. 조사 횟수
+
+실제 포함확률이 0.95인 독립 구간을 400개 만들 때 참값을 놓치는 구간 수의 평균과 표준편차를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+놓치는 구간 수는 $\operatorname{Bin}(400,0.05)$를 따른다. 평균은 20, 표준편차는 $\sqrt{19}\simeq4.36$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-4. 구간을 짧게 만들기
+
+모표준편차와 신뢰수준이 같다. 표본 64개로 만든 평균의 정규구간 길이를 1/3로 줄이려면 몇 개를 조사해야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+길이는 $1/\sqrt n$에 비례한다. 표본크기가 9배가 되어야 하므로 $64\times9=576$개이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-5. 한 건의 불확실성
+
+정규모집단에서 모표준편차를 알고 있다. 다음 한 건에 대한 예측구간과 모평균 신뢰구간의 길이 비를 유도하라. 신뢰수준은 같다.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+같은 임계값과 모표준편차가 약분되어 $\sqrt{1+1/n}/\sqrt{1/n}=\sqrt{n+1}$이다. $n=25$이면 약 5.10배이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-6. 여러 지점의 동시 보고
+
+서로 독립인 지점 10곳에서 각각 포함확률 0.95인 구간을 만들었다. 열 구간이 모두 각자의 참평균을 포함할 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+독립이므로 $0.95^{10}\simeq0.5987$이다. 동시 포함확률을 95% 이상으로 보장하려면 예를 들어 각 지점의 미포함확률을 $0.05/10$ 이하로 정할 수 있다. 합집합 부등식을 이용한 이 보장은 독립을 요구하지 않는다.
+:::
+
+
+### 2절 · 주축량과 정확한 구간
+
+
+::: {.callout-note icon=false}
+## 문제 2-1. 상담시간 평균
+
+정규모형에서 모표준편차가 6분이다. 36건의 평균이 20분이면 모평균의 양측 95% 구간은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+표준오차는 1분이다. $20\pm1.96$이므로 약 $[18.04,21.96]$분이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-2. 표본표준편차를 사용할 때
+
+정규표본 9건에서 평균이 74, 표본표준편차가 6이다. $t_{0.975,8}=2.306$을 이용하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+표준오차 추정값은 $6/3=2$이다. $74\pm4.612$에서 구간은 $[69.388,78.612]$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-3. 분산과 단위
+
+정규표본의 모분산에 대한 95% 신뢰구간이 $[4,25]$분²이다. 모표준편차의 95% 구간을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+제곱근은 양의 영역에서 증가함수이다. 같은 사건을 바꾸어 쓰면 $2\le\sigma\le5$이다. 단위는 분이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-4. 상한과 하한의 순서
+
+정규표본에서 $(n-1)s^2=120$이고 하위 및 상위 분위수가 4와 24이다. 모분산의 구간을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$4\le120/\sigma^2\le24$를 풀면 $120/24\le\sigma^2\le120/4$이다. 구간은 $[5,30]$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-5. 대기시간 비율모수
+
+지수모형에서 평균 대기시간의 구간이 $[5.85,20.85]$분이다. 비율모수 $\lambda=1/\mu$의 구간을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+역수는 감소함수이므로 $[1/20.85,1/5.85]\simeq[0.0480,0.1709]$이다. 단위는 분의 역수이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-6. 할인액의 상한
+
+독립 균등 할인액 $U(0,\theta)$에서 최대 관측값이 $M$이다. $P(M/\theta\le u)=u^n$을 이용하여 $M$을 하한으로 하는 정확한 95% 구간을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$P(0.05^{1/n}\le M/\theta\le1)=0.95$이다. 따라서 $[M,M/0.05^{1/n}]$이다. 주축량의 모양에 따라 한쪽에만 미포함확률을 배정할 수 있다.
+:::
+
+
+### 3절 · 구매율과 집단 비교
+
+
+::: {.callout-note icon=false}
+## 문제 3-1. 반품률 0
+
+주문 20건에서 반품이 없었다. 단측 95% 정확 상한을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$(1-p_U)^{20}=0.05$이므로 $p_U=1-0.05^{1/20}\simeq0.1391$이다. 관측 반품률이 0이어도 약 13.91%까지 구간에 포함된다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-2. 백분율과 %포인트
+
+전환율이 10%에서 12%로 바뀌었다. 차이와 상대 증가율을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+절대 차이는 2%포인트이고 상대 증가율은 $(0.12-0.10)/0.10=0.20$으로 20%이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-3. 평균 구매액 조사
+
+구매액의 모표준편차가 2만 원으로 알려져 있다. 95% 정규구간에서 허용오차를 3천 원으로 정하면 몇 명이 필요한가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$(1.96\times20000/3000)^2\simeq170.74$이다. 올림하여 171명이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-4. 고객 만족도
+
+만족 비율의 예상값을 모른다. 명목 95% 신뢰수준과 5%포인트 허용오차로 정규근사 표본크기를 계획하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$p_0=0.5$를 쓰면 $1.96^2(0.25)/0.05^2=384.16$이다. 따라서 385명이 필요하다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-5. 두 집단의 크기
+
+독립인 두 화면에 같은 수 $n$을 배정한다. 두 구매율 차이의 정규근사 95% 반길이를 0.05 이하로 계획한다. 각 분산을 최대로 놓고 필요한 인원을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$1.96\sqrt{0.25/n+0.25/n}\le0.05$에서 $n\ge768.32$이다. 각 집단 769명, 총 1,538명이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-6. 대응의 효과
+
+같은 매장 25곳에서 전후 관측값의 모표준편차는 각각 10이고 상관계수는 0.8이다. 대응을 반영한 표준오차와 독립으로 잘못 계산한 값을 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+차이의 분산은 $100+100-2(0.8)(100)=40$이다. 대응 평균의 표준오차는 $\sqrt{40/25}\simeq1.265$이고 독립으로 가정하면 $\sqrt{200/25}\simeq2.828$이다.
+:::
+
+
+### 4절 · 부트스트랩과 포함률
+
+
+::: {.callout-note icon=false}
+## 문제 4-1. 백분위수 구간
+
+평균 결제액의 추정값이 50이고 재표본 평균의 양쪽 2.5% 경계가 41과 63이다. 백분위수 구간과 기본 구간을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+백분위수 구간은 $[41,63]$이고 기본 구간은 $[100-63,100-41]=[37,59]$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-2. 재표본의 구매자 수
+
+방문자 20명 중 구매자가 4명이다. 경험분포에서 20번 복원추출한 구매자 수의 조건부 평균과 분산을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$\operatorname{Bin}(20,0.2)$이므로 평균은 4, 분산은 $20(0.2)(0.8)=3.2$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-3. 포함률의 계산 오차
+
+원조사 10,000회 중 9,400개 구간이 참값을 포함하였다. 모의 포함률과 몬테카를로 표준오차를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+포함률은 0.94이고 표준오차는 $\sqrt{0.94(0.06)/10000}\simeq0.002375$이다. %포인트로 약 0.2375이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-4. 구매자가 없는 표본
+
+구매 0건인 표본에서 비모수적 부트스트랩 백분위수 구간과 윌슨 구간이 어떻게 다른가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+재표본의 비율은 모두 0이므로 백분위수 구간은 $[0,0]$이다. 윌슨 상한은 $z^2/(n+z^2)$로 양수이다. 두 절차는 경계에서 서로 다른 정보를 사용한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-5. 윌슨 구간의 포함확률
+
+방문자 10명, 참구매확률 0.30에서 윌슨 구간이 참값을 포함하는 건수를 부등식으로 찾아라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$\lvert K-3\rvert\le1.96\sqrt{10(0.3)(0.7)}\simeq2.840$이므로 $1\le K\le5$이다. 이항확률의 합은 약 0.92440이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-6. 재표집 단위
+
+같은 매장 30곳의 도입 전후 매출 차이를 부트스트랩으로 분석하려 한다. 전후 매출을 각각 재표집하면 무엇이 달라지는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+같은 매장의 대응관계가 사라져 공분산을 재현하지 못한다. 매장들이 서로 독립이라면 매장번호를 복원추출하고 두 기록을 함께 가져오거나 매장별 차이를 복원추출한다.
+:::
+
+
+## 종합문제
+
+
+::: {.callout-note icon=false}
+## 종합문제 1. 광고비를 회수할 수 있는가?
+
+A몰과 B몰의 표본구매율은 모두 30%이다. 도입의 윌슨 구간과 20% 기준을 이용하여 보고서를 작성하라. B몰이 A몰보다 우수하다고 판단할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+A몰의 구간은 10.78~60.32%로 기준 양쪽에 걸친다. B몰의 구간은 21.89~39.58%로 기준보다 높다. B몰이 더 정밀하게 추정되었으나 표본구매율 차이는 0이다. 개별 구간과 손익분기점을 비교한 결과만으로 두 몰의 우열을 정할 수 없다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 2. 서비스 목표 20분
+
+상담 고객 10명의 총대기시간이 100분이다. 평균 20분 미만이라는 목표를 검토한다. 사전에 단측 95% 상한을 쓰기로 한 경우와 양측 95% 구간을 쓰는 경우를 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+독립 지수모형에서 단측 상한은 18.43분으로 20분보다 작다. 양측 구간은 5.85~20.85분이어서 20분을 포함한다. 단측 상한은 위쪽 미포함확률에 0.05를 배정하고 양측은 0.025를 배정한다. 결과를 본 뒤 유리한 절차를 고르면 원래의 보장이 달라질 수 있다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 3. 세 번째 구매에서 멈추는 실험
+
+공통 구매확률이 $p$인 독립 방문에서 세 번째 구매가 나오면 멈춘다. 이때까지 방문자 수 $N$을 이용하여 윌슨 공식에 $k=3,n=N$을 넣은 절차의 실제 포함확률을 평가하는 방법을 제안하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$P_p(N=m)=\binom{m-1}2p^3(1-p)^{m-3}$, $m\ge3$이다. 각 $m$에서 만들어진 구간이 $p$를 포함하면 이 확률을 더한다. 수치 계산은 남은 꼬리확률이 충분히 작을 때까지 수행한다. 모의실험에서는 매번 세 번째 구매에서 중단하고 계산한 구간의 포함 여부를 기록한다. 고정된 10명 중 3명이 구매한 경우의 포함확률을 대신 쓸 수 없다.
+:::
+
+
+## 다음 장으로 · 가설검정과 검정력
+
+배송업체 A와 B의 평균 처리시간 차이에 대한 구간은 0.41분에서 7.59분이었다. 0분은 이 범위에서 벗어나지만 2분은 안에 있다. “두 업체의 평균 처리시간이 같은가?”와 “계약을 바꿀 만큼 2분 이상 차이가 나는가?”는 서로 다른 질문이다.
+
+이번에는 관측된 차이가 똑같이 4분인 두 조사에서 표본크기와 산포가 다르다고 하자. 한 조사에서는 0이 구간 밖에 있고 다른 조사에서는 안에 있을 수 있다. 어느 정도의 차이를 찾아내고 싶은지 미리 정한다면 조사 규모는 어떻게 계획해야 할까?
+
+제4부 4장에서는 “같은 평균 차이에서 왜 다른 결론이 나오는가?”라는 질문으로 기각역, 유의확률, 두 종류의 오류와 검정력을 연결한다.
+
