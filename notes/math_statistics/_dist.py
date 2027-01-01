@@ -206,3 +206,22 @@ def expm(a):
     for _ in range(k):
         e = e @ e
     return e
+
+
+def _binom_sf_array(k, n, p):
+    """P(X > k). k나 p가 배열이어도 계산한다."""
+    j = np.arange(n + 1)
+    return _v(lambda a, b: float(binom.pmf(j, n, b)[j > a].sum()))(k, p)
+
+
+_binom_sf_scalar = binom.sf
+binom.sf = lambda k, n, p: _binom_sf_scalar(k, n, p) if np.ndim(k) == np.ndim(p) == 0 and 0 < p < 1 else _binom_sf_array(k, n, p)
+
+_t_ppf_df = t.ppf
+t.ppf = lambda q, df: _t_ppf_df(q, df) if np.ndim(q) == 0 else np.array([float(_t_ppf_df(u, df)) for u in q])
+
+
+def xlogy(x, y):
+    """x log y (scipy.special.xlogy 대용). x가 0이면 0."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    return np.where(x == 0, 0., x * np.log(np.where(x == 0, 1., y)))
