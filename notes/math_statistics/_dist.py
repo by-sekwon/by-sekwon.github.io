@@ -225,3 +225,14 @@ def xlogy(x, y):
     """x log y (scipy.special.xlogy 대용). x가 0이면 0."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     return np.where(x == 0, 0., x * np.log(np.where(x == 0, 1., y)))
+
+
+beta.median = staticmethod(lambda a, b: beta.ppf(.5, a, b))
+beta.interval = staticmethod(lambda c, a, b: (float(beta.ppf((1 - c) / 2, a, b)), float(beta.ppf((1 + c) / 2, a, b))))
+beta.sf = staticmethod(_v(lambda x, a, b: 1 - float(beta.cdf(x, a, b))))
+
+
+class betabinom:
+    pmf = staticmethod(_v(lambda k, n, a, b: math.comb(int(n), int(k)) * math.exp(
+        math.lgamma(a + k) + math.lgamma(b + n - k) - math.lgamma(a + b + n)
+        - math.lgamma(a) - math.lgamma(b) + math.lgamma(a + b))))
