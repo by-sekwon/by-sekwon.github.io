@@ -1,0 +1,1213 @@
+---
+title: "전통적 통계방법론 제1부 | 3. 데이터 전처리와 탐색적 데이터 분석"
+subtitle: "“앱으로 주문하면 더 빨리 받을 수 있습니까?”"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+---
+
+```{=html}
+<style>
+figure.method{margin:1.6em auto;break-inside:avoid}figure.method img,figure.method svg{width:100%;height:auto;display:block;margin:auto}figure.method .plot img{max-width:720px}figure.method figcaption{font-size:.92em;color:#254c59;margin:.8em 0 0;text-align:center}figure.method small{display:block;color:#526774}
+@media screen and (max-width:720px){figure.method .plot{overflow-x:auto}figure.method .plot img{min-width:540px}}
+</style>
+```
+
+## 들어가는 이야기
+
+“앱으로 주문하면 더 빨리 받을 수 있습니까?”
+
+한 매장의 점장이 고객에게 답하기 위해 완료 주문을 조사하였다. 담당자가 계산한 평균 대기시간은 앱 주문 10분, 매장 주문 9.2분이었다. 그런데 현장 직원은 기록을 다시 보고 고개를 저었다. “앱 주문 여섯 건 중 다섯 건은 매장에서 주문한 손님 누구보다도 빨리 받아 갔는데요.”
+
+같은 표에서 두 사람이 서로 다른 사실을 읽어 냈다. 어느 한쪽의 계산이 틀린 것일까? 원장을 열어 보니 같은 주문이 두 줄에 걸쳐 나타나고 회원번호 ‘0017’과 ‘17’이 섞여 있었다. 대기시간이 빈 주문도 있었다. 결론을 내리기 전에 어떤 행이 한 건의 주문이고 어느 시점부터 시간을 재었는지 확인해야 한다.
+
+제1부 2장에서는 자료가 생성되는 과정을 살펴보았다. 이 장에서는 그 과정을 거꾸로 추적하여 원기록을 분석할 수 있는 표로 바꾼다. 하나의 가상 주문 자료를 끝까지 사용한다. 5절에서는 미국 노동통계국의 실제 물가 자료에 같은 점검 원리를 적용한다.
+
+::: {.callout-tip icon=false}
+## 이 장에서 배우는 것
+
+- 원본과 분석용 자료를 분리하고 처음부터 다시 실행할 수 있는 분석 절차를 작성한다.
+- 회원번호와 주문번호의 역할을 구분하고 자료 결합 전후의 행 수와 금액을 검산한다.
+- 결측의 원인과 이상치의 성격에 따라 처리 방법을 선택하고 결과의 민감도를 평가한다.
+- 그림과 수치 요약을 함께 읽고 탐색 결과를 후속 연구의 질문으로 바꾼다.
+:::
+
+### 학습 로드맵
+
+|학습 경로|실습 과제|스스로 확인할 결과|
+|:---|:---|:---|
+|1~2절|분석 환경을 준비하고 두 표를 읽는다.|왜 원장 15행이 주문 15건을 뜻하지 않는지 설명한다.|
+|3~4절|키를 정제하고 누락과 극단값을 조사한다.|분모가 15에서 12, 다시 11이 되는 근거를 남긴다.|
+|5~6절|분포를 탐색하고 연구 결과를 작성한다.|평균과 중앙값이 가리키는 결론을 구별한다.|
+
+선수지식은 제1부 2장의 관측 단위, 복합키와 측정척도이다. 첫 시간에는 1~3절을 실행하여 분석표를 만들고, 두 번째 시간에는 4~6절에서 처리 규칙을 바꾸어 결론을 비교한다. Python 코드는 위에서부터 같은 실행 환경에서 순서대로 실행한다. 부속 노트북에는 원자료와 실행 결과가 포함되어 있다. 작은 화면에서는 그림을 좌우로 밀어 읽을 수 있다.
+
+::: {.callout-note icon=false}
+## 부속 노트북 (Python)
+
+이 장의 코드 15개와 실행 결과가 들어 있다.
+
+- [노트북 내려받기 (.ipynb)](notebooks/03_preprocessing_eda.ipynb){download="03_preprocessing_eda.ipynb"}
+- [Google Colab에서 바로 열기](https://colab.research.google.com/github/by-sekwon/by-sekwon.github.io/blob/main/notes/stat_methods/notebooks/03_preprocessing_eda.ipynb){target="_blank"}
+:::
+
+
+### 시작 전 진단
+
+회원 명단에 1명이 있고 그 회원의 거래가 3건이다. 주문번호를 확인했더니 세 건이 모두 달랐다. 회원번호 기준으로 중복을 제거하면 어떻게 되는가?
+
+::: {.callout-tip .solution collapse="true" title="먼저 답을 적은 뒤 확인하기"}
+세 번의 거래 중 두 번을 잃는다. 고객을 한 번씩 세는 일과 처음 거래만 남기는 일은 다르다. 고객당 매출이 필요하다면 거래를 고객별로 합산한 뒤 한 행으로 만든다.
+:::
+
+## 1절. 데이터 분석 환경과 Python
+
+### 1.1 분석을 시작하기 전에 정할 일
+
+전처리(data preprocessing)는 원기록을 연구 질문에 맞는 분석자료로 만드는 과정이다. 탐색적 데이터 분석(exploratory data analysis, EDA)은 자료의 분포와 관계, 예외를 조사하여 설명할 현상과 추가로 확인할 질문을 찾는 과정이다. 두 과정은 분석 중에 여러 번 만난다. 예컨대 대기시간이 두 봉우리를 보일 때 서로 다른 고객층일 수도 있고 분과 초가 섞였을 수도 있다. 후자라면 다시 원자료를 점검한다.
+
+이 장의 모집단을 막연히 ‘고객’이라고 쓰지 말고 우선 다음과 같이 조사 범위를 정한다.
+
+|항목|이번 분석의 정의|
+|:---|:---|
+|조사 범위|가상 매장 한 곳의 하루 동안 접수된 주문|
+|분석 대상|등록 회원의 완료 주문|
+|분석 단위|회원의 주문 한 건. 같은 회원의 다른 주문은 유지한다.|
+|측정값|주문 접수부터 수령 완료까지의 경과시간을 분으로 기록한 값|
+|비교 기준|앱 접수와 매장 접수의 주문별 평균, 중앙값, 10분 초과 비율|
+|제약|한 사람이 여러 번 주문할 수 있고 주문 경로는 고객이 선택하였다.|
+
+접수 시각은 두 경로에서 동일하게 매장 시스템이 주문을 수락한 시각으로 정하였다. 앱에서 결제한 시각과 고객이 매장에 도착한 시각이 다르므로, 여기서 구하는 시간은 고객이 매장 안에서 서서 기다린 시간과 다를 수 있다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="원본을 보존하고 정제 코드를 적용한 뒤 분석표를 검산하여 결과를 재현한다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgNzIwIDQyMCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iNDIwIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjgiIHk9IjEwIiB3aWR0aD0iMTg1IiBoZWlnaHQ9Ijc0IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjEwMC41IiB5PSI0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7JuQ7J6Q66OMPC90ZXh0Pjx0ZXh0IHg9IjEwMC41IiB5PSI2Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+7J296riwIOyghOyaqTwvdGV4dD48dGV4dCB4PSIyMTYiIHk9IjU0IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuyKueyduMK37Leo7IaMwrfriITrnb3snYQg7LKY7J2MIOuqqOyKtSDqt7jrjIDroZwg67O07KG07ZWc64ukLjwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDAsODYpIHJvdGF0ZSg5MC4wKSI+PHBhdGggZD0iTTAgMEgxNi4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTI0LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjgiIHk9IjExMiIgd2lkdGg9IjE4NSIgaGVpZ2h0PSI3NCIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSIxMDAuNSIgeT0iMTQzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7soJXsoJwg6rec7LmZPC90ZXh0Pjx0ZXh0IHg9IjEwMC41IiB5PSIxNjkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuy9lOuTnOyZgCDrs4Dqsr0g7J2066ClPC90ZXh0Pjx0ZXh0IHg9IjIxNiIgeT0iMTU2IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuyWtOuWpCDtlonsnYQg7JmcIOuwlOq+uOyXiOuKlOyngCDrgqjquLTri6QuPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwMCwxODgpIHJvdGF0ZSg5MC4wKSI+PHBhdGggZD0iTTAgMEgxNi4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTI0LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjgiIHk9IjIxNCIgd2lkdGg9IjE4NSIgaGVpZ2h0PSI3NCIgZmlsbD0iIzE2Mzc1MyIgcng9IjciLz48dGV4dCB4PSIxMDAuNSIgeT0iMjQ1LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7rtoTshJ0g7J6Q66OMPC90ZXh0Pjx0ZXh0IHg9IjEwMC41IiB5PSIyNzEuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPu2VnCDtlonsnYAg7ZqM7JuQIOyjvOusuCDtlZwg6rG0PC90ZXh0Pjx0ZXh0IHg9IjIxNiIgeT0iMjU4IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPu2WiSDsiJgsIOq4iOyVoSwg6rKw7LihIOyImOulvCDrjIDsobDtlZzri6QuPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwMCwyOTApIHJvdGF0ZSg5MC4wKSI+PHBhdGggZD0iTTAgMEgxNi4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTI0LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjgiIHk9IjMxNiIgd2lkdGg9IjE4NSIgaGVpZ2h0PSI3NCIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSIxMDAuNSIgeT0iMzQ3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7qsrDqs7w8L3RleHQ+PHRleHQgeD0iMTAwLjUiIHk9IjM3My4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+7ZGcwrfqt7jrprzCt+yXsOq1rCDquLDroZ08L3RleHQ+PHRleHQgeD0iMjE2IiB5PSIzNjAiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzE2Mzc1MyI+7IOIIO2ZmOqyveyXkOyEnCDqsJnsnYAg6rKw6rO86rCAIOuCmOyYpOuKlOyngCDtmZXsnbjtlZzri6QuPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 3-1　원자료에서 결과까지 남겨야 하는 기록<small>권세혁의 기존 강의 개념을 주문 사례로 재구성</small></figcaption></figure>
+```
+
+그림 3-1에서 원자료와 분석 결과 사이에는 사람이 내린 결정이 있다. ‘취소를 제외하였다’는 기록만으로는 부족하다. 어느 열을 이용했고 몇 행이 제외되었으며 다른 처리는 없었는지 남겨야 한다. 한 줄의 변경이 결론에 미치는 영향은 4절에서 확인한다.
+
+### 1.2 실습 환경과 실행 순서
+
+노트북은 설명을 담은 문서 셀과 명령을 실행하는 코드 셀로 구성된다. Google Colab에서는 부속 노트북을 업로드하고 첫 셀부터 실행한다. VS Code에서는 같은 노트북을 열어 Python 커널을 선택한다. 커널은 계산을 수행하고 생성한 변수들을 기억하는 실행 환경이다.
+
+로컬 환경에서 필요한 패키지가 없다면 작업 폴더에서 다음 명령을 실행한다. 아래는 macOS의 터미널 명령이다. Colab에서 패키지를 이미 불러올 수 있다면 이 단계는 건너뛴다.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install pandas numpy matplotlib ipykernel
+```
+
+VS Code에서 방금 만든 환경을 사용할 때에는 노트북의 커널도 같은 환경으로 지정한다. 이 장의 검산 환경은 Python 3.12, pandas 2.2.3, Matplotlib 3.10.8이다. 버전에 따라 표의 공백과 문자열 자료형 표시는 다를 수 있다.
+
+```python
+from io import StringIO
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+wait = pd.Series([2, 3, 4], name="wait_min")
+print("관측 수", wait.size)
+print("평균", wait.mean())
+print("3분 초과", (wait > 3).sum())
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+관측 수 3
+평균 3.0
+3분 초과 1
+```
+
+여기서 `Series`는 이름과 행 색인이 붙은 한 열이다. 여러 열을 같은 행 기준에 맞춘 표를 `DataFrame`이라 한다. `wait > 3`은 각 행에 참 또는 거짓을 반환하며, 참은 1이고 거짓은 0으로 합산된다. 질문이 ‘3분 이상’이면 비교 연산을 `>=`로 바꾸어야 한다.
+
+### 1.3 코드가 실행되는 것과 결과가 재현되는 것
+
+이전에 실행한 셀의 변수가 남아 있으면 중간 셀만으로도 계산이 되는 것처럼 보인다. 그러나 다른 사람이 처음부터 실행할 때는 같은 변수가 없을 수 있다. 분석을 마친 다음 커널을 다시 시작하여 첫 셀부터 실행한다. 연구용 작업에서는 사용한 자료의 버전, 추출 시각, 프로그램 버전, 난수 사용 여부도 기록한다.
+
+검산 명령 `assert`는 예상한 관계가 거짓일 때 실행을 멈춘다. 뒤의 실습에서 주문번호가 유일하다고 가정하는 지점마다 실제로 확인한다. 검산이 실패하면 그 조건을 지우기 전에 어떤 행이 예상과 달랐는지 찾는다. 실무의 상시 검증에는 최적화 옵션의 영향을 받지 않는 명시적 예외 처리도 사용한다.
+
+### 1절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 1.1
+
+한 사람이 하루에 세 번 주문했다. 회원당 평균 방문 횟수와 주문당 평균 대기시간에서 각 주문의 역할은 어떻게 다른가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+전자는 방문 사건을 식별해 회원별로 센 뒤 회원을 같은 비중으로 평균한다. 한 번 방문해 여러 주문을 할 수도 있다. 후자는 완료 주문마다 대기시간 한 값을 사용한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 1.2
+
+예제의 조건을 ‘3분 이상’으로 바꾸어 결과를 예측하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+3과 4가 조건을 만족하므로 2건이다. 3분 초과에서는 4만 해당한다. 경계값을 한 건 포함하면서 결과가 바뀐다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 1.3
+
+코드가 실행되었는데 처음부터 다시 실행하면 실패한다. 무엇을 먼저 확인할 것인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+이전 실행에서만 만들어진 변수와 임시 파일을 조사한다. 커널을 다시 시작하고 위에서부터 실행하여 최초로 실패하는 셀을 찾는다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 1.4
+
+앱은 결제부터, 매장은 조리 시작부터 시간을 재었다. 어느 쪽이 빠른지 비교하려면 어떻게 해야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+두 경로에 공통으로 존재하는 시작·종료 사건을 찾아 경과시간을 다시 계산한다. 원기록이 없다면 서로 다른 정의의 지표를 구분해 보고하고 같은 대기시간으로 해석하지 않는다.
+:::
+
+## 2절. 데이터 불러오기와 구조 확인
+
+### 2.1 열 이름보다 먼저 확인할 두 가지
+
+첫째는 한 행이 무엇을 나타내는가이다. 회원 명단에서는 한 명이 한 행이고, 주문 파일에서는 시스템에서 내보낸 한 줄이 한 행이다. 원파일에 전송 중복이 있다면 아직 주문 한 건과 한 행이 일치하지 않는다. 둘째는 어떤 열 또는 열의 조합이 그 단위를 유일하게 식별하는가이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="회원 0017에게 주문 A01과 A02가 연결된다. 하나의 회원은 여러 주문을 가질 수 있다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjY4IiB2aWV3Qm94PSIwIDAgNzIwIDI2OCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjY4IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjUiIHk9IjgiIHdpZHRoPSIyMzEiIGhlaWdodD0iNjMiIGZpbGw9IiMxNjM3NTMiIHJ4PSI3Ii8+PHRleHQgeD0iMTIwLjUiIHk9IjMzLjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7tmozsm5Ag66qF64uoPC90ZXh0Pjx0ZXh0IHg9IjEyMC41IiB5PSI1OS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+7ZqM7JuQIO2VnCDrqoXsnbQg7ZWcIO2WiTwvdGV4dD48cmVjdCB4PSI0ODIiIHk9IjgiIHdpZHRoPSIyMzEiIGhlaWdodD0iNjMiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iNTk3LjUiIHk9IjMzLjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7so7zrrLgg7J6Q66OMPC90ZXh0Pjx0ZXh0IHg9IjU5Ny41IiB5PSI1OS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+7KO866y4IO2VnCDqsbTsnbQg7ZWcIO2WiTwvdGV4dD48cGF0aCBkPSJNNSA5M2gxMTV2NDJoLTExNVoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjYyLjUiIHk9IjEyMC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+7ZqM7JuQPC90ZXh0PjxwYXRoIGQ9Ik0xMjAgOTNoMTE1djQyaC0xMTVaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSIxNzcuNSIgeT0iMTIwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7rk7HquIk8L3RleHQ+PHBhdGggZD0iTTUgMTM1aDExNXY0MmgtMTE1WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjOTkzYjE4Ii8+PHRleHQgeD0iNjIuNSIgeT0iMTYyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj4wMDE3PC90ZXh0PjxwYXRoIGQ9Ik0xMjAgMTM1aDExNXY0MmgtMTE1WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMTc3LjUiIHk9IjE2Mi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7snbzrsJg8L3RleHQ+PHBhdGggZD0iTTUgMTc3aDExNXY0MmgtMTE1WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjIuNSIgeT0iMjA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjAwMTg8L3RleHQ+PHBhdGggZD0iTTEyMCAxNzdoMTE1djQyaC0xMTVaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIxNzcuNSIgeT0iMjA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuyasOuMgDwvdGV4dD48cGF0aCBkPSJNNDgyIDkzaDExNXY0MmgtMTE1WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iNTM5LjUiIHk9IjEyMC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+7KO866y4PC90ZXh0PjxwYXRoIGQ9Ik01OTcgOTNoMTE1djQyaC0xMTVaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSI2NTQuNSIgeT0iMTIwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7tmozsm5A8L3RleHQ+PHBhdGggZD0iTTQ4MiAxMzVoMTE1djQyaC0xMTVaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI1MzkuNSIgeT0iMTYyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPkEwMTwvdGV4dD48cGF0aCBkPSJNNTk3IDEzNWgxMTV2NDJoLTExNVoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzk5M2IxOCIvPjx0ZXh0IHg9IjY1NC41IiB5PSIxNjIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPjE3PC90ZXh0PjxwYXRoIGQ9Ik00ODIgMTc3aDExNXY0MmgtMTE1WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNTM5LjUiIHk9IjIwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj5BMDI8L3RleHQ+PHBhdGggZD0iTTU5NyAxNzdoMTE1djQyaC0xMTVaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI2NTQuNSIgeT0iMjA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjAwMTc8L3RleHQ+PHBhdGggZD0iTTQ4MiAyMTloMTE1djQyaC0xMTVaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI1MzkuNSIgeT0iMjQ2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPkEwMzwvdGV4dD48cGF0aCBkPSJNNTk3IDIxOWgxMTV2NDJoLTExNVoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjY1NC41IiB5PSIyNDYuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MTg8L3RleHQ+PHRleHQgeD0iMzU5IiB5PSIxMDIiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuyLneuzhCDqt5zsuZkg7ZmV7J24PC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ3NCwxNTEpIHJvdGF0ZSgxODAuMCkiPjxwYXRoIGQ9Ik0wIDBIMjIyLjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMjMwLjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjx0ZXh0IHg9IjM1OSIgeT0iMTg4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE5IiBmaWxsPSIjOTkzYjE4Ij4xNyDihpIgMDAxNzwvdGV4dD48dGV4dCB4PSIzNTkiIHk9IjIyNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+7KO866y4IOyXrOufrCDqsbQgOiDtmozsm5Ag7ZWcIOuqhTwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-2　회원 명단과 주문 자료를 연결하는 방향<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+이 예의 회원번호는 숫자 네 자리로 발급된다. 주문 시스템이 내보낼 때 앞의 0을 생략하기도 한다는 사실을 운영 명세로 확인했다고 가정한다. 주문번호는 조사 대상 파일에서 전역적으로 유일해야 하며, 한 주문의 최종 상태만 내보내는 시스템이다. 승인과 취소가 별도 사건으로 기록되었던 제1부 2장의 원장과 다른 구조이다.
+
+### 2.2 CSV 파일 읽기와 자료형 지정
+
+다음 자료는 일부 오류와 결측을 의도적으로 넣은 실습용 자료이다. 회원번호 17은 0017을 뜻하며, 비회원 주문은 회원번호 대신 GUEST로 기록되었다. 대기시간 열의 빈칸과 미기록 표지 −99는 모두 확인할 대상이다.
+
+```python
+member_csv = """member_id,grade
+0017,일반
+0018,우대
+0019,일반
+0020,우대
+0021,일반
+0022,우대
+"""
+order_csv = """order_id,member_id,channel,status,amount_k,wait_min
+A01,17,App,완료,10,2
+A02,0017,앱,완료,20,3
+A03,18, APP ,완료,30,4
+A04,0019,앱,완료,40,5
+A05,20,app,완료,50,6
+A06,0021,앱,완료,60,40
+A06,0021,앱,완료,60,40
+S01,0017,매장,완료,70,7
+S02,18,store,완료,80,8
+S03,0019,매장,완료,90,9
+S04,0020,Store,완료,100,10
+S05,21,매장,완료,110,12
+S06,0022,매장,완료,120,-99
+X01,0022,앱,취소,130,
+G01,GUEST,매장,완료,140,15
+"""
+members = pd.read_csv(StringIO(member_csv), dtype={"member_id": "string"})
+raw = pd.read_csv(StringIO(order_csv), dtype="string",
+                  keep_default_na=False)
+print("회원 표", members.shape, "주문 표", raw.shape)
+print(raw.head(3).to_string(index=False))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+회원 표 (6, 2) 주문 표 (15, 6)
+order_id member_id channel status amount_k wait_min
+     A01        17     App     완료       10        2
+     A02      0017       앱     완료       20        3
+     A03        18    APP      완료       30        4
+```
+
+`StringIO`는 문서에 넣은 텍스트를 파일처럼 읽게 해 준다. 별도 CSV 파일을 읽을 때는 그 자리에 파일 경로를 넣는다. 금액 `amount_k`의 단위는 천 원이다. 첫 단계에서는 원래 표기를 보존하기 위해 주문 표의 모든 열을 문자열로 읽었다. 이 상태에서는 숫자로 보이는 열도 산술 연산 전에 변환해야 한다.
+
+|자료 형식|읽기 예시|읽은 직후의 점검|
+|:---|:---|:---|
+|CSV|열 이름과 인코딩을 확인해 `pd.read_csv` 사용|구분 문자, 따옴표, 앞자리 0|
+|Excel|시트를 지정하여 `pd.read_excel` 사용|제목 행, 병합 셀, 합계 행, 표시 형식|
+|데이터베이스|조회 조건을 기록하고 `pd.read_sql` 사용|조회 시각, 조인 조건, 중복 행|
+
+Excel에서 화면에는 0017로 보이지만 실제 저장값은 17일 수 있다. 파일을 문자열로 읽는 것만으로 원래 자릿수가 복원되지는 않는다. 원본 체계의 자릿수 규칙이 필요한 이유이다.
+
+### 2.3 중복과 미기록을 구별하는 첫 점검
+
+```python
+print("서로 다른 주문번호", raw["order_id"].nunique())
+print("추가 완전 중복 행", raw.duplicated().sum())
+print("중복 번호에 속하는 모든 행",
+      raw.duplicated("order_id", keep=False).sum())
+print("빈칸", raw["wait_min"].eq("").sum())
+print("미기록 코드", raw["wait_min"].eq("-99").sum())
+print("금액 열 단순합", pd.to_numeric(raw["amount_k"]).sum())
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+서로 다른 주문번호 14
+추가 완전 중복 행 1
+중복 번호에 속하는 모든 행 2
+빈칸 1
+미기록 코드 1
+금액 열 단순합 1110
+```
+
+중복이 한 행이라는 설명과 두 행이라는 설명은 서로 모순되지 않는다. A06의 두 행을 모두 검토해야 하지만 한 번만 남길 경우 한 행이 추가분이다. 금액의 단순합 1,110천 원은 이후 검산을 위한 출발값이다. 취소, 중복, 비회원까지 포함하므로 회원 매출로 보고할 수 없다.
+
+#### 결측 표기와 파싱 실패
+
+처음부터 변환할 수 없는 문자열을 모두 결측으로 처리하면 원래 비어 있던 값과 ‘8분’처럼 단위가 섞인 값을 구별하기 어렵다. 원본 열을 보존하고 변환 실패 목록을 별도로 남긴다. 이 장에서는 허용된 코드만 먼저 바꾸고, 그 밖의 표기는 변환 시 오류를 일으키게 한다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="숫자 17, 앞에 0을 채운 0017, 공백을 포함한 번호가 같은 값으로 변환된다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjk0IiB2aWV3Qm94PSIwIDAgNzIwIDI5NCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjk0IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjQiIHk9IjYiIHdpZHRoPSIyMTQiIGhlaWdodD0iNDgiIGZpbGw9IiMxNjM3NTMiIHJ4PSI3Ii8+PHRleHQgeD0iMTExLjAiIHk9IjM2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7rrLjsnpAg7L2U65OcPC90ZXh0PjxyZWN0IHg9IjQiIHk9Ijc3IiB3aWR0aD0iMjE0IiBoZWlnaHQ9IjQwIiBmaWxsPSIjMDA2NzVmIiByeD0iNyIvPjx0ZXh0IHg9IjExMS4wIiB5PSIxMDMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuKAnDAwMTfigJ08L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIxLDk3KSByb3RhdGUoMC4wKSI+PHBhdGggZD0iTTAgMEgyMS4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTI5LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjQiIHk9IjEyNiIgd2lkdGg9IjIxNCIgaGVpZ2h0PSI0MCIgZmlsbD0iIzk5M2IxOCIgcng9IjciLz48dGV4dCB4PSIxMTEuMCIgeT0iMTUyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7igJwxN+KAnTwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMjEsMTQ2KSByb3RhdGUoMC4wKSI+PHBhdGggZD0iTTAgMEgyMS4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTI5LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjQiIHk9IjE3NSIgd2lkdGg9IjIxNCIgaGVpZ2h0PSI0MCIgZmlsbD0iIzk5M2IxOCIgcng9IjciLz48dGV4dCB4PSIxMTEuMCIgeT0iMjAxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7igJwgMDAxNyDigJ08L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIxLDE5NSkgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBIMjEuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik0yOS4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSIyNTMiIHk9IjYiIHdpZHRoPSIyMTQiIGhlaWdodD0iNDgiIGZpbGw9IiMxNjM3NTMiIHJ4PSI3Ii8+PHRleHQgeD0iMzYwLjAiIHk9IjM2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7qs7XrsLEg7KCc6rGwPC90ZXh0PjxyZWN0IHg9IjI1MyIgeT0iNzciIHdpZHRoPSIyMTQiIGhlaWdodD0iNDAiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iMzYwLjAiIHk9IjEwMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+4oCcMDAxN+KAnTwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0NzAsOTcpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDIxLjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMjkuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHJlY3QgeD0iMjUzIiB5PSIxMjYiIHdpZHRoPSIyMTQiIGhlaWdodD0iNDAiIGZpbGw9IiM5OTNiMTgiIHJ4PSI3Ii8+PHRleHQgeD0iMzYwLjAiIHk9IjE1Mi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+4oCcMTfigJ08L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDcwLDE0Nikgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBIMjEuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik0yOS4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSIyNTMiIHk9IjE3NSIgd2lkdGg9IjIxNCIgaGVpZ2h0PSI0MCIgZmlsbD0iIzk5M2IxOCIgcng9IjciLz48dGV4dCB4PSIzNjAuMCIgeT0iMjAxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7igJwwMDE34oCdPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ3MCwxOTUpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDIxLjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMjkuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHJlY3QgeD0iNTAyIiB5PSI2IiB3aWR0aD0iMjE0IiBoZWlnaHQ9IjQ4IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjYwOS4wIiB5PSIzNi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+64SkIOyekOumrCDrs7TsoJU8L3RleHQ+PHJlY3QgeD0iNTAyIiB5PSI3NyIgd2lkdGg9IjIxNCIgaGVpZ2h0PSI0MCIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSI2MDkuMCIgeT0iMTAzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7igJwwMDE34oCdPC90ZXh0PjxyZWN0IHg9IjUwMiIgeT0iMTI2IiB3aWR0aD0iMjE0IiBoZWlnaHQ9IjQwIiBmaWxsPSIjMDA2NzVmIiByeD0iNyIvPjx0ZXh0IHg9IjYwOS4wIiB5PSIxNTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuKAnDAwMTfigJ08L3RleHQ+PHJlY3QgeD0iNTAyIiB5PSIxNzUiIHdpZHRoPSIyMTQiIGhlaWdodD0iNDAiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iNjA5LjAiIHk9IjIwMS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+4oCcMDAxN+KAnTwvdGV4dD48dGV4dCB4PSIzNjAiIHk9IjI2NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7JuQ656YIOqwkiAz6rCc6rCAIOqwmeydgCDsvZTrk5zroZwg66qo7J2464ukLiDrqoXri6jsl5DshJwg7YKkIOy2qeuPjOydhCDri6Tsi5wg7ZmV7J247ZWc64ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-3　표준화 과정에서 여러 원래 값이 하나의 키가 되는 경우<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+그림 3-3의 세 표기는 주문 자료에서는 같은 고객을 나타낼 수 있다. 그러나 회원 명단에서 세 행이 같은 번호로 변환되었다면 명단의 유일성이 깨진다. 동일한 변환이 어느 표에서는 해결책이고 다른 표에서는 새로운 점검 사유가 된다.
+
+### 2.4 결합 전에 예상 행 수를 계산하는 방법
+
+연결값 $k$를 가진 왼쪽 표의 행이 $a_k$개, 오른쪽 표의 행이 $b_k$개라고 하자. 키의 결측과 추가 조건이 없을 때 특정 키에서 가능한 행의 조합은 $a_kb_k$개이다. 따라서 내부결합과 왼쪽결합의 결과 행 수는 각각 다음과 같다.
+
+$$
+n_{\mathrm{inner}}=\sum_{k:a_k>0}a_k b_k,
+\qquad n_{\mathrm{left}}=\sum_{k:a_k>0}a_k\max(1,b_k).
+$$
+
+오른쪽에 대응하는 행이 없으면 내부결합에서는 해당 주문이 사라진다. 왼쪽결합에서는 회원 정보만 빈 상태로 주문이 남는다. 반대로 명단에 같은 회원이 두 번 있으면 그 고객의 주문도 두 배가 된다.
+
+#### 대화형 실험 1 · 회원 명단의 동일 키 행 수
+
+회원 명단에서 일치하는 행이 없을 때도 주문 세 건이 유지되는 이유를 생각해 보자.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">회원 명단의 동일 키 행 수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="0" max="5" step="1" value="1" oninput="let x=Number(this.value),v=3*Math.max(1,x);this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;주문 3건의 왼쪽결합 결과(행)  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>1</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">주문 3건의 왼쪽결합 결과(행)  3</output></div>
+```
+
+### 2절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 2.1
+
+A06을 기준으로 ‘중복 번호에 속한 행 수’와 ‘제거할 중복 행 수’를 구분하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+두 기록이 검토 대상이다. 모두 동일한 전송 중복으로 확인되면 하나만 남기므로 제거할 행은 1개이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 2.2
+
+주문번호가 매장마다 1부터 시작하는 경우 주문번호만으로 중복을 검사하면 무슨 일이 생기는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+다른 매장의 정상 주문을 중복으로 잘못 표시한다. 매장번호와 주문번호를 함께 사용하고, 매일 번호가 초기화된다면 날짜도 포함한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 2.3
+
+주문 4건에 해당 회원의 명단이 3행씩 연결된다. 결합 행 수와 원인 조사 순서를 제시하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+4 × 3 = 12행이다. 명단의 중복 키, 등급 변경 이력, 유효기간을 먼저 조사한다. 변경 이력이라면 주문일에 유효한 행을 찾아야 한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 2.4
+
+빈칸을 보존한 상태에서 결측 개수가 0으로 나왔다. 시간 자료가 완전하다고 할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+빈 문자열과 −99는 저장된 값이다. 결측 판정 명령만으로는 찾아내지 못할 수 있다. 빈 문자열과 코드의 출현 횟수를 조사하고 자료 정의서와 대조한다.
+:::
+
+## 3절. 데이터 정제와 변수 변환
+
+### 3.1 삭제와 수정에는 근거가 필요하다
+
+A06은 같은 주문이 두 번 전송된 사실을 원시 전송 기록에서 확인했다고 가정한다. 주문번호는 같지만 금액이나 상태가 다르면 이 규칙을 적용할 수 없다. 예를 들어 부분 취소라면 취소 시각과 금액을 복원해야 한다.
+
+```python
+work = raw.drop_duplicates().copy()
+assert work["order_id"].is_unique, "동일 주문의 상태 이력을 먼저 확인할 것"
+work["amount_k"] = pd.to_numeric(work["amount_k"], errors="raise")
+mapping = {"앱": "앱", "app": "앱", "매장": "매장", "store": "매장"}
+work["route"] = work["channel"].str.strip().str.lower().map(mapping)
+assert work["route"].notna().all()
+assert set(work["status"]) <= {"완료", "취소"}
+done = work.loc[work["status"].eq("완료")].copy()
+print("주문별 기록", len(work), work["amount_k"].sum())
+print("완료 주문", len(done), done["amount_k"].sum())
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+주문별 기록 14 1050
+완료 주문 13 920
+```
+
+대소문자와 공백만 정리해서는 ‘앱’과 ‘app’이 하나가 되지 않는다. 대응표를 사용하면 통합한 범주의 근거를 추적할 수 있다. 새로운 채널 ‘키오스크’가 들어오면 대응표에 등록할 때까지 검사가 멈춘다. 이를 매장 주문으로 분류해도 되는지는 접수 과정에 따라 판단한다.
+
+### 3.2 회원번호를 정제하고 두 자료를 결합하기
+
+```python
+def member_key(x):
+    v = x.str.strip()
+    assert v.str.fullmatch(r"[0-9]{1,4}", na=False).all()
+    return v.str.zfill(4)
+
+roster = members.copy()
+roster["key"] = member_key(roster["member_id"])
+assert roster["key"].is_unique
+guest = done["member_id"].eq("GUEST")
+orders = done.loc[~guest].copy()
+orders["key"] = member_key(orders["member_id"])
+d = orders.merge(roster[["key", "grade"]], on="key",
+                 how="left", validate="many_to_one", indicator=True)
+print(d["_merge"].value_counts().to_dict())
+assert d["_merge"].eq("both").all()
+assert len(orders) == len(d)
+assert orders["amount_k"].sum() == d["amount_k"].sum()
+print("회원 수", d["key"].nunique(), "주문 수", len(d))
+print("회원 완료 주문액(천 원)", d["amount_k"].sum())
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+{'both': 12, 'left_only': 0, 'right_only': 0}
+회원 수 6 주문 수 12
+회원 완료 주문액(천 원) 780
+```
+
+여기서 `validate="many_to_one"`은 같은 고객의 주문 여러 건을 허용하면서 명단 쪽의 키가 유일한지 검사한다. 유일성만으로 모든 주문의 회원 정보가 연결되었다는 보장은 없다. `indicator=True`가 만든 연결 상태 열에서 양쪽에 모두 있는지도 검사한다. 내부결합을 먼저 수행했다면 누락된 주문이 사라져 이 점검을 하기 어렵다.
+
+비회원은 연결 실패와 구분한다. G01은 비회원임을 명시한 주문이어서 회원별 연구에서 제외했다. 회원번호를 읽지 못한 주문이라면 미확인 자료로 두고 원인과 규모를 보고해야 한다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="15행에서 전송 중복과 취소 및 비회원을 한 건씩 구별하여 12건을 얻는다. 시간 분석에서는 11건만 관측되었다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzAzIiB2aWV3Qm94PSIwIDAgNzIwIDMwMyIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzAzIiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjE0NSIgeT0iMzgiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuybkO2MjOydvDwvdGV4dD48cGF0aCBkPSJNMTYwIDMwaDMwMCIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjM0IiBmaWxsPSJub25lIi8+PHRleHQgeD0iNDM1IiB5PSIzNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0id2hpdGUiPjE1PC90ZXh0Pjx0ZXh0IHg9IjQ4NSIgeT0iMzciIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzk5M2IxOCI+7KSR67O1IOyghOyGoSAx7ZaJPC90ZXh0Pjx0ZXh0IHg9IjE0NSIgeT0iOTYiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuyjvOusuOuzhCDquLDroZ08L3RleHQ+PHBhdGggZD0iTTE2MCA4OGgyODAiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIzNCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjQxNSIgeT0iOTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IndoaXRlIj4xNDwvdGV4dD48dGV4dCB4PSI0ODUiIHk9Ijk1IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiM5OTNiMTgiPuy3qOyGjCAx6rG0PC90ZXh0Pjx0ZXh0IHg9IjE0NSIgeT0iMTU0IiB0ZXh0LWFuY2hvcj0iZW5kIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7smYTro4wg7KO866y4PC90ZXh0PjxwYXRoIGQ9Ik0xNjAgMTQ2aDI2MCIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjM0IiBmaWxsPSJub25lIi8+PHRleHQgeD0iMzk1IiB5PSIxNTMiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IndoaXRlIj4xMzwvdGV4dD48dGV4dCB4PSI0ODUiIHk9IjE1MyIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE3IiBmaWxsPSIjOTkzYjE4Ij7ruYTtmozsm5AgMeqxtDwvdGV4dD48dGV4dCB4PSIxNDUiIHk9IjIxMiIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7ZqM7JuQIOyZhOujjCDso7zrrLg8L3RleHQ+PHBhdGggZD0iTTE2MCAyMDRoMjQwIiBzdHJva2U9IiMwMDY3NWYiIHN0cm9rZS13aWR0aD0iMzQiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSIzNzUiIHk9IjIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0id2hpdGUiPjEyPC90ZXh0Pjx0ZXh0IHg9IjQ4NSIgeT0iMjExIiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiM5OTNiMTgiPuyLnOqwhCDrr7jquLDroZ0gMeqxtDwvdGV4dD48dGV4dCB4PSIxNDUiIHk9IjI3MCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7Iuc6rCEIOq0gOy4oSDso7zrrLg8L3RleHQ+PHBhdGggZD0iTTE2MCAyNjJoMjIwIiBzdHJva2U9IiMwMDY3NWYiIHN0cm9rZS13aWR0aD0iMzQiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSIzNTUiIHk9IjI2OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0id2hpdGUiPjExPC90ZXh0Pjx0ZXh0IHg9IjQ4NSIgeT0iMjY5IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPu2Pieq3oOydmCDrtoTrqqg8L3RleHQ+PC9zdmc+"></div><figcaption>그림 3-4　분석 대상의 변화를 추적하는 행 수 점검표<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+|단계|행 수|금액 열 합계(천 원)|이전 단계와의 차이|
+|:---|---:|---:|:---|
+|원파일|15|1,110|기준값|
+|전송 중복 제거|14|1,050|A06의 추가 행 60|
+|완료 주문 선정|13|920|X01의 취소 금액 130|
+|회원 완료 주문 선정|12|780|G01의 비회원 주문 140|
+|대기시간 관측 주문|11|660|S06의 120은 주문액 분석에는 포함|
+
+두 번째 검산은 금액이다. $1110-60-130-140=780$이다. 대기시간이 없는 S06도 금액은 알려져 있다. 시간을 분석하는 표를 매출 분석에 그대로 사용하면 120천 원을 누락한다. 결측 처리는 분석변수와 질문에 따라 정한다.
+
+### 3.3 단위와 파생변수
+
+```python
+d["wait"] = pd.to_numeric(
+    d["wait_min"].replace({"-99": pd.NA, "": pd.NA}),
+    errors="raise").astype("Float64")
+assert d["wait"].dropna().ge(0).all()
+d["won"] = d["amount_k"] * 1000
+d["late"] = d["wait"].gt(10).astype("Int64")
+print(d.loc[d["order_id"].isin(["S04","S05","S06"]),
+            ["order_id","wait","late","won"]].to_string(index=False))
+print("관측 주문액(천 원)", d.loc[d["wait"].notna(), "amount_k"].sum())
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+order_id  wait  late    won
+     S04  10.0     0 100000
+     S05  12.0     1 110000
+     S06  <NA>  <NA> 120000
+관측 주문액(천 원) 660
+```
+
+‘10분 초과’가 지연 기준이면 10분인 S04는 0, 12분인 S05는 1이다. S06은 지연 여부도 알 수 없다. pandas의 결측을 허용하는 자료형을 사용해 이 상태를 유지하였다. 결측을 허용하지 않는 숫자 배열에서 비교 결과가 거짓으로 바뀌면 결측이 자동으로 정상 주문에 포함될 위험이 있다.
+
+금액을 천 원에서 원으로 바꾸는 변환은 값을 1,000배 하므로 평균과 표준편차도 1,000배가 된다. 분산은 편차를 제곱하기 때문에 1,000,000배이다. 다음과 같은 일반식에서 확인할 수 있다.
+
+$$
+y_i=a+bx_i,\qquad \bar y=a+b\bar x,\qquad
+s_y^2=\frac{\sum_i [b(x_i-\bar x)]^2}{n-1}=b^2s_x^2.
+$$
+
+### 3.4 표준화와 로그 변환은 언제 필요한가?
+
+표준화 점수 $z_i=(x_i-\bar x)/s$는 평균에서 몇 표준편차 떨어져 있는지를 나타낸다. $s>0$일 때 같은 표본에서 계산한 표준화 점수의 평균은 0이고 표본표준편차는 1이다. 중심과 척도가 바뀌어도 오른쪽으로 긴 꼬리는 그대로 남는다. 모든 관측값이 같아 $s=0$이면 이 표준화는 정의되지 않는다.
+
+로그 변환은 간격 자체를 바꾼다. $\log_2(2x)-\log_2(x)=1$이므로 2분에서 4분으로 변하는 경우와 16분에서 32분으로 변하는 경우가 로그 척도에서는 같은 거리이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="두 줄의 숫자는 모두 실제 분을 뜻한다. 아래쪽은 두 배 증가할 때마다 같은 간격을 차지한다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjg4IiB2aWV3Qm94PSIwIDAgNzIwIDI4OCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjg4IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjEyIiB5PSI1MyIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE5IiBmaWxsPSIjMTYzNzUzIj7sm5Dsspnrj4Q8L3RleHQ+PHRleHQgeD0iMTIiIHk9IjgzIiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMwMDY3NWYiPuu2hDwvdGV4dD48cGF0aCBkPSJNMTI2IDkzSDY5MCIgc3Ryb2tlPSIjYjdjNmQyIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSIxNjAiIGN5PSI5MyIgcj0iNyIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjE2MCIgeT0iNzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjI8L3RleHQ+PGNpcmNsZSBjeD0iMTk0IiBjeT0iOTMiIHI9IjciIGZpbGw9IiMwMDY3NWYiLz48dGV4dCB4PSIxOTQiIHk9Ijc2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj40PC90ZXh0PjxjaXJjbGUgY3g9IjI2MiIgY3k9IjkzIiByPSI3IiBmaWxsPSIjMDA2NzVmIi8+PHRleHQgeD0iMjYyIiB5PSI3NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+ODwvdGV4dD48Y2lyY2xlIGN4PSIzOTgiIGN5PSI5MyIgcj0iNyIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjM5OCIgeT0iNzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjE2PC90ZXh0PjxjaXJjbGUgY3g9IjY3MCIgY3k9IjkzIiByPSI3IiBmaWxsPSIjMDA2NzVmIi8+PHRleHQgeD0iNjcwIiB5PSI3NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MzI8L3RleHQ+PHRleHQgeD0iMTIiIHk9IjE2OCIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE5IiBmaWxsPSIjMTYzNzUzIj7roZzqt7gg7LKZ64+EPC90ZXh0Pjx0ZXh0IHg9IjEyIiB5PSIxOTgiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzAwNjc1ZiI+bG9n4oKCKOu2hCk8L3RleHQ+PHBhdGggZD0iTTEyNiAyMDhINjkwIiBzdHJva2U9IiNiN2M2ZDIiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9IjE1Ni4wIiBjeT0iMjA4IiByPSI3IiBmaWxsPSIjMDA2NzVmIi8+PHRleHQgeD0iMTU2LjAiIHk9IjE5MSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MjwvdGV4dD48Y2lyY2xlIGN4PSIyODEuMCIgY3k9IjIwOCIgcj0iNyIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjI4MS4wIiB5PSIxOTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjQ8L3RleHQ+PGNpcmNsZSBjeD0iNDA2LjAiIGN5PSIyMDgiIHI9IjciIGZpbGw9IiMwMDY3NWYiLz48dGV4dCB4PSI0MDYuMCIgeT0iMTkxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj44PC90ZXh0PjxjaXJjbGUgY3g9IjUzMS4wIiBjeT0iMjA4IiByPSI3IiBmaWxsPSIjMDA2NzVmIi8+PHRleHQgeD0iNTMxLjAiIHk9IjE5MSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MTY8L3RleHQ+PGNpcmNsZSBjeD0iNjU2LjAiIGN5PSIyMDgiIHI9IjciIGZpbGw9IiMwMDY3NWYiLz48dGV4dCB4PSI2NTYuMCIgeT0iMTkxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4zMjwvdGV4dD48dGV4dCB4PSIzNjAiIHk9IjI2NSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzk5M2IxOCI+7JuQ656YIOqwkuydtCDrkZAg67Cw7JSpIOuKmOuptCDroZzqt7gg7LKZ64+E7JeQ7IScIOqwmeydgCDqsITqsqnsnbQg65Cc64ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-5　같은 다섯 시간을 원척도와 로그 척도에서 비교하기<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+양수에서 로그는 증가함수이므로 순서를 유지한다. 그러나 변환한 값의 평균을 역변환하면 원래의 산술평균 대신 기하평균이 된다. 0에 로그를 적용할 수 없다는 이유로 임의의 상수를 더하면 측정 단위에 따라 의미가 달라진다. 1분을 더한 결과와 1초를 더한 결과가 같지 않기 때문이다.
+
+#### 실습 · 표준화 전후를 수치로 확인하기
+
+```python
+observed = d.loc[d["wait"].notna()].copy()
+w = observed["wait"].astype(float)
+z = (w - w.mean()) / w.std(ddof=1)
+print("평균과 표본표준편차", round(w.mean(), 3), round(w.std(ddof=1), 3))
+print("표준화 확인", np.isclose(z.mean(), 0), np.isclose(z.std(), 1))
+assert (w > 0).all()
+print("기하평균", round(np.exp(np.log(w).mean()), 3))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+평균과 표본표준편차 9.636 10.519
+표준화 확인 True True
+기하평균 6.92
+```
+
+이 실습은 하나의 자료를 기술하기 위한 변환이다. 예측 성능을 평가할 때에는 학습 자료만으로 평균과 표준편차를 구한 뒤 그 값을 검증 자료에 적용한다. 평가 자료까지 포함하여 기준을 정하면 새 자료를 미리 사용하게 된다.
+
+### 3절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 3.1
+
+한 주문의 두 행 중 첫 행은 승인이고 둘째 행은 취소이다. 첫 행만 남겨도 되는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+이력형 원장에서는 두 행이 서로 다른 사건이다. 주문번호만으로 지우지 않고 상태 변화와 금액 부호를 검토하여 순액 또는 최종 상태를 구성한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 3.2
+
+회원 표에서 17과 0017이 별도 행이고 등급까지 다르다. 다음 단계는 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+통합한 키의 유일성 검사를 통과하지 못한다. 등급 변경 이력인지 별도 번호 체계인지 확인한다. 결정 전에는 주문 자료에 결합하지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 3.3
+
+미기록 주문까지 제거해 매출을 보고했다. 과소 집계 비율은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+실제 분석 대상 주문액 780천 원 중 120천 원이 빠진다. 120/780 ≈ 15.38%이다. 누락 후 금액 660을 분모로 두면 다른 비율이 된다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 3.4
+
+2분과 8분의 산술평균과 기하평균을 비교하고 로그 척도의 중점을 해석하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+산술평균은 5분이다. 밑이 2인 로그값은 1과 3이므로 중점은 2이다. 이를 역변환하면 4분으로 기하평균과 같다. 2에서 4, 4에서 8은 각각 두 배이다.
+:::
+
+## 4절. 결측값과 이상치 처리
+
+### 4.1 관측되지 않은 이유부터 확인하기
+
+한 열에 빈칸이 두 개 있어도 같은 의미의 결측은 아닐 수 있다. 취소 주문 X01에서는 수령이라는 사건 자체가 발생하지 않았다. 완료 주문 S06에서는 수령했으나 시간이 기록되지 않았다. 대기시간 0분은 또 다르다. 측정 해상도 안에서 즉시 수령했다는 관측 결과이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="즉시 수령한 0분은 관측값이고 완료 주문의 시간 누락은 결측이며 취소 주문의 수령시간은 정의되지 않는다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiB2aWV3Qm94PSIwIDAgNzIwIDI1MiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjUiIHk9IjIwIiB3aWR0aD0iMjMxIiBoZWlnaHQ9Ijc5IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjEyMC41IiB5PSI1My41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+MOu2hDwvdGV4dD48dGV4dCB4PSIxMjAuNSIgeT0iNzkuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuymieyLnCDsiJjroLk8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIwLDEwMykgcm90YXRlKDkwLjApIj48cGF0aCBkPSJNMCAwSDMyLjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNNDAuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHJlY3QgeD0iNSIgeT0iMTUwIiB3aWR0aD0iMjMxIiBoZWlnaHQ9IjYzIiBmaWxsPSIjMDA2NzVmIiByeD0iNyIvPjx0ZXh0IHg9IjEyMC41IiB5PSIxODcuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuyLpOygnCDsuKHsoJXqsJI8L3RleHQ+PHJlY3QgeD0iMjQ0IiB5PSIyMCIgd2lkdGg9IjIzMSIgaGVpZ2h0PSI3OSIgZmlsbD0iIzE2Mzc1MyIgcng9IjciLz48dGV4dCB4PSIzNTkuNSIgeT0iNTMuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuqysOy4oTwvdGV4dD48dGV4dCB4PSIzNTkuNSIgeT0iNzkuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuyZhOujjO2WiOyngOunjCDsi5zqsIQg66+46riw66GdPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1OSwxMDMpIHJvdGF0ZSg5MC4wKSI+PHBhdGggZD0iTTAgMEgzMi4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTQwLjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjI0NCIgeT0iMTUwIiB3aWR0aD0iMjMxIiBoZWlnaHQ9IjYzIiBmaWxsPSIjOTkzYjE4IiByeD0iNyIvPjx0ZXh0IHg9IjM1OS41IiB5PSIxODcuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuqysOqzvOulvCDrqqjrpoQ8L3RleHQ+PHJlY3QgeD0iNDgzIiB5PSIyMCIgd2lkdGg9IjIzMSIgaGVpZ2h0PSI3OSIgZmlsbD0iIzE2Mzc1MyIgcng9IjciLz48dGV4dCB4PSI1OTguNSIgeT0iNTMuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPu2VtOuLuSDsl4bsnYw8L3RleHQ+PHRleHQgeD0iNTk4LjUiIHk9Ijc5LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IndoaXRlIj7st6jshozroZwg7IiY66C57ZWY7KeAIOyViuydjDwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1OTgsMTAzKSByb3RhdGUoOTAuMCkiPjxwYXRoIGQ9Ik0wIDBIMzIuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik00MC4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSI0ODMiIHk9IjE1MCIgd2lkdGg9IjIzMSIgaGVpZ2h0PSI2MyIgZmlsbD0iIzk5M2IxOCIgcng9IjciLz48dGV4dCB4PSI1OTguNSIgeT0iMTg3LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7siJjroLnquYzsp4Ag7Iuc6rCEIOuvuOygleydmDwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-6　0과 결측, 해당 없음의 구분<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+연구 질문을 ‘접수부터 주문이 끝날 때까지 걸린 시간’으로 바꾸면 취소도 종료 사건이 될 수 있다. 반면 조사 종료 시점까지 아직 받지 못하고 기다리는 고객은 이미 경과한 시간을 알고 있다. 이 경우에는 최종 시간의 하한을 관찰한 우측 중도절단 자료일 수 있다. 세 사례를 일괄적으로 빈칸으로 바꾸면 각 관측에서 얻을 수 있는 정보가 사라진다.
+
+```python
+missing = d.groupby("route", sort=False)["wait"].agg(["size", "count"])
+missing["누락"] = missing["size"] - missing["count"]
+missing["누락률(%)"] = (100 * missing["누락"]/missing["size"]).round(1)
+print(missing.to_string())
+print("전체 누락률", f"{d['wait'].isna().mean():.1%}")
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+       size  count  누락  누락률(%)
+route                         
+앱         6      6   0     0.0
+매장        6      5   1    16.7
+전체 누락률 8.3%
+```
+
+`size`는 각 집단의 전체 행 수이고 `count`는 선택한 열에서 결측이 아닌 값의 수이다. 전체 누락률은 1/12이지만 매장 주문으로 한정하면 1/6이다. 한 건의 차이만으로 경로가 누락의 원인이라는 결론은 내릴 수 없다.
+
+### 4.2 결측 메커니즘을 설명하는 세 가지 가정
+
+실제 대기시간을 $Y$, 주문 경로 등 관측된 정보를 $X$, 대기시간이 기록되면 1인 지시변수를 $R$이라 하자. 다음 구분은 누락률의 크기가 아니라 어떤 값에서 누락이 잘 일어나는가에 관한 것이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="독립적인 오류, 관측한 경로에 의존한 오류, 같은 경로에서도 실제 대기시간에 의존하는 오류를 구분한다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiB2aWV3Qm94PSIwIDAgNzIwIDMyNiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjQiIHk9IjEwIiB3aWR0aD0iMjIyIiBoZWlnaHQ9Ijc5IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjExNS4wIiB5PSI0My41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+TUNBUjwvdGV4dD48dGV4dCB4PSIxMTUuMCIgeT0iNjkuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuuPheumveyggeyduCDsoIDsnqUg7Jik66WYPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIzMiw1MCkgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBINDQuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik01Mi4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSIyOTAiIHk9IjEwIiB3aWR0aD0iNDIxIiBoZWlnaHQ9Ijc5IiBmaWxsPSIjMDA2NzVmIiByeD0iNyIvPjx0ZXh0IHg9IjUwMC41IiB5PSI0My41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+64yA6riw7Iuc6rCE7J2064KYIOyjvOusuCDtirnshLHqs7wg66y06rSAPC90ZXh0Pjx0ZXh0IHg9IjUwMC41IiB5PSI2OS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+6rCA64ql7ZWcIOqwgOyglSAxPC90ZXh0PjxyZWN0IHg9IjQiIHk9IjExNiIgd2lkdGg9IjIyMiIgaGVpZ2h0PSI3OSIgZmlsbD0iIzE2Mzc1MyIgcng9IjciLz48dGV4dCB4PSIxMTUuMCIgeT0iMTQ5LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj5NQVI8L3RleHQ+PHRleHQgeD0iMTE1LjAiIHk9IjE3NS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+6rK966Gc67OEIOq4sOuhneuloCDssKjsnbQ8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjMyLDE1Nikgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBINDQuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik01Mi4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSIyOTAiIHk9IjExNiIgd2lkdGg9IjQyMSIgaGVpZ2h0PSI3OSIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSI1MDAuNSIgeT0iMTQ5LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7qsr3roZzrpbwg6rOg66Ck7ZWY66m0IOyLnOqwhOqzvCDrrLTqtIA8L3RleHQ+PHRleHQgeD0iNTAwLjUiIHk9IjE3NS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+6rCA64ql7ZWcIOqwgOyglSAyPC90ZXh0PjxyZWN0IHg9IjQiIHk9IjIyMiIgd2lkdGg9IjIyMiIgaGVpZ2h0PSI3OSIgZmlsbD0iIzE2Mzc1MyIgcng9IjciLz48dGV4dCB4PSIxMTUuMCIgeT0iMjU1LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj5NTkFSPC90ZXh0Pjx0ZXh0IHg9IjExNS4wIiB5PSIyODEuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuq4tCDrjIDquLDsl5DshJwg6riw66GdIOuIhOudvTwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMzIsMjYyKSByb3RhdGUoMC4wKSI+PHBhdGggZD0iTTAgMEg0NC4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTUyLjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjI5MCIgeT0iMjIyIiB3aWR0aD0iNDIxIiBoZWlnaHQ9Ijc5IiBmaWxsPSIjOTkzYjE4IiByeD0iNyIvPjx0ZXh0IHg9IjUwMC41IiB5PSIyNTUuNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuqyveuhnOqwgCDqsJnslYTrj4Qg7Iuc6rCE7JeQIOuUsOudvCDri6zrnbzsp5A8L3RleHQ+PHRleHQgeD0iNTAwLjUiIHk9IjI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+6rCA64ql7ZWcIOqwgOyglSAzPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 3-7　같은 누락 한 건을 설명할 수 있는 세 가지 가정<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+|가정|기록 확률의 관계|가능한 발생 과정|
+|:---|:---|:---|
+|완전임의결측(MCAR)|$P(R=1\mid X,Y)=P(R=1)$|주문 특성과 무관한 무작위 저장 장애|
+|임의결측(MAR)|$P(R=1\mid X,Y)=P(R=1\mid X)$|접수 경로마다 기록률이 다르지만 경로 안에서는 실제 시간과 무관|
+|비임의결측(MNAR)|관측된 $X$를 고려한 뒤에도 기록 확률이 $Y$에 의존|같은 경로에서도 지연이 클수록 수령 기록이 자주 누락|
+
+이 표는 결과변수 하나에만 결측이 있는 경우이다. MAR에서 ‘임의’라는 말은 전체 자료에서 누락이 아무 규칙 없이 발생한다는 뜻이 아니다. 경로를 고려하면 경로 안에서의 관측 평균이 해당 집단 평균을 대표할 수 있지만, 두 집단의 기록률이 다르면 관측값 전체의 단순평균은 모집단 구성과 다른 비중을 사용한다.
+
+이 사례에서 관측 평균은 $(60+46)/11=9.64$분이다. 경로 안에서 기록 여부가 실제 시간과 무관하다고 가정하고 두 경로의 원래 주문 수를 반영하면 $(6/12)10+(6/12)9.2=9.60$분이다. 두 결과의 차이는 작지만 두 계산이 사용하는 가중치가 다르다는 사실은 중요하다.
+
+관측되지 않은 시간 자체를 모르므로 관측표만 보고 MAR과 MNAR을 일반적으로 구별할 수 없다. 단말기 장애 로그, 재조사, 대체 시각 기록을 찾아보고 남는 가정에 대해서는 민감도 분석을 한다.
+
+### 4.3 평균으로 채우면 무엇이 바뀌는가?
+
+관측값 $n$개의 평균이 $\bar y$, 표본분산이 $s^2$라고 하자. 여기에 $m$개의 결측을 모두 $\bar y$로 채운다. 평균은 그대로이고 새로 추가한 값의 편차는 모두 0이다. 따라서 다음 관계가 성립한다.
+
+$$
+s_{\mathrm{fill}}^2
+=\frac{\sum_{i=1}^{n}(y_i-\bar y)^2+m(\bar y-\bar y)^2}{n+m-1}
+=\frac{n-1}{n+m-1}s^2.
+$$
+
+매장 주문은 $n=5$, $m=1$이므로 집단 평균으로 한 건을 채우면 분산이 원래의 80%가 된다. 추가 주문에 관한 새로운 사실을 알아낸 것이 없는데도 산포는 작아 보인다.
+
+```python
+store = d.loc[d["route"].eq("매장"), "wait"].astype(float)
+filled = store.fillna(store.mean())
+print("관측값 평균·분산", round(store.mean(), 2), round(store.var(), 2))
+print("대체 후 평균·분산", round(filled.mean(), 2), round(filled.var(), 2))
+print("분산의 비", round(filled.var()/store.var(), 2))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+관측값 평균·분산 9.2 3.7
+대체 후 평균·분산 9.2 2.96
+분산의 비 0.8
+```
+
+#### 대화형 실험 2 · 평균으로 채운 건수
+
+관측 5건은 그대로 두고 평균을 더 많이 복사하면 분산은 어떻게 되는가?
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">평균으로 채운 건수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="0" max="20" step="1" value="1" oninput="let x=Number(this.value),v=400/(4+x);this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;원래 표본분산 대비 비율(%)  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>1</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">원래 표본분산 대비 비율(%)  80</output></div>
+```
+
+#### 방법을 선택할 때의 기준
+
+|접근|적절성을 검토할 조건|주의점|
+|:---|:---|:---|
+|필요한 변수가 관측된 사례 분석|해당 분석의 추정대상과 선택 과정|분석마다 분모와 포함 집단을 보고한다.|
+|가중치 조정|기록 확률을 관측 정보로 추정할 근거|기록 확률이 매우 작으면 분산이 커질 수 있다.|
+|다중대체|관측 변수와 결측 과정에 관한 타당한 모형|대체 사이의 차이도 불확실성에 반영한다.|
+|민감도 분석|실제 누락값을 특정하기 어려운 경우|가정한 범위의 근거와 결론의 전환점을 제시한다.|
+
+#### 심화 · 다중대체에서 여러 번 분석하는 이유
+
+가능한 결측값을 반영한 $M$개의 자료에서 같은 모수의 추정값 $Q_j$와 그 추정분산 $U_j$를 얻었다고 하자. 적절한 다중대체에서 루빈의 결합 규칙은 다음과 같다.
+
+$$
+\bar Q=\frac{1}{M}\sum_jQ_j,\quad
+\bar U=\frac{1}{M}\sum_jU_j,\quad
+B=\frac{1}{M-1}\sum_j(Q_j-\bar Q)^2,
+$$
+
+$$
+T=\bar U+(1+1/M)B.
+$$
+
+각 자료 안에서의 추정 오차가 $\bar U$이고, 결측을 다르게 채웠을 때 결과가 달라지는 정도가 $B$이다. $B$에 붙는 추가 항 $B/M$은 유한한 대체 횟수에 따른 변동을 반영한다. 여러 자료를 세로로 쌓아 표본이 $M$배 늘었다고 분석해서는 안 된다. 이 장의 작은 가상 자료에서는 복잡한 대체모형을 적합하는 대신 한 건의 미지수를 직접 변화시킨다.
+
+### 4.4 이상치 후보와 입력 오류
+
+다른 값에 비해 멀리 떨어져 있는 관측값을 이상치(outlier) 후보로 본다. 주문 A06의 40분은 실제 조리 지연인지, 4.0분의 소수점 오류인지, 이미 처리한 중복 전송과 혼동한 것인지 확인해야 한다. 같은 주문을 한 번만 세는 결정과 그 주문의 시간을 분석에 유지하는 결정은 별개이다.
+
+관측된 대기시간을 순서대로 적으면 $2,3,4,5,6,7,8,9,10,12,40$이다. 이 장에서는 pandas의 선형 보간 방식으로 사분위수를 계산한다. 순서가 1부터 시작할 때 분위수 위치는 $1+(n-1)p$이다. $n=11$에서 제1사분위수는 3.5번째이므로 4와 5의 중간인 4.5이다. 제3사분위수는 8.5번째이므로 9.5이다.
+
+$$
+IQR=Q_3-Q_1=5,\qquad
+[Q_1-1.5IQR,\ Q_3+1.5IQR]=[-3,17].
+$$
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="상자는 4.5분부터 9.5분이다. 오른쪽 수염은 12분에서 끝나고 이론적 상한 17분 너머의 40분은 따로 표시한다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjgwIiB2aWV3Qm94PSIwIDAgNzIwIDI4MCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjgwIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik01NyAyMTFINjg2IiBzdHJva2U9IiM5YWFiYjUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjU3IiB5PSIyMzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjA8L3RleHQ+PHRleHQgeD0iMTMyIiB5PSIyMzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjU8L3RleHQ+PHRleHQgeD0iMjA3IiB5PSIyMzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjEwPC90ZXh0Pjx0ZXh0IHg9IjI4MiIgeT0iMjM2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj4xNTwvdGV4dD48dGV4dCB4PSIzNTciIHk9IjIzNiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MjA8L3RleHQ+PHRleHQgeD0iNDMyIiB5PSIyMzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjI1PC90ZXh0Pjx0ZXh0IHg9IjUwNyIgeT0iMjM2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj4zMDwvdGV4dD48dGV4dCB4PSI1ODIiIHk9IjIzNiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MzU8L3RleHQ+PHRleHQgeD0iNjU3IiB5PSIyMzYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjQwPC90ZXh0PjxjaXJjbGUgY3g9Ijg3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTAyIiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTE3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTMyIiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTQ3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTYyIiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTc3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMTkyIiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMjA3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iMjM3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjMTYzNzUzIi8+PGNpcmNsZSBjeD0iNjU3IiBjeT0iMTgwIiByPSI1IiBmaWxsPSIjOTkzYjE4Ii8+PHBhdGggZD0iTTg3IDExNEgyMzdNODcgMTAydjI0TTIzNyAxMDJ2MjQiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PHBhdGggZD0iTTEyNC41IDkxaDc1djQ2aC03NVoiIHN0cm9rZT0iIzAwNjc1ZiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZDVmMmVlIi8+PHBhdGggZD0iTTE2MiA5MXY0NiIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSI2NTciIGN5PSIxMTQiIHI9IjUiIGZpbGw9IiM5OTNiMTgiLz48dGV4dCB4PSIxMjQuNSIgeT0iNDkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPlHigoEgNC41PC90ZXh0Pjx0ZXh0IHg9IjE5OS41IiB5PSI0OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+UeKCgyA5LjU8L3RleHQ+PHRleHQgeD0iMTYyIiB5PSIyMyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+7KSR7JWZ6rCSIDc8L3RleHQ+PHRleHQgeD0iMzEyIiB5PSI3MiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+7IOB7ZWcIOyauO2DgOumrCAxNzwvdGV4dD48dGV4dCB4PSI2NTciIHk9IjcyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj40MOu2hDwvdGV4dD48cGF0aCBkPSJNMzEyIDgwVjIwMiIgc3Ryb2tlPSIjOTkzYjE4IiBzdHJva2UtZGFzaGFycmF5PSI1IDQiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjQ1OSIgeT0iMTE5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMDA2NzVmIj7siJjsl7zsnZgg7Jik66W47Kq9IOuBneydgCAxMuu2hDwvdGV4dD48dGV4dCB4PSIzNjAiIHk9IjI3MSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+64yA6riw7Iuc6rCEKOu2hCkgIMK3ICDqtIDsuKHtlZwg7KO866y4IDEx6rG0PC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 3-8　상자그림의 수염과 이상치 판정 울타리<small>권세혁의 기존 강의 개념을 주문 사례로 재구성</small></figcaption></figure>
+```
+
+울타리는 계산한 경계이고 수염은 그 안에 있는 가장 먼 관측값까지 그린다. 이 예에서 하한은 −3분이지만 실제 대기시간의 허용 범위는 0분 이상이다. 통계적 울타리 안에 있다는 사실만으로 음수 대기시간이 타당해지지 않는다.
+
+```python
+q1, q3 = w.quantile([0.25, 0.75], interpolation="linear")
+iqr = q3-q1
+lo, hi = q1-1.5*iqr, q3+1.5*iqr
+flag = ~w.between(lo, hi)
+print("사분위수와 울타리", q1, q3, lo, hi)
+print(observed.loc[flag, ["order_id","route","wait"]].to_string(index=False))
+print("유지한 평균", round(w.mean(), 2))
+print("제외 가정 평균", round(w[~flag].mean(), 2))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+사분위수와 울타리 4.5 9.5 -3.0 17.0
+order_id route  wait
+     A06     앱  40.0
+유지한 평균 9.64
+제외 가정 평균 6.6
+```
+
+이 사례에서는 A06의 접수와 수령 시각을 대조해 실제로 40분이 걸렸다고 가정한다. 주분석에 포함하고, 제외해 보았을 때의 차이는 영향의 크기를 설명하는 보조 결과로만 사용한다. 장시간 지연을 조사하는 연구에서 가장 오래 걸린 주문을 기계적으로 지우면 연구하려는 현상이 사라진다.
+
+#### 대화형 실험 3 · 울타리의 IQR 배수
+
+상한 울타리가 40분과 일치하는 배수를 찾아보자. 계수는 표시 기준을 바꾸며 관측값은 바꾸지 않는다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">울타리의 IQR 배수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="0" max="7" step="0.1" value="1.5" oninput="let x=Number(this.value),v=9.5+5*x;this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;상한 울타리(분)  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>1.5</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">상한 울타리(분)  17</output></div>
+```
+
+### 4.5 추정하려는 값이 다른 경우의 대안
+
+극단적인 시간의 영향을 줄이기 위해 중앙값을 사용한다면 묻는 대상이 전형적인 주문으로 바뀐다. 상하위 일부를 제외한 절사평균과 경계값으로 바꾼 윈저화 평균도 원래 산술평균과 구별해야 한다. 특히 총대기시간에 비례해 보상하는 정책에서는 실제 장시간 주문이 직접 비용을 만든다. 자료의 질에 관한 판단과 비용에 관한 판단을 구분한다.
+
+### 4절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 4.1
+
+시간이 기록된 주문만으로 회원 매출을 추정하면 어떤 문제가 발생하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+금액이 알려진 S06까지 빠진다. 분석 항목이 시간일 때와 매출일 때 필요한 열을 구분하고 각각 11건과 12건을 사용한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 4.2
+
+매장 단말기에서만 기록 장애가 발생한다. 이것만으로 MAR을 확정할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+경로가 누락과 관계된다는 단서는 있다. 그러나 매장 안에서도 실제 대기시간이 긴 주문일수록 더 자주 빠지는지를 추가로 확인해야 한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 4.3
+
+관측 8건에 관측평균을 복사하여 3건을 채웠다. 새 표본분산은 원래의 몇 배인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+기존 편차제곱합은 변하지 않는다. 분모가 7에서 10으로 커지므로 7/10 = 0.7배이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 4.4
+
+40분 주문의 두 기록 중 한 행을 지우고 나머지 한 행을 유지하였다. 판단의 근거가 모순되는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+중복 여부는 사건 수의 문제이고 시간의 타당성은 측정값의 문제이다. 중복 전송을 확인하여 한 건으로 정리하고 시각 기록이 일치하면 실제 시간 40분은 보존한다.
+:::
+
+## 5절. 탐색적 데이터 분석
+
+### 5.1 하나의 평균에서 개별 주문으로 돌아가기
+
+탐색에서는 요약값을 계산한 뒤 그 값이 어떤 관측들로 구성되었는지 다시 확인한다. 표본이 작다면 모든 점을 표시할 수 있다. 집단별 평균을 막대 두 개로 나타내는 방식으로는 A06이 어떤 역할을 했는지 알아보기 어렵다.
+
+```python
+stats = d.groupby("route", sort=False).agg(
+    전체=("order_id","size"), 관측=("wait","count"),
+    평균=("wait","mean"), 중앙값=("wait","median"),
+    합계=("wait","sum"), 지연=("late","sum"))
+stats["지연율(%)"] = (100 * stats["지연"]/stats["관측"]).round(1)
+print(stats.to_string())
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+       전체  관측    평균  중앙값    합계  지연  지연율(%)
+route                                     
+앱       6   6  10.0  4.5  60.0   1    16.7
+매장      6   5   9.2  9.0  46.0   1    20.0
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="앱은 2~6분 다섯 건과 40분 한 건이고 매장은 7, 8, 9, 10, 12분이다. 평균 순서와 중앙값 순서가 다르다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjk0IiB2aWV3Qm94PSIwIDAgNzIwIDI5NCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjk0IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjM0IiB5PSI3MyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOSIgZmlsbD0iIzE2Mzc1MyI+7JWxPC90ZXh0Pjx0ZXh0IHg9IjM0IiB5PSI5NyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzE2Mzc1MyI+NuqxtDwvdGV4dD48cGF0aCBkPSJNODUgNzNINjgwIiBzdHJva2U9IiNiY2M5Y2QiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9IjExNC4wIiBjeT0iNzMiIHI9IjYiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxMjguNSIgY3k9IjczIiByPSI2IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTQzLjAiIGN5PSI3MyIgcj0iNiIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE1Ny41IiBjeT0iNzMiIHI9IjYiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxNzIuMCIgY3k9IjczIiByPSI2IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjY1LjAiIGN5PSI3MyIgcj0iNiIgZmlsbD0iIzk5M2IxOCIvPjxwYXRoIGQ9Ik0yMzAuMCA3M3YtMTMuNjQiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PHRleHQgeD0iMjMwLjAiIHk9IjUxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj7tj4nqt6AgMTA8L3RleHQ+PHBhdGggZD0iTTE1MC4yNSA3M3YyMS43IiBzdHJva2U9IiMwMDY3NWYiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjE1MC4yNSIgeT0iMTA4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMDA2NzVmIj7spJHslZnqsJIgNC41PC90ZXh0Pjx0ZXh0IHg9IjM0IiB5PSIxNzciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTkiIGZpbGw9IiMxNjM3NTMiPuunpOyepTwvdGV4dD48dGV4dCB4PSIzNCIgeT0iMjAxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMTYzNzUzIj416rG0PC90ZXh0PjxwYXRoIGQ9Ik04NSAxNzdINjgwIiBzdHJva2U9IiNiY2M5Y2QiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9IjE4Ni41IiBjeT0iMTc3IiByPSI2IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjAxLjAiIGN5PSIxNzciIHI9IjYiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyMTUuNSIgY3k9IjE3NyIgcj0iNiIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjIzMC4wIiBjeT0iMTc3IiByPSI2IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjU5LjAiIGN5PSIxNzciIHI9IjYiIGZpbGw9IiMwMDY3NWYiLz48cGF0aCBkPSJNMjE4LjM5OTk5OTk5OTk5OTk4IDE3N3YtMTMuNjQiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PHRleHQgeD0iMjE4LjM5OTk5OTk5OTk5OTk4IiB5PSIxNTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPu2Pieq3oCA5LjI8L3RleHQ+PHBhdGggZD0iTTIxNS41IDE3N3YyMS43IiBzdHJva2U9IiMwMDY3NWYiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjIxNS41IiB5PSIyMTIiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMwMDY3NWYiPuykkeyVmeqwkiA5PC90ZXh0Pjx0ZXh0IHg9Ijg1LjAiIHk9IjI0NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MDwvdGV4dD48dGV4dCB4PSIxNTcuNSIgeT0iMjQ2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj41PC90ZXh0Pjx0ZXh0IHg9IjIzMC4wIiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjEwPC90ZXh0Pjx0ZXh0IHg9IjMwMi41IiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjE1PC90ZXh0Pjx0ZXh0IHg9IjM3NS4wIiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjIwPC90ZXh0Pjx0ZXh0IHg9IjQ0Ny41IiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjI1PC90ZXh0Pjx0ZXh0IHg9IjUyMC4wIiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjMwPC90ZXh0Pjx0ZXh0IHg9IjU5Mi41IiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjM1PC90ZXh0Pjx0ZXh0IHg9IjY2NS4wIiB5PSIyNDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjQwPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMjgyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7rjIDquLDsi5zqsIQo67aEKSAgwrcgIOunpOyepSDrr7jquLDroZ0gMeqxtOydgCDsoJDsnLzroZwg7ZGc7Iuc7ZWY7KeAIOyViuyVmOuLpC48L3RleHQ+PC9zdmc+"></div><figcaption>그림 3-9　주문 경로에 따른 대기시간의 개별 관측값과 중심<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+첫째, 관측된 앱 주문 중 다섯 건은 매장의 가장 짧은 대기시간 7분보다 짧다. 둘째, 앱 주문 한 건이 40분으로 앱 총대기시간 60분의 3분의 2를 차지한다. 셋째, 앱의 중앙값은 4.5분으로 매장의 9분보다 낮지만 평균은 10분으로 매장의 9.2분보다 높다. 들어가는 이야기의 두 발언은 모두 관측자료와 일치한다.
+
+두 집단을 합친 평균은 다음과 같다.
+
+$$
+\bar y=\frac{6}{11}(10)+\frac{5}{11}(9.2)
+=\frac{106}{11}\approx9.64.
+$$
+
+두 평균을 같은 비중으로 평균한 9.6분과 다른 이유는 관측 주문 수가 6건과 5건이기 때문이다. 어느 수를 보고할지는 보고서의 대상이 시간 관측 주문인지, 원래 두 경로의 주문 구성인지에 달려 있다.
+
+#### 직접 그려 보기
+
+```python
+fig, ax = plt.subplots(figsize=(7, 2.4))
+for y, label, color in [(1, "앱", "#00675f"), (0, "매장", "#163753")]:
+    x = observed.loc[observed["route"].eq(label), "wait"].astype(float)
+    ax.scatter(x, [y]*len(x), color=color, s=36)
+    ax.plot(x.mean(), y+0.16, "D", color="#993b18",
+            label="Mean" if y == 1 else None)
+ax.set(yticks=[0,1], yticklabels=["Store","App"], xlabel="Wait (minutes)",
+       xlim=(0,43), ylim=(-0.3,1.55))
+ax.legend(loc="upper right")
+fig.tight_layout()
+plt.show()
+```
+
+점은 주문, 마름모는 집단 평균이다. 한글 글꼴이 설치되지 않은 실습 환경에서도 범주명이 보이도록 코드의 축 표시는 영문으로 두었다. 같은 시간에 주문이 여러 번 겹치면 세로 위치를 조금씩 분산시키거나 점의 크기로 도수를 표시한다. 대기시간을 나타내는 가로 위치는 바꾸지 않는다.
+
+### 5.2 한 관측값의 영향과 결론의 전환점
+
+앱의 마지막 대기시간을 $x$분이라 놓으면 나머지 다섯 건의 합은 20분이다. 매장의 관측 평균 9.2분과 같아지는 경계를 구하자.
+
+$$
+\bar y_A(x)=\frac{20+x}{6},\quad
+\bar y_A(x)=9.2\ \Longleftrightarrow\ x=35.2.
+$$
+
+현재 값 40분은 이 경계보다 4.8분 높다. 따라서 평균 차이는 $4.8/6=0.8$분이다. 이는 A06이 평균에 미치는 영향을 수치로 표현한 것이며, 35.2분이 주문의 정상 범위라는 의미는 아니다.
+
+#### 대화형 실험 4 · A06의 가정 대기시간(분)
+
+평균 차이가 0인 조건을 찾는다. 음수이면 앱의 평균 대기시간이 짧다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">A06의 가정 대기시간(분) <input style="display:block;width:100%;accent-color:#006b60" type="range" min="0" max="60" step="0.2" value="40" oninput="let x=Number(this.value),v=(x-35.2)/6;this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;앱 평균에서 매장 관측 평균을 뺀 값(분)  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>40</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">앱 평균에서 매장 관측 평균을 뺀 값(분)  0.8</output></div>
+```
+
+이번에는 40분을 그대로 두고 미기록 매장 주문 S06의 시간을 $u$분이라 하자. 매장 평균은 $(46+u)/6$이며 두 경로의 평균 차이는 다음과 같다.
+
+$$
+\bar y_A-\bar y_S=10-\frac{46+u}{6}=\frac{14-u}{6}.
+$$
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="미기록 시간을 14분으로 놓으면 매장 평균이 10분이 되어 앱과 같아진다. 그보다 길면 매장 평균이 더 커진다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzA5IiB2aWV3Qm94PSIwIDAgNzIwIDMwOSIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzA5IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9Ijg1IiB5PSIyNTgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjA8L3RleHQ+PHRleHQgeD0iMTgwIiB5PSIyNTgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjU8L3RleHQ+PHRleHQgeD0iMjc1IiB5PSIyNTgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjEwPC90ZXh0Pjx0ZXh0IHg9IjM3MCIgeT0iMjU4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj4xNTwvdGV4dD48dGV4dCB4PSI0NjUiIHk9IjI1OCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MjA8L3RleHQ+PHRleHQgeD0iNTYwIiB5PSIyNTgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjI1PC90ZXh0Pjx0ZXh0IHg9IjY1NSIgeT0iMjU4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj4zMDwvdGV4dD48cGF0aCBkPSJNODUgMjI2SDY1NSIgc3Ryb2tlPSIjZGNlOGViIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSI2NyIgeT0iMjMyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMTYzNzUzIj44PC90ZXh0PjxwYXRoIGQ9Ik04NSAxOTBINjU1IiBzdHJva2U9IiNkY2U4ZWIiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjY3IiB5PSIxOTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMxNjM3NTMiPjk8L3RleHQ+PHBhdGggZD0iTTg1IDE1NEg2NTUiIHN0cm9rZT0iI2RjZThlYiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+PHRleHQgeD0iNjciIHk9IjE2MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzE2Mzc1MyI+MTA8L3RleHQ+PHBhdGggZD0iTTg1IDExOEg2NTUiIHN0cm9rZT0iI2RjZThlYiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+PHRleHQgeD0iNjciIHk9IjEyNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzE2Mzc1MyI+MTE8L3RleHQ+PHBhdGggZD0iTTg1IDgySDY1NSIgc3Ryb2tlPSIjZGNlOGViIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSI2NyIgeT0iODgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMxNjM3NTMiPjEyPC90ZXh0PjxwYXRoIGQ9Ik04NSA0Nkg2NTUiIHN0cm9rZT0iI2RjZThlYiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+PHRleHQgeD0iNjciIHk9IjUyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMTYzNzUzIj4xMzwvdGV4dD48cGF0aCBkPSJNODUgMjM4TDY1NSA1OCIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiLz48cGF0aCBkPSJNODUgMTU0SDY1NSIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSIzNTEiIGN5PSIxNTQiIHI9IjciIGZpbGw9IiM5OTNiMTgiLz48dGV4dCB4PSIzNDgiIHk9IjEyMyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzk5M2IxOCI+MTTrtoTsl5DshJwg65GQIO2Pieq3oOydtCDqsJnri6Q8L3RleHQ+PHRleHQgeD0iNTUyIiB5PSIxNzciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuyVsSDtj4nqt6AgMTDrtoQ8L3RleHQ+PHRleHQgeD0iNTA1IiB5PSI2NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzAwNjc1ZiI+66ek7J6lIO2Pieq3oDwvdGV4dD48dGV4dCB4PSI5OCIgeT0iMjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPu2Pieq3oCDrjIDquLDsi5zqsIQo67aEKTwvdGV4dD48dGV4dCB4PSIzNjUiIHk9IjI5NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+66+46riw66GdIOunpOyepSDso7zrrLjsl5Ag6rCA7KCV7ZWcIOyLnOqwhCjrtoQpPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 3-10　미기록 주문 한 건이 매장 평균에 미치는 영향<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+#### 대화형 실험 5 · S06의 가정 대기시간(분)
+
+14분에서 시작해 가정한 시간이 1분 늘어날 때마다 평균 차이가 얼마나 달라지는지 확인한다. 시험값을 원자료에 저장하지 않는다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">S06의 가정 대기시간(분) <input style="display:block;width:100%;accent-color:#006b60" type="range" min="0" max="30" step="1" value="14" oninput="let x=Number(this.value),v=(14-x)/6;this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;앱 평균에서 매장 전체 평균을 뺀 값(분)  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>14</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">앱 평균에서 매장 전체 평균을 뺀 값(분)  0</output></div>
+```
+
+가로축 0~30분은 비교를 위한 가정 범위이다. 가능한 최댓값이 30분이라는 근거는 없다. 실제 주문을 복원하지 못한다면 순위가 바뀌는 경계와 그것이 업무상 현실적인지 토의한다.
+
+#### 무엇이 불확실해도 변하지 않는가?
+
+매장 관측값은 7, 8, 9, 10, 12분이다. 미기록값을 가장 작은 값 앞에 넣으면 중앙 두 값은 8과 9가 되고, 가장 큰 값 뒤에 넣으면 9와 10이 된다. 따라서 여섯 건의 매장 중앙값은 언제나 8.5~9.5분이다. 앱 중앙값 4.5분보다 크다는 순서는 미기록값 하나로 바뀌지 않는다.
+
+반면 지연 비율도 별도로 살펴야 한다. 미기록 주문이 10분 이하라면 매장 지연은 1/6, 10분을 넘으면 2/6이다. 앱 지연은 1/6이다. 관측된 주문에서의 비교와 원래 12건에 대한 가능한 범위를 함께 제시하면 자료의 한계가 분명해진다.
+
+### 5.3 두 변수의 관계에서 자료생성과정 확인하기
+
+주문 금액이 큰 주문이 더 오래 걸리는지 알아보려면 두 변수의 산점도를 그린다. 그런데 가상 자료에서는 앱의 금액이 10~60천 원이고 매장의 금액은 70~120천 원으로 범위가 겹치지 않는다. 같은 주문액에서 두 경로를 직접 비교할 수 있는 자료가 없다. 회귀식을 계산할 수 있더라도 공통 범위 밖의 비교는 함수 형태에 민감할 수 있다.
+
+```python
+print(d.groupby("route", sort=False)["amount_k"].agg(["min","max"]))
+fig, ax = plt.subplots(figsize=(6.4, 3))
+for group, name, marker, color in [("앱","App","o","#00675f"),
+                                    ("매장","Store","s","#163753")]:
+    g = observed[observed["route"].eq(group)]
+    ax.scatter(g["amount_k"], g["wait"].astype(float),
+               marker=marker, color=color, label=name)
+ax.set(xlabel="Order amount (1,000 KRW)", ylabel="Wait (minutes)")
+ax.legend()
+fig.tight_layout()
+plt.show()
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+       min  max
+route          
+앱       10   60
+매장      70  120
+```
+
+```{=html}
+<figure class="method"><div class="plot"><img alt="앱의 주문금액은 10~60천 원, 매장은 시간 관측 주문 기준 70~110천 원이다." src="data:image/png;base64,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8qvQhdTy5cs1ZcoUHTx4UIZhqG7duurTp4+qVaum4OBgXbp0SefOndMPP/ygxMREbdiwQbGxsRo0aJAmTJigmjVrFuq8d955pwzDUFZWlo4cOaIZM2YoOjpa77zzjkaOHFnYt+Mgv4fN8pupAgAAAFB+FKqQatOmjXbv3q3Q0FC98847euCBB1StWrV8463PJC1ZskSffvqpPv74Y82fP18PPvhgoRP38vJSkyZNNG/ePJ04cUJPPfWUevTooZo1a9pmndLT01WpUiW7/ayzVTc6MwYAAACg/CpUs4l69eppx44dSkhI0KhRo65ZREmSh4eHQkND9e677+r48eP6+9//7tJb67p27arMzExt375dktSwYUNJsrVDv5J1zBoDAAAAAM4q1IzUihUrCn1CX19fPf3004XePy+//fabpP+tMRUaGqply5Zp06ZNatu2rV3sxo0b5eHhoU6dOrk0BwAAAADlR6lpf/79998rKyvLYXzv3r364IMP5Ofnp7vuukuSFBMTI39/f82aNUunTp2yxSYkJGjjxo3q2bOnKleuXGy5AwAAAChbXNL+/PLly0pPT1dISIg8PDxs4+vXr9d//vMfeXt767HHHlPjxo0LfY65c+fq448/1l133aV69erJw8NDhw8f1vr162UYhubNm6fg4GBJf3bymz59ukaPHq3WrVsrJiZG6enpWrx4sUJCQjRjxowbfs8AAAAAyi+XFFLjx4/XwoUL9fvvv6tChQqSpPfff1+PPfaYDMOwvf7uu+/UqFGjQp2jX79+OnfunL7++mtt2rRJWVlZql69umJiYvTUU0+pXbt2dvGjRo1SlSpVNG3aNM2ZM0c+Pj7q3r27pk6dqvr169/YGwYAAABQrpkMa6VzA5o0aaLbbrtNcXFxtrG6devKZDJp0aJFOnnypAYPHqyHHnpIH3zwwY2ezq2s7c/za48OAAAAoPQo7Od7l8xI/fbbb+revbvt9f79+/XLL79o5syZ6ty5syTps88+U0JCgitOBwAAAABu5ZJmEzk5OTKb/3eoLVu2yGQy6Z577rGN1alTx9ZdDwAAAABKM5cUUvXq1dN3331ne/1///d/qlGjhl1ziZMnT7IILgAAAIAywSWFVP/+/ZWQkKAHH3xQQ4YMUUJCggYMGGAXs2/fPt16662uOB0AAAAAuJXLuvbt3LlTn332mQzD0N13360JEybYth88eFA7duzQxIkTXXE6AAAAAHArlxRSvr6++uyzz5SWliaz2ayAgAC77VWqVNHu3btVr149V5wOAAAAANzKJYWUVX7PQFWuXFmVK1d25akAAAAAwG1cWkht375dn3zyiQ4fPqyLFy9q48aNkqTjx4/r22+/VVRUlCpVquTKUwIAAABAsXNZIfXEE09ozpw5sq7vazKZbNtMJpMGDBigadOmafz48a46JQAAAAC4hUu69s2aNUuzZ89W3759tX//fr344ot22+vUqaNOnTopLi7OFacDAAAAALdyyYzU3Llz1bJlSy1btkwmk0leXl4OMY0bN9aaNWtccToAAAAAcCuXzEglJyera9eudrfzXa1SpUo6c+aMK04HAAAAAG7lkkLK399f586du2bM0aNHFRIS4orTAQAAAIBbuaSQ6tSpk1avXq20tLQ8t//yyy9as2aNwsPDXXE6AAAAAHArlxRSL774os6ePavw8HB9/vnnysjIkCT9/vvviouLU2RkpHJycvTcc8+54nQAAAAA4FYuaTbRsWNHffzxxxoxYoSio6MlSYZhqGbNmpIkHx8fLVy4UC1btnTF6QAAAADArVy2jtRDDz2kLl26aOHChfruu+907tw5BQQEqG3btho6dKhuvvlmV50KAAAAANzKZYWUJFWtWlWxsbGuPCQAAAAAlDgueUaqa9euWrhw4TVjPv74Y3Xt2tUVpwMAAAAAt3JJIRUfH69jx45dM+b48eNKSEhwxekAAAAAwK1cUkgVxNmzZ+Xt7V1cpwMAAACAIlPoZ6SuvpUvKSkpz9v7LBaLUlJStGDBAjVu3LiwpwMAAACAEqPQhdSwYcNkMpkkSSaTSStXrtTKlSvzjDUMQ97e3po4cWJhTwcAAAAAJUahC6kPP/xQ0p9F0vDhw9W7d2/16tXLIc5sNqtSpUrq0KGDQkJCCp8pAAAAAJQQhS6khg4davtzQkKC+vTpo549e7okKQAAAAAoyVyyjpR1dgoAAAAAygOXFFI///xzgWPr1KnjilMCAAAAgNu4pJCqV6+erfHE9eTm5rrilAAAAADgNi4ppCZMmJBnIZWenq5du3YpISFB9913n9q2beuK0wEAAACAW7mkkJo0adI1t8fFxWngwIF6+eWXXXE6AAAAAHArc3GcpHfv3urWrZteeOGF4jgdAAAAABSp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m266yThz5ozDto0bNxonTpwwDMMwhg4dakgyDh486NTxMzMzjVq1ahl+fn7GoUOHbOMHDx40/Pz8jNatW9vFnzp1yvD39zeqV69unDx50ja+ZcsWw2QyGX369LGL37dvn2E2m41mzZoZGRkZtvEFCxYYkoynn366QHlOnDjRkGSsW7fONrZ161YjMDDQCAgIMBISEuzit2zZYkgynn/+ebvxy5cvG61atTIkGfPmzbON/+1vfzMkGUuXLrWLP3r0qCHJ6NWrlyHJ2L9/v932uLg4Q5Lx1FNP2Y2vWbPGkGQsWrSoQO8PAJiRAoACWLdundatW6emTZtq/vz58vX1tdveuHFjLV++XJL0zDPPKDs727Zt2LBhMplMSk5O1iuvvKIGDRrI09NT8+fPlyRlZ2dr4sSJqlOnjnx9fdWyZUstW7bsmvl89NFH6tSpkwICAlShQgWFhoZqw4YNDnEREREymUzKyMjQ+PHjVatWLXl4eFz3uau1a9dqwIABatCggXx8fBQcHKzo6Ght27bNIdb6LNf8+fO1YsUKtWrVSr6+vmrYsKE++OADSX/eihUbG6tatWrJx8dHYWFh+v777/M89+LFi9WhQwf5+/srMDBQ4eHhWrduXZ7vLb9b7+rVq6eIiIg8vxeXL1/Ws88+qxo1asjHx0cdO3bU119/bYs7duyYTCaTjh8/ruPHj9vdana971tubq4WL16s8PBwVapUyWF7ZGSkatasec1jXM8XX3yhEydOaPDgwbrtttts440bN9bAgQO1a9cuu1v8li9froyMDI0bN05Vq1a1jUdERCgqKkqrVq3S6dOnbeMLFiyQxWLRX//6V/n5+dnGhwwZokaNGmnhwoXKyclxOu/Nmzfr3nvvldls1hdffKGwsLAC7eft7a3+/ftLknbt2mUbDw8Pl/Tn7NOVrK9ffPHFa2637m919913q0KFCvroo48K+pYAlHMUUgBQAAsXLpQkPf3007rpppvyjGnfvr1CQ0N14sQJbd682WH7E088oXfffVddunTRmDFjVK1aNUnS0KFDNWXKFAUFBWns2LFq1aqVhg4daivMrvbkk09qyJAhOnfunIYOHarBgwfryJEjio6O1pIlS/Lc54EHHtDKlSvVq1cvjRw5UoGBgdd8v1OmTNGePXt011136amnnlLv3r31zTffKCIiQl9++WWe+6xYsULDhg1T8+bNNWLECKWlpenRRx/VqlWr9MADD2jNmjXq27ev7r//fm3dulX333+/wwfyV155RQMHDlRKSooee+wxDRkyRAcOHFD37t1tRdmNeuihhxQXF6e+ffvq4Ycf1q5du3T33XcrJSVFklSxYkVNnDhRQUFBCgoKst1mNnHixOs+M7V7926lpaWpffv2Lsk1L1u3bpX0Z1F2taioKLuYgsTn5ubaFcjXio+MjNSZM2d04MABp3Jev369unfvLl9fX23evLnQ358r/9/r1KmTPD098yyUatasqfbt26tJkyZ5bjeZTAoNDbUb9/T0VJs2bbR169ZCFYoAyiF3T4kBQGlQt25dQ5Jx5MiRa8a99NJLhiRj0qRJtjHrLVy33HKL8fvvv9vFf/7554Yko2vXrkZ2drZtPD4+3pDkcGvf6tWrDUnGkCFD7OLPnj1rNGjQwKhUqZLd7Vjh4eGGJKN9+/bGH3/8UeD3+9NPPzmMnTx50qhVq5YRERFhN269BdHb29vYs2ePbXz37t2GJCMoKMjo0qWLcenSJdu2cePGGZKM5cuX28YOHTpkmM1mo0GDBsbZs2dt4z///LMREhJi+Pn5GadPn7Z7b/ndele3bl0jPDzcbsz6vQgPD7f7Hn300UeGJOOVV15xOIazt/a9/fbbhiTj008/vW5sYW/t69u3ryHJ2Llzp8O2HTt2GJKMMWPG2MbatGljSMrzVsNPP/3UkGTMmDHDNhYSEmIEBATkee433njDkGSsWLHiunlab+0bPXq04eXlZVSvXt3hNrsrXevWvpYtW+Z522z79u0Nk8lkd100bNjQePjhhw3DMIzHHnvMqFGjhm3bH3/8YXh4eBhNmzbNM4fx48fn+70FgKsxIwUABXDy5ElJuu5tWdbt1vgrxcbG2mahrBYtWiRJmjhxojw9PW3j4eHhuueeexyOMXv2bN100016++237eKDg4P19NNP6+zZs9q0aZPDfhMnTlSFChWumfuV6tev7zBWtWpVPfDAA/rqq6+UlZXlsH3w4MFq3ry57XXLli3VsGFDpaWl6ZVXXpGPj49t24MPPihJ2r9/v21syZIlslgsevHFFxUcHGwbr127tsaOHauLFy9qxYoVBX4P+XnllVfsblnr37+/PD09XdJ18cSJE5Jkdwudq6Wnp0tSnrOK1jFrN7rCxuc3Y5lX/PW8++67ysrK0pIlS3THHXdcN/7LL7/UpEmTNGnSJD355JNq0qSJkpKSdN9996lv3752seHh4TIMwzaL9ttvvyk5Odk223TXXXfp119/VXJysiTpq6++Um5ubr63FVr//7T+PQLAtXhePwQA4AqtW7d2GNu7d69MJpM6dOjgsK1z584Ozz1t375dQUFBevPNNx3if/zxR0nS4cOH1aNHj+ue+1rOnz+vqVOnatWqVTp69KhDJ7MzZ87o5ptvthu7soiyql69upKTkx22Va9eXZL066+/2sb27t0rSQ63XEn/e55lz549Tr2PvLRo0cLutYeHh6pVq6bz58/f8LGtLbqvLATLu8jISG3atEkjR45UfHy87e8+P1999ZW++uoruzHrs1weHh5242FhYZo2bZoSExPVu3dv22181mvI+t/ExEQ1bNgw3+ejrKx/b2fOnHHyXQIojyikAKAAqlWrpuPHjyslJUW33HJLvnHWwuDqmScp71mK9PR0BQUFycvLq0Dx586dU05OjiZPnpxvDhkZGQU6Vn4yMzMVFham/fv366677lK3bt0UFBQks9ms+Ph4JSQkKDMz02G/gIAAhzHrB9+rt1nHr2zKYZ05yet7Zx2zxtyIvGZbPD09lZube8PHtjYhKcoW2tb88/peWMesbb2vjr+6AUZ+8fl9n/OKv57Y2Fh16NBBr776qiIjIxUfH68qVarkG//8889r6tSpslgs+umnn/Tiiy/q008/1XPPPeewvMBdd90ls9lsK5ASExMVHByspk2bSvqz6UitWrWUmJio4cOH22au8puRsrZXv7qZDADkhVv7AKAArDNG1+valpCQYBd/pavXFJL+/NCalpaW561yeS1+GhAQoIYNG8owjHy/Jk6cWKBz52flypXat2+f/v73vysxMVFvvfWWpkyZokmTJqlJkyYFPo6zrB/487ot0jp2ZRFkNpvzbQrgioKrMKwFwpWLx7paw4YNJUlHjhxx2GYds8YUNv6PP/5QampqgeIL4u9//7tiY2N14MABRUVFFej7Yzab1bBhQy1ZskQtW7bUzJkz9e2339rFBAUFqUWLFkpKSlJ6eroSEhLUuXNnu+s9NDTUVvxv375djRo1yndWzLpG1rUKPQCwopACgAIYPHiwJOmf//xnvh/et2/frq1bt6pWrVrq2rVrgY7bvHlzGYahb775xmHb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"></div><figcaption>실습 결과 · 가로축은 주문액(천 원), 세로축은 대기시간(분)이다. 원은 앱, 사각형은 매장 주문이다.</figcaption></figure>
+```
+
+금액은 조리 난이도와 같지 않다. 후속 조사에서 품목 수, 조리 유형, 시간대와 대기열 길이를 기록하면 경로별 차이를 더 구체적으로 검토할 수 있다. 지금 자료만으로 ‘앱으로 바꾸면 빨라진다’고 해석할 수는 없다.
+
+### 5.4 실제 자료 실습 · 물가 변동을 비교할 때의 함정
+
+제1부 1장에서는 물가 지수의 전월비와 전년 동월비를 구별하였다. 여기서는 같은 미국 노동통계국(BLS) 발표표를 긴 형식으로 바꾸고, 그래프로 그리기 전에 기간과 단위를 점검한다.
+
+[2026년 12월 10일 소비자물가 발표 원문](https://www.bls.gov/news.release/archives/cpi_12102026.htm)의 Table A에서 All items, Food, Energy 행을 확인한다. 2026년 5~11월은 계절조정 전월 대비 증감률이다. 오른쪽 끝의 12개월 변화율은 계절조정하지 않은 전년 동월비이며 아래 월별 자료에 포함하지 않는다. 원표의 소수 첫째 자리까지 공표된 수치를 사용하였다.
+
+|계열(%)|5월|6월|7월|8월|9월|10월|11월|12개월 변화율(%)|
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+|전체|0.5|−0.4|0.1|0.4|0.6|0.4|−0.1|3.7|
+|식품|0.2|0.2|0.1|0.1|0.0|0.5|0.5|3.4|
+|에너지|3.9|−5.7|−1.5|2.1|5.2|0.7|−4.6|13.9|
+
+```python
+months = [f"2026-{m:02}" for m in range(5, 12)]
+wide = pd.DataFrame([
+    ["전체", 0.5,-0.4, 0.1,0.4,0.6,0.4,-0.1, 3.7],
+    ["식품", 0.2, 0.2, 0.1,0.1,0.0,0.5, 0.5, 3.4],
+    ["에너지",3.9,-5.7,-1.5,2.1,5.2,0.7,-4.6,13.9]],
+    columns=["series", *months, "year_change"])
+long = wide.melt(id_vars="series", value_vars=months,
+                 var_name="month", value_name="pct")
+long["month"] = pd.to_datetime(long["month"], format="%Y-%m")
+long = long.sort_values(["series","month"])
+assert len(long) == 21 and not long.duplicated(["series","month"]).any()
+assert long.groupby("series")["pct"].count().eq(7).all()
+print(long.groupby("series")["pct"].agg(["min","max","median"]).round(2))
+energy = long.loc[long["series"].eq("에너지"), "pct"]
+print("에너지 4월 대비 11월", f"{((1+energy/100).prod()-1):.2%}")
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+        min  max  median
+series                  
+식품      0.0  0.5     0.2
+에너지    -5.7  5.2     0.7
+전체     -0.4  0.6     0.4
+에너지 4월 대비 11월 -0.42%
+```
+
+`value_vars`에 허용한 일곱 달만 명시하였다. 숫자형 열을 모두 선택했다면 연간 변화율까지 여덟 번째 달처럼 들어갔을 것이다. 변환 결과의 키는 계열과 월의 조합이며 한 행은 개인이나 가구가 아니라 한 계열의 한 달 변화율이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="0선을 기준으로 5월부터 3.9, −5.7, −1.5, 2.1, 5.2, 0.7, −4.6퍼센트이다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzMxIiB2aWV3Qm94PSIwIDAgNzIwIDMzMSIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzMxIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik05MyAxNTZ2LTc4LjAiIHN0cm9rZT0iIzAwNjc1ZiIgc3Ryb2tlLXdpZHRoPSI1MCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjkzIiB5PSI2OC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4rMy45PC90ZXh0Pjx0ZXh0IHg9IjkzIiB5PSIzMTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjXsm5Q8L3RleHQ+PHBhdGggZD0iTTE4MyAxNTZ2MTE0LjAiIHN0cm9rZT0iIzk5M2IxOCIgc3Ryb2tlLXdpZHRoPSI1MCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjE4MyIgeT0iMjkxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPi01Ljc8L3RleHQ+PHRleHQgeD0iMTgzIiB5PSIzMTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjbsm5Q8L3RleHQ+PHBhdGggZD0iTTI3MyAxNTZ2MzAuMCIgc3Ryb2tlPSIjOTkzYjE4IiBzdHJva2Utd2lkdGg9IjUwIiBmaWxsPSJub25lIi8+PHRleHQgeD0iMjczIiB5PSIyMDcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+LTEuNTwvdGV4dD48dGV4dCB4PSIyNzMiIHk9IjMxNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+N+yblDwvdGV4dD48cGF0aCBkPSJNMzYzIDE1NnYtNDIuMCIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjUwIiBmaWxsPSJub25lIi8+PHRleHQgeD0iMzYzIiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+KzIuMTwvdGV4dD48dGV4dCB4PSIzNjMiIHk9IjMxNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+OOyblDwvdGV4dD48cGF0aCBkPSJNNDUzIDE1NnYtMTA0LjAiIHN0cm9rZT0iIzAwNjc1ZiIgc3Ryb2tlLXdpZHRoPSI1MCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjQ1MyIgeT0iNDIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+KzUuMjwvdGV4dD48dGV4dCB4PSI0NTMiIHk9IjMxNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+OeyblDwvdGV4dD48cGF0aCBkPSJNNTQzIDE1NnYtMTQuMCIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjUwIiBmaWxsPSJub25lIi8+PHRleHQgeD0iNTQzIiB5PSIxMzIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+KzAuNzwvdGV4dD48dGV4dCB4PSI1NDMiIHk9IjMxNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MTDsm5Q8L3RleHQ+PHBhdGggZD0iTTYzMyAxNTZ2OTIuMCIgc3Ryb2tlPSIjOTkzYjE4IiBzdHJva2Utd2lkdGg9IjUwIiBmaWxsPSJub25lIi8+PHRleHQgeD0iNjMzIiB5PSIyNjkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+LTQuNjwvdGV4dD48dGV4dCB4PSI2MzMiIHk9IjMxNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MTHsm5Q8L3RleHQ+PHBhdGggZD0iTTQxIDE1Nkg2OTAiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PHRleHQgeD0iMTI3IiB5PSIyMiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7KCE7JuUIOuMgOu5hCDspp3qsJDrpaAoJSk8L3RleHQ+PHRleHQgeD0iMjIiIHk9IjE2MiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MDwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-11　미국 에너지 소비자물가지수의 월별 변화율, 2026년 5~11월<small>미국 노동통계국, 2026년 11월 소비자물가 발표표 A로 작성</small></figcaption></figure>
+```
+
+가장 크게 하락한 달은 6월이며 상승 폭이 가장 큰 달은 9월이다. 두 달의 변화율 차이는 10.9%포인트이다. 이는 6월부터 9월 사이 지수의 누적 상승률이 아니다. 6월 말의 지수와 9월 말의 지수를 비교하려면 7월, 8월, 9월의 변화 배수를 곱해야 한다.
+
+```python
+s = long.loc[long["series"].eq("에너지")].set_index("month")["pct"]
+print("6월 대비 9월", f"{(1+s.loc['2026-07':'2026-09']/100).prod()-1:.2%}")
+fig, ax = plt.subplots(figsize=(7, 2.8))
+ax.bar(s.index.strftime("%Y-%m"), s,
+       color=np.where(s.ge(0), "#00675f", "#993b18"))
+ax.axhline(0, color="#163753", linewidth=1)
+ax.set_ylabel("Monthly change (%)")
+ax.tick_params(axis="x", labelrotation=30)
+fig.tight_layout()
+plt.show()
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+6월 대비 9월 5.80%
+```
+
+공표된 반올림 수치를 연결한 근삿값이다. 이 일곱 달에 에너지의 범위가 컸다는 진술은 가능하지만, 이 자료만으로 장기 변동성이나 계절성을 단정할 수는 없다.
+
+### 5절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 5.1
+
+앱의 40분 주문을 뺀 평균과 중앙값을 구하라. 원래 평균과 비교해 무엇을 알 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+2, 3, 4, 5, 6의 평균과 중앙값은 모두 4분이다. 평균은 10분에서 4분으로 변하지만 중앙값은 4.5분에서 4분으로 변한다. 실제 지연을 제외할 근거가 생긴 것은 아니다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 5.2
+
+미기록 매장 주문이 20분이었다면 어느 경로의 평균이 더 큰가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+매장 총시간은 46 + 20 = 66분이고 평균은 11분이다. 앱 평균 10분보다 매장이 1분 길다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 5.3
+
+관측된 매장 지연 비율과 미기록까지 고려한 범위를 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+관측자료에서는 1/5 = 20%이다. 전체 여섯 건을 기준으로 미기록이 정상이라면 16.7%, 지연이라면 33.3%이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 5.4
+
+실제 물가 자료에서 12개월 변화율까지 월로 처리하여 24행이 생겼다. 어떤 검사를 추가할 것인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+행 수가 3 × 7인지, 계열별 월이 5월부터 11월까지 각각 한 번인지 확인한다. 월 이름을 날짜로 변환할 때 실패를 무시하지 않는다. 비교 기간과 계절조정 여부를 메타데이터로 보존한다.
+:::
+
+## 6절. 데이터 시각화와 분석 방향 설정
+
+### 6.1 읽는 사람이 수행할 비교를 정한다
+
+시각화란 비교하려는 수량이나 관계를 위치, 길이, 면적, 모양 등의 시각적 속성에 대응시키는 일이다. 두 경로의 가장 긴 대기를 비교하려면 각 점의 위치가 필요하다. 반면 경로별 지연 비율을 전달하려면 공통 기준선에서 막대 길이를 비교하고 분자와 분모를 함께 쓰는 편이 좋다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="분포는 점그림과 히스토그램, 집단 차이는 집단별 분포, 관계는 산점도, 시간 변화는 시간 순서로 살핀다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzAzIiB2aWV3Qm94PSIwIDAgNzIwIDMwMyIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzAzIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjQiIHk9IjAiIHdpZHRoPSIxNDQiIGhlaWdodD0iNTgiIGZpbGw9IiMxNjM3NTMiIHJ4PSI3Ii8+PHRleHQgeD0iNzYuMCIgeT0iMzUuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuu2hO2PrDwvdGV4dD48dGV4dCB4PSIyOTYiIHk9IjM2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7quLQg6rys66as6rCAIOyeiOuKlOqwgD88L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDIyLDI5KSByb3RhdGUoMC4wKSI+PHBhdGggZD0iTTAgMEgyNS4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTMzLjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjxyZWN0IHg9IjQ2MiIgeT0iMCIgd2lkdGg9IjI1MCIgaGVpZ2h0PSI1OCIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSI1ODcuMCIgeT0iMzUuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuygkOq3uOumvMK37Z6I7Iqk7Yag6re4656oPC90ZXh0PjxyZWN0IHg9IjQiIHk9Ijc1IiB3aWR0aD0iMTQ0IiBoZWlnaHQ9IjU4IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9Ijc2LjAiIHk9IjExMC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7KeR64uoIOu5hOq1kDwvdGV4dD48dGV4dCB4PSIyOTYiIHk9IjExMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+6rWs7ISx7J2064KYIOyCsO2PrOqwgCDri6TrpbjqsIA/PC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQyMiwxMDQpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDI1LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMzMuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHJlY3QgeD0iNDYyIiB5PSI3NSIgd2lkdGg9IjI1MCIgaGVpZ2h0PSI1OCIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSI1ODcuMCIgeT0iMTEwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7sp5Hri6jrs4Qg7KCQ6re466a8wrfsg4HsnpDqt7jrprw8L3RleHQ+PHJlY3QgeD0iNCIgeT0iMTUwIiB3aWR0aD0iMTQ0IiBoZWlnaHQ9IjU4IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9Ijc2LjAiIHk9IjE4NS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+65GQIOuzgOyImDwvdGV4dD48dGV4dCB4PSIyOTYiIHk9IjE4NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+6rSA6rOE6rCAIOyngeyEoOyXkCDqsIDquYzsmrTqsIA/PC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQyMiwxNzkpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDI1LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMzMuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHJlY3QgeD0iNDYyIiB5PSIxNTAiIHdpZHRoPSIyNTAiIGhlaWdodD0iNTgiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iNTg3LjAiIHk9IjE4NS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7IKw7KCQ64+Ewrftj4ntmZzshKA8L3RleHQ+PHJlY3QgeD0iNCIgeT0iMjI1IiB3aWR0aD0iMTQ0IiBoZWlnaHQ9IjU4IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9Ijc2LjAiIHk9IjI2MC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7Iuc6rCEPC90ZXh0Pjx0ZXh0IHg9IjI5NiIgeT0iMjYxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7rs4DtmZTqsIAg7Ja47KCcIOyLnOyekeuQmOyXiOuKlOqwgD88L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDIyLDI1NCkgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBIMjUuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik0zMy4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSI0NjIiIHk9IjIyNSIgd2lkdGg9IjI1MCIgaGVpZ2h0PSI1OCIgZmlsbD0iIzAwNjc1ZiIgcng9IjciLz48dGV4dCB4PSI1ODcuMCIgeT0iMjYwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7si5zqs4Tsl7Trj4TCt+ymneqwkCDrp4nrjIDqt7jrnpjtlIQ8L3RleHQ+PC9zdmc+"></div><figcaption>그림 3-12　연구 질문에 따른 그래프의 선택<small>권세혁의 기존 강의 개념을 주문 사례로 재구성</small></figcaption></figure>
+```
+
+그래프를 그리기 전에 독자가 그림을 보고 완성할 문장을 먼저 적어 본다. ‘누가 더 빠른가?’라는 문장을 ‘관측한 주문의 절반이 수령을 마치는 시간은 어느 경로가 짧은가?’로 바꾸면 중앙값을 표시한 그림이 필요하다. 다만 표본의 절반이 실제로 완료된 최초 시각과 짝수 개 자료에서 두 중앙 관측값을 평균한 표본중앙값은 다를 수 있다. 이 장에서 앱의 세 번째 주문까지 완료되는 시간은 4분이고 통상적인 표본중앙값은 4.5분이다.
+
+### 6.2 축과 분모가 인상을 바꾸는 방식
+
+평균 대기시간 10분과 9.2분을 막대로 표시한다고 하자. 기준선을 9분부터 시작하면 그려진 길이는 각각 1분과 0.2분으로 다섯 배가 된다. 실제 평균의 비는 $10/9.2\approx1.087$이다. 절대 크기를 막대 길이로 비교할 때는 0을 기준으로 삼는다. 좁은 범위의 차이를 강조하려면 점그림을 사용하고 축의 범위와 차이를 직접 표시할 수 있다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="9분을 기준으로 한 막대는 길이 비가 5이고 0분 기준의 막대는 약 1.09이다. 두 그림의 수치 차이는 0.8분으로 같다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjgwIiB2aWV3Qm94PSIwIDAgNzIwIDI4MCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjgwIiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjE3MyIgeT0iMjgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IiMxNjM3NTMiPuyLnOyekeygkCA567aEPC90ZXh0Pjx0ZXh0IHg9IjM5IiB5PSI5MyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+7JWxPC90ZXh0PjxwYXRoIGQ9Ik03MCA4N2gyMjAuMCIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjM2IiBmaWxsPSJub25lIi8+PHRleHQgeD0iMjk3LjAiIHk9IjkzIiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPjEwPC90ZXh0Pjx0ZXh0IHg9IjM5IiB5PSIxNjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPuunpOyepTwvdGV4dD48cGF0aCBkPSJNNzAgMTU4aDQzLjk5OTk5OTk5OTk5OTg0NCIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjM2IiBmaWxsPSJub25lIi8+PHRleHQgeD0iMTIwLjk5OTk5OTk5OTk5OTg0IiB5PSIxNjQiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+OS4yPC90ZXh0PjxwYXRoIGQ9Ik03MCA1NFYxOTMiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PHRleHQgeD0iMTczIiB5PSIyMjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiM5OTNiMTgiPuq4uOydtOydmCDruYQgIDUgOiAxPC90ZXh0Pjx0ZXh0IHg9IjUzMyIgeT0iMjgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IiMxNjM3NTMiPuyLnOyekeygkCAw67aEPC90ZXh0Pjx0ZXh0IHg9IjM5OSIgeT0iOTMiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPuyVsTwvdGV4dD48cGF0aCBkPSJNNDMwIDg3aDIyMC4wIiBzdHJva2U9IiMxNjM3NTMiIHN0cm9rZS13aWR0aD0iMzYiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSI2NTcuMCIgeT0iOTMiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+MTA8L3RleHQ+PHRleHQgeD0iMzk5IiB5PSIxNjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPuunpOyepTwvdGV4dD48cGF0aCBkPSJNNDMwIDE1OGgyMDIuMzk5OTk5OTk5OTk5OTgiIHN0cm9rZT0iIzAwNjc1ZiIgc3Ryb2tlLXdpZHRoPSIzNiIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjYzOS40IiB5PSIxNjQiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxNiIgZmlsbD0iIzE2Mzc1MyI+OS4yPC90ZXh0PjxwYXRoIGQ9Ik00MzAgNTRWMTkzIiBzdHJva2U9IiMxNjM3NTMiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjUzMyIgeT0iMjI1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjOTkzYjE4Ij7quLjsnbTsnZgg67mEICDslb0gMS4wOSA6IDE8L3RleHQ+PHRleHQgeD0iMzYwIiB5PSIyNzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuuRkCDqt7jrprwg66qo65GQIO2Pieq3oCDssKjsnbTripQgMC4467aE7J2064ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-13　같은 두 평균을 그린 막대의 시작점 비교<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+시간에 따른 변화율은 양수와 음수를 모두 포함할 수 있으므로 그림 3-11에서 0선이 증가와 감소를 나눈다. 한편 두 선의 기울기를 비교할 때는 각 그림의 시간 간격과 세로축 단위를 맞춘다. 기간이 불규칙한 자료를 같은 간격의 범주로 놓으면 실제로 변화가 일어난 속도가 왜곡될 수 있다.
+
+#### 그림을 제출하기 전의 질문
+
+|점검 내용|이 장의 적용|
+|:---|:---|
+|관측 단위가 명확한가?|주문 수 12건, 고유 회원 수 6명을 구분한다.|
+|그림에서 제외된 관측을 밝혔는가?|매장 미기록 1건을 캡션에 표시한다.|
+|위치와 길이가 수량의 관계를 반영하는가?|같은 분 단위와 같은 축을 사용한다.|
+|표시한 수치의 의미를 알 수 있는가?|평균과 중앙값을 구별하고 지연을 10분 초과로 명시한다.|
+|결론이 자료가 허용하는 범위에 있는가?|한 매장의 하루 관측 결과라는 점을 밝힌다.|
+
+### 6.3 탐색 결과를 후속 연구로 바꾸기
+
+탐색에서 얻은 가장 흥미로운 결과는 경로 간 평균 차이 0.8분보다 앱 주문의 짧은 시간대 집중과 한 건의 긴 지연이 공존한다는 사실일 수 있다. 서비스 개선을 목적으로 한다면 ‘10분 초과 지연이 경로에 따라 다른가?’를 후속 연구의 주된 질문으로 정할 수 있다. 이때 10분은 고객에게 공지한 운영 기준인지, 자료를 살핀 뒤 선택한 기준인지 밝혀야 한다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="기존 자료에서 현상을 발견하고 분석계획을 먼저 확정한 뒤 새 기간의 주문으로 지연 비율을 비교한다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjg4IiB2aWV3Qm94PSIwIDAgNzIwIDI4OCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjg4IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjgiIHk9IjYiIHdpZHRoPSIyMTIiIGhlaWdodD0iNzUiIGZpbGw9IiMxNjM3NTMiIHJ4PSI3Ii8+PHRleHQgeD0iMTE0LjAiIHk9IjM3LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7tg5Dsg4kg7J6Q66OMPC90ZXh0Pjx0ZXh0IHg9IjExNC4wIiB5PSI2My41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+6rSA7Lih65CcIO2YhOyDgTwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMjMsNDIpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDE5LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMjcuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHJlY3QgeD0iMjUzIiB5PSI2IiB3aWR0aD0iMjEyIiBoZWlnaHQ9Ijc1IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjM1OS4wIiB5PSIzNy41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+67aE7ISd6rOE7ZqNPC90ZXh0Pjx0ZXh0IHg9IjM1OS4wIiB5PSI2My41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+7IOIIOyekOujjOulvCDrs7TquLAg7KCEPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2OCw0Mikgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBIMTkuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik0yNy4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48cmVjdCB4PSI0OTgiIHk9IjYiIHdpZHRoPSIyMTIiIGhlaWdodD0iNzUiIGZpbGw9IiMxNjM3NTMiIHJ4PSI3Ii8+PHRleHQgeD0iNjA0LjAiIHk9IjM3LjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7tmZXspp0g7J6Q66OMPC90ZXh0Pjx0ZXh0IHg9IjYwNC4wIiB5PSI2My41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+64+F66a97KCB7J24IO2bhOyGjSDquLDqsIQ8L3RleHQ+PHRleHQgeD0iMTEzIiB5PSIxMjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMwMDY3NWYiPuykkeyVmeqwkiDssKjsnbQ8L3RleHQ+PHRleHQgeD0iMTEzIiB5PSIxNjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMwMDY3NWYiPuq4tCDrjIDquLAgMeqxtDwvdGV4dD48dGV4dCB4PSIxMTMiIHk9IjIwNyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzAwNjc1ZiI+66ek7J6lIOq4sOuhnSDriITrnb08L3RleHQ+PHRleHQgeD0iMzU4IiB5PSIxMjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMwMDY3NWYiPuyjvOyngO2RnOyZgCDrjIDsg4Eg7ZmV7KCVPC90ZXh0Pjx0ZXh0IHg9IjM1OCIgeT0iMTY0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjMDA2NzVmIj7sp4DsoJDCt+yLnOqwhOuMgCDquLDroZ08L3RleHQ+PHRleHQgeD0iMzU4IiB5PSIyMDciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMwMDY3NWYiPuuIhOudvSDsspjrpqwg7IKs7KCEIOuqheyLnDwvdGV4dD48dGV4dCB4PSI2MDMiIHk9IjEyMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzAwNjc1ZiI+7KeA7JewIOu5hOycqCDruYTqtZA8L3RleHQ+PHRleHQgeD0iNjAzIiB5PSIxNjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMwMDY3NWYiPuq1rOqwhCDstpTsoJU8L3RleHQ+PHRleHQgeD0iNjAzIiB5PSIyMDciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMwMDY3NWYiPuqysOuhoOydmCDrspTsnIQg6rKA7YagPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMjY2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjOTkzYjE4Ij7tg5Dsg4nsl5DshJwg7ISg7YOd7ZWcIOq4sOykgOydhCDqsJnsnYAg7J6Q66OM66GcIOuLpOyLnCDsnoXspp3tlZjsp4Ag7JWK64qU64ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 3-14　탐색에서 얻은 질문을 새로운 자료로 확인하는 절차<small>이 장의 가상 사례를 바탕으로 작성</small></figcaption></figure>
+```
+
+후속 연구의 대상은 조사 기간 중 참여 매장에 접수된 회원 완료 주문이다. 지점과 시간대에 따라 두 경로의 이용 비중이 다를 수 있으므로 층별 결과와 공통 구성비로 표준화한 결과를 함께 보고한다. 경로가 모두 관찰된 층에서 다음 표준화 차이를 정의할 수 있다.
+
+$$
+\widehat\Delta_{st}=\sum_h w_h
+(\hat p_{A,h}-\hat p_{S,h}),\qquad
+w_h\ge0,\quad \sum_h w_h=1.
+$$
+
+여기서 $h$는 지점과 시간대의 조합이고 $w_h$는 적용 대상 주문에서 해당 층이 차지하는 비중이다. A와 S는 앱과 매장이다. 두 경로에 같은 가중치를 적용해야 고객 구성 차이에 의한 영향을 일부 분리할 수 있다. 한 경로가 전혀 없는 층은 단순히 0%로 채우지 않는다. 해당 층을 뺀 연구 대상의 범위를 밝히거나 추가 관측을 계획한다.
+
+지연 비율 두 개를 비교하는 방법은 제1부 6장에서, 범주형 자료의 관련성은 제1부 7장에서, 여러 변수를 함께 고려하는 이항 로지스틱회귀는 제2부 17장에서 다룬다. 같은 회원의 반복 주문과 매장 내 상관을 반영할 방법도 미리 정해야 한다. 회원이 주문 경로를 직접 고르는 상황에서 이런 조정을 했다는 사실만으로 인과관계가 보장되지는 않는다.
+
+### 6.4 연구논문에 전처리와 탐색 결과 기술하기
+
+#### 연구 방법 예시
+
+> 단일 매장의 하루 주문 내보내기 기록 15행을 검토하였다. 전송 이력으로 확인한 중복 1행을 제거하고 취소 1건과 비회원 주문 1건을 제외하였다. 등록 회원 6명의 완료 주문 12건을 분석 대상으로 하였다. 회원 식별자는 네 자리로 표준화한 후 명단과 다대일로 결합하였다. 접수에서 수령까지의 시간이 기록된 11건을 대상으로 주문 경로별 평균과 중앙값을 산출하였다. 입력 오류 여부를 확인한 장시간 주문은 유지하였으며, 미기록 한 건의 가정값에 따른 평균 차이를 분석하였다.
+
+#### 연구 결과 예시
+
+> 앱 주문 6건의 평균 대기시간은 10.0분, 중앙값은 4.5분이었다. 매장 주문 6건 중 수령 시각을 확인한 5건의 평균은 9.2분, 중앙값은 9.0분이었다. 앱 주문 다섯 건은 6분 이내였고 한 건은 40분이었다. 미기록 매장 주문이 14분보다 길었다면 전체 완료 주문의 평균은 매장 쪽이 더 길어진다. 미기록값과 무관하게 매장 중앙값은 8.5~9.5분으로 앱보다 높았다.
+
+#### 해석과 한계
+
+‘앱이 더 빠르다’라고만 쓰면 독자가 어떤 경험을 기대해야 하는지 알기 어렵다. ‘이 매장의 조사일에는 앱 주문의 중앙값이 더 짧았으나 40분 지연이 한 건 있었다’라고 쓰면 전형적인 시간과 예외적인 지연이 동시에 드러난다. 반복 주문, 서로 다른 주문액 범위, 짧은 조사 기간을 고려하면 전체 고객이나 다른 매장으로 결과를 일반화하기에는 근거가 부족하다.
+
+### 6절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 6.1
+
+집단별 평균 막대만으로는 알 수 없는 사실 두 가지를 그림 3-9에서 찾으라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+앱 주문 다섯 건이 2~6분에 집중된 사실과 40분 한 건이 떨어져 있는 사실이다. 매장 관측값이 7~12분에 모인 점도 확인할 수 있다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 6.2
+
+평균 10분과 9.2분을 8분 기준의 막대로 나타내면 보이는 길이의 비는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+각 길이는 2분과 1.2분이므로 약 1.67배이다. 실제 수치의 비인 약 1.09배보다 크다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 6.3
+
+점심과 저녁의 앱 지연율은 20%, 10%이고 매장은 15%, 12%이다. 점심 40%, 저녁 60%로 표준화하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+앱은 0.4 × 20 + 0.6 × 10 = 14%이다. 매장은 0.4 × 15 + 0.6 × 12 = 13.2%이다. 차이는 앱 기준 0.8%포인트이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 6.4
+
+‘앱 주문으로 전환하면 대기시간이 줄어든다’라는 결론을 수정하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+관측된 앱 주문의 중앙값은 4.5분으로 매장 주문의 9분보다 짧았다. 경로 선택, 주문 구성, 대기열 차이를 배제할 수 없으므로 전환 자체의 효과로 해석하기 어렵다.
+:::
+
+## 자주 하는 질문
+
+::: {.callout-note collapse="true" title="1. 전처리는 한 번만 수행하는가?"}
+탐색 중 예상하지 못한 패턴을 발견하면 원자료로 돌아간다. 수정 규칙과 변경 이유를 기록한 뒤 원본에서부터 다시 실행한다.
+:::
+
+::: {.callout-note collapse="true" title="2. 자료형을 모두 문자열로 읽는 편이 좋은가?"}
+식별자와 혼합 표기가 있는 열에서는 원래 표기를 확인하기 편하다. 정의가 확실한 대용량 자료라면 적합한 자료형을 직접 지정하는 편이 메모리 사용과 오류 점검에 유리할 수 있다.
+:::
+
+::: {.callout-note collapse="true" title="3. 키가 중복되면 첫 행을 남겨도 되는가?"}
+최초 사건 자체가 분석 대상이고 시간 순서가 정의된 경우에는 가능하다. 그 밖에는 중복 전송, 거래 이력, 키 부족 중 어떤 원인인지 먼저 조사한다.
+:::
+
+::: {.callout-note collapse="true" title="4. 결측률이 5% 미만이면 삭제해도 되는가?"}
+보편적인 허용 경계는 없다. 드문 사건이나 작은 집단에 집중된 누락은 전체 비중이 작아도 결론을 바꿀 수 있다.
+:::
+
+::: {.callout-note collapse="true" title="5. 평균 대신 중앙값을 넣으면 결측 처리가 해결되는가?"}
+중앙값 대체도 동일한 수를 반복하여 산포와 변수 사이의 관계를 바꾼다. 대체가 적절한지는 연구 목적과 누락 과정에 따라 판단한다.
+:::
+
+::: {.callout-note collapse="true" title="6. 사분위수 울타리 밖의 모든 값이 잘못된 것인가?"}
+울타리는 분포를 기준으로 검토 대상을 찾는 규칙이다. 기기 오작동과 실제 예외 사건을 구분하려면 별도의 기록이 필요하다.
+:::
+
+::: {.callout-note collapse="true" title="7. 표준화하면 정규분포가 되는가?"}
+양의 표준편차로 나누는 선형변환은 순서와 분포의 비대칭성을 유지한다. 평균 0, 표준편차 1인 분포에도 긴 꼬리나 여러 봉우리가 있을 수 있다.
+:::
+
+::: {.callout-note collapse="true" title="8. 결측 처리와 표준화를 한 뒤 학습·검증 자료를 나누어도 되는가?"}
+자료에서 학습하는 대체값과 척도는 분할한 뒤 학습 자료에서 정해야 한다. 네 자리 회원 코드처럼 외부에서 이미 정한 고정 규칙과 구분한다.
+:::
+
+::: {.callout-note collapse="true" title="9. 탐색 과정에서 검정 결과를 보아도 되는가?"}
+후속 가설을 만드는 단서로 참고할 수 있다. 어떤 비교를 얼마나 시도했는지 기록하고 선택된 결과를 사전 지정 가설처럼 해석하지 않는다.
+:::
+
+## 핵심 정리
+
+|단계|이 장에서 발견한 문제|분석자가 남길 근거|
+|:---|:---|:---|
+|입력|0017과 17이 혼재|시스템 명세와 원번호|
+|정제|A06의 전송 중복|중복을 확인한 자료와 제거 건수|
+|결합|같은 회원의 복수 주문|다대일 검증과 총액 780천 원|
+|결측|매장 한 건의 시간 누락|분석별 분모와 평균 전환점 14분|
+|이상치|실제 40분 대기|시각 대조와 영향 분석|
+|탐색|평균과 중앙값의 순위 역전|개별 점과 집단별 통계량|
+|후속 연구|경로 선택과 주문 구성의 차이|비교 대상, 주지표, 독립 검증 계획|
+
+처음 질문에 답하기 전에 한 문장을 덧붙일 수 있어야 한다. “어떤 주문을 포함하고 기다림을 어떻게 정의하는가에 따라 비교 결과가 달라집니다.” 분석자의 다음 일은 그 조건을 독자가 확인할 수 있는 숫자와 그림으로 보여 주는 것이다.
+
+## 종합문제
+
+::: {.callout-note icon=false}
+## 종합문제 1
+
+주문 원장 1,020행에서 확인된 추가 중복 20행, 취소 60건, 비회원 완료 주문 140건을 순서대로 제외하였다. 남은 주문 중 시간 누락이 40건이다. 분석별 분모와 시간 누락률을 계산하고, 금액까지 누락된 경우에 필요한 추가 정보를 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+중복 제거 후 1,000건, 완료 940건, 회원 완료 800건이다. 시간 관측은 760건이고 대상 주문 기준 누락률은 40/800 = 5%이다. 매출은 금액이 알려진 주문으로 따로 계산한다. 금액 누락 수와 시간 누락이 겹치는 주문 수가 있어야 두 변수 모두 관측된 건수를 계산할 수 있다.
+:::
+
+::: {.callout-note icon=false}
+## 종합문제 2
+
+다른 날 앱 주문 8건의 총대기시간은 64분이다. 매장 주문 10건 중 8건의 합은 58분이고 두 건이 미기록이다. 두 경로 평균이 같아지는 미기록 두 건의 평균을 구하라. 각 미기록값이 5~15분이면 결론이 바뀔 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+앱 평균은 8분이다. 매장 평균이 8분이면 총 80분이어야 하므로 미기록 합계는 22분, 평균은 11분이다. 두 값이 모두 5분이면 매장 평균은 6.8분이고 모두 15분이면 8.8분이다. 따라서 이 가정 범위 안에서 순위가 바뀐다.
+:::
+
+::: {.callout-note icon=false}
+## 종합문제 3
+
+매장에서 앱 주문 전환을 권장하기 전에 4주간 후속 조사를 계획한다. 한 행의 단위, 측정 기준, 확인할 그래프, 주된 비교, 결론의 한계를 포함하여 설계하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+한 행은 고유 주문으로 하고 주문번호·익명 회원키·매장·시간대·주문액·품목 수·경로·접수와 수령 시각·취소 여부를 기록한다. 공통 접수 시각부터 수령까지를 사용하며 취소 비율은 별도로 보고한다. 경로별 점그림과 시간대별 분포를 확인하고 사전에 정한 10분 초과 비율을 비교한다. 반복 회원과 지점의 상관 및 누락 민감도를 검토한다. 관찰 연구에서는 자발적 경로 선택에 따른 차이가 남을 수 있다.
+:::
+
+## 참고문헌과 더 읽을 자료
+
+1. 권세혁. [통계학 개념](../intro_stat/concept_of_stat.qmd) 및 [데이터와 통계](../intro_stat/data.qmd). 자료 정리 절차와 시각적 분포 탐색을 하나의 주문 사례로 연결하였다.
+2. Tukey, J. W. (1977). *Exploratory Data Analysis*. Addison-Wesley. 재표현, 분포 비교와 예외 관측의 역할을 다룬다.
+3. Little, R. J. A., & Rubin, D. B. (2019). *Statistical Analysis with Missing Data*, 3rd ed. Wiley. 결측 메커니즘과 추론의 조건을 자세히 설명한다.
+4. Rubin, D. B. (1987). *Multiple Imputation for Nonresponse in Surveys*. Wiley. 다중대체와 추정 결과의 결합 원리를 다룬다.
+5. van Buuren, S. (2018). [Flexible Imputation of Missing Data](https://stefvanbuuren.name/fimd/), 2nd ed. CRC Press. 결측 처리의 사례와 진단 방법을 제공한다.
+6. Kapoor, S., & Narayanan, A. (2023). [Leakage and the reproducibility crisis in machine-learning-based science](https://doi.org/10.1016/j.patter.2023.100804). *Patterns*, 4, 100804. 전처리와 정보 누출을 연결해 읽을 수 있다.
+7. U.S. Bureau of Labor Statistics (2026). [Consumer Price Index — November 2026](https://www.bls.gov/news.release/archives/cpi_12102026.htm), Table A. 5절의 실제 자료와 그림 3-11의 출처이다.
+
+## 다음 장으로
+
+평균 대기시간이 같아도 한 매장은 대부분의 주문이 평균 부근에 모이고 다른 매장은 절반이 아주 짧고 절반이 길 수 있다. 이런 차이를 하나의 변수에서 어떻게 설명할 수 있을까? 제1부 4장 「기술통계와 일변량 분석」에서는 범주별 도수와 비율, 중심위치, 산포, 상대적 위치와 분포의 형태를 차례로 살펴본다.
