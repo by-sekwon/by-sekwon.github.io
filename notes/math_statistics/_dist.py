@@ -67,3 +67,30 @@ class lognorm:
 class beta:
     pdf = staticmethod(lambda x, a, b: np.asarray(x) ** (a - 1.) * (1 - np.asarray(x)) ** (b - 1.)
                        * math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)))
+
+    @staticmethod
+    def cdf(x, a, b):
+        """불완전베타함수의 연분수 전개(Lentz 방법)."""
+        def one(u):
+            if u <= 0 or u >= 1:
+                return float(u >= 1)
+            if u > (a + 1) / (a + b + 2):
+                return 1 - float(beta.cdf(1 - u, b, a))
+            front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+                             + a * math.log(u) + b * math.log(1 - u)) / a
+            c, d = 1., 1 / (1 - (a + b) * u / (a + 1))
+            h = d
+            for m in range(1, 500):
+                for e in (m * (b - m) * u / ((a + 2 * m - 1) * (a + 2 * m)),
+                          -(a + m) * (a + b + m) * u / ((a + 2 * m) * (a + 2 * m + 1))):
+                    d = 1 / (1 + e * d)
+                    c = 1 + e / c
+                    h *= c * d
+                if abs(c * d - 1) < 1e-15:
+                    break
+            return front * h
+        return _v(one)(x)
+
+
+class hypergeom:
+    pmf = staticmethod(lambda k, N, K, n: _v(lambda j: math.comb(K, int(j)) * math.comb(N - K, n - int(j)) / math.comb(N, n))(k))
