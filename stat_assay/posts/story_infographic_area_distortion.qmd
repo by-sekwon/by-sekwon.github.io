@@ -1,0 +1,89 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터와 그래프가 세상에 나오기까지) 디자인이 숫자를 가릴 때 — 예쁜 인포그래픽의 위험"
+author: "권세혁"
+date: "2027-01-07"
+categories: [통계기초, 데이터시각화]
+description: "값이 3배 차이 나는 두 수치를 원이나 아이콘의 '지름'을 3배로 키워 표현하면, 눈에 보이는 면적은 9배 차이가 난다. 디자인이 예뻐질수록, 숫자는 오히려 더 쉽게 왜곡된다."
+---
+
+## 예쁜 그림일수록 의심해야 하는 이유
+
+막대그래프는 정직하지만 좀 심심하다. 그래서 보고서나 뉴스 인포그래픽은 막대 대신 원이나 아이콘의 크기로 양을 표현하곤 한다 — 매출이 큰 나라는 큰 동전 그림으로, 인구가 많은 도시는 큰 사람 아이콘으로. 문제는 이 과정에서 디자이너가 아주 흔하게 저지르는 실수 하나가, 숫자를 실제보다 훨씬 커 보이게 만든다는 점이다.
+
+## 지름을 3배로 키우면, 눈에는 9배로 보인다
+
+어제 파이차트에서 봤듯, 사람의 눈은 원래 크기를 비교하는 데 서툴다. 원이나 아이콘으로 양을 표현할 때 특히 잘 알려진 문제가 있다 — 디자이너가 값을 3배로 늘리고 싶을 때, 원의 **지름(또는 높이)**을 3배로 키우는 경우다. 그런데 사람의 눈은 원의 크기를 **면적**으로 인식한다. 지름이 3배가 되면 면적은 지름의 제곱에 비례해 늘어나므로, 실제로는 9배 차이로 보이게 된다. 데이터 시각화 관련 자료들은 이런 실수의 실제 사례를 여럿 지적해 왔다 — 한 언론사 인포그래픽에서는 디자이너가 원의 지름을 값에 비례하게 조정하는 바람에, 의도한 크기 차이보다 훨씬 커 보이는 원이 나온 적도 있었다. 영국 서리대학교의 한 연구에서는 실험 참가자의 거의 절반이 이런 2차원 도형의 크기를 '면적'이 아니라 '높이(지름)'를 기준으로 추정한다는 결과도 나왔다 — 즉 디자이너의 실수와 독자의 착시가 같은 방향으로 겹친다는 뜻이다.
+
+```{python}
+#| echo: false
+#| fig-cap: "값이 3배 차이 나는 두 수치(1과 3)를 원의 지름에 비례하게 그린 경우. 지름은 정확히 3배 차이지만, 원이 차지하는 면적은 약 9배 차이로 보인다 — 데이터 시각화 문헌에서 자주 지적되는 전형적인 디자인 실수를 재현한 예시다."
+import matplotlib.pyplot as plt
+import numpy as np
+
+fig, ax = plt.subplots(figsize=(7.0, 4.6))
+r1, r2 = 0.5, 1.5  # diameters 1 and 3 -> radii 0.5 and 1.5 (area ratio = 9)
+circle1 = plt.Circle((1.5, 0.5), r1, color="#1e3a2f", alpha=0.85)
+circle2 = plt.Circle((4.5, 1.5), r2, color="#7a1f2b", alpha=0.85)
+ax.add_patch(circle1)
+ax.add_patch(circle2)
+ax.annotate("Value = 1\n(diameter x1)", xy=(1.5, 0.5), xytext=(1.5, -0.9), ha="center", fontsize=9)
+ax.annotate("Value = 3\n(diameter x3)", xy=(4.5, 1.5), xytext=(4.5, -0.9), ha="center", fontsize=9)
+ax.set_xlim(0, 7)
+ax.set_ylim(-1.5, 3.2)
+ax.set_aspect("equal")
+ax.axis("off")
+ax.set_title("Diameter x3, but the eye sees area x9", fontsize=10.3, color="#1e3a2f")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| echo: false
+#| fig-cap: "같은 1과 3이라는 수치를 막대그래프의 길이로 정확히 표현한 경우. 막대의 높이 비율이 실제 값의 비율(1:3)과 정확히 일치한다."
+import matplotlib.pyplot as plt
+
+labels = ["Value A", "Value B"]
+values = [1, 3]
+
+fig, ax = plt.subplots(figsize=(6.0, 4.6))
+bars = ax.bar(labels, values, color=["#1e3a2f", "#7a1f2b"], width=0.45)
+for b, v in zip(bars, values):
+    ax.annotate(f"{v}", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4),
+                textcoords="offset points", ha="center", fontsize=12)
+ax.set_ylabel("Value")
+ax.set_title("A bar chart keeps the true ratio: exactly x3", fontsize=10.2, color="#1e3a2f")
+ax.set_ylim(0, 4)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip}
+## 원·아이콘 크기로 만든 그림을 볼 때 확인할 것
+
+1. **지름이 커진 만큼 면적도 커졌는지 확인하라.** 잘 만든 그림은 '면적'이 값에 비례하도록 반지름을 제곱근으로 조정한다.
+2. **아이콘을 여러 개 늘어놓은 그림도 같은 함정이 있다.** 아이콘 하나의 크기가 조금만 커져도 전체 인상은 크게 달라진다.
+3. **의심스러우면 막대그래프로 바꿔 다시 보라.** 길이 비교는 면적 비교보다 훨씬 정직하다.
+:::
+
+## 더 깊이: 왜 지름을 3배로 늘리면 면적은 9배가 될까
+
+강의노트 [〈기초수학 4. 함수 — 다항함수 (Polynomial Function)〉](../../notes/math/function.qmd#다항함수-polynomial-function)에서 다루는 2차 함수의 성질이 이 착시의 수학적 원인이다. 원의 넓이는 $A = \pi r^2$으로, 반지름(또는 지름)의 **제곱**에 비례한다. 그래서 반지름을 $k$배로 늘리면 넓이는 $k^2$배로 늘어난다 — 3배를 키웠다고 생각했지만 실제로는 9배를 그린 것이다. 이 '제곱 관계'를 모르고 크기만 맞추면, 아무리 선한 의도로 그려도 결과는 과장된 그림이 된다.
+
+## SDV 관점: 예쁜 전달이 정직한 전달은 아니다
+
+SDV(통계적 데이터 가치화)의 마지막 단계인 **가치화(5단계)**는 분석 결과를 누군가에게 설득력 있게 전달하는 일을 포함한다. 그러나 "설득력 있게"가 "실제보다 크게"를 뜻해서는 안 된다. 디자인이 예뻐질수록 독자는 숫자보다 그림의 인상을 먼저 받아들이기 때문에, 시각적 과장은 데이터 가치화의 신뢰를 갉아먹는 가장 조용한 방식이 된다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 숫자는 모양보다 먼저 와야 한다
+
+나는 인포그래픽 자체를 반대하지 않는다. 다만 이렇게 당부한다 — "원이나 아이콘으로 크기를 표현한 그림을 보면, 먼저 '지름이 커진 만큼 면적도 커졌는가'를 확인하라." 예쁜 디자인 뒤에 숨은 제곱의 함정을 한 번만 의심해 보면, 더 이상 쉽게 속지 않는다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 원·아이콘 크기를 지름(또는 높이) 기준으로 조정해 실제보다 과장된 크기로 보이게 만든 인포그래픽 디자인 실수의 사례와 설명은 데이터 시각화 관련 자료(coolinfographics.com 등)를 참고했다. 위 그림은 그 설명을 단순화해 재구성한 예시이며, 실제 보도된 그림을 그대로 옮긴 것은 아니다.
+- 2차원 도형의 크기를 '면적'이 아닌 '높이(지름)'로 추정하는 경향에 대한 연구는 영국 서리대학교(University of Surrey) 관련 공개 연구를 참고했다.
+:::

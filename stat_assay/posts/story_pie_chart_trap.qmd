@@ -1,0 +1,90 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터와 그래프가 세상에 나오기까지) 조각이 많아지면 왜 헷갈릴까 — 파이차트의 함정"
+author: "권세혁"
+date: "2027-01-06"
+categories: [통계기초, 데이터시각화]
+description: "2024년 가계 소비지출에서 식료품비는 14.3%, 외식비는 14.5%다. 막대그래프로 보면 누가 더 큰지 한눈에 보이지만, 파이차트로 그리면 두 조각의 각도 차이를 눈으로 구별하기 어렵다. 사람의 눈은 '각도'보다 '길이'를 훨씬 잘 비교하기 때문이다."
+---
+
+## 파이차트 앞에서 멈칫했던 순간
+
+보고서나 뉴스에서 파이차트를 보다가, 어느 조각이 더 큰지 몰라 눈을 가늘게 뜬 적이 있을 것이다. 조각이 2~3개면 괜찮은데, 5개, 10개로 늘어나면 거의 항상 그렇게 된다. 이건 당신의 눈이 나빠서가 아니다 — 사람의 시각 인지 자체가 원래 각도 비교에 약하기 때문이다.
+
+## 위치·길이·각도, 사람은 무엇을 더 잘 비교할까
+
+1984년 통계학자 윌리엄 클리블랜드(William Cleveland)와 로버트 맥길(Robert McGill)은 사람이 그래프의 여러 시각 요소를 얼마나 정확하게 비교하는지 실험으로 측정했다. 결과는 분명했다 — 같은 축 위의 **위치**를 비교하는 것이 가장 정확했고, 그다음이 **길이**(막대그래프), 그다음이 **각도**(파이차트), 가장 부정확한 것이 **면적**이었다. 2010년 히어(Heer)와 보스톡(Bostock)이 웹 환경에서 이 실험을 다시 해 봤을 때도 결론은 비슷했다 — 파이차트는 면적 비교보다는 낫지만, 막대그래프 같은 길이·위치 비교에는 미치지 못했다.
+
+문제는 파이차트가 조각이 적을 때는 꽤 쓸 만하다는 데 있다. 조각이 2개뿐이면 각도 차이가 커서 한눈에 들어온다. 그래서 강의노트의 타이타닉 생존자 분석 예제도 "생존/사망" 단 두 조각을 보여줄 때는 파이차트를 쓴다. 문제는 조각 수가 늘어나거나, 조각들의 크기가 비슷해질 때다.
+
+## 14.3%와 14.5%, 어느 쪽이 큰지 보이는가
+
+2024년 한국 가계의 월평균 소비지출에서 식료품비는 전체의 14.3%, 외식비는 14.5%였다(2005년 이후 가장 높은 수준이라는 분석도 있었다). 두 수치는 고작 0.2%포인트 차이다. 이 두 조각을 파이차트로 그리면 어느 쪽이 더 큰지 구별하기 거의 불가능하지만, 막대그래프로 그리면 차이가 크지 않다는 사실까지 포함해 한눈에 보인다.
+
+```{python}
+#| echo: false
+#| fig-cap: "2024년 가계 월평균 소비지출 중 식료품비(14.3%)와 외식비(14.5%)를 파이차트로 그린 모습. 두 조각의 각도 차이가 거의 없어 어느 쪽이 더 큰지 눈으로 구별하기 어렵다."
+import matplotlib.pyplot as plt
+
+labels = ["Groceries\n14.3%", "Dining out\n14.5%", "Everything else\n71.2%"]
+values = [14.3, 14.5, 71.2]
+colors = ["#1e3a2f", "#a8790a", "#8a9a90"]
+
+fig, ax = plt.subplots(figsize=(6.5, 6.0))
+ax.pie(values, labels=labels, colors=colors, startangle=90,
+       textprops={"fontsize": 9.5}, wedgeprops={"edgecolor": "white", "linewidth": 1.5})
+ax.set_title("Which slice is bigger: groceries or dining out?", fontsize=10.2, color="#1e3a2f")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| echo: false
+#| fig-cap: "같은 2024년 식료품비(14.3%)·외식비(14.5%) 수치를 막대그래프로 그린 모습. 두 막대의 높이 차이가 작다는 사실까지 포함해 한눈에 비교할 수 있다."
+import matplotlib.pyplot as plt
+
+labels = ["Groceries", "Dining out"]
+values = [14.3, 14.5]
+
+fig, ax = plt.subplots(figsize=(6.0, 4.6))
+bars = ax.bar(labels, values, color=["#1e3a2f", "#a8790a"], width=0.45)
+for b, v in zip(bars, values):
+    ax.annotate(f"{v:.1f}%", xy=(b.get_x() + b.get_width() / 2, v), xytext=(0, 4),
+                textcoords="offset points", ha="center", fontsize=11)
+ax.set_ylabel("Share of household spending (%)")
+ax.set_title("The same two numbers, now easy to compare", fontsize=10.2, color="#1e3a2f")
+ax.set_ylim(0, 18)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip}
+## 파이차트를 쓸지 말지 판단하는 법
+
+1. **조각이 3개를 넘으면 막대그래프를 먼저 검토하라.** 조각 수가 늘수록 각도 비교의 정확도가 급격히 떨어진다.
+2. **조각들의 크기가 비슷하면 파이차트를 피하라.** 차이가 크지 않을수록 각도로는 구별이 안 된다.
+3. **파이차트가 잘 맞는 경우는 따로 있다.** "전체 중 한 조각이 압도적으로 크거나 작다"는 것을 강조하고 싶을 때는 오히려 효과적이다.
+:::
+
+## 더 깊이: 강의노트의 파이차트는 왜 괜찮을까
+
+강의노트 [〈일변량분석 — 모비율 추론〉](../../notes/intro_stat/univariate.qmd#모비율-추론)의 타이타닉 예제는 생존·사망이라는 단 두 조각을 파이차트로 그린다. 오늘 살펴본 원리에 비추어 보면, 이 선택은 우연이 아니다 — 조각이 둘뿐이고 크기 차이가 꽤 크기 때문에, 파이차트의 약점(각도 비교의 부정확성)이 크게 문제되지 않는 경우였던 것이다. 조각이 많아지거나 크기가 비슷해지는 순간, 같은 선택은 더 이상 맞지 않게 된다.
+
+## SDV 관점: 요약은 선택이다
+
+SDV(통계적 데이터 가치화)의 **요약(1단계)**은 숫자를 계산하는 일만이 아니라, 그 숫자를 **어떤 그림으로 보여줄지 선택하는 일**까지 포함한다. 같은 14.3%와 14.5%라는 숫자도, 파이차트로 그리면 "거의 같아 보이는지 아닌지조차 알 수 없는 요약"이 되고, 막대그래프로 그리면 "차이가 작다는 것까지 정확히 전달하는 요약"이 된다. 뒤따르는 모든 추론과 해석은 이 첫 선택 위에 세워진다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 각도는 눈을 속이기 쉽다
+
+나는 학생들에게 파이차트를 아예 쓰지 말라고 하지 않는다. 대신 이렇게 말한다 — "조각이 셋을 넘거나 크기가 비슷해지는 순간, 파이차트는 정보를 전달하는 도구에서 숨기는 도구로 바뀐다." 그래프를 고르는 일도, 결국 숫자를 정직하게 전달하겠다는 선택이다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- Cleveland, W. S., & McGill, R. (1984). *Graphical Perception: Theory, Experimentation, and Application to the Development of Graphical Methods*, Journal of the American Statistical Association. 위치·길이·각도·면적 비교의 정확도 순위를 실험으로 제시한 연구다.
+- Heer, J., & Bostock, M. (2010)의 재현 실험은 웹 기반 설문으로 위 결과를 다시 확인했다.
+- 2024년 가계 소비지출 중 식료품비(14.3%)·외식비(14.5%) 비중은 통계청 가계동향조사 자료를 인용한 언론 분석 보도를 참고했다.
+:::

@@ -1,0 +1,105 @@
+---
+format:
+  html:
+    sidebar: stat_assay
+title: "(데이터와 그래프가 세상에 나오기까지) 공식 통계의 뒷이야기 — 통계청 숫자는 어떻게 만들어질까"
+author: "권세혁"
+date: "2027-01-05"
+categories: [통계기초, 표본조사]
+description: "뉴스에 나오는 '실업률 2.9%' 한 줄은 조사원이 가구를 방문해 받아 적은 응답에서 시작해, 오류 점검과 가중치 계산을 거쳐야 비로소 숫자가 된다. 그 사이의 과정을 들여다본다."
+---
+
+## 숫자 한 줄의 뒷면
+
+"지난달 실업률 2.9%." 뉴스 한 줄로 끝나는 이 숫자는 사실 긴 여정의 끝이다. 어제 본 기준 중위소득처럼, 공식 통계는 그 숫자가 나오기까지 여러 단계를 거친다 — 그리고 그 단계 어디에서 무슨 일이 있었는지를 알아야, 숫자를 얼마나 믿을지도 가늠할 수 있다. 오늘은 그 "뒷이야기"를 따라가 본다.
+
+## 아무 조사나 "공식 통계"가 될 수 없다
+
+한국에서 정부 기관이 새로운 통계를 만들어 공표하려면, 먼저 통계청(현 국가데이터처)의 **승인**을 받아야 한다. 이렇게 승인을 받은 통계를 국가승인통계라 부르고, 승인되지 않은 자체 조사는 "공식 통계"로 인용할 수 없다. 이 승인 제도가 있기 때문에, 우리가 뉴스에서 보는 실업률·물가상승률·출생아 수 같은 숫자들은 최소한 정해진 절차를 거쳐 만들어졌다는 보증을 갖는다.
+
+승인을 받은 뒤에도 조사 방식은 계속 달라져 왔다. 경제활동인구조사의 경우 1999년에 조사원이 종이 대신 컴퓨터에 직접 입력하는 CAPI(Computer-Assisted Personal Interviewing) 방식을 도입했고, 2004년에는 휴대용 단말기(PDA)를, 2008년부터는 일부 가구를 대상으로 인터넷 조사표까지 도입했다. 조사 방식이 바뀔 때마다 노린 것은 같다 — 입력 단계에서 생기는 오류를 줄이고, 공표까지 걸리는 시간을 당기는 것.
+
+```{python}
+#| echo: false
+#| fig-cap: "경제활동인구조사 자료수집 방식의 변화. 1999년 조사원이 현장에서 컴퓨터에 직접 입력하는 CAPI를 도입했고, 2004년 휴대용 단말기(PDA), 2008년 일부 가구 대상 인터넷 조사표가 차례로 더해졌다."
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(10, 3.0))
+events = [
+    (1999, "CAPI introduced\n(computer-assisted\ninterviewing)", "#1e3a2f"),
+    (2004, "Handheld PDA\nintroduced", "#3a6b8c"),
+    (2008, "Internet survey\nfor some households", "#a8790a"),
+]
+ax.hlines(0, 1996, 2012, color="#8a9a90", linewidth=1.5)
+for year, label, col in events:
+    ax.plot(year, 0, marker="o", markersize=10, color=col, zorder=3)
+    ax.annotate(label, xy=(year, 0), xytext=(0, 16), textcoords="offset points", ha="center", fontsize=8.3, color=col, fontweight="bold")
+    ax.annotate(str(year), xy=(year, 0), xytext=(0, -20), textcoords="offset points", ha="center", fontsize=8.3)
+ax.set_xlim(1996, 2012)
+ax.set_ylim(-1, 1)
+ax.axis("off")
+ax.set_title("How the Economically Active Population Survey collects data", fontsize=10.2, color="#1e3a2f")
+plt.tight_layout()
+plt.show()
+```
+
+## 응답에서 숫자가 되기까지, 다섯 고비
+
+조사원이 현장에서 답을 받아 적은 순간부터 "실업률 2.9%"라는 문장이 나오기까지, 자료는 대략 다섯 고비를 넘는다.
+
+1. **입력** — 종이든 태블릿이든, 응답이 처음 자료로 바뀌는 단계.
+2. **편집(editing)** — 논리적으로 말이 안 되는 응답(예: 나이 150세)을 걸러내는 단계. 강의노트에서 다루는 "Hard Edit"(절대 통과할 수 없는 오류)과 "Soft Edit"(의심스럽지만 가능한 값)의 구분이 여기서 쓰인다.
+3. **결측 처리** — 응답하지 않은 항목을 어떻게 채울지 정하는 단계.
+4. **가중치 부여** — 표본이 모집단을 대표하도록 각 응답에 가중치를 곱하는 단계 (11월에 다룬 "여론조사의 가중값" 이야기와 같은 원리다).
+5. **심사와 공표** — 이상치와 앞뒤 논리를 마지막으로 점검한 뒤에야 세상에 나간다.
+
+```{python}
+#| echo: false
+#| fig-cap: "응답 하나가 공식 통계 한 줄이 되기까지 거치는 다섯 단계 — 입력, 편집, 결측 처리, 가중치 부여, 심사·공표. 실제 통계마다 세부 절차는 다를 수 있으며, 이 그림은 일반적인 흐름을 단순화한 것이다."
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(10, 2.6))
+stages = ["Data\nentry", "Editing\n(logic checks)", "Missing-data\ntreatment", "Weighting", "Review &\npublication"]
+colors = ["#1e3a2f", "#3a6b8c", "#8a9a90", "#a8790a", "#7a1f2b"]
+x = range(len(stages))
+for i, (s, c) in enumerate(zip(stages, colors)):
+    ax.add_patch(plt.Rectangle((i, 0), 0.82, 0.6, color=c, alpha=0.85))
+    ax.text(i + 0.41, 0.3, s, ha="center", va="center", fontsize=8.4, color="white", fontweight="bold")
+    if i < len(stages) - 1:
+        ax.annotate("", xy=(i + 1.0, 0.3), xytext=(i + 0.85, 0.3),
+                     arrowprops=dict(arrowstyle="->", color="#555555", lw=1.5))
+ax.set_xlim(-0.2, len(stages))
+ax.set_ylim(-0.1, 0.8)
+ax.axis("off")
+ax.set_title("From a single answer to a published statistic", fontsize=10.2, color="#1e3a2f")
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip}
+## 공식 통계 숫자를 읽을 때 기억할 것
+
+1. **"승인통계"라는 말의 무게를 알아두자.** 승인되지 않은 자체 조사와, 정해진 절차를 거친 승인통계는 신뢰의 출발선이 다르다.
+2. **조사 방식이 바뀌면 숫자의 성격도 조금씩 바뀐다.** CAPI, 인터넷 조사 같은 수집 방식 변화는 비표집오차(응답자의 실수, 조사원의 개입 등)에 영향을 준다.
+3. **공표된 숫자는 이미 여러 번 손질된 결과다.** "원자료 그대로"가 아니라, 편집·결측 처리·가중치까지 거친 최종 산출물이라는 것을 기억하자.
+:::
+
+## 더 깊이: 편집이라는, 잘 보이지 않는 단계
+
+강의노트 [〈설문조사론 5. 데이터 처리 — 데이터 편집 editing〉](../../notes/survey/data_process.qmd#데이터-편집-editing)은 자료 입력 뒤에 반드시 거치는 논리 점검 단계를 다룬다. 이 단계는 통계 뉴스에 전혀 등장하지 않지만, 바로 이 단계에서 걸러지지 않은 오류 하나가 전국 단위 통계를 왜곡할 수 있다. 12월에 다룬 "전북교육감 개표 994표 중복 입력" 사례도 결국 이 편집 단계가 제대로 작동하지 않았을 때 어떤 일이 생기는지를 보여준 예였다.
+
+## SDV 관점: 요약(1단계)은 이미 여러 겹의 가공을 거친다
+
+SDV(통계적 데이터 가치화)에서 **요약(1단계)**은 "가장 단순한 단계"처럼 보이지만, 오늘 본 다섯 고비가 보여주듯 실제로는 이미 여러 겹의 판단과 가공이 들어간 결과다. 뒤이은 **추론(2단계)** 이후 모든 단계는 이 1단계의 품질에 기댄다 — 입력과 편집 단계에서 걸러지지 않은 오류는, 아무리 정교한 추론·학습 모형을 써도 되돌릴 수 없다. ([SDV(데이터 가치화)](../../sdv/index.qmd))
+
+## 결론: 숫자는 스스로 말하지 않는다
+
+나는 학생들에게 이렇게 말한다 — "통계청 숫자 뒤에는 조사원의 발걸음과, 그 답을 걸러낸 누군가의 판단이 있다." 숫자 한 줄을 읽을 때, 그 뒤에 있는 절차까지 함께 떠올릴 수 있다면, 같은 숫자라도 훨씬 더 정확하게 읽을 수 있다.
+
+::: {.callout-note collapse="true"}
+## 참고 자료
+
+- 국가승인통계 제도의 근거(통계법, 통계청의 승인 절차)는 통계법 원문 및 국가통계포털(KOSIS) 서비스 안내를 참고했다.
+- 경제활동인구조사의 CAPI(1999년)·PDA(2004년)·인터넷 조사표(2008년) 도입 연혁은 통계청 조사 관련 공개 자료를 참고했다.
+- 자료 편집(Hard Edit/Soft Edit) 개념은 본 사이트 강의노트 〈설문조사론 5. 데이터 처리〉를 따랐다.
+:::
