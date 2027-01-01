@@ -164,6 +164,11 @@ _binom_pmf_scalar = binom.pmf
 binom.pmf = lambda k, n, p: _binom_pmf_scalar(k, n, p) if np.ndim(p) == 0 and 0 < p < 1 else _binom_pmf(k, n, p)
 
 
+class poisson:
+    pmf = staticmethod(lambda k, m: np.exp(-np.asarray(m, float)) * np.asarray(m, float)**np.asarray(k)
+                       / np.exp(np.vectorize(math.lgamma)(np.asarray(k) + 1.)))
+
+
 def expm(a):
     """행렬지수 (scipy.linalg.expm 대용): 축척 후 테일러 전개, 반복 제곱."""
     a = np.asarray(a, float)
