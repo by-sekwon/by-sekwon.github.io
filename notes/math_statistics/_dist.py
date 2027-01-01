@@ -150,3 +150,17 @@ class f:
         return c * x ** (a / 2 - 1) * (1 + a * x / b) ** (-(a + b) / 2)
 
     sf = staticmethod(lambda x, a, b: beta.cdf(b / (b + a * np.asarray(x, float)), b / 2, a / 2))
+
+
+def expm(a):
+    """행렬지수 (scipy.linalg.expm 대용): 축척 후 테일러 전개, 반복 제곱."""
+    a = np.asarray(a, float)
+    k = max(0, int(np.ceil(np.log2(max(np.abs(a).sum(1).max(), 1e-300)))) + 1)
+    b = a / 2**k
+    e = t = np.eye(len(a))
+    for j in range(1, 20):
+        t = t @ b / j
+        e = e + t
+    for _ in range(k):
+        e = e @ e
+    return e

@@ -1,0 +1,1705 @@
+---
+title: "수리통계 제3부 | 4. 난수와 통계 시뮬레이션"
+subtitle: "표본분포를 식으로 구하기 어렵다면 어떻게 확인할까?"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+jupyter: python3
+execute:
+  echo: false
+---
+
+## 들어가는 이야기
+
+버스를 기다린 시간이 유난히 길었던 날을 하루 빼면 평소 대기시간을 더 잘 알 수 있을까? 제3부 3장 끝에서 남겨 둔 질문이다. 한 학생이 열흘간 기록한 대기시간을 작은 값부터 정리하였다. 단위는 분이며, 설명을 위해 만든 자료이다.
+
+$$
+1,\ 2,\ 3,\ 4,\ 5,\ 6,\ 8,\ 11,\ 17,\ 43.
+$$
+
+합은 100분이다. 열흘 평균은 10분이고 가장 오래 기다린 하루를 빼면 평균은 $57/9=6.33$분이다. 학생은 “남은 날이 아홉이니 처음부터 아홉 날만 조사한 셈이군요”라고 하였다. 이 말은 타당한가?
+
+하루를 미리 정해 빼는 경우와 기록을 모두 살펴본 뒤 가장 긴 날을 빼는 경우를 비교하자. 매일의 대기시간이 서로 독립이고 평균 10분인 지수분포를 따른다고 가정한다. 두 방법에서 남은 아홉 날의 평균이 12분을 초과할 확률을 구하려 한다.
+
+
+```{python}
+#| fig-cap: "열흘 중 가장 오래 기다린 날을 빼면 평균이 10분에서 6.33분으로 내려간다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=[1,2,3,4,5,6,8,11,17,43]
+ax.bar(range(1,11),x,color=[teal]*9+[orange])
+ax.axhline(10,color='black',ls='--',label='열흘 평균')
+ax.axhline(57/9,color=orange,ls=':',label='최댓값 제외 평균')
+ax.set_xticks(range(1,11))
+ax.set(xlabel="작은 값부터 매긴 순위",ylabel="대기시간 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+먼저 컴퓨터로 열흘을 수없이 다시 만들어 보자. 그다음 계산 결과가 얼마나 정확한지 따져 보자. 마지막에는 평균 10분이라는 가정도 내려놓고, 손에 있는 열 개의 기록만으로 무엇을 알아낼 수 있는지 살펴본다.
+
+## 이 장에서 답하고 싶은 질문
+
+- [계산 규칙이 정해진 컴퓨터는 어떻게 난수를 만드는가?](#seed)
+- [0과 1 사이의 난수로 대기시간을 어떻게 만드는가?](#inverse)
+- [정규분포의 역함수를 계산하지 않고 정규난수를 만들 수 있는가?](#boxmuller)
+- [생성한 값 중 일부를 버리면 어떤 분포가 남는가?](#reject)
+- [모의실험에서 7.24%를 얻었다면 어느 자리까지 믿을 수 있는가?](#mcse)
+- [같은 자료를 복원추출하면 무엇을 추정할 수 있는가?](#bootstrap)
+
+## 이 장에서 배우는 것
+
+균등난수를 목표 분포의 난수로 바꾸고, 실제 조사에서 수행한 계산을 매 표본에서 재현한다. 모의실험으로 구한 확률에 계산 오차를 붙여 보고한다. 모집단을 알고 반복하는 실험과 관측자료로 모집단을 추정한 뒤 반복하는 부트스트랩을 구별한다.
+
+## 선수지식과 복습
+
+| 앞 장의 내용 | 이 장에서의 쓰임 |
+|---|---|
+| 제1부 3장 분포함수와 분위수 | 누적확률을 관측값으로 되돌린다. |
+| 제2부 1·2장 이항·지수·정규·감마분포 | 난수를 생성하고 이론확률과 대조한다. |
+| 제2부 3·4장 결합밀도와 변수변환 | 극좌표에서 독립인 표준정규변수 두 개를 얻는다. |
+| 제3부 1장 순서통계량과 표본분포 | 매 표본의 최댓값을 찾아 한 번만 뺀다. |
+| 제3부 2·3장 표준화와 극한정리 | 반복실험의 오차를 정량화한다. |
+
+## 이 장을 읽는 순서
+
+1절과 2절은 한 관측값을 만드는 원리이다. 3절에서는 관측값 열 개를 한 묶음으로 하여 표본 하나를 만들고, 이 과정을 $B$번 반복한다. 4절에서는 난수를 뽑는 분포를 관측자료로부터 구성한다. 실습마다 무엇을 고정하고 무엇을 다시 뽑는지 먼저 적어 보자.
+
+## 1. 의사난수·시드와 역변환
+
+### 1.1 시드는 무엇을 고정하는가? {#seed}
+
+이론에서 사용하는 $U_1,U_2,\ldots$는 서로 독립인 표준균등확률변수이다. 컴퓨터의 의사난수(pseudorandom number)는 내부 상태를 정해진 규칙으로 갱신하여 만든 수열이다. 시드(seed)는 초기 상태를 정하는 데 쓰는 입력이다. 같은 구현과 환경에서 같은 시드로 시작하여 같은 순서로 난수를 요청하면 계산을 재현할 수 있다.
+
+작은 예로 $s_0=1$, $s_{j+1}=(5s_j+1)\bmod 16$, $u_j=s_j/16$이라 하자. 처음 네 상태는 6, 15, 12, 13이다. 16번 뒤에는 처음 상태로 돌아온다. 한 주기에 16가지 값이 한 번씩 등장해도 앞 수를 주면 다음 수가 결정된다.
+
+
+```{python}
+#| fig-cap: "작은 합동생성기의 두 주기이다. 17번째 값부터 앞의 패턴이 되풀이된다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+s=[1]
+[s.append((5*s[-1]+1)%16) for _ in range(32)]
+ax.plot(range(1,33),np.array(s[1:])/16,'o-',color=teal,ms=4)
+ax.axvline(16.5,color=orange,ls='--')
+ax.set(xlabel="생성 순서",ylabel="생성값")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "연속한 두 값을 짝지으면 몇 개의 평행선 위에 놓인다. 한 변수의 빈도표만으로 놓치기 쉬운 규칙이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.arange(16)
+ax.scatter(x/16,((5*x+1)%16)/16,color=teal,s=45)
+ax.set_xlim(0,1)
+ax.set_ylim(0,1)
+ax.set(xlabel="현재 값",ylabel="다음 값")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+실습에서는 NumPy의 `default_rng`로 생성기 객체를 만든다. 아래 두 행의 값을 먼저 예측해 보자.
+
+```python
+import numpy as np
+rng = np.random.default_rng(2027)
+print(rng.random(4))
+print([np.random.default_rng(2027).random() for _ in range(4)])
+```
+
+실행 환경에서 첫 행은 약 0.0080, 0.3859, 0.0825, 0.4979이다. 둘째 행은 0.0080만 네 번 나온다. 둘째 계산은 매번 출발점으로 돌아갔다. 한 실험을 시작할 때 생성기를 만들고 반복 중에는 계속 같은 객체에서 다음 값을 꺼낸다.
+
+
+```{python}
+#| fig-cap: "같은 시드를 한 번 설정한 경우와 매회 다시 설정한 경우이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.arange(1,16)
+ax.plot(x,np.random.default_rng(2027).random(15),'o-',color=teal,label='시작할 때 한 번')
+ax.plot(x,[np.random.default_rng(2027).random() for _ in x],'o--',color=orange,label='매회 초기화')
+ax.set_ylim(-.08,1.25)
+ax.set(xlabel="호출 순서",ylabel="균등난수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 1.2 누적확률을 관측값으로 바꾸기 {#inverse}
+
+분포함수 $F$에 대하여 일반화 역함수를 $Q(u)=\inf\{x:F(x)\ge u\}$, $0<u<1$로 정의한다. $U\sim U(0,1)$이면 $X=Q(U)$는 분포함수 $F$를 갖는다. 분포함수의 단조성과 오른쪽 연속성으로 $Q(u)\le x$와 $u\le F(x)$가 동치이기 때문이다.
+
+$$
+P(X\le x)=P(Q(U)\le x)=P(U\le F(x))=F(x).
+$$
+
+이를 역변환법(inverse transform method)이라 한다. $F$가 수평인 부분에서는 목표 높이에 처음 도달하는 위치를 고른다. 수직으로 뛰어오르는 구간에서는 서로 다른 여러 $u$가 하나의 값으로 옮겨진다.
+
+예를 들어 구매 수량이 0, 1, 2일 확률이 각각 0.5, 0.3, 0.2라면 누적확률은 0.5, 0.8, 1이다.
+
+| 균등난수의 범위 | 구매 수량 | 구간의 길이 |
+|---|---:|---:|
+| $0<u\le0.5$ | 0 | 0.5 |
+| $0.5<u\le0.8$ | 1 | 0.3 |
+| $0.8<u<1$ | 2 | 0.2 |
+
+
+```{python}
+#| fig-cap: "균등난수의 구간 길이가 곧 각 구매 수량의 확률이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+ax.hlines([0,1,2],[0,.5,.8],[.5,.8,1],lw=4,color=teal)
+ax.scatter([.5,.8],[0,1],color=teal)
+ax.scatter([.5,.8],[1,2],facecolor='white',edgecolor=teal)
+ax.set_yticks([0,1,2])
+ax.set_xticks([0,.5,.8,1])
+ax.set_ylim(-.3,2.3)
+ax.set(xlabel="균등난수 u",ylabel="구매 수량")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="sample" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">누적확률 u (%)　<output>65</output><input type="range" min="1" max="99" step="1" value="65" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="누적확률 u (%)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+
+let u=v/100,k=v<=50?0:v<=80?1:2;
+txt(250,25,'누적확률과 구매 수량');[0,50,80].forEach((a,i)=>{let b=[50,80,100][i];line(50+4*a,120,50+4*b,120,i==k?r:g,22);txt(50+2*(a+b),88,i+'개');txt(50+4*a,167,a+'%')});txt(450,167,'100%');line(50+4*v,102,50+4*v,144,dark,3);msg='누적확률 '+fmt(u)+'에 대응하는 구매 수량은 '+k+'개이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+### 1.3 지수분포의 대기시간 {#exponential}
+
+평균이 $\mu$인 지수분포의 분포함수는 $F(x)=1-e^{-x/\mu}$, $x\ge0$이다. $u=F(x)$를 $x$에 관해 풀면
+
+$$
+X=-\mu\log(1-U).
+$$
+
+$\mu=10$일 때 중앙값은 $10\log2=6.931$분이다. 90백분위수는 $10\log10=23.026$분, 99백분위수는 $10\log100=46.052$분이다. 확률축에서 마지막 9%포인트를 움직였을 때 대기시간은 약 23분 증가하였다.
+
+
+```{python}
+#| fig-cap: "지수분포의 누적확률에서 0.9에 도달하는 시각을 찾는다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(0,55,501)
+ax.plot(x,1-np.exp(-x/10),color=teal)
+q=10*np.log(10)
+ax.plot([0,q,q],[.9,.9,0],'--',color=orange)
+ax.scatter([q],[.9],color=orange)
+ax.set(xlabel="대기시간 (분)",ylabel="누적확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "축을 바꾸면 지수분포의 분위수함수가 된다. 1에 가까운 난수가 긴 대기시간을 만든다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+u=np.linspace(0,.995,800)
+ax.plot(u,-10*np.log1p(-u),color=teal)
+a=np.array([.5,.9,.99])
+ax.scatter(a,-10*np.log1p(-a),color=orange)
+ax.set(xlabel="누적확률",ylabel="대기시간 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="se" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">지수분포의 누적확률 (%)　<output>90</output><input type="range" min="1" max="99" step="1" value="90" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="지수분포의 누적확률 (%)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+
+let u=v/100;plot(0,.99,50,x=>-10*Math.log1p(-x),u,'누적확률과 대기시간 (분)');msg='해당 분위수는 '+fmt(-10*Math.log1p(-u))+'분이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```python
+import numpy as np
+rng = np.random.default_rng(2027)
+u = rng.random(100000)
+wait = -10*np.log1p(-u)
+print(wait.mean(), np.mean(wait>20), np.exp(-2))
+print(np.bincount(np.searchsorted([.5,.8,1.],u))/len(u))
+```
+
+`random`의 출력 범위는 $[0,1)$이다. `log1p(-u)`는 $u$가 매우 작을 때 $\log(1-u)$를 안정적으로 계산한다. 이 식은 $u=0$에서 0을 돌려주며 $u=1$은 입력으로 들어오지 않는다. 구매 수량은 누적확률 배열에서 $u$ 이상인 첫 위치를 찾는다.
+
+### 1.4 생성한 난수를 어떻게 점검할까? {#check}
+
+평균 10분을 얻은 것만으로 생성 과정이 맞다고 결론지을 수 없다. 모든 값을 10으로 고정해도 평균이 10이다. 분포의 중심, 꼬리, 연속한 값의 관계를 나누어 확인하자.
+
+
+```{python}
+#| fig-cap: "역변환으로 생성한 대기시간과 이론밀도이다. 60분을 넘는 값도 전체 표본 수에 포함하였다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=-10*np.log1p(-np.random.default_rng(2027).random(100000))
+t=np.linspace(0,60,601)
+ax.hist(x,bins=np.arange(61),weights=np.ones(len(x))/len(x),color=teal,alpha=.55)
+ax.plot(t,.1*np.exp(-t/10),color=orange,label='이론밀도')
+ax.set(xlabel="대기시간 (분)",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "이론분위수와 관측분위수를 비교한 Q–Q 그림이다. 대각선은 두 값이 같은 위치이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.sort(np.random.default_rng(12).exponential(10,1000))
+q=-10*np.log1p(-(np.arange(1000)+.5)/1000)
+ax.scatter(q,a,s=9,color=teal)
+ax.plot([0,80],[0,80],'--',color=orange)
+ax.set(xlabel="이론분위수 (분)",ylabel="관측분위수 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "연속한 균등난수를 짝지었다. 앞의 작은 합동생성기에서 보였던 줄무늬와 비교하자."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+u=np.random.default_rng(12).random(1501)
+ax.scatter(u[:-1],u[1:],s=5,alpha=.42,color=teal)
+ax.set(xlabel="현재 값",ylabel="다음 값")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+그림은 잘못된 척도, 반복 초기화, 눈에 띄는 규칙을 발견하는 데 유용하다. 유한한 표본의 그림으로 독립성을 증명할 수는 없다. 실험을 다시 확인할 수 있도록 생성기 종류, 시드, 라이브러리 버전, 호출 순서와 배열 크기를 함께 기록하자.
+
+## 2. 박스–뮬러 변환과 기각–채택법
+
+### 2.1 원 위의 방향과 원점에서의 거리 {#boxmuller}
+
+서로 독립인 표준정규변수 $Z_1,Z_2$의 결합밀도는
+
+$$
+f(z_1,z_2)=\frac1{2\pi}\exp\left(-\frac{z_1^2+z_2^2}{2}\right)
+$$
+
+이다. 원점에서 같은 거리에 있는 점들의 밀도가 같다. 따라서 방향은 균등하게 고를 수 있다. 거리도 균등하게 고르면 될까?
+
+$z_1=r\cos\theta,\ z_2=r\sin\theta$로 바꾸면 야코비안의 절댓값은 $r$이다. 반지름이 큰 원일수록 같은 두께의 띠가 더 넓은 면적을 갖기 때문이다.
+
+$$
+f_{R,\Theta}(r,\theta)=r e^{-r^2/2}\frac1{2\pi},
+\qquad r>0,\quad 0\le\theta<2\pi.
+$$
+
+밀도가 두 부분의 곱으로 분리된다. 따라서 $R$과 $\Theta$는 독립이고 $F_R(r)=1-e^{-r^2/2}$이다. 특히 $R^2=Z_1^2+Z_2^2\sim\chi^2_2$이다.
+
+
+```{python}
+#| fig-cap: "정규벡터의 등밀도선과 두 반지름을 표시하였다. 각 원을 따라가면 밀도가 같다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(-3,3,200)
+a,b=np.meshgrid(x,x)
+ax.contour(a,b,np.exp(-(a*a+b*b)/2),levels=[.01,.05,.2,.5,.8],cmap='viridis')
+ax.plot([0,2],[0,1],color=orange)
+ax.plot([0,-1],[0,2],color=orange)
+ax.set_aspect('equal')
+ax.set(xlabel="첫 좌표",ylabel="둘째 좌표")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "평면에서 결합밀도가 가장 큰 곳은 원점이지만 거리의 밀도는 반지름 1에서 최대이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(0,4,401)
+ax.plot(x,x*np.exp(-x*x/2),color=teal)
+ax.axvline(1,ls=':',color=orange)
+ax.set(xlabel="반지름 r",ylabel="거리의 밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 2.2 균등난수 두 개로 정규난수 두 개를 만든다 {#pair}
+
+독립인 두 균등난수 $U_1,U_2$에서
+
+$$
+R=\sqrt{-2\log(1-U_1)},\quad \Theta=2\pi U_2,\qquad
+Z_1=R\cos\Theta,\quad Z_2=R\sin\Theta
+$$
+
+를 계산한다. 이것이 박스–뮬러 변환(Box–Muller transform)이다. 같은 $R$과 $\Theta$를 사용하는데도 출력이 독립인 이유는 변환 후 결합밀도가 $\phi(z_1)\phi(z_2)$로 분해되기 때문이다. $U_1=1-e^{-2}$이면 $R=2$이다. $U_2$를 바꾸어 원 위의 좌표를 확인하자.
+
+
+```{=html}
+<div class="experiment" data-kind="variance" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">반지름 2인 점의 방향 (도)　<output>45</output><input type="range" min="0" max="360" step="15" value="45" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="반지름 2인 점의 방향 (도)에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+
+let t=v*Math.PI/180,z=a=>Math.round(a*1e4)/1e4+0,x=z(2*Math.cos(t)),y=z(2*Math.sin(t));line(120,120,380,120);line(250,10,250,230);for(let j=0;j<180;j++){let a=j*Math.PI/90,b=(j+1)*Math.PI/90;line(250+95*Math.cos(a),120-95*Math.sin(a),250+95*Math.cos(b),120-95*Math.sin(b),g,2)}line(250,120,250+47.5*x,120-47.5*y,r,3);dot(250+47.5*x,120-47.5*y,r);txt(396,125,'Z₁');txt(272,17,'Z₂');msg='두 좌표는 ('+fmt(x)+', '+fmt(y)+')이고 제곱합은 4이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+```python
+import numpy as np
+rng = np.random.default_rng(2027)
+u1, u2 = rng.random((2,50000))
+r = np.sqrt(-2*np.log1p(-u1))
+theta = 2*np.pi*u2
+z1, z2 = r*np.cos(theta), r*np.sin(theta)
+assert np.allclose(z1**2+z2**2, r**2)
+print(z1.mean(), z2.var(), np.corrcoef(z1,z2)[0,1])
+```
+
+
+```{python}
+#| fig-cap: "박스–뮬러 변환으로 얻은 두 좌표의 산점도이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+u,v=np.random.default_rng(2027).random((2,3000))
+r=np.sqrt(-2*np.log1p(-u))
+ax.scatter(r*np.cos(2*np.pi*v),r*np.sin(2*np.pi*v),alpha=.22,s=5,color=teal)
+ax.set_aspect('equal')
+ax.set(xlabel="첫 정규난수",ylabel="둘째 정규난수")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "두 좌표의 제곱합을 제3부 2장의 자유도 2인 카이제곱밀도와 비교한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import chi2
+u,v=np.random.default_rng(2027).random((2,50000))
+a=-2*np.log1p(-u)
+x=np.linspace(0,12,501)
+ax.hist(a,bins=np.linspace(0,12,61),weights=np.ones(len(a))/(.2*len(a)),color=teal,alpha=.55)
+ax.plot(x,chi2.pdf(x,2),color=orange)
+ax.set(xlabel="제곱합",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 2.3 곡선 아래에 남은 점 {#reject}
+
+목표밀도가 $f(x)=6x(1-x)$, $0<x<1$인 베타분포 $(2,2)$라고 하자. 최대 높이는 $f(1/2)=1.5$이다. 가로 1, 세로 1.5인 직사각형에서 점을 균등하게 뽑고 곡선 아래에 놓인 점의 가로좌표만 남긴다.
+
+
+```{python}
+#| fig-cap: "직사각형에서 균등하게 뽑은 점이다. 녹색 점의 가로좌표를 채택한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x,y=np.random.default_rng(20).random((2,1200))
+y*=1.5
+a=np.linspace(0,1,401)
+ax.scatter(x,y,c=np.where(y<=6*x*(1-x),teal,orange),s=6,alpha=.55)
+ax.plot(a,6*a*(1-a),color='black')
+ax.set(xlabel="후보 x",ylabel="높이")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "채택된 가로좌표의 밀도와 목표 베타밀도를 비교한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x,y=np.random.default_rng(20).random((2,60000))
+a=np.linspace(0,1,401)
+ax.hist(x[1.5*y<=6*x*(1-x)],bins=40,density=True,color=teal,alpha=.6)
+ax.plot(a,6*a*(1-a),color=orange)
+ax.set(xlabel="채택된 값",ylabel="밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+일반적으로 쉽게 뽑을 수 있는 후보밀도 $g$와 유한한 상수 $M$을 정하여 $f(x)\le Mg(x)$가 모든 관심 영역에서 성립하게 한다. $Y\sim g$와 독립인 $U\sim U(0,1)$을 뽑아 $U\le f(Y)/[Mg(Y)]$이면 채택한다. 채택 사건을 $A$라 하면
+
+$$
+P(Y\le y,A)=\int_{-\infty}^y g(t)\frac{f(t)}{Mg(t)}\,dt
+=\frac{F(y)}M.
+$$
+
+적분은 $g(t)>0$인 부분에서 계산한다. $y\to\infty$로 보내면 $P(A)=1/M$이고 따라서 $P(Y\le y\mid A)=F(y)$이다. 후보를 버리는 규칙이 목표 분포를 결정한다.
+
+### 2.4 얼마나 많이 버려야 하는가? {#efficiency}
+
+베타 예에서 $g(x)=1$이므로 최소 $M$은 1.5이다. 채택률은 $2/3$이고 하나를 얻기까지의 후보 수는 성공확률 $2/3$인 기하분포를 따른다. $M=3$도 가능하지만 평균 세 번의 시도가 필요하다. $M=1.2$를 쓰면 가운데가 잘려 목표분포를 얻을 수 없다.
+
+
+```{python}
+#| fig-cap: "높이 1.2의 직사각형은 밀도 윗부분을 담지 못한다. 이 부분의 손실은 반복을 늘려도 남는다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(0,1,401)
+y=6*x*(1-x)
+ax.plot(x,y,color=teal)
+ax.axhline(1.2,color=orange)
+ax.fill_between(x,1.2,y,where=y>1.2,color=orange,alpha=.35)
+ax.set(xlabel="후보 x",ylabel="높이")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "후보를 덮는 높이를 두 배로 늘리면 채택률은 절반으로 줄어든다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.linspace(1.5,6,301)
+ax.plot(x,1/x,color=teal)
+ax.scatter([1.5,3,6],[2/3,1/3,1/6],color=orange)
+ax.set(xlabel="직사각형의 높이 M",ylabel="채택확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```python
+import numpy as np
+rng = np.random.default_rng(2027)
+y, u = rng.random((2,60000))
+keep = 1.5*u <= 6*y*(1-y)
+accepted = y[keep]
+print(keep.mean(), accepted.mean(), accepted.var())
+```
+
+각 결과의 비교 기준은 $2/3$, $1/2$, $1/20$이다. 여기서는 후보 수를 고정하였으므로 채택된 표본크기가 매 실험마다 달라진다. 정확히 1만 개가 필요하면 충분히 모일 때까지 새 후보를 뽑고 채택 순서대로 처음 1만 개를 사용한다.
+
+
+## 3. 몬테카를로 추정과 계산 오차
+
+### 3.1 열흘을 한 번의 실험으로 묶는다 {#mc}
+
+첫 아홉 날의 평균을 $A$, 가장 긴 하루를 제외한 평균을 $T$라 하자.
+
+$$
+A=\frac19\sum_{i=1}^9 X_i,\qquad
+T=\frac{\sum_{i=1}^{10}X_i-X_{(10)}}9.
+$$
+
+모든 표본에서 $A-T=(X_{(10)}-X_{10})/9\ge0$이다. 따라서 $T>12$이면 반드시 $A>12$이다. 난수 한 개를 만들기 전에도 $P(T>12)\le P(A>12)$를 알 수 있다. 이 관계를 코드 점검에 이용하자.
+
+```python
+import numpy as np
+from scipy.stats import gamma
+B = 100000
+rng = np.random.default_rng(2027)
+x = rng.exponential(scale=10, size=(B,10))
+A = x[:,:9].mean(axis=1)
+T = (x.sum(axis=1)-x.max(axis=1))/9
+assert np.all(T <= A+1e-12)
+hit = T>12
+print(np.mean(A>12), gamma.sf(12,a=9,scale=10/9))
+print(hit.sum(), hit.mean(), T.mean(), T.std(ddof=1))
+```
+
+행 하나가 독립인 열흘의 기록이다. `axis=1`은 각 행에서 열을 따라 계산한다는 뜻이다. $A$의 열흘째 값은 관측 전에 제외하기로 정했으므로 첫 아홉 값은 독립 지수표본이다. $A$는 모양모수 9, 비율모수 $9/10$인 감마분포를 따른다.
+
+| 계산 규칙 | 10만 회 중 12분 초과 횟수 | 모의확률 | 이론분포에서 계산한 확률 |
+|---|---:|---:|---:|
+| 열흘째 제외 | 25,067 | 0.25067 | 0.25023 |
+| 최댓값 하나 제외 | 7,240 | 0.07240 | 0.07234 |
+
+
+```{python}
+#| fig-cap: "각 점은 같은 열흘에서 두 방법으로 계산한 평균이다. 열흘째가 가장 길면 대각선 위에 놓인다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.random.default_rng(2027).exponential(10,(2000,10))
+a=x[:,:9].mean(1)
+t=(x.sum(1)-x.max(1))/9
+ax.scatter(a,t,s=6,alpha=.25,color=teal)
+ax.plot([0,25],[0,25],color='black',ls='--')
+ax.axvline(12,color=orange,ls=':')
+ax.axhline(12,color=orange,ls=':')
+ax.set_xlim(0,25)
+ax.set_ylim(0,25)
+ax.set(xlabel="열흘째 제외 평균 A (분)",ylabel="최댓값 제외 평균 T (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "남긴 날은 모두 아홉이지만 매번 가장 긴 하루를 뺀 평균의 분포가 왼쪽으로 이동한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.random.default_rng(2027).exponential(10,(100000,10))
+a=x[:,:9].mean(1)
+t=(x.sum(1)-x.max(1))/9
+[ax.hist(z,bins=np.arange(0,30.25,.25),weights=np.full(len(z),4/len(z)),histtype='step',lw=2,color=c,label=b) for z,c,b in [(a,orange,'열흘째 제외'),(t,teal,'최댓값 제외')]]
+ax.axvline(12,color='gray',ls='--')
+ax.set(xlabel="평균 대기시간 (분)",ylabel="상대도수 밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+두 확률의 차이 0.17827은 $A>12$였으나 $T\le12$로 바뀐 표본의 비율이다. 서로 다른 난수를 써서 두 방법을 비교할 수도 있다. 같은 표본을 사용하면 어떤 표본에서 결과가 달라졌는지 직접 확인할 수 있다.
+
+### 3.2 계산한 7.24%는 얼마나 정확한가? {#mcse}
+
+구하려는 양을 $\theta=E[h(X)]$라 하자. 독립인 반복 $b=1,\ldots,B$에서 $H_b=h(X^{(b)})$를 계산하고 평균을 내는 방법이 몬테카를로 추정이다. 여기서 $X^{(b)}$는 한 묶음 전체를 뜻한다.
+
+$$
+\hat\theta_B=\frac1B\sum_{b=1}^B H_b,\quad
+E(\hat\theta_B)=\theta,\quad
+\operatorname{Var}(\hat\theta_B)=\frac{\operatorname{Var}(H_1)}B.
+$$
+
+마지막 식은 분산이 유한할 때 성립한다. 제3부 3장의 대수의 법칙은 왜 반복하는지를, 중심극한정리는 얼마나 흔들릴지를 설명한다. 몬테카를로 표준오차(MCSE)는 $H_b$의 표본표준편차를 $\sqrt B$로 나누어 추정한다.
+
+확률 $p=P(T>12)$를 구할 때에는 $H_b=\mathbf1_{\{T_b>12\}}$이다. 지시변수의 분산은 $p(1-p)$이므로 $p$ 자리에 추정값을 대입하면
+
+$$
+\widehat{\mathrm{MCSE}}(\hat p)
+=\sqrt{\frac{\hat p(1-\hat p)}B}
+=\sqrt{\frac{0.0724(0.9276)}{100000}}
+\simeq0.000820.
+$$
+
+비율을 백분율로 바꾸면 7.24%이고 계산의 표준오차는 약 0.082%포인트이다. 독립 반복에 대한 정규근사로 $\hat p\pm1.96\,\widehat{\mathrm{MCSE}}$를 계산하면 약 7.08%에서 7.40%이다. 이 범위는 정해진 모형에서 난수로 계산한 오차만 반영한다. 실제 버스 운행 모형이 잘못되었을 가능성은 포함하지 않는다.
+
+
+```{python}
+#| fig-cap: "누적 초과비율이 이론확률 주변에서 움직인다. 같은 경로에서 반복을 늘려도 오차가 매번 줄어들지는 않는다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+x=np.random.default_rng(2027).exponential(10,(100000,10))
+t=(x.sum(1)-x.max(1))/9
+b=np.arange(1,len(t)+1)
+ax.semilogx(b[99:],(np.cumsum(t>12)/b)[99:],color=teal)
+ax.axhline(.072339567,color=orange,label='이론확률')
+ax.set(xlabel="반복 횟수 (로그 눈금)",ylabel="누적 초과비율")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "계산의 표준오차를 절반으로 줄이려면 독립 반복을 네 배로 늘린다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+b=np.geomspace(1000,1000000,401)
+ax.semilogx(b,100*np.sqrt(.0724*.9276/b),color=teal)
+ax.scatter([25000,100000],100*np.sqrt(.0724*.9276/np.array([25000,100000])),color=orange)
+ax.set(xlabel="반복 횟수 (로그 눈금)",ylabel="표준오차 (%포인트)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="order" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">반복 횟수 (만 회), 계획값 p = 0.0724　<output>10</output><input type="range" min="1" max="50" step="1" value="10" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="반복 횟수 (만 회), 계획값 p = 0.0724에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+
+let f=x=>100*Math.sqrt(.0724*.9276/(x*10000));plot(1,50,.3,f,v,'반복 횟수 (만 회)와 표준오차 (%포인트)');msg='계산 표준오차는 '+fmt(f(v))+'%포인트이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+::: {.callout-note}
+## 세 가지 흩어짐을 구별하자
+
+하루 대기시간의 표준편차는 10분이다. 열흘에서 최댓값을 제외한 평균 $T$의 표준편차는 약 2.65분이다. 모의실험 10만 회에서 $T$의 기댓값을 추정하는 계산의 표준오차는 약 $2.65/\sqrt{100000}=0.0084$분이다. 마지막 값만 반복 횟수에 따라 작아진다.
+:::
+
+### 3.3 심화 · 지수분포의 성질로 검산한다 {#exact}
+
+가장 작은 대기시간부터 순서대로 쓴 뒤 이웃한 값의 차이를 $D_i=X_{(i)}-X_{(i-1)}$, $X_{(0)}=0$으로 놓자. 처음에는 열 개의 독립 지수시계가 움직인다. 가장 먼저 끝나는 시간의 생존확률은 $(e^{-t/10})^{10}$이다. 하나가 끝난 뒤 나머지 아홉 시계의 추가 대기시간은 지수분포의 무기억성에 의해 다시 독립인 평균 10분의 지수분포를 따른다.
+
+이 과정을 반복하면 $D_i$는 서로 독립이고 비율모수는 $(11-i)/10$이다. 제3부 1장의 순서통계량 자체가 서로 독립이라는 뜻은 아니다. 첫 간격은 아홉 값에 모두 들어가고 둘째 간격은 여덟 값에 들어간다.
+
+$$
+9T=X_{(1)}+\cdots+X_{(9)}=9D_1+8D_2+\cdots+D_9.
+$$
+
+$Y_i=(10-i)D_i/9$라 하면 $T=\sum_{i=1}^9Y_i$이고 각 $Y_i$의 비율모수는 $r_i=9(11-i)/[10(10-i)]$이다. 따라서
+
+$$
+E(T)=\sum_{i=1}^9r_i^{-1}=7.8567,\qquad
+\operatorname{SD}(T)=\sqrt{\sum_{i=1}^9r_i^{-2}}=2.6508.
+$$
+
+
+```{python}
+#| fig-cap: "첫 간격의 계수는 크고 뒤로 갈수록 작아진다. 각 막대는 최댓값 제외 평균의 기댓값에 더해지는 양이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+i=np.arange(1,10)
+ax.bar(i,10*(10-i)/(9*(11-i)),color=teal)
+ax.set_xticks(i)
+ax.set(xlabel="간격의 순서 i",ylabel="기댓값에 대한 기여 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+꼬리확률도 구해 보자. 평균이 서로 다른 지수시간 $Y_1,\ldots,Y_9$를 차례로 거치는 가상의 과정을 생각한다. $p_i(t)$를 시각 $t$에 $i$번째 단계에 있을 확률이라 하자. 짧은 시간 동안 앞 단계에서 들어오는 양과 다음 단계로 빠져나가는 양을 비교하면
+
+$$
+p_1'(t)=-r_1p_1(t),\qquad
+p_i'(t)=r_{i-1}p_{i-1}(t)-r_ip_i(t)\quad(2\le i\le9).
+$$
+
+출발할 때 $p_1(0)=1$이고 나머지는 0이다. 아홉 단계 중 어디에든 남아 있으면 합이 $t$보다 크다. 행벡터로 $p'(t)=p(t)Q$라고 쓰면 해는 $p(0)e^{tQ}$이다. 아래 코드는 행렬지수로 이 연립방정식을 수치 계산한다.
+
+```python
+import numpy as np
+from scipy.linalg import expm
+i = np.arange(1,10)
+r = 9*(11-i)/(10*(10-i))
+Q = np.diag(-r)+np.diag(r[:-1],1)
+print((1/r).sum(), np.linalg.norm(1/r))
+print(expm(12*Q)[0].sum())
+```
+
+결과는 $P(T>12)=0.072339567\ldots$이다. 모의확률과의 차이 약 0.0000604는 앞서 구한 계산 표준오차의 약 0.074배이다. 여기서는 이론분포를 계산할 수 있어서 모의실험을 검증할 기준을 얻었다.
+
+
+```{python}
+#| fig-cap: "시각 12에서 아직 끝나지 않은 각 단계의 확률을 모두 더하면 0.07234이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import expm
+i=np.arange(1,10)
+r=9*(11-i)/(10*(10-i))
+q=np.diag(-r)+np.diag(r[:-1],1)
+ax.bar(i,expm(12*q)[0],color=teal)
+ax.set_xticks(i)
+ax.set(xlabel="진행 중인 단계",ylabel="해당 단계에 있을 확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 3.4 반복 횟수와 드문 사건 {#rare}
+
+표준오차를 $\delta$ 이하로 계획하려면 $B\ge p(1-p)/\delta^2$이다. $p$를 모를 때 $p(1-p)\le1/4$을 쓰면 보수적이다. $\delta=0.001$이면 25만 회가 충분하다. 이는 실제 절대오차가 언제나 0.001 이하라는 보장이 아니다.
+
+$p=0.0001$인데 1만 번을 반복하면 예상 성공 횟수는 1이다. 한 번도 일어나지 않을 확률은 $(1-0.0001)^{10000}\simeq0.3679$이다. 관측한 성공 횟수가 0이면 대입식 표준오차도 0이 된다. 이때 정규근사로 폭이 0인 구간을 보고하면 오해를 낳는다.
+
+
+```{python}
+#| fig-cap: "드문 사건을 한 번도 관측하지 못할 확률은 성공확률과 반복 횟수에 함께 좌우된다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+b=np.geomspace(100,100000,401)
+[ax.semilogx(b,(1-p)**b,label=f'p = {p:.5f}'.rstrip('0')) for p in [.001,.0001,.00001]]
+ax.axvline(10000,ls=':',color='gray')
+ax.set(xlabel="반복 횟수 (로그 눈금)",ylabel="성공 횟수가 0일 확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+성공이 0회이면 $(1-p_U)^B=0.05$를 풀어 단측 95% 이항 신뢰상한 $p_U=1-0.05^{1/B}$를 얻는다. $B=10000$이면 약 0.000300이다. 드문 사건에서는 작은 절대오차와 작은 상대오차를 구별해야 한다.
+
+## 4. 모수적·비모수적 부트스트랩
+
+### 4.1 모형에서 다시 뽑을 것인가, 관측값에서 다시 뽑을 것인가? {#bootstrap}
+
+3절에서는 평균 10분인 지수모집단을 알고 있었다. 이제 모집단을 모른다고 하자. 손에 남은 것은 첫머리의 열 개 값뿐이다. 부트스트랩(bootstrap)은 자료로 추정한 모집단에서 원래와 같은 크기의 표본을 다시 뽑아 통계량의 변동을 살피는 방법이다.
+
+| 방법 | 반복할 때 고정하는 분포 | 매회 새로 하는 일 |
+|---|---|---|
+| 모형을 지정한 모의실험 | 가정에서 주어진 평균 10분의 지수분포 | 열 개를 생성하고 최댓값 하나를 제외한다. |
+| 모수적 부트스트랩 | 관측평균 $\bar x=10$을 대입한 지수분포 | 적합한 분포에서 열 개를 생성하고 같은 규칙을 적용한다. |
+| 비모수적 부트스트랩 | 각 관측번호에 확률 $1/10$을 주는 경험분포 | 열 개의 번호를 복원추출하고 같은 규칙을 적용한다. |
+
+이번에는 관측평균이 우연히 가정값과 같다. 같은 난수열을 사용하면 앞의 두 방법의 수치 결과도 같다. 첫 방법에서 10은 실험자가 정한 값이고 둘째에서 10은 표본이 바뀌면 다시 추정될 값이다.
+
+
+```{python}
+#| fig-cap: "경험분포는 관측한 열 곳에서 계단을 이룬다. 적합한 지수분포는 43분을 넘는 시간에도 확률을 준다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.array([1,2,3,4,5,6,8,11,17,43])
+x=np.linspace(0,60,601)
+ax.step(x,np.searchsorted(a,x,side='right')/10,where='post',color=teal,label='경험분포')
+ax.plot(x,1-np.exp(-x/10),color=orange,label='적합한 지수분포')
+ax.set(xlabel="대기시간 (분)",ylabel="누적확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+### 4.2 열 번 뽑아도 열 날이 모두 들어가지는 않는다 {#resample}
+
+복원추출한 표본 중 하나가 다음과 같다고 하자.
+
+$$
+1,\ 1,\ 3,\ 4,\ 6,\ 8,\ 11,\ 17,\ 43,\ 43.
+$$
+
+43이 두 번 들어왔다. 가장 긴 하루만 제외하므로 다른 43은 남는다. `x[x < x.max()]`를 사용하면 최댓값과 같은 관측값이 모두 사라져 계산 규칙이 달라진다.
+
+열 개 중 특정 관측번호가 한 번도 뽑히지 않을 확률은 $(9/10)^{10}=0.34868$이다. 각 번호가 적어도 한 번 들어왔는지를 나타내는 지시변수를 더하면 서로 다른 관측번호의 수가 된다. 크기 $n$의 재표본에서 그 기댓값은
+
+$$
+n\left[1-\left(1-\frac1n\right)^n\right].
+$$
+
+$n=10$이면 약 6.51개이고 서로 다른 번호의 기대 비율은 $n$이 커지면서 $1-e^{-1}\simeq0.6321$에 가까워진다. 원자료에 값이 같은 두 날이 있더라도 관측번호는 서로 다르다.
+
+
+```{python}
+#| fig-cap: "재표본에 43분이 두 번 이상 포함되면 하나를 빼도 43분이 남는다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+from _dist import binom
+k=np.arange(11)
+ax.bar(k,binom.pmf(k,10,.1),color=np.where(k>=2,orange,teal))
+ax.set_xticks(k)
+ax.set(xlabel="43분이 뽑힌 횟수",ylabel="확률")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{=html}
+<div class="experiment" data-kind="box" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0">
+<label style="display:block">원표본과 재표본의 크기 n　<output>10</output><input type="range" min="2" max="100" step="1" value="10" style="display:block;width:100%;accent-color:#006b60"></label>
+<svg viewBox="0 0 500 248" style="display:block;width:100%" role="img" aria-label="원표본과 재표본의 크기 n에 따른 변화"></svg>
+<p aria-live="polite"></p><button type="button" style="color:white;background:#155655;border:0;padding:.3em .8em;border-radius:5px">처음 값으로</button></div>
+<script>
+(()=>{
+const box=document.currentScript.previousElementSibling,get=q=>box.querySelector(q),slider=get('input');
+function draw(){
+const v=+slider.value,g='#00695c',r='#b64817',dark='#283f55',gray='#afc7c7';
+get('output').value=slider.value;
+let svgMarkup='',msg='';
+const line=(x,y,u,z,c=gray,w=1)=>svgMarkup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+z+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c=dark)=>svgMarkup+='<text fill="'+c+'" font-size="15" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>',dot=(x,y,c)=>svgMarkup+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+const fmt=x=>x.toFixed(4);
+function plot(a,b,h,f,x,title){let X=t=>55+390*(t-a)/(b-a),Y=t=>195-148*t/h;line(55,47,55,195);line(55,195,448,195);txt(250,21,title);txt(26,50,h);txt(33,198,0);for(let j=0;j<=4;j++){let t=a+j*(b-a)/4;txt(X(t),219,+t.toFixed(3))}for(let i=0;i<200;i++){let t=a+(b-a)*i/200,u=t+(b-a)/200;line(X(t),Y(f(t)),X(u),Y(f(u)),g,2)}line(X(x),195,X(x),Y(f(x)),r,2);dot(X(x),Y(f(x)),r)}
+
+let f=n=>1-(1-1/n)**n;plot(2,100,.8,f,v,'표본크기와 서로 다른 관측번호의 기대 비율');msg='기대 비율은 '+fmt(f(v))+'이고 기대 개수는 '+fmt(v*f(v))+'개이다.';
+
+get('svg').innerHTML=svgMarkup;get('p').textContent=msg;
+}
+slider.oninput=draw;get('button').onclick=()=>{slider.value=slider.defaultValue;draw()};draw();
+})();
+
+</script>
+```
+
+
+복원하지 않고 열 개를 전부 뽑으면 원자료의 순서만 바뀐다. 평균이나 순서통계량처럼 순서에 무관한 통계량은 매번 같아져 변동을 추정할 수 없다.
+
+### 4.3 Python 실습 · 두 부트스트랩 분포를 비교한다 {#bootcode}
+
+```python
+import numpy as np
+data = np.array([1.,2.,3.,4.,5.,6.,8.,11.,17.,43.])
+n, B = len(data), 100000
+def drop_one_max(a):
+    return (a.sum(axis=-1)-a.max(axis=-1))/(a.shape[-1]-1)
+
+param = np.random.default_rng(2027).exponential(data.mean(),(B,n))
+emp = np.random.default_rng(2027).choice(data,size=(B,n),replace=True)
+print(drop_one_max(data))
+for a in [param,emp]:
+    tstar = drop_one_max(a)
+    print(tstar.mean(), tstar.std(ddof=1), np.mean(tstar>12))
+    print(np.quantile(tstar,[.025,.975]))
+print(emp.mean(1).std(ddof=1), data.std(ddof=0)/np.sqrt(n))
+```
+
+두 실험을 따로 재현할 수 있도록 각각 시작할 때 생성기를 초기화하였다. 한 실험 안에서는 10만 행 전체를 한 번의 호출로 만든다. 별표는 관측자료를 고정하고 다시 뽑았다는 표시이다.
+
+| 조건부 모의실험 결과 | 모수적 | 비모수적 |
+|---|---:|---:|
+| $T^*$ 평균 (분) | 7.860 | 7.416 |
+| $T^*$ 표준편차 (분) | 2.648 | 3.247 |
+| $T^*>12$인 비율 | 0.07240 | 0.09639 |
+| $T^*$의 중앙 95% 범위 (분) | 3.564~13.888 | 3.333~15.556 |
+
+
+```{python}
+#| fig-cap: "적합한 지수분포와 경험분포에서 얻은 최댓값 제외 평균의 분포이다. 두 분포에 같은 폭의 구간을 사용하였다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.array([1,2,3,4,5,6,8,11,17,43])
+p=np.random.default_rng(2027).exponential(10,(100000,10))
+e=np.random.default_rng(2027).choice(a,(100000,10))
+[ax.hist((x.sum(1)-x.max(1))/9,bins=np.arange(0,31),weights=np.full(len(x),1/len(x)),histtype='step',lw=2,color=c,label=b) for x,c,b in [(p,teal,'모수적'),(e,orange,'비모수적')]]
+ax.axvline(12,color='gray',ls=':')
+ax.set(xlabel="최댓값 제외 평균 (분)",ylabel="상대도수 밀도")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+```{python}
+#| fig-cap: "비모수적 재표본에서 43분이 몇 번 들어왔는지에 따라 평균이 달라진다. 맨 오른쪽은 세 번 이상을 합친 집단이다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.array([1,2,3,4,5,6,8,11,17,43])
+e=np.random.default_rng(2027).choice(a,(100000,10))
+t=(e.sum(1)-e.max(1))/9
+k=np.minimum((e==43).sum(1),3)
+ax.boxplot([t[k==j] for j in range(4)],showfliers=False)
+ax.set_xticks([1,2,3,4],['0','1','2','3 이상'])
+ax.set(xlabel="43분 포함 횟수",ylabel="최댓값 제외 평균 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+첫 그림의 비모수적 분포에는 43분보다 큰 개별 관측값이 들어갈 수 없다. 한편 재표본에 43분이 두 번 이상 들어갈 확률은 $1-0.9^{10}-10(0.1)0.9^9\simeq0.2639$이다. 한 번만 빼므로 이런 표본에서는 큰 값의 영향이 남는다. 둘째 그림에서는 집단별 중심과 사분위범위 비교를 위해 수염 바깥의 점 표시만 생략하였다.
+
+표에 제시한 중앙 95% 범위는 두 재표본분포의 분위수이다. 이를 원래 모집단의 평균 대기시간에 대한 신뢰구간으로 곧바로 읽을 수 없다. 최댓값을 하나 뺀 평균의 기댓값이 이미 3절의 지수모형에서 10분보다 2.14분가량 작았다. 먼저 추정 대상과 통계량의 관계를 정해야 한다.
+
+### 4.4 부트스트랩 표준오차와 계산의 표준오차 {#bootse}
+
+관측자료를 고정했을 때의 기댓값과 분산을 $E_*,\operatorname{Var}_*$로 쓰자. 부트스트랩 표준오차의 모의추정값은
+
+$$
+\widehat{\mathrm{SE}}_{\mathrm{boot}}(T)=
+\sqrt{\frac{1}{B-1}\sum_{b=1}^B(T_b^*-\overline{T^{*}})^2}.
+$$
+
+비모수적 예에서 이 값은 약 3.247분이다. 반면 재표본분포의 평균 $E_*(T^*)$를 $\overline{T^{*}}$로 계산할 때의 몬테카를로 표준오차는 $3.247/\sqrt{100000}\simeq0.0103$분이다. 후자는 부트스트랩 표준편차 추정값 자체의 계산 오차와도 구별해야 한다.
+
+검산하기 쉬운 보통의 산술평균으로 돌아가자. 경험분포에서 한 번 뽑은 값의 분산은 $n^{-1}\sum(x_i-\bar x)^2$이므로 독립적으로 $n$회 복원추출한 평균의 분산은
+
+$$
+\operatorname{Var}_*(\bar X^*)=\frac1{n^2}\sum_{i=1}^n(x_i-\bar x)^2
+=\frac{n-1}{n}\frac{s^2}{n}.
+$$
+
+열흘 자료에서 정확한 조건부 표준오차는 3.760분이고 모의실험 결과는 3.753분이다. 일반적인 $s/\sqrt n$과 약간 다른 까닭은 경험분포의 분산을 구할 때 분모가 $n$이기 때문이다.
+
+
+```{python}
+#| fig-cap: "보통 평균에 대한 비모수적 부트스트랩 표준오차는 반복을 늘리면 경험분포에서 계산한 값에 접근한다."
+#| fig-width: 7.6
+#| fig-height: 3.2
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+plt.rcParams['font.family']=next((z for z in ['NanumGothic','AppleGothic','Malgun Gothic','Noto Sans CJK KR','Noto Sans CJK JP'] if z in font_manager.get_font_names()),'DejaVu Sans')
+plt.rcParams['axes.unicode_minus']=False
+fig,ax=plt.subplots(figsize=(7.6,3.2))
+teal,orange='#006b60','#bd501c'
+a=np.array([1,2,3,4,5,6,8,11,17,43])
+m=np.random.default_rng(2027).choice(a,(100000,10)).mean(1)
+b=np.unique(np.geomspace(30,len(m),150).astype(int))
+ax.semilogx(b,[m[:j].std(ddof=1) for j in b],color=teal)
+ax.axhline(a.std()/np.sqrt(10),color=orange,label='정확한 조건부 값')
+ax.set(xlabel="재표본 횟수 (로그 눈금)",ylabel="평균의 부트스트랩 표준오차 (분)")
+ax.spines[['top','right']].set_visible(False)
+ax.grid(alpha=.17)
+ax.set_axisbelow(True)
+if ax.get_legend_handles_labels()[1]: ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+
+::: {.callout-note}
+## 어떤 단위를 다시 뽑아야 하는가?
+
+같은 편의점을 3년 연속 조사했다면 한 점포의 세 기록은 서로 관련될 수 있다. 점포들이 독립인 단순표본이라는 가정 아래에서는 점포번호를 복원추출하고 선택된 점포의 세 기록을 함께 가져온다. 복합표본조사라면 층화, 집락, 가중치 등 실제 설계에 맞는 재표집 방법을 정해야 한다.
+:::
+
+특히 모집단의 오른쪽 끝점을 표본최댓값으로 추정할 때에는 주의가 필요하다. 연속모집단의 원표본에서 최댓값이 하나이면 재표본최댓값이 그 값과 같을 조건부확률은 $1-(1-1/n)^n$이다. 이 확률은 0으로 사라지지 않는다. 반면 같은 연속모집단에서 독립적으로 새로 뽑은 표본의 최댓값이 관측한 값과 정확히 같을 확률은 0이다. 극단값 추론에 통상적인 부트스트랩을 기계적으로 적용하기 어려운 이유이다.
+
+
+## 학생들이 자주 하는 질문
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 시드를 고정하면 매번 같은 값이 나오는데 왜 난수라고 하나요?"}
+시드는 전체 수열의 출발 상태를 정한다. 생성기를 계속 사용하면 상태가 갱신된다. 통계 실험에서는 이 수열이 독립 균등표본의 성질을 얼마나 잘 모방하는지가 중요하다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 친구와 같은 시드를 썼는데 결과가 다를 수 있나요?"}
+생성기 알고리즘, 프로그램 버전, 호출 순서, 배열 크기와 분포 생성 방식이 다르면 결과가 달라질 수 있다. 실행 코드와 환경 정보를 함께 남기자.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 지수난수를 만들 때 로그 안에 U를 그대로 넣어도 되나요?"}
+이론적으로 $U$와 $1-U$는 같은 분포이므로 가능하다. 컴퓨터에서 $U=0$이 나오면 $\log U$가 정의되지 않는다. 난수의 출력 범위를 확인해야 한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 박스–뮬러 변환에서 두 결과 중 하나만 써야 하나요?"}
+두 좌표는 독립인 표준정규변수이므로 모두 사용할 수 있다. 각 좌표가 독립이라는 결론은 결합밀도에서 얻는다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 기각한 값까지 표본크기에 넣나요?"}
+채택률의 분모에는 전체 후보 수를 쓴다. 목표분포의 평균을 계산할 때에는 채택한 값의 합을 채택한 개수로 나눈다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 10만 번 반복하면 표본크기도 10만인가요?"}
+대기시간 예에서 한 표본의 크기는 열흘이다. 10만은 그 조사를 되풀이한 횟수이다. 과학적 질문에 따라 어떤 단위를 세는지 명시한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 성공이 0번이면 계산을 멈춰도 되나요?"}
+필요한 정밀도에 따라 다르다. 0회 관측에 대응하는 단측 상한을 계산해 관심 확률보다 충분히 작은지 확인한다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 부트스트랩에서 원자료보다 큰 표본을 뽑으면 더 좋지 않나요?"}
+평균의 분산은 재표본 크기에 따라 달라진다. 원래 표본크기에서의 변동을 재현하는 기본 부트스트랩은 같은 크기를 사용한다. 다른 크기를 쓰려면 별도의 이론과 척도 조정이 필요하다.
+:::
+
+
+::: {.callout-note collapse="true" title="학생의 질문 · 재표본을 많이 만들면 표본에 없던 극단값도 나타나나요?"}
+경험분포에서 복원추출하면 관측한 값만 나온다. 모수적 방법은 관측 범위를 벗어난 값을 만들 수 있으나 그 빈도는 적합한 모형의 꼬리 가정에 좌우된다.
+:::
+
+
+## 핵심 내용 정리
+
+| 다시 찾을 개념 | 기억할 내용 |
+|---|---|
+| [시드](#seed) | 실험의 출발 상태를 기록하고 반복 중에는 생성기 상태를 이어 간다. |
+| [역변환](#inverse) | $Q(U)$의 분포함수는 $F$이다. |
+| [박스–뮬러 변환](#boxmuller) | 방향은 균등하고 반지름의 제곱은 자유도 2인 카이제곱분포를 따른다. |
+| [기각–채택법](#reject) | $f\le Mg$를 만족할 때 채택확률은 $1/M$이다. |
+| [몬테카를로 추정](#mc) | 한 번의 표본에서 계산한 값을 독립적으로 반복하여 평균한다. |
+| [계산 오차](#mcse) | 독립 반복에서 평균의 계산 표준오차는 $1/\sqrt B$에 비례한다. |
+| [모수적 부트스트랩](#bootstrap) | 관측자료로 모수를 추정한 분포에서 뽑는다. |
+| [비모수적 부트스트랩](#resample) | 관측번호를 복원추출하고 원래 통계량을 다시 계산한다. |
+| [두 표준오차](#bootse) | 재표본 통계량의 표준편차와 그 평균을 계산하는 표준오차를 구별한다. |
+
+## 연습문제
+
+각 절의 1·2번은 기본 개념, 3·4번은 적용, 5·6번은 유도와 해석을 다룬다. 별도 언급이 없으면 균등난수들은 서로 독립인 표준균등변수이다.
+
+### 1절 · 의사난수와 역변환
+
+
+::: {.callout-note icon=false}
+## 문제 1-1. 다음 상태
+
+본문의 작은 합동생성기에서 현재 상태가 13이다. 다음 두 상태를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$5(13)+1=66$을 16으로 나눈 나머지는 2이다. 그다음은 $5(2)+1=11$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-2. 구매 수량
+
+본문의 구매 수량 분포에서 $u=0.5,0.51,0.8,0.95$를 차례로 변환하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+누적확률이 처음 입력값 이상이 되는 위치를 찾으면 0, 1, 1, 2이다. 등호를 어느 쪽에 놓았는지 확인하자.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-3. 95백분위수
+
+평균 10분인 지수대기시간의 95백분위수를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$-10\log(0.05)=10\log20\simeq29.96$분이다. 이보다 더 기다릴 확률이 0.05이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-4. 다른 구간의 균등분포
+
+$U$를 이용하여 3분에서 11분 사이의 균등난수를 만들고 평균을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$X=3+8U$이다. $E(X)=3+8/2=7$분이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-5. 삼각형 밀도
+
+$f(x)=2x$, $0<x<1$인 난수의 생성식을 유도하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$F(x)=x^2$이므로 $X=\sqrt U$이다. $P(\sqrt U\le x)=x^2$로 검산한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 1-6. 연속형과 이산형의 차이
+
+구매 수량 $X$에 대해 $F(X)$가 균등분포인지 판단하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+가능한 값은 0.5, 0.8, 1뿐이다. 각각의 확률은 0.5, 0.3, 0.2이다. 일반화 역함수로 이산변수를 생성할 수 있어도 반대 방향에서 연속균등분포가 나오지는 않는다.
+:::
+
+
+### 2절 · 정규난수와 기각–채택법
+
+
+::: {.callout-note icon=false}
+## 문제 2-1. 원 위의 좌표
+
+$U_1=1-e^{-2}$, $U_2=1/4$일 때 두 정규좌표를 계산하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$R=2$, $\Theta=\pi/2$이다. 따라서 $(Z_1,Z_2)=(0,2)$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-2. 위치와 척도
+
+표준정규난수 $Z$로 평균 500, 분산 25인 정규난수를 만들라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$X=500+5Z$이다. 표준편차 5를 곱하면 분산은 25가 된다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-3. 원 밖의 확률
+
+두 독립 표준정규좌표로 만든 점이 반지름 2인 원 밖에 있을 확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$P(R>2)=e^{-2}\simeq0.13534$이다. 같은 결과를 $P(\chi^2_2>4)$에서 얻는다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-4. 채택 개수
+
+베타 예에서 $M=1.5$로 600개 후보를 독립 생성하였다. 채택 개수의 평균과 분산을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+채택 개수는 $\operatorname{Bin}(600,2/3)$이다. 평균은 400, 분산은 $600(2/3)(1/3)=400/3$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-5. 더 높은 목표밀도
+
+$f(x)=3x^2$, $0<x<1$이고 후보가 표준균등분포이다. 최소 $M$과 채택 조건을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+밀도의 상한은 3이므로 $M=3$이다. $U\le Y^2$이면 채택하며 채택확률은 $E(Y^2)=1/3$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 2-6. 덮지 못한 밀도
+
+$g$가 표준균등밀도이고 $f(x)=6x(1-x)$일 때 $M=1.2$를 썼다. 채택된 값의 밀도는 무엇에 비례하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+주어진 $x$에서 채택확률은 $\min\{1,f(x)/1.2\}$이다. 따라서 밀도는 $\min\{1.2,f(x)\}$에 비례한다. 원래 봉우리의 윗부분이 평평해진다.
+:::
+
+
+### 3절 · 몬테카를로 추정과 오차
+
+
+::: {.callout-note icon=false}
+## 문제 3-1. 관측한 성공률
+
+2만 회 중 1,000회 성공하였다. 확률과 대입식 표준오차를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$\hat p=0.05$이고 $\sqrt{0.05(0.95)/20000}\simeq0.00154$이다. 백분율로 5%이며 표준오차는 약 0.154%포인트이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-2. 반복 횟수 결정
+
+표준오차를 현재의 1/5로 줄이려면 독립 반복을 몇 배로 늘려야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+표준오차의 비는 반복 횟수 비의 제곱근에 반비례하므로 25배로 늘린다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-3. 보수적인 계획
+
+확률을 모를 때 표준오차를 0.002 이하로 만들 충분한 반복 횟수를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$p(1-p)\le1/4$이므로 $B\ge1/[4(0.002)^2]=62500$이면 충분하다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-4. 적분과 평균
+
+$U$를 이용해 $\int_0^1x^2\,dx$를 추정하고 그 계산 표준오차를 유도하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$U_b^2$의 평균을 사용한다. $E(U^2)=1/3$, $E(U^4)=1/5$이므로 분산은 $4/45$이다. 계산 표준오차는 $\sqrt{4/(45B)}$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-5. 짝지은 비교
+
+한 표본에서 $I=\mathbf1_{\{A>12\}}$, $J=\mathbf1_{\{T>12\}}$이다. $\operatorname{Cov}(I,J)$를 구하고 짝지은 차이의 이점을 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$J\le I$여서 $IJ=J$이다. 공분산은 $P(T>12)[1-P(A>12)]>0$이다. 차이의 분산에서 이 값의 두 배를 빼므로 같은 반복 수의 독립적인 두 실험보다 차이의 계산 오차가 작다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 3-6. 성공 0회
+
+독립 반복 3,000회에서 성공이 없었다. 단측 95% 이항 신뢰상한을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+$(1-p_U)^{3000}=0.05$에서 $p_U=1-0.05^{1/3000}\simeq0.000998$이다. 성공확률이 정확히 0이라는 결론을 내릴 수 없다.
+:::
+
+
+### 4절 · 부트스트랩
+
+
+::: {.callout-note icon=false}
+## 문제 4-1. 재표본의 개수
+
+서로 다른 세 관측번호에서 세 번 복원추출한다. 순서를 구별한 재표본 수와 각 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+자리마다 세 가지 선택이 있으므로 $3^3=27$개이고 각 확률은 $1/27$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-2. 빠지는 관측값
+
+크기 5인 표본을 같은 크기로 복원추출할 때 특정 번호가 빠질 확률은 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+한 번 피할 확률은 $4/5$이다. 다섯 번 모두 피할 확률은 $(4/5)^5=0.32768$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-3. 두 번 나온 최대
+
+재표본이 2, 4, 6, 9, 9이다. 최댓값 하나를 뺀 평균과 최댓값을 모두 뺀 평균을 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+하나만 빼면 $(30-9)/4=5.25$이다. 모두 빼면 $12/3=4$이다. 반복마다 같은 통계량을 계산하도록 동점 규칙을 정해야 한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-4. 평균의 조건부 분산
+
+원자료가 1, 3, 5이다. 크기 3인 부트스트랩 평균의 조건부 분산을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+경험평균은 3이고 경험분산은 $(4+0+4)/3=8/3$이다. 세 번 독립 복원추출한 평균의 분산은 $8/9$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-5. 최댓값의 분포
+
+관측값이 모두 다를 때 재표본최댓값이 원표본의 제 $k$순서통계량 이하일 조건부확률을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+한 번 뽑은 값이 그 이하일 확률은 $k/n$이다. $n$개가 모두 이하여야 하므로 $(k/n)^n$이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 문제 4-6. 지수모형에서의 평균
+
+표본평균이 8분인 16개 관측값에 지수모형을 적합한다. 모수적 부트스트랩에서 보통 평균의 조건부 표준오차를 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+적합한 지수분포의 표준편차는 8분이다. 16개 평균의 조건부 표준오차는 $8/\sqrt{16}=2$분이다. 반복 횟수는 이론값에 들어가지 않는다.
+:::
+
+
+## 종합문제
+
+
+::: {.callout-note icon=false}
+## 종합문제 1. 가장 긴 하루의 대가
+
+평균 $\mu$인 지수모집단에서 열흘 중 가장 긴 하루를 제외한 평균 $T$의 기댓값을 구하라. $\mu$를 추정하려면 어떻게 보정할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+독립 간격의 평균을 더하면 $E(X_{(10)})=\mu H_{10}$이며 $H_{10}=\sum_{j=1}^{10}1/j$이다. 따라서 $E(T)=\mu(10-H_{10})/9$이다. $9T/(10-H_{10})$은 지수모형에서 불편하다. 다른 분포에도 같은 보정이 성립하는지는 별도로 확인해야 한다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 2. 계산 오차와 표본 오차
+
+비모수적 재표본 10만 개에서 $T^*$의 표준편차가 3.247분이었다. 반복을 40만 회로 늘리면 무엇이 달라지는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+조건부 분포의 표준편차는 변하지 않는다. 그 평균을 계산할 때의 표준오차는 약 0.0103분에서 0.0051분으로 줄어든다. 재표본을 늘려도 실제 조사한 열흘은 그대로이다.
+:::
+
+
+::: {.callout-note icon=false}
+## 종합문제 3. 편의점 영업이익의 변화량
+
+서로 독립으로 선정한 편의점 100곳의 2024년과 2025년 영업이익이 있다. 평균 영업이익 차이의 부트스트랩 표준오차를 구하는 절차와 연도별 독립 재추출의 문제점을 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이"}
+점포별로 두 해 영업이익 차이를 구한다. 점포번호 100개를 복원추출하여 해당 변화량의 평균을 계산하고 이 과정을 반복한다. 반복 평균의 표준편차가 추정 표준오차이다. 연도별로 따로 뽑으면 같은 점포의 대응이 사라져 차이의 분산에 포함되는 공분산 항을 재현하지 못한다.
+:::
+
+
+## 다음 장으로 · 점추정과 추정량의 평가
+
+열흘의 대기시간을 모두 사용한 평균은 10분이었다. 가장 긴 하루를 제외한 평균은 6.33분이었다. 지수모형 아래에서 후자는 표본마다 덜 흔들렸지만 평균적으로는 참값보다 작았다. 가장 긴 하루가 유효한 관측이라면 그날 역시 대기시간에 관한 정보를 담고 있다.
+
+제3부에서는 표본에서 통계량을 만들고, 그 분포를 정확하게 유도하거나 근사하고, 필요할 때 컴퓨터로 재현하였다. 이제 이 분포를 이용해 추정 방법을 선택할 차례이다. 변동이 작은 추정량과 편향이 작은 추정량 중 어느 쪽이 더 좋은가? 편향을 보정하면 분산에는 어떤 변화가 생기는가?
+
+제4부 1장에서는 “같은 모수의 추정량 두 개 중 어느 것을 선택할까?”라는 질문에서 시작한다.
+
