@@ -1,0 +1,1156 @@
+---
+title: "전통적 통계방법론 제1부 | 10. 상관분석"
+subtitle: "“첫 구매 전에 여러 번 찾아온 고객이 더 많이 지출한다면, 한 번 더 방문하도록 안내 메시지를 보내면 어떨까요?”"
+author: "권세혁"
+number-sections: false
+toc: true
+toc-depth: 3
+lang: ko
+from: markdown-smart
+---
+
+```{=html}
+<style>
+figure.method{margin:1.6em auto;break-inside:avoid}figure.method img,figure.method svg{width:100%;height:auto;display:block;margin:auto}figure.method .plot img{max-width:720px}figure.method figcaption{font-size:.92em;color:#254c59;margin:.8em 0 0;text-align:center}figure.method small{display:block;color:#526774}
+@media screen and (max-width:720px){figure.method .plot{overflow-x:auto}figure.method .plot img{min-width:540px}}
+</style>
+```
+
+## 들어가는 이야기
+
+“첫 구매 전에 여러 번 찾아온 고객이 더 많이 지출한다면, 한 번 더 방문하도록 안내 메시지를 보내면 어떨까요?”
+
+온라인 매장의 마케팅 회의에서 나온 제안이다. 제1부 9장의 첫 구매액 20건에 고객별 방문 기록을 붙였다. 방문 횟수는 첫 결제 직전 30일 동안의 방문 세션 수이며 결제가 이루어진 세션은 제외했다. 한 사람이 하루에 여러 번 방문할 수 있다. 구매액은 천 원 단위이다. 고객 번호는 구매액이 작은 순서로 붙인 연습용 번호이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="가로축은 구매 전 방문 횟수이다. 세로축을 금액에서 로그금액으로 바꾸면 최고액 고객과 나머지 고객의 간격이 줄어든다. 가는 선은 각 축의 평균이다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiB2aWV3Qm94PSIwIDAgNzIwIDMyNiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjE5NCIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuq1rOunpOyVoSjsspwg7JuQKSAgIHIgPSAwLjY0NjwvdGV4dD48cGF0aCBkPSJNNjMgNTB2MjEwaDI2NSIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjEuNCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9Ijc1LjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+MTwvdGV4dD48dGV4dCB4PSIzMTQuMCIgeT0iMjgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjMTYzNzUzIj45PC90ZXh0Pjx0ZXh0IHg9IjU3IiB5PSIyNTAuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+MTI8L3RleHQ+PHRleHQgeD0iNTciIHk9IjY5LjAiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTMiIGZpbGw9IiMxNjM3NTMiPjcyPC90ZXh0PjxwYXRoIGQ9Ik02MyAxOTMuODY3NWgyNjVNMTgxLjA1NjI0OTk5OTk5OTk4IDUwdjIxMCIgc3Ryb2tlPSIjYTNiN2I3IiBzdHJva2Utd2lkdGg9IjEuNSIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9Ijc1LjAiIGN5PSIyNDUuMCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjEzNC43NSIgY3k9IjIzOC45NjY2NjY2NjY2NjY2NyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjEwNC44NzUiIGN5PSIyMzIuOTMzMzMzMzMzMzMzMzQiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxNjQuNjI1IiBjeT0iMjI5LjkxNjY2NjY2NjY2NjY2IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTA0Ljg3NSIgY3k9IjIyNi45IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNzUuMCIgY3k9IjIyMy44ODMzMzMzMzMzMzMzMyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE5NC41IiBjeT0iMjIwLjg2NjY2NjY2NjY2NjY3IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTM0Ljc1IiBjeT0iMjE3Ljg1IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjI0LjM3NSIgY3k9IjIxNC44MzMzMzMzMzMzMzMzNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE2NC42MjUiIGN5PSIyMDguOCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjEzNC43NSIgY3k9IjIwNS43ODMzMzMzMzMzMzMzMyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE5NC41IiBjeT0iMTk5Ljc1IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjU0LjI1IiBjeT0iMTkzLjcxNjY2NjY2NjY2NjY3IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTY0LjYyNSIgY3k9IjE4Ny42ODMzMzMzMzMzMzMzNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjIyNC4zNzUiIGN5PSIxNzguNjMzMzMzMzMzMzMzMzMiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyODQuMTI1IiBjeT0iMTY5LjU4MzMzMzMzMzMzMzMxIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjI0LjM3NSIgY3k9IjE1Ny41MTY2NjY2NjY2NjY2NSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI1NC4yNSIgY3k9IjE0Mi40MzMzMzMzMzMzMzMzNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjMxNC4wIiBjeT0iMTE4LjMiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxOTQuNSIgY3k9IjY0LjAiIHI9IjQiIGZpbGw9IiM5OTNiMTgiLz48dGV4dCB4PSI1NDEiIHk9IjI2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjMTYzNzUzIj7roZzqt7gg6rWs66ek7JWhICAgciA9IDAuNzQzPC90ZXh0PjxwYXRoIGQ9Ik00MTAgNTB2MjEwaDI2NSIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjEuNCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjQyMi4wIiB5PSIyODAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiMxNjM3NTMiPjE8L3RleHQ+PHRleHQgeD0iNjYxLjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+OTwvdGV4dD48dGV4dCB4PSI0MDQiIHk9IjI1MC4wIiB0ZXh0LWFuY2hvcj0iZW5kIiBmb250LXNpemU9IjEzIiBmaWxsPSIjMTYzNzUzIj4yLjQ4PC90ZXh0Pjx0ZXh0IHg9IjQwNCIgeT0iNjkuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+NC4yODwvdGV4dD48cGF0aCBkPSJNNDEwIDE2Ny4wMjk1NzkxOTk1Mjc3aDI2NU01MjguMDU2MjUgNTB2MjEwIiBzdHJva2U9IiNhM2I3YjciIHN0cm9rZS13aWR0aD0iMS41IiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNDIyLjAiIGN5PSIyNDUuMCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQ4MS43NSIgY3k9IjIyOS40MjgwMDMwMTcxOTM4MiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQ1MS44NzUiIGN5PSIyMTUuOTM4OTI1NjcxNjQzOTEiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1MTEuNjI1IiBjeT0iMjA5LjgxNDc0NjIwNjAyNSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQ1MS44NzUiIGN5PSIyMDQuMDQwNzE2MjE4OTA0MDciIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI0MjIuMCIgY3k9IjE5OC41Nzg5NTIzOTUxMzgxMiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU0MS41IiBjeT0iMTkzLjM5NzQwNTE4MjEzNzE2IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNDgxLjc1IiBjeT0iMTg4LjQ2ODcxOTIzNjA5NzgzIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTcxLjM3NSIgY3k9IjE4My43NjkzNTkyMDc4NTUxNiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjUxMS42MjUiIGN5PSIxNzQuOTc5NjQxODkwNTQ3OTUiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI0ODEuNzUiIGN5PSIxNzAuODU1ODg0NjkyNjMwNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU0MS41IiBjeT0iMTYzLjA4MTQzMjQzNzgwODEiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2MDEuMjUiIGN5PSIxNTUuODYyNzg5MTQxNzA3MyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjUxMS42MjUiIGN5PSIxNDkuMTI1NzU4MzExNjM3MDciIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1NzEuMzc1IiBjeT0iMTM5Ljc5NDM4ODA5NjU3Mjk2IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjMxLjEyNSIgY3k9IjEzMS4yNTI1Njc4OTM2MjI4NSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU3MS4zNzUiIGN5PSIxMjAuODgyNjQ4MTU2MDgxMjIiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2MDEuMjUiIGN5PSIxMDkuMjU4NTcxOTA2NTk0NjUiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2NjEuMCIgY3k9IjkzLjA2MTA3NDMyODM1NjA5IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTQxLjUiIGN5PSI2NC4wIiByPSI0IiBmaWxsPSIjOTkzYjE4Ii8+PHRleHQgeD0iMzYwIiB5PSIzMTIiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiMxNjM3NTMiPuqwgOuhnOy2leydgCDqtazrp6Qg7KCEIOuwqeusuCDtmp/siJjsnbTri6QuIOuRkCDqt7jrprzsl5DshJwg6rCI7IOJIOygkOydgCDqsJnsnYAg6rOg6rCd7J2064ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 10-1　같은 고객을 두 척도에서 보기<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+제1부 9장에서 로그를 취해도 고객의 구매액 순서는 그대로였다. 그런데 그림의 상관계수는 0.646에서 0.743으로 바뀌었다. 같은 고객이 같은 순서로 늘어서 있는데 왜 관계가 더 강하게 보일까? 이 장에서는 금액의 간격, 고객의 순위, 다른 변수를 고려하고 남는 차이가 각각 어떤 질문에 답하는지 살펴본다.
+
+::: {.callout-tip icon=false}
+## 이 장에서 배우는 것
+
+- 공분산을 표준화하여 상관계수를 유도하고 단위 변환의 영향을 설명한다.
+- Pearson, Spearman, Kendall 계수가 사용하는 정보를 구별한다.
+- 모상관계수의 검정과 구간 추정을 실시하고 순열과 쌍 재표집의 목적을 구분한다.
+- 상관행렬을 읽고 두 회귀잔차의 상관으로 편상관을 계산한다.
+- 한 관측값, 표집 범위, 집계 수준과 인과 해석이 결론에 미치는 영향을 평가한다.
+:::
+
+### 선수지식과 시작 전 진단
+
+표본분산, 표준화, 최소제곱 직선과 잔차, 신뢰구간을 복습한다. 답을 직접 적고 해설을 펼친다.
+
+**질문 1.** 고객별 방문 횟수와 금액을 각각 오름차순으로 정렬하면 분석하기 편하지 않을까?
+
+::: {.callout-tip .solution collapse="true" title="해설 보기"}
+두 열을 따로 정렬하면 원래 고객의 짝이 깨진다. 자료를 정렬할 때는 고객 번호와 모든 변수를 한 행으로 함께 옮긴다.
+:::
+
+**질문 2.** 상관계수가 0이면 한 변수로 다른 변수를 전혀 예측할 수 없는가?
+
+::: {.callout-tip .solution collapse="true" title="해설 보기"}
+포물선처럼 양쪽에서 기울기의 부호가 달라지는 관계에서는 상관계수가 0이어도 정확한 예측이 가능하다.
+:::
+
+### 학습 로드맵
+
+첫 시간은 1~2절의 편차곱과 산점도, 둘째 시간은 3~4절의 순위와 추론, 셋째 시간은 5~6절의 편상관과 연구 설계에 배정한다. Python 코드는 위에서부터 순서대로 실행한다. 미국 실업 기간 자료 외에는 모두 교육용 가상 자료이다. 방문 횟수와 탐색 일수는 이번 장에서 추가한 변수이다.
+
+::: {.callout-note icon=false}
+## 부속 노트북 (Python)
+
+이 장의 코드 24개와 실행 결과가 들어 있다.
+
+- [노트북 내려받기 (.ipynb)](notebooks/10_correlation.ipynb){download="10_correlation.ipynb"}
+- [Google Colab에서 바로 열기](https://colab.research.google.com/github/by-sekwon/by-sekwon.github.io/blob/main/notes/stat_methods/notebooks/10_correlation.ipynb){target="_blank"}
+:::
+
+
+## 1절. 공분산과 상관계수
+
+### 1.1 두 변수가 함께 움직인다는 뜻
+
+고객마다 방문 횟수 $X$와 구매액 $Y$를 한 쌍으로 기록한다. 두 변수가 각자의 평균보다 모두 크거나 모두 작으면 편차의 곱은 양수이다. 하나만 평균을 넘으면 음수이다. 곱을 사용하는 이유는 방향을 보존하고 평균에서 멀리 떨어진 정도를 함께 반영하기 때문이다.
+
+```python
+import numpy as np
+from scipy import stats as st
+import matplotlib.pyplot as plt
+x=np.array([1,3,2,4,2,1,5,3,6,4,3,5,7,4,6,8,6,7,9,5],float)
+y=np.array([12,14,16,17,18,19,20,21,22,24,25,27,29,31,34,37,41,46,54,72.])
+n=len(x)
+assert n==len(y)
+dx,dy=x-x.mean(),y-y.mean()
+print('평균 방문과 금액',x.mean(),y.mean())
+print('고객 번호, 방문, 금액, 편차곱')
+print(np.round(np.c_[np.arange(1,n+1),x,y,dx*dy][[0,5,18,19]],3))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+평균 방문과 금액 4.55 28.95
+고객 번호, 방문, 금액, 편차곱
+[[  1.      1.     12.     60.172]
+ [  6.      1.     19.     35.322]
+ [ 19.      9.     54.    111.473]
+ [ 20.      5.     72.     19.373]]
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="열은 구매액, 행은 방문 횟수의 수준이다. 같은 방향의 두 영역은 양의 곱, 다른 방향의 두 영역은 음의 곱을 만든다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiB2aWV3Qm94PSIwIDAgNzIwIDI1MiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMC4wIDhoMjMzLjMzMzMzMzMzMzMzMzM0djYwaC0yMzMuMzMzMzMzMzMzMzMzMzRaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSIxMjYuNjY2NjY2NjY2NjY2NjciIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7rsKnrrLjqs7wg6riI7JWhPC90ZXh0PjxwYXRoIGQ9Ik0yNDMuMzMzMzMzMzMzMzMzMzQgOGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjM2MC4wIiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+6riI7JWh7J20IO2Pieq3oCDrr7jrp4w8L3RleHQ+PHBhdGggZD0iTTQ3Ni42NjY2NjY2NjY2NjY3IDhoMjMzLjMzMzMzMzMzMzMzMzM0djYwaC0yMzMuMzMzMzMzMzMzMzMzMzRaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSI1OTMuMzMzMzMzMzMzMzMzNCIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuq4iOyVoeydtCDtj4nqt6Ag7LSI6rO8PC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDY4aDIzMy4zMzMzMzMzMzMzMzMzNHY2MGgtMjMzLjMzMzMzMzMzMzMzMzM0WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMTI2LjY2NjY2NjY2NjY2NjY3IiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+67Cp66y47J20IO2Pieq3oCDstIjqs7w8L3RleHQ+PHBhdGggZD0iTTI0My4zMzMzMzMzMzMzMzMzNCA2OGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjM2MC4wIiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7J2MIMOXIOyWkSDihpIg7J2MPC90ZXh0PjxwYXRoIGQ9Ik00NzYuNjY2NjY2NjY2NjY2NyA2OGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjU5My4zMzMzMzMzMzMzMzM0IiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7JaRIMOXIOyWkSDihpIg7JaRPC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDEyOGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjEyNi42NjY2NjY2NjY2NjY2NyIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuuwqeusuOydtCDtj4nqt6Ag66+466eMPC90ZXh0PjxwYXRoIGQ9Ik0yNDMuMzMzMzMzMzMzMzMzMzQgMTI4aDIzMy4zMzMzMzMzMzMzMzMzNHY2MGgtMjMzLjMzMzMzMzMzMzMzMzM0WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMzYwLjAiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7snYwgw5cg7J2MIOKGkiDslpE8L3RleHQ+PHBhdGggZD0iTTQ3Ni42NjY2NjY2NjY2NjY3IDEyOGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjU5My4zMzMzMzMzMzMzMzM0IiB5PSIxNjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7JaRIMOXIOydjCDihpIg7J2MPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMjI4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjOTkzYjE4Ij7shLjroZwg67Cp7Zal7J2AIOuwqeusuCDtmp/siJgsIOqwgOuhnCDrsKntlqXsnYAg6rWs66ek7JWh7J2064ukLiDrkZAg7Y647LCo7J2YIOqzseydhCDsnb3ripTri6QuPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 10-2　평균을 기준으로 나눈 네 영역<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+19번은 9회 방문에 54천 원, 20번은 5회 방문에 72천 원이다. 20번의 금액이 더 크지만 방문 횟수는 평균 4.55회에 가깝다. 그래서 19번의 편차곱이 훨씬 크다. 상관계수에서 개별 관측의 역할은 두 좌표를 함께 보아야 알 수 있다.
+
+### 1.2 공분산의 정의와 계산
+
+유한한 이차적률을 갖는 두 확률변수의 공분산은 편차곱의 기댓값이다. 괄호를 전개하고 기댓값의 선형성을 적용하면 계산에 편리한 식이 나온다.
+
+$$\sigma_{XY}=E[(X-\mu_X)(Y-\mu_Y)]=E(XY)-E(X)E(Y).$$
+
+독립인 관측쌍을 동일한 모집단에서 추출할 때 표본공분산은 다음과 같다.
+
+$$s_{XY}=\frac{\sum_{i=1}^n(x_i-\bar x)(y_i-\bar y)}{n-1}
+=\frac{\sum_i x_i y_i-n\bar x\bar y}{n-1}.$$
+
+분모를 이해하려면 $E(\bar X\bar Y)=\mu_X\mu_Y+\sigma_{XY}/n$을 사용한다. 표본 간에는 독립이므로 평균의 곱을 전개한 $n^2$개 항 중 같은 고객에서 나온 $n$개에만 공분산이 남기 때문이다. 따라서 분자의 기댓값은 $n\sigma_{XY}-\sigma_{XY}$이다.
+
+```python
+sxy=dx@dy/(n-1)
+S=np.cov(x,y,ddof=1)
+assert np.isclose(S[0,1],sxy)
+print('표본공분산행렬')
+print(np.round(S,4))
+print('원으로 환산한 공분산',1000*sxy)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+표본공분산행렬
+[[  5.1026  21.9237]
+ [ 21.9237 225.6289]]
+원으로 환산한 공분산 21923.684210526317
+```
+
+대각선에는 방문 횟수와 구매액의 표본분산이, 대각선 밖에는 공분산이 놓인다. 공분산은 약 21.924회·천 원이다. 금액을 원으로 바꾸면 수치가 천 배가 된다. 매장별 자료가 다른 단위로 기록되면 공분산의 크기만으로 관련성을 비교하기 어렵다.
+
+### 1.3 공분산을 표준화하기
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="두 변수의 공분산을 각 표준편차의 곱으로 나누면 단위가 사라진다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzU4IiB2aWV3Qm94PSIwIDAgNzIwIDM1OCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzU4IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjUiIHk9IjEwIiB3aWR0aD0iMjExIiBoZWlnaHQ9Ijc0IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjExMC41IiB5PSI0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7KSR7IusIOydtOuPmTwvdGV4dD48dGV4dCB4PSIxMTAuNSIgeT0iNjcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuqwgSDrs4DsiJjsl5DshJwg7Y+J6reg7J2EIOu6jDwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMjMsNDcpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDI3LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMzUuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHRleHQgeD0iMjc0IiB5PSI1MyIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE4IiBmaWxsPSIjMTYzNzUzIj7qs6DqsJ3rs4Qg65GQIO2OuOywqOqwgCDqsJnsnYAg67Cp7Zal7J247KeAIO2ZleyduDwvdGV4dD48cmVjdCB4PSI1IiB5PSIxMTAiIHdpZHRoPSIyMTEiIGhlaWdodD0iNzQiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iMTEwLjUiIHk9IjE0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+6rO167aE7IKwPC90ZXh0Pjx0ZXh0IHg9IjExMC41IiB5PSIxNjcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPu2OuOywqOqzseydmCDtlakgw7cgMTk8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIzLDE0Nykgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBIMjcuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik0zNS4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48dGV4dCB4PSIyNzQiIHk9IjE1MyIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE4IiBmaWxsPSIjMTYzNzUzIj4yMS45MjQg7ZqMwrfsspwg7JuQPC90ZXh0PjxyZWN0IHg9IjUiIHk9IjIxMCIgd2lkdGg9IjIxMSIgaGVpZ2h0PSI3NCIgZmlsbD0iIzE2Mzc1MyIgcng9IjciLz48dGV4dCB4PSIxMTAuNSIgeT0iMjQxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IndoaXRlIj7sg4HqtIDqs4TsiJg8L3RleHQ+PHRleHQgeD0iMTEwLjUiIHk9IjI2Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+65GQIO2RnOykgO2OuOywqOydmCDqs7HsnLzroZwg64KY64iUPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIyMywyNDcpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDI3LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMzUuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHRleHQgeD0iMjc0IiB5PSIyNTMiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzE2Mzc1MyI+MC42NDYgICDri6jsnITqsIAg7IKs65287KeE64ukPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjOTkzYjE4Ij7tlZwg67OA7IiY66eMIOydjOyImOuwsCDtlZjrqbQg7IOB6rSA6rOE7IiY7J2YIOu2gO2YuOqwgCDrsJTrgJDri6QuPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 10-3　편차곱에서 상관계수까지<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+두 분산이 모두 양수일 때 모상관계수와 표본상관계수는 각각 다음과 같다.
+
+$$\rho=\frac{\sigma_{XY}}{\sigma_X\sigma_Y},\qquad
+r=\frac{s_{XY}}{s_Xs_Y}
+=\frac{\sum_i (x_i-\bar x)(y_i-\bar y)}
+{\sqrt{\sum_i(x_i-\bar x)^2\sum_i(y_i-\bar y)^2}}.$$
+
+분자와 분모의 $n-1$이 상쇄된다. 평균에서 얼마나 떨어졌는지를 각자의 표준편차 단위로 바꾸어 비교하는 셈이다.
+
+```python
+def corr(a,b):
+    a,b=np.asarray(a,float),np.asarray(b,float)
+    a,b=a-a.mean(),b-b.mean()
+    scale=np.linalg.norm(a)*np.linalg.norm(b)
+    if scale==0:
+        raise ValueError('상수 열에서는 상관계수를 정의할 수 없다.')
+    return (a@b)/scale
+r=corr(x,y)
+print('편차벡터, 공분산, 함수',r,sxy/np.sqrt(S[0,0]*S[1,1]),np.corrcoef(x,y)[0,1])
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+편차벡터, 공분산, 함수 0.6461286863871499 0.6461286863871499 0.6461286863871497
+```
+
+코시–슈바르츠 부등식에 의해 두 편차벡터의 내적의 절댓값은 두 벡터 길이의 곱보다 클 수 없다. 따라서 $-1\le r\le1$이다. 등호는 한 편차벡터가 다른 편차벡터의 상수배일 때 성립한다. 평균을 다시 더하면 모든 관측점이 한 직선 위에 놓인다는 뜻이다.
+
+### 1.4 척도를 바꾸는 실험
+
+$a,c$가 0이 아니면 공분산은 $ac$배가 되고 표준편차의 곱은 $|ac|$배가 된다. 따라서 $r(aX+b,cY+d)=\operatorname{sign}(ac)r(X,Y)$이다.
+
+```python
+for label,v in [('원',1000*y),('일괄 할인',y-2),('예산 잔액',100-y),('로그',np.log(y))]:
+    print(label,round(corr(x,v),4))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+원 0.6461
+일괄 할인 0.6461
+예산 잔액 -0.6461
+로그 0.7432
+```
+
+로그는 양수에서 증가하는 함수이지만 일정한 금액 차이를 일정한 길이로 유지하지 않는다. 이것이 도입의 두 산점도에서 Pearson 계수가 달라진 이유이다.
+
+#### 대화형 실험 1 · 금액 단위 환산 배수
+
+금액을 천 원에서 원으로 바꾸어도 Pearson 계수는 그대로이다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">금액 단위 환산 배수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="1" max="1000" step="1" value="1" oninput="let x=Number(this.value),v=416.55*x/19;this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;공분산  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>1</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">공분산  21.924</output></div>
+```
+
+### 1절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 1.1
+
+고객 1의 편차곱을 구하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+방문 편차는 1−4.55인 −3.55이고 금액 편차는 12−28.95인 −16.95이다. 곱은 60.1725회·천 원이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 1.2
+
+공분산이 12이고 표준편차가 각각 3과 8이면 상관계수는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+분모는 24이므로 상관계수는 0.5이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 1.3
+
+모든 고객이 정확히 두 번 방문했다. 구매액과의 상관은 0인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+방문 횟수의 표준편차가 0이므로 분모가 0이다. 상관계수를 정의할 수 없다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 1.4
+
+두 변수 모두 부호를 바꾸면 상관계수는 어떻게 되는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+두 편차가 동시에 반전된다. 곱과 각 표준편차가 유지되므로 상관계수는 같다.
+:::
+
+## 2절. Pearson 상관분석
+
+### 2.1 숫자보다 먼저 산점도를 읽는다
+
+산점도에서는 첫째 방향과 형태, 둘째 관측 범위와 군집, 셋째 다른 점에서 멀리 떨어진 관측, 넷째 가로축에 따라 달라지는 세로 방향의 산포를 본다. 직선 한 줄을 먼저 그리면 그 선에서 벗어나는 규칙적인 관계를 놓칠 수 있다.
+
+```python
+fig,axes=plt.subplots(1,2,figsize=(8,3.4))
+for ax,v,title in zip(axes,[y,np.log(y)],['Purchase (1,000 KRW)','Log purchase']):
+    ax.scatter(x,v,color='#00675f')
+    ax.scatter(x[-1],v[-1],color='#993b18')
+    ax.axvline(x.mean(),color='gray',lw=.7)
+    ax.axhline(v.mean(),color='gray',lw=.7)
+    ax.set(xlabel='Prior visits',ylabel=title,title=f'r = {corr(x,v):.3f}')
+plt.tight_layout()
+plt.show()
+print('같은 5회 방문 고객의 금액',y[x==5])
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+같은 5회 방문 고객의 금액 [20. 27. 72.]
+```
+
+5회 방문한 고객만 해도 20, 27, 72천 원을 지출했다. 관련성이 양수라는 사실은 한 고객의 구매액을 작은 오차로 예측할 수 있다는 보장이 아니다.
+
+### 2.2 영 상관과 독립
+
+독립이면 $E(XY)=E(X)E(Y)$이므로 분산이 유한하고 양수인 경우 상관계수는 0이다. 역은 일반적으로 성립하지 않는다. 예를 들어 기준 가격에서 벗어난 정도 $X$가 −5부터 5까지의 정수에서 같은 확률을 갖고 손실 지수 $Y=X^2$라 하자. 대칭이므로 $E(X)=E(X^3)=0$이다. 따라서 공분산은 0이지만 가격 편차를 알면 손실이 정확히 결정된다.
+
+```python
+a=np.arange(-5.,6)
+print('직선과 포물선의 상관',corr(a,3*a+4),corr(a,a**2))
+print('편차 제곱과 손실의 상관',corr(a**2,a**2))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+직선과 포물선의 상관 1.0 0.0
+편차 제곱과 손실의 상관 1.0
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="왼쪽은 직선이므로 1이다. 오른쪽은 좌우의 편차곱이 상쇄되어 0이다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiB2aWV3Qm94PSIwIDAgNzIwIDMyNiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjE5NCIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuyngeyEoCDqtIDqs4QgICByID0gMTwvdGV4dD48cGF0aCBkPSJNNjMgNTB2MjEwaDI2NSIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjEuNCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9Ijc1LjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+LTU8L3RleHQ+PHRleHQgeD0iMzE0LjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+NTwvdGV4dD48dGV4dCB4PSI1NyIgeT0iMjUwLjAiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTMiIGZpbGw9IiMxNjM3NTMiPi0xMTwvdGV4dD48dGV4dCB4PSI1NyIgeT0iNjkuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+MTk8L3RleHQ+PHBhdGggZD0iTTYzIDE1NC41aDI2NU0xOTQuNSA1MHYyMTAiIHN0cm9rZT0iI2EzYjdiNyIgc3Ryb2tlLXdpZHRoPSIxLjUiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSI3NS4wIiBjeT0iMjQ1LjAiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI5OC45IiBjeT0iMjI2LjkiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxMjIuOCIgY3k9IjIwOC44IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTQ2LjciIGN5PSIxOTAuNyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE3MC42IiBjeT0iMTcyLjYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxOTQuNSIgY3k9IjE1NC41IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjE4LjQiIGN5PSIxMzYuNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI0Mi4zIiBjeT0iMTE4LjMiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyNjYuMiIgY3k9IjEwMC4xOTk5OTk5OTk5OTk5OSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI5MC4xIiBjeT0iODIuMSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjMxNC4wIiBjeT0iNjQuMCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjU0MSIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPu2PrOusvOyEoCDqtIDqs4QgICByID0gMDwvdGV4dD48cGF0aCBkPSJNNDEwIDUwdjIxMGgyNjUiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIxLjQiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSI0MjIuMCIgeT0iMjgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjMTYzNzUzIj4tNTwvdGV4dD48dGV4dCB4PSI2NjEuMCIgeT0iMjgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjMTYzNzUzIj41PC90ZXh0Pjx0ZXh0IHg9IjQwNCIgeT0iMjUwLjAiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTMiIGZpbGw9IiMxNjM3NTMiPjA8L3RleHQ+PHRleHQgeD0iNDA0IiB5PSI2OS4wIiB0ZXh0LWFuY2hvcj0iZW5kIiBmb250LXNpemU9IjEzIiBmaWxsPSIjMTYzNzUzIj4yNTwvdGV4dD48cGF0aCBkPSJNNDEwIDE3Mi42aDI2NU01NDEuNSA1MHYyMTAiIHN0cm9rZT0iI2EzYjdiNyIgc3Ryb2tlLXdpZHRoPSIxLjUiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSI0MjIuMCIgY3k9IjY0LjAiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI0NDUuOSIgY3k9IjEyOS4xNiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQ2OS44IiBjeT0iMTc5Ljg0IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNDkzLjciIGN5PSIyMTYuMDQiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1MTcuNiIgY3k9IjIzNy43NiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU0MS41IiBjeT0iMjQ1LjAiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1NjUuNCIgY3k9IjIzNy43NiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU4OS4zIiBjeT0iMjE2LjA0IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjEzLjIiIGN5PSIxNzkuODQiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2MzcuMSIgY3k9IjEyOS4xNiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjY2MS4wIiBjeT0iNjQuMCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjM2MCIgeT0iMzEyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj7qsIDroZzstpXsnYAg6riw7KSAIOqwgOqyqeyXkOyEnOydmCDtjrjssKgsIOyEuOuhnOy2leydgCDrkZAg6rCA7KeAIOqwgOyDgSDshLHqs7wg7KeA7IiY7J2064ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 10-4　결정적 관계에서 나타나는 두 상관계수<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+결합분포가 이변량 정규분포라면 영 상관에서 독립성이 따라온다. 각 변수의 주변분포만 따로 정규적이라는 조건으로는 이 결론을 얻을 수 없다.
+
+### 2.3 상관계수와 회귀기울기
+
+제1부 8장의 절편을 포함한 최소제곱 직선에서 기울기는 편차곱의 합을 설명변수 편차제곱합으로 나눈 값이었다. 분자와 분모를 표준편차로 정리하면
+
+$$\hat b_{Y\mid X}=r\frac{s_Y}{s_X},\qquad
+\hat b_{X\mid Y}=r\frac{s_X}{s_Y}.$$
+
+상관계수는 두 변수의 순서를 바꾸어도 같다. 반면 어느 방향의 오차를 줄이는지를 바꾸면 회귀기울기는 달라진다. 두 기울기의 곱은 $r^2$이다.
+
+```python
+b=dx@dy/(dx@dx)
+back=dx@dy/(dy@dy)
+fitted=y.mean()+b*dx
+R2=1-np.sum((y-fitted)**2)/(dy@dy)
+print('두 방향 기울기',b,back)
+print('기울기 곱, 결정계수, r²',b*back,R2,r**2)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+두 방향 기울기 4.296544610624033 0.09716698351975181
+기울기 곱, 결정계수, r² 0.41748227937238386 0.4174822793723839 0.41748227937238397
+```
+
+적합선에서 방문 횟수가 한 번 다른 고객 사이의 예상 금액 차이는 약 4.30천 원이다. 절편을 포함한 단순최소제곱 회귀에서 금액 편차제곱합 중 직선이 설명한 비율은 약 41.7%이다. 방문이 매출의 41.7%를 발생시켰다는 인과적 해석은 성립하지 않는다.
+
+### 2.4 제곱합이 보여 주는 한 관측의 영향
+
+최고액 고객은 평균에서 금액 방향으로 멀리 떨어져 있지만 방문 방향으로는 가깝다. 이 점은 공분산의 분자보다 금액의 편차제곱합에 상대적으로 큰 몫을 차지한다.
+
+```python
+print('최고액의 편차곱 합 기여분',dx[-1]*dy[-1]/(dx@dy))
+print('금액 편차제곱합 기여분',dy[-1]**2/(dy@dy))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+최고액의 편차곱 합 기여분 0.04650702196615054
+금액 편차제곱합 기여분 0.4323125998670383
+```
+
+이 계산은 전체 평균을 고정한 채 기여분을 분해한 것이다. 실제로 한 명을 제외하면 평균도 변한다. 6절에서는 매번 평균까지 다시 계산하여 비교한다.
+
+#### 대화형 실험 2 · 20번 금액(천 원)
+
+방문 횟수는 고정하고 가장 큰 구매액만 바꾼다. 순위가 유지되는 구간을 확인한다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">20번 금액(천 원) <input style="display:block;width:100%;accent-color:#006b60" type="range" min="54" max="150" step="1" value="72" oninput="let x=Number(this.value),v=(416.55+.45*(x-72))/Math.sqrt(96.95*(4286.95+86.1*(x-72)+.95*(x-72)**2));this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;Pearson 상관  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>72</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">Pearson 상관  0.646</output></div>
+```
+
+### 2절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 2.1
+
+대칭인 가격 편차와 편차의 절댓값 사이 상관이 0인 이유는 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+반대 부호의 같은 크기 편차는 같은 절댓값을 갖는다. 쌍별 편차곱이 상쇄된다. 두 변수의 분산은 양수라고 가정한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 2.2
+
+표준편차가 방문 2회, 금액 12천 원이고 r이 0.5이다. 금액에 대한 방문 기울기를 단위와 함께 계산하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+금액을 반응으로 두면 0.5에 12/2를 곱하여 방문 1회당 3천 원이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 2.3
+
+두 회귀기울기는 언제 서로 역수인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+두 기울기의 곱이 1이어야 하므로 상관계수의 절댓값이 1인 완전한 직선관계에서 성립한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 2.4
+
+r이 −0.8이다. 절편을 포함한 단순회귀의 결정계수와 방향을 해석하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+결정계수는 0.64이다. 방향은 감소이고 직선이 표본 반응 편차제곱합의 64%를 설명한다.
+:::
+
+## 3절. 순위상관분석
+
+### 3.1 금액 대신 순서를 사용하기
+
+고객 담당자가 고액 구매자를 우선 상담 명단에 올리려 한다. 이 경우 1천 원의 차이보다 누가 앞서는가가 중요할 수 있다. Spearman 순위상관계수 $r_s$는 각 변수의 관측값을 순위로 교체한 뒤 계산한 Pearson 상관계수이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="방문 횟수가 1회인 두 고객은 1등과 2등을 함께 차지하므로 각각 1.5를 받는다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzcyIiB2aWV3Qm94PSIwIDAgNzIwIDM3MiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzcyIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMC4wIDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iOTcuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuqzoOqwnTwvdGV4dD48cGF0aCBkPSJNMTg1LjAgOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSIyNzIuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuuwqeusuCDtmp/siJg8L3RleHQ+PHBhdGggZD0iTTM2MC4wIDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iNDQ3LjUiIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7tj4nqt6DsiJzsnIQ8L3RleHQ+PHBhdGggZD0iTTUzNS4wIDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iNjIyLjUiIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7quIjslaEg7Iic7JyEPC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDY4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9Ijk3LjUiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xPC90ZXh0PjxwYXRoIGQ9Ik0xODUuMCA2OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIyNzIuNSIgeT0iMTA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjE8L3RleHQ+PHBhdGggZD0iTTM2MC4wIDY4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjQ0Ny41IiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MS41PC90ZXh0PjxwYXRoIGQ9Ik01MzUuMCA2OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI2MjIuNSIgeT0iMTA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjE8L3RleHQ+PHBhdGggZD0iTTEwLjAgMTI4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9Ijk3LjUiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj42PC90ZXh0PjxwYXRoIGQ9Ik0xODUuMCAxMjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMjcyLjUiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xPC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCAxMjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNDQ3LjUiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xLjU8L3RleHQ+PHBhdGggZD0iTTUzNS4wIDEyOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI2MjIuNSIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjY8L3RleHQ+PHBhdGggZD0iTTEwLjAgMTg4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9Ijk3LjUiIHk9IjIyNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4zPC90ZXh0PjxwYXRoIGQ9Ik0xODUuMCAxODhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMjcyLjUiIHk9IjIyNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4yPC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCAxODhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNDQ3LjUiIHk9IjIyNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4zLjU8L3RleHQ+PHBhdGggZD0iTTUzNS4wIDE4OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI2MjIuNSIgeT0iMjI0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjM8L3RleHQ+PHBhdGggZD0iTTEwLjAgMjQ4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9Ijk3LjUiIHk9IjI4NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj41PC90ZXh0PjxwYXRoIGQ9Ik0xODUuMCAyNDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMjcyLjUiIHk9IjI4NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4yPC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCAyNDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNDQ3LjUiIHk9IjI4NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4zLjU8L3RleHQ+PHBhdGggZD0iTTUzNS4wIDI0OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI2MjIuNSIgeT0iMjg0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjU8L3RleHQ+PHRleHQgeD0iMzYwIiB5PSIzNDgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiM5OTNiMTgiPuuwqeusuCDtmp/siJjqsIAg6rCZ7J2AIOqzoOqwneyXkOqyjCDsoITssrQgMjDrqoUg7KSRIOygkOycoCDsiJzsnITsnZgg7Y+J6reg7J2EIOykgOuLpC48L3RleHQ+PC9zdmc+"></div><figcaption>그림 10-5　동점에 평균순위를 부여하기<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+```python
+rx,ry=st.rankdata(x),st.rankdata(y)
+print('고객 1~6의 방문, 방문 순위, 금액 순위')
+print(np.c_[x,rx,ry][:6])
+rs=corr(rx,ry)
+print('순위의 상관과 함수',rs,st.spearmanr(x,y).statistic)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+고객 1~6의 방문, 방문 순위, 금액 순위
+[[1.  1.5 1. ]
+ [3.  6.  2. ]
+ [2.  3.5 3. ]
+ [4.  9.  4. ]
+ [2.  3.5 5. ]
+ [1.  1.5 6. ]]
+순위의 상관과 함수 0.7891154612076977 0.7891154612076977
+```
+
+동점이 없으면 양쪽 순위가 모두 1부터 $n$까지의 배열이다. 두 순위의 평균은 $(n+1)/2$, 편차제곱합은 각각 $S=n(n^2-1)/12$이다. 순위 차이를 $d_i$라 하면 제곱을 전개하여 $\sum d_i^2=2S-2Sr_s$를 얻는다.
+
+$$r_s=1-\frac{6\sum_i d_i^2}{n(n^2-1)}.$$
+
+동점에 평균순위를 주면 편차제곱합이 달라진다. 이 자료에서 위 간편식을 그대로 사용한 결과를 확인해 보자.
+
+```python
+shortcut=1-6*np.sum((rx-ry)**2)/(n*(n*n-1))
+print('동점을 무시한 간편식과 올바른 계산',shortcut,rs)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+동점을 무시한 간편식과 올바른 계산 0.7906015037593985 0.7891154612076977
+```
+
+수치 차이가 작더라도 간편식의 전제는 충족되지 않았다. 동점이 많을수록 평균순위를 직접 사용하여 상관을 계산하는 방법이 안전하다.
+
+### 3.2 단조변환의 효과
+
+엄격히 증가하는 함수는 모든 대소관계와 동점을 보존한다. 양의 금액에 로그를 취하면 금액 사이의 간격은 달라져도 순위는 바뀌지 않는다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="금액과 로그금액의 순위는 모두 1부터 20까지로 같다. 방문 순위의 동점도 그대로이다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiB2aWV3Qm94PSIwIDAgNzIwIDMyNiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjE5NCIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuuwqeusuCDsiJzsnITsmYAg6riI7JWhIOyInOychDwvdGV4dD48cGF0aCBkPSJNNjMgNTB2MjEwaDI2NSIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjEuNCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9Ijc1LjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+MS41PC90ZXh0Pjx0ZXh0IHg9IjMxNC4wIiB5PSIyODAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiMxNjM3NTMiPjIwPC90ZXh0Pjx0ZXh0IHg9IjU3IiB5PSIyNTAuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+MTwvdGV4dD48dGV4dCB4PSI1NyIgeT0iNjkuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+MjA8L3RleHQ+PGNpcmNsZSBjeD0iNzUuMCIgY3k9IjI0NS4wIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTMzLjEzNTEzNTEzNTEzNTEzIiBjeT0iMjM1LjQ3MzY4NDIxMDUyNjMiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxMDAuODM3ODM3ODM3ODM3ODQiIGN5PSIyMjUuOTQ3MzY4NDIxMDUyNjMiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxNzEuODkxODkxODkxODkxODciIGN5PSIyMTYuNDIxMDUyNjMxNTc4OTYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxMDAuODM3ODM3ODM3ODM3ODQiIGN5PSIyMDYuODk0NzM2ODQyMTA1MjYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI3NS4wIiBjeT0iMTk3LjM2ODQyMTA1MjYzMTYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyMTAuNjQ4NjQ4NjQ4NjQ4NjUiIGN5PSIxODcuODQyMTA1MjYzMTU3OSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjEzMy4xMzUxMzUxMzUxMzUxMyIgY3k9IjE3OC4zMTU3ODk0NzM2ODQyMiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI0OS40MDU0MDU0MDU0MDU0MiIgY3k9IjE2OC43ODk0NzM2ODQyMTA1MiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE3MS44OTE4OTE4OTE4OTE4NyIgY3k9IjE1OS4yNjMxNTc4OTQ3MzY4MiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjEzMy4xMzUxMzUxMzUxMzUxMyIgY3k9IjE0OS43MzY4NDIxMDUyNjMxOCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjIxMC42NDg2NDg2NDg2NDg2NSIgY3k9IjE0MC4yMTA1MjYzMTU3ODk0OCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI4MS43MDI3MDI3MDI3MDI3IiBjeT0iMTMwLjY4NDIxMDUyNjMxNTc4IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTcxLjg5MTg5MTg5MTg5MTg3IiBjeT0iMTIxLjE1Nzg5NDczNjg0MjExIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjQ5LjQwNTQwNTQwNTQwNTQyIiBjeT0iMTExLjYzMTU3ODk0NzM2ODQxIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMzAxLjA4MTA4MTA4MTA4MTEiIGN5PSIxMDIuMTA1MjYzMTU3ODk0NzQiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyNDkuNDA1NDA1NDA1NDA1NDIiIGN5PSI5Mi41Nzg5NDczNjg0MjEwNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI4MS43MDI3MDI3MDI3MDI3IiBjeT0iODMuMDUyNjMxNTc4OTQ3MzciIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIzMTQuMCIgY3k9IjczLjUyNjMxNTc4OTQ3MzY3IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjEwLjY0ODY0ODY0ODY0ODY1IiBjeT0iNjQuMCIgcj0iNCIgZmlsbD0iIzk5M2IxOCIvPjx0ZXh0IHg9IjU0MSIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuuwqeusuCDsiJzsnITsmYAg66Gc6re46riI7JWhIOyInOychDwvdGV4dD48cGF0aCBkPSJNNDEwIDUwdjIxMGgyNjUiIHN0cm9rZT0iIzE2Mzc1MyIgc3Ryb2tlLXdpZHRoPSIxLjQiIGZpbGw9Im5vbmUiLz48dGV4dCB4PSI0MjIuMCIgeT0iMjgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjMTYzNzUzIj4xLjU8L3RleHQ+PHRleHQgeD0iNjYxLjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+MjA8L3RleHQ+PHRleHQgeD0iNDA0IiB5PSIyNTAuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+MTwvdGV4dD48dGV4dCB4PSI0MDQiIHk9IjY5LjAiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTMiIGZpbGw9IiMxNjM3NTMiPjIwPC90ZXh0PjxjaXJjbGUgY3g9IjQyMi4wIiBjeT0iMjQ1LjAiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI0ODAuMTM1MTM1MTM1MTM1MTYiIGN5PSIyMzUuNDczNjg0MjEwNTI2MyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQ0Ny44Mzc4Mzc4Mzc4Mzc4IiBjeT0iMjI1Ljk0NzM2ODQyMTA1MjYzIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTE4Ljg5MTg5MTg5MTg5MTkiIGN5PSIyMTYuNDIxMDUyNjMxNTc4OTYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI0NDcuODM3ODM3ODM3ODM3OCIgY3k9IjIwNi44OTQ3MzY4NDIxMDUyNiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQyMi4wIiBjeT0iMTk3LjM2ODQyMTA1MjYzMTYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1NTcuNjQ4NjQ4NjQ4NjQ4NiIgY3k9IjE4Ny44NDIxMDUyNjMxNTc5IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNDgwLjEzNTEzNTEzNTEzNTE2IiBjeT0iMTc4LjMxNTc4OTQ3MzY4NDIyIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTk2LjQwNTQwNTQwNTQwNTQiIGN5PSIxNjguNzg5NDczNjg0MjEwNTIiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1MTguODkxODkxODkxODkxOSIgY3k9IjE1OS4yNjMxNTc4OTQ3MzY4MiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQ4MC4xMzUxMzUxMzUxMzUxNiIgY3k9IjE0OS43MzY4NDIxMDUyNjMxOCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU1Ny42NDg2NDg2NDg2NDg2IiBjeT0iMTQwLjIxMDUyNjMxNTc4OTQ4IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjI4LjcwMjcwMjcwMjcwMjciIGN5PSIxMzAuNjg0MjEwNTI2MzE1NzgiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1MTguODkxODkxODkxODkxOSIgY3k9IjEyMS4xNTc4OTQ3MzY4NDIxMSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU5Ni40MDU0MDU0MDU0MDU0IiBjeT0iMTExLjYzMTU3ODk0NzM2ODQxIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjQ4LjA4MTA4MTA4MTA4MSIgY3k9IjEwMi4xMDUyNjMxNTc4OTQ3NCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU5Ni40MDU0MDU0MDU0MDU0IiBjeT0iOTIuNTc4OTQ3MzY4NDIxMDQiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2MjguNzAyNzAyNzAyNzAyNyIgY3k9IjgzLjA1MjYzMTU3ODk0NzM3IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjYxLjAiIGN5PSI3My41MjYzMTU3ODk0NzM2NyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU1Ny42NDg2NDg2NDg2NDg2IiBjeT0iNjQuMCIgcj0iNCIgZmlsbD0iIzk5M2IxOCIvPjx0ZXh0IHg9IjM2MCIgeT0iMzEyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj7qsIDroZzstpXsnYAg67Cp66y4IOyInOychCwg7IS466Gc7LaV7J2AIOq4iOyVoSDsiJzsnITsnbTri6QuIOuRkCDqt7jrprzsnZgg66qo65OgIOygkOydtCDsnbzsuZjtlZzri6QuPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 10-6　두 순위 산점도가 일치하는 이유<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+```python
+assert np.array_equal(ry,st.rankdata(np.log(y)))
+for v in (y,np.log(y),-np.log(y)):
+    print('Pearson, Spearman, Kendall',
+          np.round([corr(x,v),st.spearmanr(x,v).statistic,
+                    st.kendalltau(x,v).statistic],4))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+Pearson, Spearman, Kendall [0.6461 0.7891 0.6197]
+Pearson, Spearman, Kendall [0.7432 0.7891 0.6197]
+Pearson, Spearman, Kendall [-0.7432 -0.7891 -0.6197]
+```
+
+감소함수를 한 변수에만 적용하면 순위 방향이 뒤집힌다. 금액을 만 원 단위 정수로 반올림하는 경우에는 원래 서로 달랐던 값이 같은 값이 될 수 있어 순위상관이 유지된다는 보장이 없다.
+
+### 3.3 Kendall의 일치쌍과 불일치쌍
+
+서로 다른 두 고객 $i,j$를 뽑아 $(x_i-x_j)(y_i-y_j)$의 부호를 확인한다. 양수이면 두 기준이 같은 사람을 앞세우고 음수이면 다른 사람을 앞세운다. 이들을 각각 일치쌍 $C$와 불일치쌍 $D$로 센다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="고객 1과 2는 일치, 2와 3은 불일치, 1과 6은 방문 횟수에서 동점이다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzEyIiB2aWV3Qm94PSIwIDAgNzIwIDMxMiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzEyIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMC4wIDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iOTcuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuqzoOqwnSDsjI08L3RleHQ+PHBhdGggZD0iTTE4NS4wIDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iMjcyLjUiIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7rsKnrrLgg7Zqf7IiYPC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCA4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjQ0Ny41IiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+6riI7JWhKOyynCDsm5ApPC90ZXh0PjxwYXRoIGQ9Ik01MzUuMCA4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjYyMi41IiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+7YyQ7KCVPC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDY4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9Ijk3LjUiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xIOKGkiAyPC90ZXh0PjxwYXRoIGQ9Ik0xODUuMCA2OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIyNzIuNSIgeT0iMTA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjEg4oaSIDM8L3RleHQ+PHBhdGggZD0iTTM2MC4wIDY4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjQ0Ny41IiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MTIg4oaSIDE0PC90ZXh0PjxwYXRoIGQ9Ik01MzUuMCA2OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI2MjIuNSIgeT0iMTA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuydvOy5mDwvdGV4dD48cGF0aCBkPSJNMTAuMCAxMjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iOTcuNSIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjIg4oaSIDM8L3RleHQ+PHBhdGggZD0iTTE4NS4wIDEyOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIyNzIuNSIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjMg4oaSIDI8L3RleHQ+PHBhdGggZD0iTTM2MC4wIDEyOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI0NDcuNSIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjE0IOKGkiAxNjwvdGV4dD48cGF0aCBkPSJNNTM1LjAgMTI4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjYyMi41IiB5PSIxNjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+67aI7J287LmYPC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDE4OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI5Ny41IiB5PSIyMjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MSDihpIgNjwvdGV4dD48cGF0aCBkPSJNMTg1LjAgMTg4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjI3Mi41IiB5PSIyMjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MSDihpIgMTwvdGV4dD48cGF0aCBkPSJNMzYwLjAgMTg4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjQ0Ny41IiB5PSIyMjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MTIg4oaSIDE5PC90ZXh0PjxwYXRoIGQ9Ik01MzUuMCAxODhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjIyLjUiIHk9IjIyNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7rsKnrrLgg64+Z7KCQPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMjg4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjOTkzYjE4Ij7quIjslaHsnbQg7J6R7J2AIOqzoOqwneu2gO2EsCDrkZAg66qF7J2EIOu5hOq1kO2VnOuLpC4g7KCE7LK0IDE5MOyMjSDspJEg67Cp66y4IOuPmeygkOydgCAxNeyMjeydtOuLpC48L3RleHQ+PC9zdmc+"></div><figcaption>그림 10-7　고객 두 명씩 비교하기<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+전체 쌍의 수 $N=n(n-1)/2$에서 방문 동점인 쌍의 수를 $T_X$, 금액 동점인 쌍의 수를 $T_Y$라 한다. 두 변수 모두 동점인 경우 각 동점 수에 포함한다. Kendall의 $\tau_b$ 추정량은 다음과 같다.
+
+$$\hat\tau_b=\frac{C-D}{\sqrt{(N-T_X)(N-T_Y)}}.$$
+
+```python
+i,j=np.triu_indices(n,1)
+sx,sy=np.sign(x[i]-x[j]),np.sign(y[i]-y[j])
+C,D=np.sum(sx*sy>0),np.sum(sx*sy<0)
+N,Tx,Ty=len(i),np.sum(sx==0),np.sum(sy==0)
+tau=(C-D)/np.sqrt((N-Tx)*(N-Ty))
+print('전체, 일치, 불일치, 방문 동점, 금액 동점',N,C,D,Tx,Ty)
+print('tau-b, 비동점 중 일치 비율',tau,C/(C+D))
+assert np.isclose(tau,st.kendalltau(x,y).statistic)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+전체, 일치, 불일치, 방문 동점, 금액 동점 190 144 31 15 0
+tau-b, 비동점 중 일치 비율 0.6197016017310024 0.8228571428571428
+```
+
+비동점 175쌍 중 144쌍이 일치하므로 그 조건에서의 일치율은 약 82.3%이다. $\hat\tau_b=0.620$을 일치율 62%로 읽어서는 안 된다. 190쌍은 고객을 공유하므로 독립인 관측 190개로 취급할 수도 없다.
+
+### 3.4 어떤 계수를 보고할 것인가
+
+|연구 질문|우선 검토할 계수|주의점|
+|---|---|---|
+|실제 수치 간의 선형관계는 어느 정도인가?|Pearson|단위는 사라지지만 값의 간격과 극단값에 영향을 받는다|
+|한 변수가 커질수록 다른 변수의 순위도 높아지는가?|Spearman|동점 처리와 단조성 확인이 필요하다|
+|고객 두 명의 순서가 두 기준에서 얼마나 일치하는가?|Kendall의 타우 b|동점 보정 계수와 쌍의 일치율은 다르다|
+
+세 계수는 수치가 큰 순서대로 성능을 매길 대상이 아니다. 가격 이탈과 손실처럼 U자 관계라면 양쪽 방향이 상쇄되어 순위상관도 낮을 수 있다.
+
+### 3절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 3.1
+
+값 1, 1, 1, 4, 5에 평균순위를 부여하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+처음 세 값은 1~3위의 평균인 2를 받는다. 나머지는 4와 5이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 3.2
+
+고객 10명을 둘씩 비교하면 몇 쌍인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+10 곱하기 9를 2로 나눈 45쌍이다. 순서를 바꾼 동일 쌍은 한 번만 센다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 3.3
+
+동점 없이 일치 8쌍, 불일치 2쌍이면 Kendall 계수는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+순차이는 6이고 전체는 10이므로 0.6이다. 일치율은 0.8이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 3.4
+
+왜도가 크면 항상 Spearman을 써야 하는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+원자료의 왜도만으로 결정하지 않는다. 원금액의 선형관계와 순위 일치 중 무엇이 관심인지 정하고 산점도와 영향 관측을 검토한다.
+:::
+
+## 4절. 상관계수의 추론
+
+### 4.1 표본의 상관에서 모집단의 상관으로
+
+독립인 관측쌍이 이변량 정규모집단에서 왔다고 하자. $H_0:\rho=0$과 $H_1:\rho\ne0$을 비교하는 검정통계량은 다음과 같다.
+
+$$T=\frac{r\sqrt{n-2}}{\sqrt{1-r^2}}\sim t_{n-2}\quad(H_0).$$
+
+이 식은 단순회귀 기울기의 검정에서 유도할 수 있다. $S_{xx}=\sum(x_i-\bar x)^2$이고 $S_{yy}$도 같은 방식으로 정의하면 잔차제곱합은 $(1-r^2)S_{yy}$이다. 절편과 기울기를 추정했으므로 잔차분산의 추정값은 이를 $n-2$로 나눈 값이다. 기울기 $r\sqrt{S_{yy}/S_{xx}}$를 표준오차 $\sqrt{(1-r^2)S_{yy}/\{(n-2)S_{xx}\}}$로 나누면 위 통계량이 된다.
+
+```python
+t0=r*np.sqrt((n-2)/(1-r*r))
+pt=2*st.t.sf(abs(t0),n-2)
+print('t, 자유도, 양측 p값',t0,n-2,pt)
+assert np.isclose(pt,st.pearsonr(x,y).pvalue)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+t, 자유도, 양측 p값 3.591705376727931 18 0.002085320811424906
+```
+
+고객 자료에 공식을 대입하면 양측 p값은 약 0.0021이다. 방문 횟수는 이산형이고 고액 관측도 있어 이변량 정규모형의 정확한 검정 조건을 그대로 충족하지 않는다. 위 수치는 모형을 전제로 한 참고값으로 두고 독립성에 관한 순열검정과 민감도 분석을 병행한다.
+
+#### 대화형 실험 3 · 표본 수
+
+같은 표본상관을 가정한다. 표본이 늘면 검정통계량이 어떻게 변하는가?
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">표본 수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="5" max="100" step="1" value="20" oninput="let x=Number(this.value),v=0.6461286863871499*Math.sqrt((x-2)/(1-0.6461286863871499**2));this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;검정통계량 t  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>20</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">검정통계량 t  3.592</output></div>
+```
+
+### 4.2 Fisher의 z 변환
+
+상관계수는 −1과 1 사이에 있다. 참값이 경계에 가까우면 표본상관계수의 분포가 비대칭이 되기 쉬워 $r$에 대칭인 구간을 바로 만들기 어렵다. Fisher 변환은 경계를 무한대로 늘린다.
+
+$$z_r=\operatorname{atanh}(r)=\frac12\log\frac{1+r}{1-r},\qquad SE(z_r)\approx\frac1{\sqrt{n-3}}.$$
+
+이변량 정규모형에서 변환된 통계량의 분산은 근사적으로 참상관에 덜 의존한다. 변환 척도에서 구간을 만든 다음 두 끝점에 역함수 $\tanh$를 적용한다.
+
+```python
+def fisher_ci(value,m,level=.95):
+    if m<=3 or abs(value)>=1:
+        raise ValueError('n>3이고 상관의 절댓값이 1 미만이어야 한다.')
+    half=st.norm.ppf((1+level)/2)/np.sqrt(m-3)
+    return np.tanh(np.arctanh(value)+np.array([-half,half]))
+for m in [20,50,200]:
+    print(m,np.round(fisher_ci(r,m),4))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+20 [0.2851 0.8466]
+50 [0.4484 0.7836]
+200 [0.5574 0.7203]
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="가운데 점은 r이고 양끝은 95% 근사구간이다. 표본 수가 늘어날수록 폭이 줄어든다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjMwIiB2aWV3Qm94PSIwIDAgNzIwIDIzMCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjMwIiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjYyIiB5PSI0MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+biA9IDIwPC90ZXh0PjxwYXRoIGQ9Ik0yODUuNDE5MDE1ODMzNDc4NSAzNUg1NzEuNzYwMDcwODA5MjIyNE0yODUuNDE5MDE1ODMzNDc4NSAyOHYxNE01NzEuNzYwMDcwODA5MjIyNCAyOHYxNCIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSI0NjkuNTI1NjI5ODYiIGN5PSIzNSIgcj0iNiIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjI3OS40MTkwMTU4MzM0Nzg1IiB5PSI0MCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzE2Mzc1MyI+MC4yODU8L3RleHQ+PHRleHQgeD0iNTc5Ljc2MDA3MDgwOTIyMjQiIHk9IjQwIiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMxNjM3NTMiPjAuODQ3PC90ZXh0Pjx0ZXh0IHg9IjYyIiB5PSI5NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+biA9IDUwPC90ZXh0PjxwYXRoIGQ9Ik0zNjguNjk5NTUxNTExMDMwOSA5MUg1MzkuNjEzMTYwOTgwMjIwM00zNjguNjk5NTUxNTExMDMwOSA4NHYxNE01MzkuNjEzMTYwOTgwMjIwMyA4NHYxNCIgc3Ryb2tlPSIjMDA2NzVmIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSI0NjkuNTI1NjI5ODYiIGN5PSI5MSIgcj0iNiIgZmlsbD0iIzAwNjc1ZiIvPjx0ZXh0IHg9IjM2Mi42OTk1NTE1MTEwMzA5IiB5PSI5NiIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzE2Mzc1MyI+MC40NDg8L3RleHQ+PHRleHQgeD0iNTQ3LjYxMzE2MDk4MDIyMDMiIHk9Ijk2IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMxNjM3NTMiPjAuNzg0PC90ZXh0Pjx0ZXh0IHg9IjYyIiB5PSIxNTIiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPm4gPSAyMDA8L3RleHQ+PHBhdGggZD0iTTQyNC4yNDkwOTM4MDk4NzQzIDE0N0g1MDcuMzUyNDA2NzcwNDE4NjdNNDI0LjI0OTA5MzgwOTg3NDMgMTQwdjE0TTUwNy4zNTI0MDY3NzA0MTg2NyAxNDB2MTQiIHN0cm9rZT0iIzAwNjc1ZiIgc3Ryb2tlLXdpZHRoPSIzIiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNDY5LjUyNTYyOTg2IiBjeT0iMTQ3IiByPSI2IiBmaWxsPSIjMDA2NzVmIi8+PHRleHQgeD0iNDE4LjI0OTA5MzgwOTg3NDMiIHk9IjE1MiIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzE2Mzc1MyI+MC41NTc8L3RleHQ+PHRleHQgeD0iNTE1LjM1MjQwNjc3MDQxODYiIHk9IjE1MiIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE1IiBmaWxsPSIjMTYzNzUzIj4wLjcyMDwvdGV4dD48dGV4dCB4PSIzNjAiIHk9IjIwNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+6rCZ7J2AIHIgPSAwLjY0NuydhCDqsIDsoJXtlZwgRmlzaGVyIOuzgO2ZmCA5NSUg6re87IKs6rWs6rCE7J2064ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 10-8　관측 상관계수를 고정한 표본 크기 비교<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+20명에서 구간은 약 0.285~0.847이다. 관측 상관은 양수이지만 관련성의 크기를 아직 정밀하게 파악하기 어렵다. 50명과 200명의 구간은 동일한 상관계수를 가정한 계산 예이다. 고객 20명을 복제해서 얻은 결과로 해석하지 않는다.
+
+#### 대화형 실험 4 · 표본 수
+
+표준오차가 0.1이 되는 크기를 찾는다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">표본 수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="5" max="200" step="1" value="20" oninput="let x=Number(this.value),v=1/Math.sqrt(x-3);this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;변환 척도의 표준오차  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>20</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">변환 척도의 표준오차  0.243</output></div>
+```
+
+### 4.3 순열검정에서는 짝을 끊는다
+
+귀무가설이 두 변수의 독립이고 고객들이 동일한 조건에서 독립적으로 추출되었다면, 관측한 방문 목록과 금액 목록을 고정했을 때 금액을 어느 고객에게 배정해도 대등하다. 금액만 무작위로 섞어 우연한 짝에서 얻는 상관계수를 계산한다.
+
+```python
+rng=np.random.default_rng(1001)
+M=19999
+den=np.linalg.norm(dx)*np.linalg.norm(dy)
+perm=np.array([dx@rng.permutation(dy)/den for _ in range(M)])
+p_perm=(1+np.sum(np.abs(perm)>=abs(r)-1e-12))/(M+1)
+print('독립성 순열 p값, 모의 표준오차',p_perm,np.sqrt(p_perm*(1-p_perm)/M))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+독립성 순열 p값, 모의 표준오차 0.00135 0.0002596386828118657
+```
+
+이 실습의 모의 p값은 약 0.00135이다. 비교에는 절댓값을 썼으므로 양쪽 방향을 모두 센다. 1을 더한 계산은 관측 배정도 포함한다. 이 순열은 단순히 모상관이 0이라는 조건보다 강한 독립 가설에 근거한다. 또한 검정통계량이 Pearson 계수여서 포물선과 같은 의존관계를 탐지하는 능력에는 한계가 있다.
+
+### 4.4 부트스트랩에서는 짝을 유지한다
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="순열검정에서는 금액의 주인을 바꾸고, 쌍 부트스트랩에서는 실제 고객의 두 측정값을 묶어 복원추출한다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjU4IiB2aWV3Qm94PSIwIDAgNzIwIDI1OCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjU4IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjUiIHk9IjEwIiB3aWR0aD0iMjExIiBoZWlnaHQ9Ijc0IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjExMC41IiB5PSI0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7Iic7Je0PC90ZXh0Pjx0ZXh0IHg9IjExMC41IiB5PSI2Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+67Cp66y4IOqzoOyglSwg6riI7JWhIOyerOuwsOyXtDwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMjMsNDcpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDI3LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMzUuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHRleHQgeD0iMjc0IiB5PSI1MyIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE4IiBmaWxsPSIjMTYzNzUzIj7rj4Xrpr3snbTrnbzripQg6rCA7ISkIOyVhOuemCDsmrDsl7DtlZwg7Ked7J2EIOyDneyEsTwvdGV4dD48cmVjdCB4PSI1IiB5PSIxMTAiIHdpZHRoPSIyMTEiIGhlaWdodD0iNzQiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iMTEwLjUiIHk9IjE0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+7IyNIOyerO2RnOynkTwvdGV4dD48dGV4dCB4PSIxMTAuNSIgeT0iMTY3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IndoaXRlIj7qs6DqsJ0g67KI7Zi466W8IOuzteybkOy2lOy2nDwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMjMsMTQ3KSByb3RhdGUoMC4wKSI+PHBhdGggZD0iTTAgMEgyNy4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTM1LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjx0ZXh0IHg9IjI3NCIgeT0iMTUzIiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuq0gOy4oeuQnCDsjI3snZgg6rWs7KGw66W8IOuztOyhtO2VmOqzoCDri6Tsi5wg7LaU7KCVPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMjMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjOTkzYjE4Ij7qsJnsnYAg64Kc7IiYIOyLpO2XmOydtOudvOuPhCDrrLTsl4fsnYQg7ISe6rOgIOustOyXh+ydhCDrs7TsobTtlZjripTsp4DqsIAg64uk66W064ukLjwvdGV4dD48L3N2Zz4="></div><figcaption>그림 10-9　같은 자료를 서로 다르게 섞는 두 실험<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+```python
+ids=np.random.default_rng(1002).integers(0,n,size=(10000,n))
+def rowcorr(a,b):
+    u=a-a.mean(1,keepdims=True)
+    v=b-b.mean(1,keepdims=True)
+    den=np.sqrt((u*u).sum(1)*(v*v).sum(1))
+    return np.divide((u*v).sum(1),den,out=np.full(len(a),np.nan),where=den>0)
+boot=rowcorr(x[ids],y[ids])
+print('상수 열로 계산 불가한 표본 수',np.isnan(boot).sum())
+print('백분위 95% 구간',np.nanquantile(boot,[.025,.975]))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+상수 열로 계산 불가한 표본 수 0
+백분위 95% 구간 [0.40411805 0.90776297]
+```
+
+백분위 구간은 약 0.404~0.908이다. Fisher 구간과 달리 관측한 고객의 결합분포를 재표집한 결과이다. 같은 행 번호 배열로 두 열을 동시에 뽑았다. 한쪽 변수가 상수인 재표본에서는 상관이 정의되지 않으므로 빈도를 확인한다. 이런 표본이 자주 발생하면 단순히 제외하고 진행할 수 없다. 고객 20명의 경험분포에서 재추출하는 방식은 관측하지 못한 유형의 고객까지 만들어 내지 못한다.
+
+### 4절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 4.1
+
+표본 수 12, r이 0.5이면 t 통계량과 자유도는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+0.5에 10의 제곱근을 곱하고 0.75의 제곱근으로 나누면 약 1.826이다. 자유도는 10이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 4.2
+
+표본 수 103일 때 Fisher 변환 척도의 표준오차는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+103에서 3을 뺀 100의 제곱근의 역수이므로 0.1이다. 원척도 표준오차와 구별한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 4.3
+
+같은 고객이 매월 한 번씩 등장하는 자료에서 모든 행을 독립적으로 섞어도 되는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+같은 고객의 반복 기록이 연관될 수 있다. 고객이나 기간의 묶음과 실제 설계에서 교환 가능한 단위를 먼저 정한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 4.4
+
+두 변수를 각각 독립적으로 복원추출하여 상관의 구간을 만들었다. 무엇이 잘못되었는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+원자료의 고객별 연결이 사라진다. 하나의 고객 번호를 뽑아 방문과 금액을 함께 가져와야 관측된 결합구조가 보존된다.
+:::
+
+## 5절. 다변량 상관분석과 편상관분석
+
+### 5.1 세 변수를 한 표에 담기
+
+고가 상품을 살 고객은 상품을 알아보는 기간도 길 수 있다. 첫 상품 탐색을 시작한 날부터 결제일까지의 달력 일수를 $Z$로 추가한다. 하루에 여러 세션이 가능하고 방문하지 않는 날도 있으므로 일수와 방문 횟수는 서로 다른 변수이다.
+
+```python
+z=np.array([2,1,2,4,3,4,4,3,6,5,4,5,8,6,7,8,7,9,10,10.])
+A=np.column_stack([x,y,z])
+Z=st.zscore(A,axis=0,ddof=1)
+R=Z.T@Z/(n-1)
+print('방문, 구매액, 탐색 일수 순서')
+print(np.round(R,4))
+assert np.allclose(R,np.corrcoef(A,rowvar=False))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+방문, 구매액, 탐색 일수 순서
+[[1.     0.6461 0.8388]
+ [0.6461 1.     0.8937]
+ [0.8388 0.8937 1.    ]]
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="방문과 탐색 일수의 상관은 0.839, 금액과 탐색 일수의 상관은 0.894이다. 각 열과 행의 순서는 같다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzEyIiB2aWV3Qm94PSIwIDAgNzIwIDMxMiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzEyIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMC4wIDhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iOTcuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuyDgeq0gO2WieugrDwvdGV4dD48cGF0aCBkPSJNMTg1LjAgOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSIyNzIuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuuwqeusuDwvdGV4dD48cGF0aCBkPSJNMzYwLjAgOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSI0NDcuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPuq4iOyVoTwvdGV4dD48cGF0aCBkPSJNNTM1LjAgOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSI2MjIuNSIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPu2DkOyDiSDsnbzsiJg8L3RleHQ+PHBhdGggZD0iTTEwLjAgNjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iOTcuNSIgeT0iMTA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuuwqeusuDwvdGV4dD48cGF0aCBkPSJNMTg1LjAgNjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMjcyLjUiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xLjAwMDwvdGV4dD48cGF0aCBkPSJNMzYwLjAgNjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNDQ3LjUiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4wLjY0NjwvdGV4dD48cGF0aCBkPSJNNTM1LjAgNjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjIyLjUiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4wLjgzOTwvdGV4dD48cGF0aCBkPSJNMTAuMCAxMjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iOTcuNSIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPuq4iOyVoTwvdGV4dD48cGF0aCBkPSJNMTg1LjAgMTI4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjI3Mi41IiB5PSIxNjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MC42NDY8L3RleHQ+PHBhdGggZD0iTTM2MC4wIDEyOGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI0NDcuNSIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjEuMDAwPC90ZXh0PjxwYXRoIGQ9Ik01MzUuMCAxMjhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjIyLjUiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4wLjg5NDwvdGV4dD48cGF0aCBkPSJNMTAuMCAxODhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iOTcuNSIgeT0iMjI0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPu2DkOyDiSDsnbzsiJg8L3RleHQ+PHBhdGggZD0iTTE4NS4wIDE4OGgxNzUuMHY2MGgtMTc1LjBaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIyNzIuNSIgeT0iMjI0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjAuODM5PC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCAxODhoMTc1LjB2NjBoLTE3NS4wWiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNDQ3LjUiIHk9IjIyNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4wLjg5NDwvdGV4dD48cGF0aCBkPSJNNTM1LjAgMTg4aDE3NS4wdjYwaC0xNzUuMFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjYyMi41IiB5PSIyMjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MS4wMDA8L3RleHQ+PHRleHQgeD0iMzYwIiB5PSIyODgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiM5OTNiMTgiPuqwmeydgCAyMOuqheydhCDsgqzsmqntlZjsmIDri6QuIOuMgOqwgeyEoCDsnITsmYAg7JWE656Y6rCAIOyEnOuhnCDrjIDsua3snbTri6QuPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 10-10　세 변수의 상관행렬<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+관측이 행, 변수가 열인 표준화행렬을 $\mathbf Z$라 하면 상관행렬은 $\mathbf R=\mathbf Z^\mathsf T\mathbf Z/(n-1)$이다. 행렬곱의 각 원소가 두 표준화 열의 내적이기 때문이다. 대각선은 1이고 대칭이므로 변수 $p$개에서 중복을 제외한 상관계수는 $p(p-1)/2$개이다.
+
+### 5.2 상관계수 세 개를 마음대로 정할 수 있는가
+
+어떤 벡터 $\mathbf a$에 대해서도 $\mathbf a^\mathsf T\mathbf R\mathbf a=\|\mathbf Z\mathbf a\|^2/(n-1)\ge0$이다. 이를 양의 준정부호라고 한다. 표준화한 변수의 어떤 선형결합도 음의 분산을 가질 수 없다는 뜻이다.
+
+```python
+bad=np.array([[1,.9,.9],[.9,1,-.9],[.9,-.9,1]])
+for matrix in [R,bad]:
+    print('고유값',np.round(np.linalg.eigvalsh(matrix),4))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+고유값 [0.053  0.3568 2.5903]
+고유값 [-0.8  1.9  1.9]
+```
+
+두 번째 행렬은 모든 원소가 허용 범위 안에 있지만 음의 고유값이 있다. 같은 완전자료에서 얻은 상관행렬로는 불가능하다. 결측값이 있을 때 변수쌍마다 다른 관측을 사용하면 이런 문제가 생길 수 있다. 상관행렬을 주성분분석 등에 사용하기 전에 각 쌍의 표본 수와 결측 처리 방식을 기록한다.
+
+### 5.3 두 변수에서 공통의 선형 성분을 걷어 내기
+
+탐색 일수가 같을 때 방문 횟수가 예상보다 많은 사람이 구매액도 예상보다 큰지 묻는다. 절편을 포함한 최소제곱 직선으로 방문 횟수와 금액을 각각 탐색 일수에 적합한다. 두 직선에서 구한 잔차를 $e_X,e_Y$라고 하면 1차 편상관계수는 $r_{XY\cdot Z}=\operatorname{cor}(e_X,e_Y)$이다.
+
+```python
+def residual(v,control):
+    B=np.column_stack([np.ones(len(v)),control])
+    beta=np.linalg.lstsq(B,v,rcond=None)[0]
+    return v-B@beta
+ex,ey=residual(x,z),residual(y,z)
+partial=corr(ex,ey)
+print('단순상관, 편상관',r,partial)
+print('20번의 방문 잔차와 금액 잔차',ex[-1],ey[-1])
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+단순상관, 편상관 0.6461286863871499 -0.4237649828176166
+20번의 방문 잔차와 금액 잔차 -2.798245614035089 20.03654970760234
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="오른쪽에서 20번 고객은 탐색 일수에 비해 방문은 적고 구매액은 많다. 두 그림의 축 범위는 서로 다르다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiB2aWV3Qm94PSIwIDAgNzIwIDMyNiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzI2IiBmaWxsPSJ3aGl0ZSIvPjx0ZXh0IHg9IjE5NCIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuybkOuemOydmCDrkZAg67OA7IiYICAgciA9IDAuNjQ2PC90ZXh0PjxwYXRoIGQ9Ik02MyA1MHYyMTBoMjY1IiBzdHJva2U9IiMxNjM3NTMiIHN0cm9rZS13aWR0aD0iMS40IiBmaWxsPSJub25lIi8+PHRleHQgeD0iNzUuMCIgeT0iMjgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjMTYzNzUzIj4xPC90ZXh0Pjx0ZXh0IHg9IjMxNC4wIiB5PSIyODAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiMxNjM3NTMiPjk8L3RleHQ+PHRleHQgeD0iNTciIHk9IjI1MC4wIiB0ZXh0LWFuY2hvcj0iZW5kIiBmb250LXNpemU9IjEzIiBmaWxsPSIjMTYzNzUzIj4xMjwvdGV4dD48dGV4dCB4PSI1NyIgeT0iNjkuMCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzE2Mzc1MyI+NzI8L3RleHQ+PHBhdGggZD0iTTYzIDE5My44Njc1aDI2NU0xODEuMDU2MjQ5OTk5OTk5OTggNTB2MjEwIiBzdHJva2U9IiNhM2I3YjciIHN0cm9rZS13aWR0aD0iMS41IiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNzUuMCIgY3k9IjI0NS4wIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTM0Ljc1IiBjeT0iMjM4Ljk2NjY2NjY2NjY2NjY3IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTA0Ljg3NSIgY3k9IjIzMi45MzMzMzMzMzMzMzMzNCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE2NC42MjUiIGN5PSIyMjkuOTE2NjY2NjY2NjY2NjYiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxMDQuODc1IiBjeT0iMjI2LjkiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI3NS4wIiBjeT0iMjIzLjg4MzMzMzMzMzMzMzMzIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTk0LjUiIGN5PSIyMjAuODY2NjY2NjY2NjY2NjciIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxMzQuNzUiIGN5PSIyMTcuODUiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyMjQuMzc1IiBjeT0iMjE0LjgzMzMzMzMzMzMzMzM0IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTY0LjYyNSIgY3k9IjIwOC44IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTM0Ljc1IiBjeT0iMjA1Ljc4MzMzMzMzMzMzMzMzIiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMTk0LjUiIGN5PSIxOTkuNzUiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyNTQuMjUiIGN5PSIxOTMuNzE2NjY2NjY2NjY2NjciIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIxNjQuNjI1IiBjeT0iMTg3LjY4MzMzMzMzMzMzMzM0IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjI0LjM3NSIgY3k9IjE3OC42MzMzMzMzMzMzMzMzMyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjI4NC4xMjUiIGN5PSIxNjkuNTgzMzMzMzMzMzMzMzEiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSIyMjQuMzc1IiBjeT0iMTU3LjUxNjY2NjY2NjY2NjY1IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMjU0LjI1IiBjeT0iMTQyLjQzMzMzMzMzMzMzMzM0IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iMzE0LjAiIGN5PSIxMTguMyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjE5NC41IiBjeT0iNjQuMCIgcj0iNCIgZmlsbD0iIzk5M2IxOCIvPjx0ZXh0IHg9IjU0MSIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiMxNjM3NTMiPuuRkCDrs4DsiJjsnZgg7J6U7LCoICAgciA9IOKIkjAuNDI0PC90ZXh0PjxwYXRoIGQ9Ik00MTAgNTB2MjEwaDI2NSIgc3Ryb2tlPSIjMTYzNzUzIiBzdHJva2Utd2lkdGg9IjEuNCIgZmlsbD0ibm9uZSIvPjx0ZXh0IHg9IjQyMi4wIiB5PSIyODAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiMxNjM3NTMiPi0yLjg8L3RleHQ+PHRleHQgeD0iNjYxLjAiIHk9IjI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzE2Mzc1MyI+MS42PC90ZXh0Pjx0ZXh0IHg9IjQwNCIgeT0iMjUwLjAiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTMiIGZpbGw9IiMxNjM3NTMiPi0xMzwvdGV4dD48dGV4dCB4PSI0MDQiIHk9IjY5LjAiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTMiIGZpbGw9IiMxNjM3NTMiPjIwPC90ZXh0PjxwYXRoIGQ9Ik00MTAgMTczLjkxNjkxNzc1OTY1OTczaDI2NU01NzMuNTcyNTY0NjEyMzI2IDUwdjIxMCIgc3Ryb2tlPSIjYTNiN2I3IiBzdHJva2Utd2lkdGg9IjEuNSIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9IjUxMS4zMjgwMzE4MDkxNDUwNSIgY3k9IjE3My41ODgwODkzMzAwMjQ4NyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjY1Ny45MTE1MzA4MTUxMDk0IiBjeT0iMTM1LjE3MTMwNDUwMTk0OTc1IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTY1LjQ5NTAyOTgyMTA3MzYiIGN5PSIxNTEuNjQ0ODA2ODA2MDk3MjIiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1OTcuMzMwMDE5ODgwNzE1NyIgY3k9IjIwMS4wNDkyNzMzMDczMzc4NyIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjUyNy4yNDU1MjY4Mzg5NjYyIiBjeT0iMTY4LjExODMwOTExMDI0NDY0IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNDM0LjgyOTAyNTg0NDkzMDM2IiBjeT0iMTkwLjA3NzYzMjA0NTM3NCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjY1MS40OTcwMTc4OTI2NDQxIiBjeT0iMTg0LjU5MTgxMTQxNDM5MjEiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1ODEuNDEyNTI0ODUwODk0NiIgY3k9IjE1MS42NjA4NDcyMTcyOTg4OCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjYyOS4xNjUwMDk5NDAzNTc4IiBjeT0iMjI4LjUxMDQ1NzI4NDY1MDg3IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTU5LjA4MDUxNjg5ODYwODMiIGN5PSIxOTAuMDkzNjcyNDU2NTc1NzIiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI1NDMuMTYzMDIxODY4Nzg3MyIgY3k9IjE1Ny4xNjI3MDgyNTk0ODI0OSIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjYxMy4yNDc1MTQ5MTA1MzY4IiBjeT0iMTczLjYzNjIxMDU2MzYyOTk2IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNjA2LjgzMzAwMTk4ODA3MTYiIGN5PSIyNDUuMCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjUyMC44MzEwMTM5MTY1MDEiIGN5PSIxNzkuMTM4MDcxNjA1ODEzNiIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU5MC45MTU1MDY5NTgyNTA1IiBjeT0iMTkwLjEyNTc1MzI3ODk3OTEiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2NjEuMCIgY3k9IjIwMS4xMTM0MzQ5NTIxNDQ2NCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjU5MC45MTU1MDY5NTgyNTA1IiBjeT0iMTUxLjcyNTAwODg2MjEwNTY1IiByPSI0IiBmaWxsPSIjMDA2NzVmIi8+PGNpcmNsZSBjeD0iNTY4LjU4MzQ5OTAwNTk2NDIiIGN5PSIxNzkuMTg2MTkyODM5NDE4NjUiIHI9IjQiIGZpbGw9IiMwMDY3NWYiLz48Y2lyY2xlIGN4PSI2MzguNjY3OTkyMDQ3NzEzOCIgY3k9IjE2Mi43NDQ3NzEzNTc2NzQ1OCIgcj0iNCIgZmlsbD0iIzAwNjc1ZiIvPjxjaXJjbGUgY3g9IjQyMi4wIiBjeT0iNjQuMCIgcj0iNCIgZmlsbD0iIzk5M2IxOCIvPjx0ZXh0IHg9IjM2MCIgeT0iMzEyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjMTYzNzUzIj7qsIDroZzripQg67Cp66y4KO2ajCksIOyEuOuhnOuKlCDquIjslaEo7LKcIOybkCnsnbTri6QuIOyYpOuluOyqveydgCDtg5Dsg4kg7J287IiY7J2YIOyngeyEoCDtmqjqs7zrpbwg67qAIOqwkuydtOuLpC48L3RleHQ+PC9zdmc+"></div><figcaption>그림 10-11　같은 20명의 원자료와 잔차<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+예를 들어 20번의 탐색 기간은 10일이다. 전체에서는 방문과 금액이 모두 평균보다 높았다. 그러나 10일 탐색한 고객에게 직선이 예상한 방문 횟수보다 실제 방문은 적었다. 금액은 직선이 예상한 값보다 여전히 높다. 이 고객의 편차곱은 조정 전 양수에서 조정 후 음수로 바뀐다.
+
+### 5.4 상관행렬로 계산하는 공식
+
+세 변수를 먼저 표준화한다. 표준화한 $X$를 표준화한 $Z$에 적합한 기울기는 $r_{XZ}$이다. 잔차를 $X^*-r_{XZ}Z^*$와 $Y^*-r_{YZ}Z^*$로 쓰고 공분산을 전개하면 $r_{XY}-r_{XZ}r_{YZ}$가 된다. 두 잔차의 분산은 각각 $1-r_{XZ}^2$와 $1-r_{YZ}^2$이다.
+
+$$r_{XY\cdot Z}=\frac{r_{XY}-r_{XZ}r_{YZ}}{\sqrt{(1-r_{XZ}^2)(1-r_{YZ}^2)}}.$$
+
+```python
+a,b=R[0,2],R[1,2]
+direct=(r-a*b)/np.sqrt((1-a*a)*(1-b*b))
+P=np.linalg.inv(R)
+inverse=-P[0,1]/np.sqrt(P[0,0]*P[1,1])
+print('공식, 역행렬, 잔차',direct,inverse,partial)
+assert np.allclose([direct,inverse],partial)
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+공식, 역행렬, 잔차 -0.423764982817616 -0.42376498281761765 -0.4237649828176166
+```
+
+통제할 변수가 여러 개라면 두 회귀에 같은 통제변수를 모두 넣는다. 상관행렬이 가역이면 그 역행렬 $\mathbf P$로 $-P_{ij}/\sqrt{P_{ii}P_{jj}}$를 계산해 나머지 모든 변수를 통제한 편상관을 얻는다. 두 변수 중 한쪽에서만 통제변수의 선형 성분을 빼면 준편상관이 된다.
+
+#### 대화형 실험 5 · 변수 수
+
+상관행렬의 대각선을 제외한 위쪽 삼각형만 센다.
+
+```{=html}
+<div class="experiment" style="break-inside:avoid;color:#163444;background:#f4f9f8;padding:1em;border:1px solid #adcdca;border-radius:12px;margin:1em 0"><label style="display:block">변수 수 <input style="display:block;width:100%;accent-color:#006b60" type="range" min="2" max="50" step="1" value="10" oninput="let x=Number(this.value),v=x*(x-1)/2;this.nextElementSibling.textContent=x;this.parentNode.nextElementSibling.textContent=&#x27;중복 없는 상관계수 수  &#x27;+v.toLocaleString(&quot;ko-KR&quot;,{maximumFractionDigits:3})"><span>10</span></label><output style="display:block;font-weight:600;color:#783812" aria-live="polite">중복 없는 상관계수 수  45</output></div>
+```
+
+다변량 정규모형에서 통제변수가 $q$개이고 선형 종속이 없다면 영 편상관 검정은 단순상관 식의 자유도를 $n-q-2$로 바꾼다. 이 자료에서는 17이다. 그러나 선형 잔차를 계산하는 것만으로 같은 탐색 일수의 모든 집단에서 음의 관계가 성립한다고 주장할 수 없다. 다음 절에서 안정성을 확인한다.
+
+### 5절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 5.1
+
+변수가 12개이면 서로 다른 상관계수는 몇 개인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+12 곱하기 11을 2로 나눈 66개이다. 많은 쌍을 탐색하면 다중비교 문제도 생긴다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 5.2
+
+세 상관이 각각 0.48, 0.6, 0.8일 때 첫 두 관심변수의 편상관을 구하라. 관심변수 간 상관은 0.48이다.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+분자는 0.48−0.6×0.8로 0이고 분모는 양수이다. 남는 선형상관은 0이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 5.3
+
+탐색 일수가 방문 횟수와 완전히 같은 값이라면 편상관을 구할 수 있는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+방문 잔차가 모두 0이므로 잔차의 표준편차도 0이다. 분모가 사라져 정의되지 않는다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 5.4
+
+관측 40개에서 세 변수를 통제했다. 영 편상관 검정의 자유도는 얼마인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+절편과 관심 설명변수, 세 통제변수에 해당하는 다섯 자유도를 빼면 35이다.
+:::
+
+## 6절. 상관관계 해석의 함정
+
+### 6.1 한 고객이 결론을 바꿀 수 있는가
+
+통계량의 안정성을 알아보려면 고객을 한 명씩 제외하고 같은 계산을 반복한다. 한 번에 한 명만 제외하므로 각각 19명으로 계산한 결과 20개가 생긴다. 이때마다 탐색 일수를 이용한 두 직선도 다시 적합해야 한다.
+
+```python
+def leave_one(k):
+    keep=np.arange(n)!=k
+    u,v,w=x[keep],y[keep],z[keep]
+    return corr(u,v),corr(residual(u,w),residual(v,w))
+loo=np.array([leave_one(k) for k in range(n)])
+print('최솟값, 최댓값',loo.min(0),loo.max(0))
+print('변화가 가장 큰 고객 번호',1+np.argmax(abs(loo-[r,partial]),axis=0))
+print('20번 제외 결과',loo[-1])
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+최솟값, 최댓값 [ 0.5695481  -0.55940897] [0.83334754 0.045756  ]
+변화가 가장 큰 고객 번호 [20 20]
+20번 제외 결과 [0.83334754 0.045756  ]
+```
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="20번을 제외하면 단순상관은 0.833이고, 편상관은 0.046으로 0에 가까워진다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiB2aWV3Qm94PSIwIDAgNzIwIDI1MiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMC4wIDhoMjMzLjMzMzMzMzMzMzMzMzM0djYwaC0yMzMuMzMzMzMzMzMzMzMzMzRaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSIxMjYuNjY2NjY2NjY2NjY2NjciIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7qtIDsuKEg67KU7JyEPC90ZXh0PjxwYXRoIGQ9Ik0yNDMuMzMzMzMzMzMzMzMzMzQgOGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjM2MC4wIiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+64uo7Iic7IOB6rSAPC90ZXh0PjxwYXRoIGQ9Ik00NzYuNjY2NjY2NjY2NjY2NyA4aDIzMy4zMzMzMzMzMzMzMzMzNHY2MGgtMjMzLjMzMzMzMzMzMzMzMzM0WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iNTkzLjMzMzMzMzMzMzMzMzQiIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj7tjrjsg4HqtIA8L3RleHQ+PHBhdGggZD0iTTEwLjAgNjhoMjMzLjMzMzMzMzMzMzMzMzM0djYwaC0yMzMuMzMzMzMzMzMzMzMzMzRaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIxMjYuNjY2NjY2NjY2NjY2NjciIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7soITssrQgMjDrqoU8L3RleHQ+PHBhdGggZD0iTTI0My4zMzMzMzMzMzMzMzMzNCA2OGgyMzMuMzMzMzMzMzMzMzMzMzR2NjBoLTIzMy4zMzMzMzMzMzMzMzMzNFoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjM2MC4wIiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MC42NDY8L3RleHQ+PHBhdGggZD0iTTQ3Ni42NjY2NjY2NjY2NjY3IDY4aDIzMy4zMzMzMzMzMzMzMzMzNHY2MGgtMjMzLjMzMzMzMzMzMzMzMzM0WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNTkzLjMzMzMzMzMzMzMzMzQiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7iiJIwLjQyNDwvdGV4dD48cGF0aCBkPSJNMTAuMCAxMjhoMjMzLjMzMzMzMzMzMzMzMzM0djYwaC0yMzMuMzMzMzMzMzMzMzMzMzRaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSIxMjYuNjY2NjY2NjY2NjY2NjciIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7stZzqs6DslaEg7KCc7Jm4IDE566qFPC90ZXh0PjxwYXRoIGQ9Ik0yNDMuMzMzMzMzMzMzMzMzMzQgMTI4aDIzMy4zMzMzMzMzMzMzMzMzNHY2MGgtMjMzLjMzMzMzMzMzMzMzMzM0WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMzYwLjAiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4wLjgzMzwvdGV4dD48cGF0aCBkPSJNNDc2LjY2NjY2NjY2NjY2NjcgMTI4aDIzMy4zMzMzMzMzMzMzMzMzNHY2MGgtMjMzLjMzMzMzMzMzMzMzMzM0WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNTkzLjMzMzMzMzMzMzMzMzQiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4wLjA0NjwvdGV4dD48dGV4dCB4PSIzNjAiIHk9IjIyOCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzk5M2IxOCI+6rCZ7J2AIOuzgOyImOulvCDthrXsoJztlbTrj4Qg6rOg6rCdIO2VnCDrqoXsnZgg7JiB7Zal7Jy866GcIO2MkOuLqOydtCDri6zrnbzsp4gg7IiYIOyeiOuLpC48L3RleHQ+PC9zdmc+"></div><figcaption>그림 10-12　같은 고객 한 명이 두 계수에 미치는 영향<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+20번 기록이 진짜 거래라면 전체 자료의 결과를 우선 제시한다. 제외한 계산은 한 사람의 영향이 얼마나 큰지 보여 주는 민감도 분석이다. 음의 편상관을 근거로 “탐색 기간이 긴 고객은 방문을 줄이는 편이 유리하다”고 권고하기에는 결과가 불안정하다.
+
+### 6.2 범위 제한과 집단 혼합
+
+응답을 자주 하는 고객만 조사하면 방문 횟수의 폭이 좁아진다. 단순모형 $Y=\alpha+\beta X+\varepsilon$에서 $X$와 오차가 독립이고 오차의 표준편차가 $\sigma_\varepsilon$이면
+
+$$\rho=\frac{\beta\sigma_X}{\sqrt{\beta^2\sigma_X^2+\sigma_\varepsilon^2}}.$$
+
+기울기와 오차분산이 같은 상태에서 $X$의 표준편차가 줄면 상관의 절댓값도 작아진다. 다음은 기울기 2와 오차 표준편차 4를 고정한 계산이다.
+
+```python
+for sd in [1,2,4,8]:
+    model_r=2*sd/np.sqrt((2*sd)**2+4**2)
+    print('방문 표준편차와 상관',sd,round(model_r,3))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+방문 표준편차와 상관 1 0.447
+방문 표준편차와 상관 2 0.707
+방문 표준편차와 상관 4 0.894
+방문 표준편차와 상관 8 0.97
+```
+
+이 결과는 선택이 설명변수의 범위만 바꾸고 조건부 오차 구조를 유지한다는 전제에 따른다. 구매액과 방문 횟수에 동시에 의존해 고객을 고르면 방향까지 바뀔 수 있다.
+
+다른 위험은 집단을 합칠 때 생긴다. 집단을 $G$라 하면 전체 공분산은 집단 내 공분산의 평균과 집단별 평균 사이의 공분산을 더한 값이다.
+
+$$\operatorname{Cov}(X,Y)=E\{\operatorname{Cov}(X,Y\mid G)\}
++\operatorname{Cov}\{E(X\mid G),E(Y\mid G)\}.$$
+
+```python
+vis=np.array([1,2,3,6,7,8])
+pay=np.array([16,14,12,36,34,32])
+print('두 집단 내부, 전체',corr(vis[:3],pay[:3]),corr(vis[3:],pay[3:]),corr(vis,pay))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+두 집단 내부, 전체 -0.9999999999999998 -0.9999999999999998 0.8881246823594385
+```
+
+각 고객군 안에서는 방문 한 번이 많을 때마다 금액이 2천 원씩 낮다. 하지만 두 번째 고객군은 첫 번째보다 방문도 많고 금액도 높다. 집단 간 차이가 집단 내 관계를 압도하여 전체 상관은 양수가 된다. 제1부 1장의 심슨의 역설이 연속형 자료에서도 나타나는 예이다.
+
+### 6.3 실증분석 · 월별 평균과 중앙값의 상관
+
+[미국 노동통계국 2026년 11월 고용동향 표 A-12](https://www.bls.gov/news.release/archives/empsit_12042026.htm)의 계절조정 열에서 2026년 7~11월의 평균 실업 기간과 중앙 실업 기간을 옮겼다. 2026년 12월 4일 공표본이며, 전년 11월과 비계절조정 열을 제외했다. 제1부 9장의 석 달에 7월과 8월을 더한 자료이다.
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="각 열이 한 관측쌍이다. 두 변수의 단위는 모두 주이며, 표본으로 사용하는 시점은 다섯 개이다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiB2aWV3Qm94PSIwIDAgNzIwIDI1MiIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMjUyIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMC4wIDhoMTE2LjY2NjY2NjY2NjY2NjY3djYwaC0xMTYuNjY2NjY2NjY2NjY2NjdaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSI2OC4zMzMzMzMzMzMzMzMzNCIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPjIwMjbrhYQ8L3RleHQ+PHBhdGggZD0iTTEyNi42NjY2NjY2NjY2NjY2NyA4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjMTYzNzUzIi8+PHRleHQgeD0iMTg1LjAiIHk9IjQ0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IndoaXRlIj437JuUPC90ZXh0PjxwYXRoIGQ9Ik0yNDMuMzMzMzMzMzMzMzMzMzQgOGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjMwMS42NjY2NjY2NjY2NjY3IiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+OOyblDwvdGV4dD48cGF0aCBkPSJNMzYwLjAgOGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjQxOC4zMzMzMzMzMzMzMzMzIiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+OeyblDwvdGV4dD48cGF0aCBkPSJNNDc2LjY2NjY2NjY2NjY2NjcgOGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iIzE2Mzc1MyIvPjx0ZXh0IHg9IjUzNS4wIiB5PSI0NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSJ3aGl0ZSI+MTDsm5Q8L3RleHQ+PHBhdGggZD0iTTU5My4zMzMzMzMzMzMzMzM0IDhoMTE2LjY2NjY2NjY2NjY2NjY3djYwaC0xMTYuNjY2NjY2NjY2NjY2NjdaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiMxNjM3NTMiLz48dGV4dCB4PSI2NTEuNjY2NjY2NjY2NjY2NyIgeT0iNDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0id2hpdGUiPjEx7JuUPC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDY4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjguMzMzMzMzMzMzMzMzMzQiIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj7tj4nqt6A8L3RleHQ+PHBhdGggZD0iTTEyNi42NjY2NjY2NjY2NjY2NyA2OGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjE4NS4wIiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MjQuOTwvdGV4dD48cGF0aCBkPSJNMjQzLjMzMzMzMzMzMzMzMzM0IDY4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMzAxLjY2NjY2NjY2NjY2NjciIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4yNi4zPC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCA2OGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjQxOC4zMzMzMzMzMzMzMzMzIiB5PSIxMDQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MjQuODwvdGV4dD48cGF0aCBkPSJNNDc2LjY2NjY2NjY2NjY2NjcgNjhoMTE2LjY2NjY2NjY2NjY2NjY3djYwaC0xMTYuNjY2NjY2NjY2NjY2NjdaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI1MzUuMCIgeT0iMTA0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjI3LjE8L3RleHQ+PHBhdGggZD0iTTU5My4zMzMzMzMzMzMzMzM0IDY4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjUxLjY2NjY2NjY2NjY2NjciIHk9IjEwNC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4yNy40PC90ZXh0PjxwYXRoIGQ9Ik0xMC4wIDEyOGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjY4LjMzMzMzMzMzMzMzMzM0IiB5PSIxNjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+7KSR7JWZ6rCSPC90ZXh0PjxwYXRoIGQ9Ik0xMjYuNjY2NjY2NjY2NjY2NjcgMTI4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMTg1LjAiIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xMC41PC90ZXh0PjxwYXRoIGQ9Ik0yNDMuMzMzMzMzMzMzMzMzMzQgMTI4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iMzAxLjY2NjY2NjY2NjY2NjciIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xMS40PC90ZXh0PjxwYXRoIGQ9Ik0zNjAuMCAxMjhoMTE2LjY2NjY2NjY2NjY2NjY3djYwaC0xMTYuNjY2NjY2NjY2NjY2NjdaIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiNlOWY0ZjMiLz48dGV4dCB4PSI0MTguMzMzMzMzMzMzMzMzMyIgeT0iMTY0LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiMxNjM3NTMiPjExLjU8L3RleHQ+PHBhdGggZD0iTTQ3Ni42NjY2NjY2NjY2NjY3IDEyOGgxMTYuNjY2NjY2NjY2NjY2Njd2NjBoLTExNi42NjY2NjY2NjY2NjY2N1oiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2U5ZjRmMyIvPjx0ZXh0IHg9IjUzNS4wIiB5PSIxNjQuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE2Mzc1MyI+MTEuOTwvdGV4dD48cGF0aCBkPSJNNTkzLjMzMzMzMzMzMzMzMzQgMTI4aDExNi42NjY2NjY2NjY2NjY2N3Y2MGgtMTE2LjY2NjY2NjY2NjY2NjY3WiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjZTlmNGYzIi8+PHRleHQgeD0iNjUxLjY2NjY2NjY2NjY2NjciIHk9IjE2NC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE3IiBmaWxsPSIjMTYzNzUzIj4xMi4yPC90ZXh0Pjx0ZXh0IHg9IjM2MCIgeT0iMjI4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE4IiBmaWxsPSIjOTkzYjE4Ij7rr7jqta0g7Iuk7JeFIOq4sOqwhCjso7wpICAgwrcgICDqs4TsoIjsobDsoJXtlZwg64uk7ISvIOuLrOydmCDsmpTslb3qsJLsnbTri6QuPC90ZXh0Pjwvc3ZnPg=="></div><figcaption>그림 10-13　월별 요약통계의 짝<small>미국 노동통계국 2026년 11월 가구조사 공표값으로 작성</small></figcaption></figure>
+```
+
+```python
+avg=np.array([24.9,26.3,24.8,27.1,27.4])
+med=np.array([10.5,11.4,11.5,11.9,12.2])
+print('수준의 상관',corr(avg,med))
+print('월간 변화량의 상관',corr(np.diff(avg),np.diff(med)))
+```
+
+::: {style="break-after:avoid"}
+실행 결과
+:::
+
+```text
+수준의 상관 0.798355818950346
+월간 변화량의 상관 0.6331590436763498
+```
+
+다섯 달의 수준 상관은 약 0.798이다. 평균 실업 기간이 높은 달에는 중앙값도 높은 경향이 있었다는 기술이다. 두 요약값은 매달 같은 실업자 분포에서 계산되고 인접 월 사이에 시간 의존성도 존재할 수 있다. 독립된 다섯 표본이라고 가정한 p값은 제시하지 않는다. 월간 변화량을 사용하면 질문이 달라지고 관측쌍도 네 개로 줄어든다. 차분만으로 독립성이 보장되지 않는다.
+
+### 6.4 편상관으로도 해결되지 않는 인과 문제
+
+```{=html}
+<figure class="method"><div class="plot" tabindex="0"><img alt="구매 의향, 고가 상품 계획, 방문을 권하는 개입을 구분한다. 조사에서 확인한 관련성과 실험에서 평가할 효과는 다르다." src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MjAiIGhlaWdodD0iMzU4IiB2aWV3Qm94PSIwIDAgNzIwIDM1OCIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgS1IsIEFwcGxlIFNEIEdvdGhpYyBOZW8sIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI3MjAiIGhlaWdodD0iMzU4IiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjUiIHk9IjEwIiB3aWR0aD0iMjExIiBoZWlnaHQ9Ijc0IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjExMC41IiB5PSI0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+6rO17Ya1IOybkOyduDwvdGV4dD48dGV4dCB4PSIxMTAuNSIgeT0iNjcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxNiIgZmlsbD0id2hpdGUiPuq1rOunpCDsnZjtlqU8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIzLDQ3KSByb3RhdGUoMC4wKSI+PHBhdGggZD0iTTAgMEgyNy4wIiBzdHJva2U9IiM1NDZlN2IiIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTM1LjAgMGwtMTEgLTV2MTB6IiBmaWxsPSIjNTQ2ZTdiIi8+PC9nPjx0ZXh0IHg9IjI3NCIgeT0iNTMiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzE2Mzc1MyI+67Cp66y46rO8IOq4iOyVoSDrqqjrkZDsl5Ag7JiB7Zal7J2EIOykhCDsiJgg7J6I64ukLjwvdGV4dD48cmVjdCB4PSI1IiB5PSIxMTAiIHdpZHRoPSIyMTEiIGhlaWdodD0iNzQiIGZpbGw9IiMwMDY3NWYiIHJ4PSI3Ii8+PHRleHQgeD0iMTEwLjUiIHk9IjE0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSI+67CY64yAIOuwqe2WpTwvdGV4dD48dGV4dCB4PSIxMTAuNSIgeT0iMTY3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IndoaXRlIj7qs6DqsIAg7IOB7ZKIIOq1rOunpCDqs4Ttmo08L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIzLDE0Nykgcm90YXRlKDAuMCkiPjxwYXRoIGQ9Ik0wIDBIMjcuMCIgc3Ryb2tlPSIjNTQ2ZTdiIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxwYXRoIGQ9Ik0zNS4wIDBsLTExIC01djEweiIgZmlsbD0iIzU0NmU3YiIvPjwvZz48dGV4dCB4PSIyNzQiIHk9IjE1MyIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjE4IiBmaWxsPSIjMTYzNzUzIj7ruYTqtZDrpbwg7JyE7ZW0IOuwqeusuOydtCDripjslrTrgqAg7IiYIOyeiOuLpC48L3RleHQ+PHJlY3QgeD0iNSIgeT0iMjEwIiB3aWR0aD0iMjExIiBoZWlnaHQ9Ijc0IiBmaWxsPSIjMTYzNzUzIiByeD0iNyIvPjx0ZXh0IHg9IjExMC41IiB5PSIyNDEuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPuqwnOyehSDsl7Dqtaw8L3RleHQ+PHRleHQgeD0iMTEwLjUiIHk9IjI2Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSJ3aGl0ZSI+7JWI64K0IOuplOyLnOyngCDrrLTsnpHsnIQg67Cw7KCVPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIyMywyNDcpIHJvdGF0ZSgwLjApIj48cGF0aCBkPSJNMCAwSDI3LjAiIHN0cm9rZT0iIzU0NmU3YiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMzUuMCAwbC0xMSAtNXYxMHoiIGZpbGw9IiM1NDZlN2IiLz48L2c+PHRleHQgeD0iMjc0IiB5PSIyNTMiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxOCIgZmlsbD0iIzE2Mzc1MyI+67Cw7KCVIOynkeuLqOuzhCDrp6Tstpwg7LCo7J2066W8IO2PieqwgO2VnOuLpC48L3RleHQ+PHRleHQgeD0iMzYwIiB5PSIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTciIGZpbGw9IiM5OTNiMTgiPuuplOyLnOyngOulvCDrsLDsoJXtlZwg7Zqo6rO87JmAIOuwqeusuCDtlZwg67KI7J2EIOy2lOqwgO2VnCDtmqjqs7zripQg7ISc66GcIOuLpOultOuLpC48L3RleHQ+PC9zdmc+"></div><figcaption>그림 10-14　방문과 구매액이 함께 높은 세 가지 맥락<small>교육용 가상 자료와 본문 공식으로 작성</small></figcaption></figure>
+```
+
+탐색 일수가 구매 의향을 반영할 수도 있고, 방문을 반복하면서 늘어난 결과일 수도 있다. 어떤 변수의 영향을 없앨지는 시간 순서와 연구 설계를 바탕으로 정한다. 두 변수의 공통 결과를 통제하면 원래 없던 관련성이 생길 수 있다. 특히 첫 구매를 완료한 고객만 조사했다는 점을 기억해야 한다. 방문자 전체의 매출 효과에는 구매하지 않은 사람도 포함된다.
+
+도입에서 제안한 메시지를 검토하려면 첫 구매 전의 대상 고객을 무작위로 발송군과 비교군에 배정한다. 같은 추적 기간을 두고 비구매자의 매출은 0으로 기록한다. 실제 재방문 여부와 관계없이 원래 배정된 집단별로 대상자당 평균 매출을 비교한다. 이 설계가 직접 평가하는 대상은 메시지 배정의 효과이다.
+
+> 연구 결과 작성 예시
+>
+> 첫 구매 고객 20명의 가상 자료에서 구매 전 방문 횟수와 첫 구매액의 Pearson 상관계수는 0.646이었다. 구매액을 로그변환한 후에는 0.743이었으며 Spearman 순위상관계수는 두 척도에서 모두 0.789였다. 탐색 일수의 선형 성분을 제거한 편상관은 −0.424였으나 최고액 고객 한 명을 제외하면 0.046으로 변했다. 따라서 조정 후 관계의 방향은 추가 자료에서 확인할 필요가 있다.
+
+### 6절 연습문제
+
+::: {.callout-note icon=false}
+## 연습 6.1
+
+한 고객을 제외했을 때 상관계수가 커졌다. 그 고객은 오류인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+영향이 크다는 사실과 입력 오류는 다르다. 원장과 표집 기준을 확인하고 정당한 관측이면 전체 결과와 민감도 분석을 제시한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 6.2
+
+두 지점의 회귀기울기가 같은데 상관계수가 다르다. 가능한 설명은 무엇인가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+설명변수 범위나 오차의 변동이 다르면 같은 기울기에서도 상관계수가 달라진다. 두 산점도를 같은 축에서 비교한다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 6.3
+
+월별 요약값 5쌍에서 1차 차분을 만들면 몇 쌍이 남는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+인접한 달을 빼므로 4쌍이 남는다. 두 변화량의 동행 여부를 보는 분석이다.
+:::
+
+::: {.callout-note icon=false}
+## 연습 6.4
+
+메시지를 받고 실제로 재방문한 고객만 비교하면 어떤 문제가 생기는가?
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+재방문은 배정 이후의 행동이다. 구매 의향이 높은 사람이 스스로 재방문했을 수 있다. 배정된 전체 고객을 기준으로 결과를 비교한다.
+:::
+
+## 자주 하는 질문
+
+::: {.callout-note collapse="true" title="1. 상관계수 0.7 이상이면 강한 관계인가?"}
+분야별 변동과 측정오차, 의사결정 비용이 다르다. 산점도와 구간, 실제 단위의 기울기를 함께 읽는다.
+:::
+
+::: {.callout-note collapse="true" title="2. 두 변수 중 하나가 이분형이면 어떻게 하는가?"}
+0과 1로 코딩한 이분형 변수와 연속변수의 Pearson 상관이 점이연상관이다. 코딩 방향에 따라 부호가 달라진다.
+:::
+
+::: {.callout-note collapse="true" title="3. 두 변수 모두 이분형이면 어떤 계수가 되는가?"}
+0과 1로 표시한 두 변수의 Pearson 계수는 제1부 7장의 파이 계수이다. 행과 열의 범주 순서를 명시한다.
+:::
+
+::: {.callout-note collapse="true" title="4. 설문 5점 척도에 평균순위를 써도 되는가?"}
+순서 정보가 분석의 근거이면 평균순위를 쓰는 Spearman이나 동점을 반영하는 Kendall 계수를 검토할 수 있다. 범주별 빈도도 제시한다.
+:::
+
+::: {.callout-note collapse="true" title="5. Spearman 상관은 이상값의 영향을 전혀 받지 않는가?"}
+이미 최댓값인 금액이 더 커져도 순위는 같다. 그러나 관측을 추가하거나 순서가 바뀌면 계수도 움직인다.
+:::
+
+::: {.callout-note collapse="true" title="6. 두 독립 집단에서 한쪽만 유의하면 두 상관이 다른가?"}
+각각 0과 비교한 결과로 두 상관 간 차이를 판단할 수 없다. 독립표본에서는 조건에 맞는 Fisher 변환 차이 검정 등을 사용한다.
+:::
+
+::: {.callout-note collapse="true" title="7. 같은 고객에서 로그변환 전후의 상관을 독립인 두 상관처럼 비교해도 되는가?"}
+두 계수는 고객과 방문 변수를 공유한다. 고객 단위로 재표집하고 각 표본에서 두 계수의 차이를 함께 계산할 수 있다.
+:::
+
+::: {.callout-note collapse="true" title="8. 결측값을 0으로 바꾸면 되는가?"}
+방문이 없었다는 기록과 기록이 없다는 사실은 다르다. 측정 과정을 조사하고 분석에 사용한 쌍의 수를 밝힌다.
+:::
+
+::: {.callout-note collapse="true" title="9. 통제변수가 많을수록 편상관이 더 믿을 만한가?"}
+모형이 불안정해질 수 있고, 매개변수나 공통 결과를 통제하면 연구 질문이 바뀌거나 편향이 생길 수 있다.
+:::
+
+## 핵심 정리
+
+Pearson은 표준화한 편차의 곱을, Spearman은 순위의 선형관계를, Kendall은 고객 쌍의 순서 일치를 이용한다. 로그변환은 간격을 바꾸지만 순서를 보존한다. 편상관은 공통 설명변수의 선형 성분을 제거한 두 잔차의 관계이다. 어떤 계수든 관측 단위와 표집 범위, 영향이 큰 관측을 확인한 뒤에 의미를 부여해야 한다.
+
+## 종합문제
+
+::: {.callout-note icon=false}
+## 종합문제 1
+
+광고 노출 횟수가 1, 2, 3, 4이고 구매액은 2, 4, 8, 16이다. 로그변환 전후의 Pearson과 Spearman을 비교하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+원래 두 열의 평균은 2.5와 7.5이고 편차곱 합은 23이다. 두 편차제곱합은 5와 115이므로 Pearson은 약 0.959이다. 로그금액은 노출 횟수에 log 2를 곱한 값이므로 Pearson은 1이다. 순위가 같으므로 Spearman은 두 경우 모두 1이다.
+:::
+
+::: {.callout-note icon=false}
+## 종합문제 2
+
+독립인 이변량 정규표본에서 n이 28, r이 0.40이다. Fisher 변환으로 95% 구간을 구하고 판단하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+변환값은 약 0.4236이고 표준오차는 0.2이다. 1.96 곱하기 0.2를 더하고 빼면 0.0316~0.8156이다. 역변환하면 약 0.032~0.673이다. 양의 관계를 지지하지만 크기의 불확실성이 남는다.
+:::
+
+::: {.callout-note icon=false}
+## 종합문제 3
+
+세 변수의 상관이 방문과 금액 0.40, 방문과 탐색 일수 0.80, 금액과 탐색 일수 0.70이다. 편상관과 해석의 한계를 설명하라.
+:::
+
+::: {.callout-tip .solution collapse="true" title="풀이 보기"}
+분자는 0.40−0.56인 −0.16이고 분모는 0.36과 0.51을 곱한 값의 제곱근이다. 편상관은 약 −0.373이다. 선형 조정 후의 관계가 음수라는 의미이다. 일수의 인과적 역할과 영향 관측을 확인하기 전에는 방문을 줄이는 정책을 제안할 수 없다.
+:::
+
+## 참고문헌과 더 읽을 자료
+
+- 권세혁. [상관분석](../intro_stat/correlation.qmd). 기존 강의의 상관계수, 인과관계, 산점도와 행렬 연산을 고객 방문 사례로 재구성하였다. 그림은 본문의 수식과 자료를 이용해 새로 작성하였다.
+- Spearman, C. (1904). The Proof and Measurement of Association between Two Things. American Journal of Psychology, 15, 72–101.
+- Kendall, M. G. (1938). A New Measure of Rank Correlation. Biometrika, 30, 81–93.
+- Fisher, R. A. (1921). On the Probable Error of a Coefficient of Correlation Deduced from a Small Sample. Metron, 1, 3–32.
+- Schober, P., Boer, C. & Schwarte, L. A. (2018). Correlation Coefficients: Appropriate Use and Interpretation. Anesthesia & Analgesia, 126, 1763–1768.
+- James, G., Witten, D., Hastie, T., Tibshirani, R. & Taylor, J. (2023). An Introduction to Statistical Learning with Applications in Python. Springer.
+- U.S. Bureau of Labor Statistics (2026). [The Employment Situation — November 2026, Table A-12](https://www.bls.gov/news.release/archives/empsit_12042026.htm). 실업 기간의 월별 평균과 중앙값.
+
+## 다음 장으로
+
+안내 메시지를 보내지 않는 집단, 가격 정보를 받는 집단, 사용 후기를 받는 집단을 구성해 보자. 세 집단의 매출 차이와 고객 사이의 자연스러운 변동은 어떻게 구별할 수 있을까? 제2부 2장 「실험계획법의 기초」와 3장 「일원배치 분산분석과 다중비교」에서는 무작위 배정과 반복의 역할에서 출발하여 집단 간 변동과 집단 내 변동을 비교한다.
